@@ -1,0 +1,9 @@
+{
+  "levels": [
+    { "id": "L1", "label": "Mechanical" },
+    { "id": "L2", "label": "Convention" },
+    { "id": "L3", "label": "Design" },
+    { "id": "L4", "label": "Systemic" }
+  ],
+  "defaultModel": "gpt-4.1-mini"
+}

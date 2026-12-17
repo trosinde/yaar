@@ -40,3 +40,4 @@ dotnet_diagnostic.IDE0005.severity = warning
 # Test method names use underscores for readability
 dotnet_diagnostic.CA1707.severity = none
 # Inline arrays in test arguments are clearer than static fields
+dotnet_diagnostic.CA1861.severity = none
