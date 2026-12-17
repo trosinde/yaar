@@ -12,8 +12,23 @@ public sealed class ModelsCommandTests : IDisposable
 
     private sealed class Fake(string body) : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-            Task.FromResult(new HttpResponseMessage { Content = new StringContent(body) });
+        private HttpResponseMessage? _response;
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            _response = new HttpResponseMessage { Content = new StringContent(body) };
+            return Task.FromResult(_response);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                _response?.Dispose();
+            }
+
+            base.Dispose(disposing);
+        }
     }
 
     private string Settings()
@@ -28,8 +43,9 @@ public sealed class ModelsCommandTests : IDisposable
     {
         const string list = """{"data":[{"id":"model-b"},{"id":"model-a","max_input_tokens":1000000,"max_output_tokens":128000}]}""";
         using var output = new StringWriter();
+        using var fake = new Fake(list);
 
-        var code = ModelsCommand.Run(["list", "--models", Settings()], output, n => n == "YADE_API_KEY" ? "test-key" : null, new Fake(list));
+        var code = ModelsCommand.Run(["list", "--models", Settings()], output, n => n == "YADE_API_KEY" ? "test-key" : null, fake);
 
         Assert.Equal(0, code);
         Assert.Equal(
