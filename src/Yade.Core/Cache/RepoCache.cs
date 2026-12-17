@@ -47,15 +47,7 @@ public sealed partial class RepoCache(CacheLayout layout, GitRunner git, TimePro
                 Clone(url, bare);
             }
 
-            if (!HasCommit(bare, commit))
-            {
-                git.Check(bare, "fetch", "--quiet", "origin", gitRef);
-                if (!HasCommit(bare, commit))
-                {
-                    throw new InvalidOperationException($"commit {commit} not found in {gitRef}");
-                }
-            }
-
+            Fetch(bare, gitRef, commit);
             if (!File.Exists(Path.Join(worktree, ".git")))
             {
                 if (Directory.Exists(worktree))
@@ -71,6 +63,55 @@ public sealed partial class RepoCache(CacheLayout layout, GitRunner git, TimePro
             CacheFiles.Touch(layout.RepoLastUsed(key), _time);
             CacheFiles.Touch(worktree + ".last-used", _time);
             return new CacheLease(key, commit, worktree, _time);
+        }
+    }
+
+    /// <summary>Makes sure <paramref name="commit"/> is in the clone (clone or fetch <paramref name="gitRef"/> when
+    /// missing) without a worktree, e.g. the target branch of a pull request.</summary>
+    public void EnsureCommit(string url, string gitRef, string commit)
+    {
+        var uri = ParseUrl(url);
+        ArgumentException.ThrowIfNullOrWhiteSpace(gitRef);
+        ArgumentException.ThrowIfNullOrWhiteSpace(commit);
+        if (gitRef.StartsWith('-') || gitRef.Any(char.IsWhiteSpace))
+        {
+            throw new ArgumentException($"invalid ref '{gitRef}'", nameof(gitRef));
+        }
+
+        commit = commit.Trim().ToLowerInvariant();
+        if (!CommitPattern().IsMatch(commit))
+        {
+            throw new ArgumentException($"commit must be a full commit id (40 hex characters): '{commit}'", nameof(commit));
+        }
+
+        var key = CacheLayout.Key(uri);
+        var bare = layout.Repo(key);
+        using (CacheFiles.Lock(layout, key, LockTimeout))
+        {
+            if (!Directory.Exists(bare))
+            {
+                Clone(url, bare);
+            }
+
+            Fetch(bare, gitRef, commit);
+            CacheFiles.Touch(layout.RepoLastUsed(key), _time);
+        }
+    }
+
+    /// <summary>Folder of the bare clone of <paramref name="url"/>.</summary>
+    public string ClonePath(string url) => layout.Repo(CacheLayout.Key(ParseUrl(url)));
+
+    private void Fetch(string bare, string gitRef, string commit)
+    {
+        if (HasCommit(bare, commit))
+        {
+            return;
+        }
+
+        git.Check(bare, "fetch", "--quiet", "origin", gitRef);
+        if (!HasCommit(bare, commit))
+        {
+            throw new InvalidOperationException($"commit {commit} not found in {gitRef}");
         }
     }
 

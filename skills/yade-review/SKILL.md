@@ -1,0 +1,31 @@
+---
+name: yade-review
+description: Review an open pull request with the rules of a YADE project and post approved findings. Use when the user asks for open pull requests, wants to apply a rule or the active rules to a pull request, or wants to go through review findings.
+---
+
+# YADE review
+
+Runs the `yade` command line. Comments are posted under the user's own account, only after the user approved each
+finding. Never posts on its own.
+
+## Steps
+
+1. **Project.** `yade projects` lists the projects. If there is none, help the user add one:
+   `yade projects add <name> --repo <azure devops repository url> --rules <rule folder>`.
+2. **Rules.** `yade rules list --project <name>`: which rules are active (observe, released) and which still need
+   cases, measuring or release. For rules that are not ready, offer the gym skill (`yade-gym`).
+3. **Pull requests.** `yade review prs --project <name>`. Show the list; ask which pull request.
+4. **Run.** Ask: one rule (`--rule <id>`), a set (`--set <name>`) or the active rules (default). Say that it makes one
+   model call per rule. Then `yade review run --project <name> --pr <id> [--rule <id> | --set <name>]`.
+5. **Go through the findings one by one.** For each: show it with file, line, message and fix, look at the code if
+   the user asks (`read` the file in the cache folder or the repository), and ask: post, false positive or skip.
+6. **Apply.** `yade review apply --project <name> --pr <id> --finding <n>[,<n>]` for the approved ones.
+   `yade review false-positive --project <name> --pr <id> --finding <n>` for false positives; then suggest measuring
+   that rule again in the gym.
+
+## Rules
+
+- Never post without the user's explicit approval of that finding.
+- A rule with status `observe` may be posted only when the user approves it explicitly; mention that it is not
+  released yet.
+- If a command fails, show its error line and stop.

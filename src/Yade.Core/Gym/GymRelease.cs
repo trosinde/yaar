@@ -136,14 +136,6 @@ public static class AddCase
             throw new InvalidOperationException("the file contains a line starting with ```; it cannot be stored as a code block");
         }
 
-        var path = Path.Join(root, ExpectedFindings.RelativePath);
-        var original = File.Exists(path) ? File.ReadAllText(path) : null;
-        var existing = original is null ? null : ExpectedFindings.Parse(original.Split('\n').Select(l => l.TrimEnd('\r')).ToList());
-        if (existing?.For(ruleId).Any(c => c.Name == name) == true)
-        {
-            throw new InvalidOperationException($"case '{name}' already exists in {ruleId}");
-        }
-
         var block = new StringBuilder()
             .Append("### ").Append(name).Append('\n')
             .Append("- expect: ").Append(expect == Expectation.Finding ? "finding" : "clean").Append('\n')
@@ -155,16 +147,53 @@ public static class AddCase
 
         block.Append("\n```\n").Append(content.Replace("\r\n", "\n", StringComparison.Ordinal).TrimEnd('\n')).Append("\n```\n");
 
+        Insert(root, ruleId, name, block.ToString());
+    }
+
+    /// <summary>Adds a pull request case, e.g. a false positive from a review as a good case. No code is copied.</summary>
+    public static void AddPullRequest(string root, string ruleId, string name, Expectation expect, PullRequestRef pullRequest, string file, int? line)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(root);
+        ArgumentException.ThrowIfNullOrWhiteSpace(ruleId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentException.ThrowIfNullOrWhiteSpace(file);
+        ArgumentNullException.ThrowIfNull(pullRequest);
+        var block = new StringBuilder()
+            .Append("### ").Append(name).Append('\n')
+            .Append("- expect: ").Append(expect == Expectation.Finding ? "finding" : "clean").Append('\n')
+            .Append("- repo: ").Append(pullRequest.Repo).Append('\n')
+            .Append("- ref: ").Append(pullRequest.Ref).Append('\n')
+            .Append("- base: ").Append(pullRequest.Base).Append('\n')
+            .Append("- head: ").Append(pullRequest.Head).Append('\n')
+            .Append("- file: ").Append(file).Append('\n');
+        if (line is { } number)
+        {
+            block.Append("- line: ").Append(number.ToString(CultureInfo.InvariantCulture)).Append('\n');
+        }
+
+        Insert(root, ruleId, name, block.ToString());
+    }
+
+    private static void Insert(string root, string ruleId, string name, string blockText)
+    {
+        var path = Path.Join(root, ExpectedFindings.RelativePath);
+        var original = File.Exists(path) ? File.ReadAllText(path) : null;
+        var existing = original is null ? null : ExpectedFindings.Parse(original.Split('\n').Select(l => l.TrimEnd('\r')).ToList());
+        if (existing?.For(ruleId).Any(c => c.Name == name) == true)
+        {
+            throw new InvalidOperationException($"case '{name}' already exists in {ruleId}");
+        }
+
         var lines = (original ?? "# Expected findings\n").Replace("\r\n", "\n", StringComparison.Ordinal).TrimEnd('\n').Split('\n').ToList();
         var section = lines.FindIndex(l => l.Trim() == "## " + ruleId);
         if (section < 0)
         {
-            lines.AddRange(["", "## " + ruleId, "", block.ToString().TrimEnd('\n')]);
+            lines.AddRange(["", "## " + ruleId, "", blockText.TrimEnd('\n')]);
         }
         else
         {
             var next = NextSection(lines, section + 1);
-            lines.InsertRange(next, ["", block.ToString().TrimEnd('\n')]);
+            lines.InsertRange(next, ["", blockText.TrimEnd('\n')]);
         }
 
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);

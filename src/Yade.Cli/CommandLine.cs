@@ -8,7 +8,9 @@ namespace Yade.Cli;
 internal static class CommandLine
 {
     public const string Usage = """
-        Usage:  yade rules validate <root>
+        Usage:  yade projects [add <name> --repo <url> --rules <folder> | remove <name>]
+                yade rules validate <root>
+                yade rules list <root>
                 yade cache checkout <url> <ref> <commit> [--cache <dir>]
                 yade cache list [--cache <dir>]
                 yade cache prune [--older-than <days>] [--max-size <GB>] [--cache <dir>]
@@ -21,6 +23,14 @@ internal static class CommandLine
                                  [--severity critical|major|minor] [--no-commit]
                 yade gym add-case <root> <rule-id> --name <name> --expect finding|clean --file <path in case>
                                  --from <local file> [--line <n>]
+                yade review prs --repo <url>
+                yade review run <root> --repo <url> --pr <id> [--rule <id> | --set <name>] [--models-file <file>]
+                yade review apply --repo <url> --pr <id> --finding <n>[,<n>]
+                yade review false-positive <root> --repo <url> --pr <id> --finding <n>
+
+        --project <name> replaces <root> and --repo with the project's rule folder and repository
+        (yade projects; file projects.json in the local application data folder, or YADE_PROJECTS).
+        Azure DevOps sign-in: YADE_AZDO_TOKEN (personal access token), else the Windows sign-in.
 
         <root> is a rule repository: rules/<category>/<name>.md and an optional yade.json.
         The cache is --cache, else YADE_CACHE, else the local application data folder.
@@ -31,9 +41,29 @@ internal static class CommandLine
         """;
 
     /// <summary>Runs the command in <paramref name="args"/>; returns the exit code.</summary>
-    public static int Run(string[] args, TextWriter output) => args switch
+    public static int Run(string[] args, TextWriter output)
+    {
+        try
+        {
+            args = ProjectsCommand.Expand(args, Environment.GetEnvironmentVariable);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException)
+        {
+            output.WriteLine("error: " + ex.Message);
+            return 1;
+        }
+
+        return Dispatch(args, output);
+    }
+
+    private static int Dispatch(string[] args, TextWriter output) => args switch
     {
         ["rules", "validate", var root] => ValidateRules(root, output),
+        ["rules", "list", var listRoot] => ProjectsCommand.ListRules(listRoot, output),
+        ["projects", .. var projectArgs] => ProjectsCommand.Run(projectArgs, output, Environment.GetEnvironmentVariable) ?? PrintUsage(output),
+        ["review", .. var reviewArgs] => ReviewCommand.Run(
+            reviewArgs, output, Environment.GetEnvironmentVariable,
+            store: ProtectedKeyStore.IsSupported ? new ProtectedKeyStore() : null) ?? PrintUsage(output),
         ["cache", .. var rest] => CacheCommand.Run(rest, output, Environment.GetEnvironmentVariable) ?? PrintUsage(output),
         ["models", .. var rest] => ModelsCommand.Run(
             rest, output, Environment.GetEnvironmentVariable,

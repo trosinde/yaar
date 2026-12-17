@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace Yade.Core.Gym;
 
 /// <summary>One finding of a model answer (design D3).</summary>
-public sealed record Finding(string? File, int? Line, string Message);
+public sealed record Finding(string? File, int? Line, string Message, string? Fix = null);
 
 /// <summary>Findings format and hit check (design D3, D4). Shared with the local review.</summary>
 public static class Findings
@@ -29,7 +29,8 @@ public static class Findings
             var file = item.TryGetProperty("file", out var f) && f.ValueKind == JsonValueKind.String ? f.GetString() : null;
             int? line = item.TryGetProperty("line", out var l) && l.ValueKind == JsonValueKind.Number && l.TryGetInt32(out var n) ? n : null;
             var message = item.TryGetProperty("message", out var m) && m.ValueKind == JsonValueKind.String ? m.GetString()! : "";
-            result.Add(new Finding(file, line, message));
+            var fix = item.TryGetProperty("fix", out var x) && x.ValueKind == JsonValueKind.String ? x.GetString() : null;
+            result.Add(new Finding(file, line, message, fix));
         }
 
         return result;

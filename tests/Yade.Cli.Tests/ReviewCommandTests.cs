@@ -1,0 +1,150 @@
+using System.Globalization;
+using Yade.Core.Cache;
+
+namespace Yade.Cli.Tests;
+
+public sealed class ReviewCommandTests : IDisposable
+{
+    private const string Repo = "https://devops.example.local/tfs/DefaultCollection/Demo/_git/app";
+    private readonly string _temp = Path.Join(Path.GetTempPath(), "yade-tests", Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+    private readonly string _rules;
+    private readonly GitRunner _git = new();
+    private readonly GymFakeEndpoint _models;
+    private readonly FakeAzureDevOps _azure;
+    private readonly RoutingHandler _handler;
+
+    public ReviewCommandTests()
+    {
+        _rules = Path.Join(_temp, "rules-repo");
+        var demo = Path.Join(FindRoot(), "demo");
+        foreach (var file in Directory.EnumerateFiles(demo, "*", SearchOption.AllDirectories))
+        {
+            var target = Path.Join(_rules, Path.GetRelativePath(demo, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(file, target);
+        }
+
+        var source = Path.Join(_temp, "source");
+        Directory.CreateDirectory(Path.Join(source, "src", "Demo"));
+        _git.Check(source, "init", "--quiet", "-b", "main");
+        _git.Check(source, "config", "user.name", "YADE Test");
+        _git.Check(source, "config", "user.email", "test@example.local");
+        _git.Check(source, "config", "commit.gpgsign", "false");
+        File.WriteAllText(Path.Join(source, "README.md"), "demo\n");
+        _git.Check(source, "add", "--all");
+        _git.Check(source, "commit", "--quiet", "-m", "base");
+        var target = _git.Check(source, "rev-parse", "HEAD");
+        _git.Check(source, "checkout", "--quiet", "-b", "feature");
+        File.WriteAllText(Path.Join(source, "src", "Demo", "OrderWorker.cs"),
+            "namespace Demo;\n\npublic sealed class OrderWorker(IOrderQueue queue)\n{\n    public void ProcessNext()\n    {\n        try\n        {\n            queue.Dequeue().Process();\n        }\n        catch (InvalidOperationException)\n        {\n            // ignored\n        }\n    }\n}\n");
+        _git.Check(source, "add", "--all");
+        _git.Check(source, "commit", "--quiet", "-m", "worker");
+        var head = _git.Check(source, "rev-parse", "HEAD");
+
+        _models = new GymFakeEndpoint(["model-a", "model-b", "gpt-4.1-mini"], (_, user, _) => GymFakeEndpoint.Correct(user));
+        _azure = new FakeAzureDevOps(new Uri(source).AbsoluteUri, head, target);
+        _handler = new RoutingHandler(_models, _azure);
+    }
+
+    public void Dispose()
+    {
+        _handler.Dispose();
+        _models.Dispose();
+        _azure.Dispose();
+        foreach (var file in new DirectoryInfo(_temp).EnumerateFiles("*", SearchOption.AllDirectories))
+        {
+            file.Attributes = FileAttributes.Normal;
+        }
+
+        Directory.Delete(_temp, recursive: true);
+    }
+
+    private (int ExitCode, string[] Lines) Run(params string[] args)
+    {
+        using var output = new StringWriter(CultureInfo.InvariantCulture);
+        string[] all = [.. args, "--repo", Repo, "--reviews", Path.Join(_temp, "reviews")];
+        if (args[0] == "run")
+        {
+            all = [.. all, "--models-file", Path.Join(_rules, "models", "models.json"), "--cache", Path.Join(_temp, "cache")];
+        }
+
+        var code = ReviewCommand.Run(all, output, n => n == "YADE_API_KEY" ? "test-key" : null, _handler);
+        return (code ?? -1, output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+    }
+
+    [Fact]
+    public void Open_pull_requests_are_listed()
+    {
+        var (code, lines) = Run("prs");
+
+        Assert.Equal(0, code);
+        Assert.Equal(new[] { "#42  Add order worker  Demo Author  feature -> main  2026-12-17" }, lines);
+    }
+
+    [Fact]
+    public void Run_lists_numbered_findings_and_apply_posts_one()
+    {
+        var (code, lines) = Run("run", _rules, "--pr", "42", "--rule", "DEMO-001");
+
+        Assert.Equal(0, code);
+        Assert.Equal("PR 42 Add order worker (Demo Author) feature -> main", lines[0]);
+        Assert.Equal("Rules: DEMO-001", lines[1]);
+        Assert.Equal("[1] [major | L2] DEMO-001 src/Demo/OrderWorker.cs:11 Exception is swallowed.", lines[2]);
+        Assert.Equal("Fix: Log it.", lines[3]);
+        Assert.StartsWith("1 findings · ", lines[4], StringComparison.Ordinal);
+
+        var (applyCode, applied) = Run("apply", "--pr", "42", "--finding", "1");
+
+        Assert.Equal(0, applyCode);
+        Assert.Equal("Posted [1] [major | L2] DEMO-001 src/Demo/OrderWorker.cs:11 Exception is swallowed.", applied[0]);
+        var post = Assert.Single(_azure.Requests, r => r.Method == HttpMethod.Post);
+        Assert.Contains("DEMO-001 No silent catch", post.Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Apply_refuses_when_the_pull_request_changed()
+    {
+        Run("run", _rules, "--pr", "42", "--rule", "DEMO-001");
+        _azure.SourceCommit = new string('c', 40);
+
+        var (code, lines) = Run("apply", "--pr", "42", "--finding", "1");
+
+        Assert.Equal(1, code);
+        Assert.StartsWith("error: pull request changed since the review", lines[0], StringComparison.Ordinal);
+        Assert.DoesNotContain(_azure.Requests, r => r.Method == HttpMethod.Post);
+    }
+
+    [Fact]
+    public void False_positive_becomes_a_good_case()
+    {
+        Run("run", _rules, "--pr", "42", "--rule", "DEMO-001");
+
+        var (code, lines) = Run("false-positive", _rules, "--pr", "42", "--finding", "1");
+
+        Assert.Equal(0, code);
+        Assert.StartsWith("Added 'good: false positive in pull request 42 src/Demo/OrderWorker.cs:11' to DEMO-001", lines[0], StringComparison.Ordinal);
+        Assert.Contains("- repo: file://", File.ReadAllText(Path.Join(_rules, "evaluation", "expected-findings.md")), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Unknown_finding_is_refused()
+    {
+        Run("run", _rules, "--pr", "42", "--rule", "DEMO-001");
+
+        var (code, lines) = Run("apply", "--pr", "42", "--finding", "7");
+
+        Assert.Equal(1, code);
+        Assert.Equal("error: finding '7' is not in the review", lines[0]);
+    }
+
+    private static string FindRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Join(dir.FullName, "Yade.slnx")))
+        {
+            dir = dir.Parent;
+        }
+
+        return dir?.FullName ?? throw new InvalidOperationException("Yade.slnx not found above the test output.");
+    }
+}

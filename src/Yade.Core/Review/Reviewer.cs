@@ -1,0 +1,213 @@
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Yade.Core.Cache;
+using Yade.Core.Gym;
+using Yade.Core.Models;
+
+namespace Yade.Core.Review;
+
+/// <summary>One finding of a review, numbered for approval.</summary>
+public sealed record ReviewFinding(
+    int Number, string RuleId, string RuleTitle, string Level, Severity Severity, RuleStatus Status,
+    string? File, int? Line, string Message, string? Fix);
+
+/// <summary>Result of reviewing one pull request; saved so findings can be applied one by one.</summary>
+/// <param name="BaseCommit">Merge base of target and source; the change is <c>git diff BaseCommit SourceCommit</c>.</param>
+/// <param name="RulesCommit">Commit of the rule repository, when it is a git work tree.</param>
+public sealed record ReviewResult(
+    string RepositoryUrl, int PullRequest, string Title, string SourceRef, string SourceCommit, string BaseCommit, string CloneUrl,
+    string? RulesCommit, IReadOnlyList<string> Rules, IReadOnlyList<string> Skipped, IReadOnlyList<string> Errors,
+    IReadOnlyList<ReviewFinding> Findings, decimal? CostUsd);
+
+/// <summary>Reviews a pull request against rules: one call per rule with the gym's prompt (change add-local-review).</summary>
+public sealed class Reviewer(ModelGateway gateway, RepoCache cache, GitRunner git)
+{
+    /// <summary>Rules to run: <paramref name="ruleId"/> (any status), else the enabled rules of <paramref name="set"/>
+    /// with status observe or released, else all enabled rules with status observe or released.</summary>
+    public static IReadOnlyList<Rule> Select(IReadOnlyList<Rule> rules, string? ruleId, string? set)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        if (ruleId is not null)
+        {
+            var rule = rules.FirstOrDefault(r => r.Id == ruleId) ?? throw new InvalidOperationException($"rule '{ruleId}' not found or invalid");
+            return rule.Enabled ? [rule] : throw new InvalidOperationException($"rule '{ruleId}' is disabled");
+        }
+
+        return rules
+            .Where(r => r.Enabled && r.Status is RuleStatus.Observe or RuleStatus.Released)
+            .Where(r => set is null || r.Sets.Contains(set, StringComparer.Ordinal))
+            .OrderBy(r => r.Id, StringComparer.Ordinal)
+            .ToList();
+    }
+
+    public async Task<ReviewResult> ReviewAsync(
+        string repositoryUrl,
+        PullRequestInfo pr,
+        IReadOnlyList<Rule> rules,
+        Func<string, ModelInfo> model,
+        string? rulesCommit,
+        int parallel = 4,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(pr);
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(model);
+        var models = rules.ToDictionary(r => r.Id, r => model(r.Model), StringComparer.Ordinal);
+
+        cache.EnsureCommit(pr.CloneUrl, pr.TargetRef, pr.TargetCommit);
+        using var lease = cache.Checkout(pr.CloneUrl, pr.SourceRef, pr.SourceCommit);
+        var baseCommit = git.Check(cache.ClonePath(pr.CloneUrl), "merge-base", pr.TargetCommit, pr.SourceCommit);
+        var changed = git.Check(lease.WorkingCopy, "diff", "--name-only", "--no-renames", baseCommit, pr.SourceCommit)
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var root = Path.GetFullPath(lease.WorkingCopy);
+        var tool = new ReadFileTool(path => CaseInput.ReadInside(root, path));
+
+        var skipped = new List<string>();
+        var errors = new List<string>();
+        var raw = new List<(Rule Rule, Finding Finding)>();
+        decimal? cost = 0m;
+        using var gate = new SemaphoreSlim(parallel);
+        var calls = new List<Task>();
+        foreach (var rule in rules)
+        {
+            var files = changed.Where(f => Glob.Matches(rule.AppliesTo, f)).ToList();
+            if (files.Count == 0)
+            {
+                skipped.Add(rule.Id + " (no matching files)");
+                continue;
+            }
+
+            var diff = git.Check(lease.WorkingCopy, ["diff", "--no-color", "--no-renames", "--unified=3", baseCommit, pr.SourceCommit, "--", .. files]);
+            calls.Add(RunAsync(rule, diff));
+        }
+
+        await Task.WhenAll(calls).ConfigureAwait(false);
+
+        var findings = raw
+            .OrderBy(f => f.Rule.Severity)
+            .ThenBy(f => f.Rule.Id, StringComparer.Ordinal)
+            .ThenBy(f => f.Finding.File, StringComparer.Ordinal)
+            .ThenBy(f => f.Finding.Line)
+            .Select((f, i) => new ReviewFinding(i + 1, f.Rule.Id, f.Rule.Title, f.Rule.Level, f.Rule.Severity, f.Rule.Status,
+                f.Finding.File is null ? null : CaseInput.Normalize(f.Finding.File), f.Finding.Line, f.Finding.Message, f.Finding.Fix))
+            .ToList();
+        return new ReviewResult(repositoryUrl, pr.Id, pr.Title, pr.SourceRef, pr.SourceCommit, baseCommit, pr.CloneUrl, rulesCommit,
+            rules.Select(r => r.Id).ToList(), skipped, errors, findings, cost);
+
+        async Task RunAsync(Rule rule, string diff)
+        {
+            await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                var answer = await gateway.RunAsync(models[rule.Id], GymMeasure.SystemPrompt(rule), "Change:\n```diff\n" + diff + "\n```\n",
+                    [tool], cancellationToken: cancellationToken).ConfigureAwait(false);
+                var parsed = Findings.Parse(answer.Json);
+                lock (raw)
+                {
+                    raw.AddRange(parsed.Select(f => (rule, f)));
+                    cost = cost is null || answer.CostUsd is null ? null : cost + answer.CostUsd;
+                }
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or TaskCanceledException
+                && !cancellationToken.IsCancellationRequested)
+            {
+                lock (raw)
+                {
+                    errors.Add($"{rule.Id}: {ex.Message}");
+                }
+            }
+            finally
+            {
+                gate.Release();
+            }
+        }
+    }
+
+    /// <summary>Text of the pull request comment for a finding.</summary>
+    public static string Comment(ReviewFinding finding, string? rulesCommit)
+    {
+        ArgumentNullException.ThrowIfNull(finding);
+        var text = new StringBuilder()
+            .Append("**[").Append(GymClassify.Name(finding.Severity)).Append(" | ").Append(finding.Level).Append("] ")
+            .Append(finding.RuleId).Append(' ').Append(finding.RuleTitle).Append("**\n\n")
+            .Append(finding.Message).Append('\n');
+        if (!string.IsNullOrWhiteSpace(finding.Fix))
+        {
+            text.Append("\n**Fix:** ").Append(finding.Fix).Append('\n');
+        }
+
+        text.Append("\n_YADE · rule ").Append(finding.RuleId);
+        if (rulesCommit is not null)
+        {
+            text.Append(" at ").Append(rulesCommit.Length > 12 ? rulesCommit[..12] : rulesCommit);
+        }
+
+        return text.Append('_').ToString();
+    }
+
+    /// <summary>One line per finding: <c>[1] [major | L2] DEMO-001 src/A.cs:11 message</c>.</summary>
+    public static string Line(ReviewFinding finding)
+    {
+        ArgumentNullException.ThrowIfNull(finding);
+        var location = finding.File is null
+            ? "(no file)"
+            : finding.Line is { } line ? string.Create(CultureInfo.InvariantCulture, $"{finding.File}:{line}") : finding.File;
+        return string.Create(CultureInfo.InvariantCulture,
+            $"[{finding.Number}] [{GymClassify.Name(finding.Severity)} | {finding.Level}] {finding.RuleId} {location} {finding.Message}");
+    }
+}
+
+/// <summary>Saves and loads review results, one file per repository and pull request.</summary>
+public static class ReviewStore
+{
+    public const string EnvironmentVariable = "YADE_REVIEWS";
+
+    private static readonly JsonSerializerOptions Options = new()
+    {
+        WriteIndented = true,
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
+    };
+
+    /// <summary>Option, else <c>YADE_REVIEWS</c>, else <c>&lt;LocalApplicationData&gt;/yade/reviews</c>.</summary>
+    public static string ResolveFolder(string? option, Func<string, string?> environment)
+    {
+        ArgumentNullException.ThrowIfNull(environment);
+        return !string.IsNullOrWhiteSpace(option) ? option
+            : environment(EnvironmentVariable) is { Length: > 0 } fromEnvironment ? fromEnvironment
+            : Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "yade", "reviews");
+    }
+
+    public static string PathOf(string folder, string repositoryUrl, int pullRequest) =>
+        Path.Join(folder, CacheLayout.Key(new Uri(repositoryUrl)) + "-pr" + pullRequest.ToString(CultureInfo.InvariantCulture) + ".json");
+
+    public static string Save(string folder, ReviewResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        var file = PathOf(folder, result.RepositoryUrl, result.PullRequest);
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(file, JsonSerializer.Serialize(result, Options));
+        return file;
+    }
+
+    public static ReviewResult Load(string folder, string repositoryUrl, int pullRequest)
+    {
+        var file = PathOf(folder, repositoryUrl, pullRequest);
+        if (!File.Exists(file))
+        {
+            throw new InvalidOperationException(string.Create(CultureInfo.InvariantCulture,
+                $"no review of pull request {pullRequest}; run yade review run first"));
+        }
+
+        try
+        {
+            return JsonSerializer.Deserialize<ReviewResult>(File.ReadAllText(file), Options)
+                ?? throw new JsonException("empty file");
+        }
+        catch (JsonException ex)
+        {
+            throw new InvalidOperationException($"{file}: not a review file", ex);
+        }
+    }
+}

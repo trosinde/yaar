@@ -1,0 +1,54 @@
+# Local review
+
+Review an open pull request with the rules of a project, go through the findings, post the approved ones.
+
+```text
+yade projects [add <name> --repo <url> --rules <folder> | remove <name>]
+yade rules list <root>
+yade review prs --repo <url>
+yade review run <root> --repo <url> --pr <id> [--rule <id> | --set <name>] [--models-file <file>] [--cache <dir>]
+yade review apply --repo <url> --pr <id> --finding <n>[,<n>]
+yade review false-positive <root> --repo <url> --pr <id> --finding <n>
+```
+
+`--project <name>` replaces `<root>` and `--repo` with the project's rule folder and repository.
+
+## Projects
+
+`projects.json` in the local application data folder (`%LOCALAPPDATA%\yade\projects.json`, or `YADE_PROJECTS`). It is
+the user's own file and never part of a repository.
+
+```json
+{ "projects": [ { "name": "demo", "repository": "https://devops.example.local/tfs/DefaultCollection/Demo/_git/app", "rules": "C:\\rules\\demo" } ] }
+```
+
+`yade rules list` shows per rule: status, level, severity, bad and good cases, last measurement, next step.
+
+## Azure DevOps
+
+Repository URL `https://<server>/<collection>/<project>/_git/<repository>` (Azure DevOps Server on premises, also
+`https://dev.azure.com/<organization>/<project>/_git/<repository>`). Sign-in: a personal access token in
+`YADE_AZDO_TOKEN` (scope Code read, and write for posting), otherwise the Windows sign-in. REST API 7.0;
+`--api-version 6.0` for older servers. Git itself signs in through its credential helper.
+
+## Run
+
+Rules: `--rule <id>` (any status), `--set <name>` (observe and released rules of the set), otherwise all observe and
+released rules. The change is the pull request's diff from the merge base, per rule limited to `applies_to`. Each rule
+gets one model call with the same prompt as in the gym. Output:
+
+```text
+PR 42 Add order worker (Demo Author) feature -> main
+Rules: DEMO-001
+[1] [major | L2] DEMO-001 src/Demo/OrderWorker.cs:11 Exception is swallowed.
+    Fix: Log it.
+1 findings · 0.001 USD · saved …\reviews\…-pr42.json
+```
+
+## Apply and false positives
+
+`apply` posts each chosen finding as a comment thread on its file and line, under your account. It refuses when the
+pull request got new commits since the review. `false-positive` adds the location as a good case
+(`expect: clean`, pull request reference, no code copied) to `evaluation/expected-findings.md`; measure the rule again.
+
+The skill `skills/yade-review/SKILL.md` guides through these steps in OpenCode or Copilot CLI.

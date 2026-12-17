@@ -1,0 +1,213 @@
+using System.Globalization;
+using Yade.Core;
+using Yade.Core.Cache;
+using Yade.Core.Gym;
+using Yade.Core.Models;
+using Yade.Core.Review;
+
+namespace Yade.Cli;
+
+/// <summary><c>yade review prs|run|apply|false-positive</c> (change add-local-review).</summary>
+internal static class ReviewCommand
+{
+    private static readonly string[] Options =
+        ["--repo", "--pr", "--rule", "--set", "--finding", "--models-file", "--cache", "--reviews", "--parallel", "--api-version"];
+
+    /// <summary>Runs a review command; returns the exit code, or null for an unknown command.</summary>
+    public static int? Run(
+        string[] args,
+        TextWriter output,
+        Func<string, string?> environment,
+        HttpMessageHandler? handler = null,
+        IKeyStore? store = null)
+    {
+        var positional = new List<string>();
+        var options = new Dictionary<string, string>(StringComparer.Ordinal);
+        for (var i = 0; i < args.Length; i++)
+        {
+            if (!args[i].StartsWith("--", StringComparison.Ordinal))
+            {
+                positional.Add(args[i]);
+            }
+            else if (Array.IndexOf(Options, args[i]) >= 0 && i + 1 < args.Length)
+            {
+                options[args[i]] = args[++i];
+            }
+            else
+            {
+                return null;
+            }
+        }
+
+        if (positional is not (["prs"] or ["run", _] or ["apply"] or ["false-positive", _]) || !options.ContainsKey("--repo"))
+        {
+            return null;
+        }
+
+        try
+        {
+            var repo = options["--repo"];
+            var token = environment(AzureDevOpsHost.TokenVariable);
+            using var hostHandler = handler is null ? new HttpClientHandler { UseDefaultCredentials = token is null } : null;
+            using var hostClient = new HttpClient((HttpMessageHandler?)hostHandler ?? handler!, disposeHandler: false);
+            var host = new AzureDevOpsHost(hostClient, AzureDevOpsRepo.Parse(repo), token,
+                options.GetValueOrDefault("--api-version", AzureDevOpsHost.DefaultApiVersion));
+            var reviews = ReviewStore.ResolveFolder(options.GetValueOrDefault("--reviews"), environment);
+            return positional[0] switch
+            {
+                "prs" => ListPullRequests(host, output),
+                "run" => Review(positional[1], repo, host, options, reviews, output, environment, handler, store),
+                "apply" => Apply(repo, host, options, reviews, output),
+                _ => FalsePositive(positional[1], repo, host, options, reviews, output),
+            };
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or IOException or UnauthorizedAccessException
+            or HttpRequestException or TaskCanceledException or PlatformNotSupportedException or System.ComponentModel.Win32Exception)
+        {
+            output.WriteLine("error: " + ex.Message);
+            return 1;
+        }
+    }
+
+    private static int ListPullRequests(AzureDevOpsHost host, TextWriter output)
+    {
+        var prs = host.ListActiveAsync().GetAwaiter().GetResult();
+        if (prs.Count == 0)
+        {
+            output.WriteLine("No open pull requests.");
+            return 0;
+        }
+
+        foreach (var pr in prs)
+        {
+            output.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                $"#{pr.Id}  {pr.Title}  {pr.Author}  {Branch(pr.SourceRef)} -> {Branch(pr.TargetRef)}  {pr.Created:yyyy-MM-dd}"));
+        }
+
+        return 0;
+    }
+
+    private static int Review(
+        string root,
+        string repo,
+        AzureDevOpsHost host,
+        Dictionary<string, string> options,
+        string reviews,
+        TextWriter output,
+        Func<string, string?> environment,
+        HttpMessageHandler? handler,
+        IKeyStore? store)
+    {
+        var id = PullRequest(options);
+        var parallel = options.TryGetValue("--parallel", out var p)
+            ? int.TryParse(p, NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n >= 1 ? n : throw new ArgumentException("--parallel expects a whole number of at least 1")
+            : 4;
+        var loaded = RuleLoader.Load(root);
+        var rules = Reviewer.Select(loaded.Rules, options.GetValueOrDefault("--rule"), options.GetValueOrDefault("--set"));
+        var pr = host.GetAsync(id).GetAwaiter().GetResult();
+        output.WriteLine(string.Create(CultureInfo.InvariantCulture,
+            $"PR {pr.Id} {pr.Title} ({pr.Author}) {Branch(pr.SourceRef)} -> {Branch(pr.TargetRef)}"));
+        if (rules.Count == 0)
+        {
+            output.WriteLine("No rules to run: no rule is observe or released (use --rule <id> for a single rule).");
+            return 0;
+        }
+
+        var settings = ModelSettings.Load(ModelSettings.ResolvePath(options.GetValueOrDefault("--models-file"), environment));
+        var key = ApiKey.Read(settings.ApiKeyEnvironmentVariable, environment, store);
+        using var http = handler is null ? new HttpClient() : new HttpClient(handler, disposeHandler: false);
+        var catalog = ModelCatalog.LoadAsync(settings, http, key).GetAwaiter().GetResult();
+        var git = new GitRunner();
+        var cache = new RepoCache(new CacheLayout(CacheLayout.ResolveRoot(options.GetValueOrDefault("--cache"), environment)), git);
+        var rulesCommit = git.Run(root, "rev-parse", "HEAD") is { Succeeded: true } head ? head.Output : null;
+        var result = new Reviewer(new ModelGateway(settings, http, key), cache, git)
+            .ReviewAsync(repo, pr, rules, catalog.Require, rulesCommit, parallel).GetAwaiter().GetResult();
+
+        output.WriteLine("Rules: " + string.Join(", ", result.Rules)
+            + (result.Skipped.Count > 0 ? " · skipped: " + string.Join(", ", result.Skipped) : ""));
+        foreach (var finding in result.Findings)
+        {
+            output.WriteLine(Reviewer.Line(finding));
+            if (!string.IsNullOrWhiteSpace(finding.Fix))
+            {
+                output.WriteLine("    Fix: " + finding.Fix);
+            }
+        }
+
+        foreach (var error in result.Errors)
+        {
+            output.WriteLine("error: " + error);
+        }
+
+        var file = ReviewStore.Save(reviews, result);
+        var cost = result.CostUsd is { } c ? c.ToString("0.000", CultureInfo.InvariantCulture) + " USD" : "cost unknown";
+        output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{result.Findings.Count} findings · {cost} · saved {file}"));
+        if (result.Findings.Count > 0)
+        {
+            output.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                $"Next: yade review apply --repo {repo} --pr {pr.Id} --finding <n>[,<n>]  or  yade review false-positive <rules> --repo {repo} --pr {pr.Id} --finding <n>"));
+        }
+
+        return result.Errors.Count == 0 ? 0 : 1;
+    }
+
+    private static int Apply(string repo, AzureDevOpsHost host, Dictionary<string, string> options, string reviews, TextWriter output)
+    {
+        var id = PullRequest(options);
+        var review = ReviewStore.Load(reviews, repo, id);
+        var findings = Selected(review, options);
+        var pr = host.GetAsync(id).GetAwaiter().GetResult();
+        if (!pr.SourceCommit.Equals(review.SourceCommit, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException($"pull request changed since the review (now {pr.SourceCommit[..12]}); run yade review run again");
+        }
+
+        foreach (var finding in findings)
+        {
+            host.PostCommentAsync(id, finding.File, finding.Line, Reviewer.Comment(finding, review.RulesCommit)).GetAwaiter().GetResult();
+            output.WriteLine("Posted " + Reviewer.Line(finding));
+        }
+
+        return 0;
+    }
+
+    private static int FalsePositive(string root, string repo, AzureDevOpsHost host, Dictionary<string, string> options, string reviews, TextWriter output)
+    {
+        _ = host;
+        var id = PullRequest(options);
+        var review = ReviewStore.Load(reviews, repo, id);
+        foreach (var finding in Selected(review, options))
+        {
+            if (finding.File is null)
+            {
+                throw new InvalidOperationException(string.Create(CultureInfo.InvariantCulture,
+                    $"finding {finding.Number} names no file; it cannot become a test case"));
+            }
+
+            var name = string.Create(CultureInfo.InvariantCulture, $"good: false positive in pull request {id} {finding.File}:{finding.Line}");
+            AddCase.AddPullRequest(root, finding.RuleId, name, Expectation.Clean,
+                new PullRequestRef(review.CloneUrl, review.SourceRef, review.BaseCommit, review.SourceCommit), finding.File, null);
+            output.WriteLine($"Added '{name}' to {finding.RuleId} in {ExpectedFindings.RelativePath}; measure the rule again.");
+        }
+
+        return 0;
+    }
+
+    private static int PullRequest(Dictionary<string, string> options) =>
+        options.TryGetValue("--pr", out var text) && int.TryParse(text.TrimStart('#'), NumberStyles.None, CultureInfo.InvariantCulture, out var id)
+            ? id
+            : throw new ArgumentException("--pr expects a pull request number");
+
+    private static List<ReviewFinding> Selected(ReviewResult review, Dictionary<string, string> options)
+    {
+        var numbers = options.GetValueOrDefault("--finding")?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            ?? throw new ArgumentException("--finding expects finding numbers, e.g. --finding 1,3");
+        return numbers.Select(text =>
+            int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var number) && review.Findings.FirstOrDefault(f => f.Number == number) is { } finding
+                ? finding
+                : throw new ArgumentException($"finding '{text}' is not in the review")).ToList();
+    }
+
+    private static string Branch(string gitRef) =>
+        gitRef.StartsWith("refs/heads/", StringComparison.Ordinal) ? gitRef["refs/heads/".Length..] : gitRef;
+}
