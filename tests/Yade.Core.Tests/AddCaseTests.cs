@@ -67,4 +67,18 @@ public class AddCaseTests
         Assert.Throws<InvalidOperationException>(() =>
             AddCase.Add(root.Root, "C-001", "x", Expectation.Clean, "c.md", "text\n```\nmore\n", null));
     }
+
+    [Fact]
+    public void Pull_request_case_is_added_without_code()
+    {
+        using var root = new TempRoot();
+        GymTestData.CopyDemo(root.Root);
+        var pr = new PullRequestRef("https://devops.example.local/tfs/C/Demo/_git/app", "refs/heads/feature", new string('1', 40), new string('2', 40));
+
+        AddCase.AddPullRequest(root.Root, "DEMO-001", "good: false positive in pull request 42", Expectation.Clean, pr, "src/A.cs", null);
+
+        var added = ExpectedFindings.Load(root.Root).For("DEMO-001").Single(c => c.Name == "good: false positive in pull request 42");
+        Assert.Equal(pr, added.PullRequest);
+        Assert.Empty(added.Files);
+    }
 }
