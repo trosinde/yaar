@@ -8,14 +8,19 @@ internal static class CommandLine
 {
     public const string Usage = """
         Usage:  yade rules validate <root>
+                yade cache checkout <url> <ref> <commit> [--cache <dir>]
+                yade cache list [--cache <dir>]
+                yade cache prune [--older-than <days>] [--max-size <GB>] [--cache <dir>]
 
         <root> is a rule repository: rules/<category>/<name>.md and an optional yade.json.
+        The cache is --cache, else YADE_CACHE, else the local application data folder.
         """;
 
     /// <summary>Runs the command in <paramref name="args"/>; returns the exit code.</summary>
-    public static int Run(IReadOnlyList<string> args, TextWriter output) => args switch
+    public static int Run(string[] args, TextWriter output) => args switch
     {
         ["rules", "validate", var root] => ValidateRules(root, output),
+        ["cache", .. var rest] => CacheCommand.Run(rest, output, Environment.GetEnvironmentVariable) ?? PrintUsage(output),
         _ => PrintUsage(output),
     };
 

@@ -44,7 +44,8 @@ worktrees first. It SHALL never remove a worktree in use.
 - **THEN** prune removes the least recently used worktrees until the cache is below the limit
 
 ### Requirement: No credentials in the cache
-The cache SHALL NOT store credentials. A repository URL with user information SHALL be rejected.
+The cache SHALL NOT store credentials. A repository URL with a password or token, or any https URL with user
+information, SHALL be rejected.
 
 #### Scenario: Token in URL
 - **WHEN** a checkout is called with `https://user:secret@dev.example.local/org/repo`
@@ -52,7 +53,7 @@ The cache SHALL NOT store credentials. A repository URL with user information SH
   secret appears in no output or file
 
 ### Requirement: Cache commands
-`yade cache list` SHALL print one line per repository with key, size in MB, number of worktrees and last use.
+`yade cache checkout <url> <ref> <commit>` SHALL print the folder of the worktree. `yade cache list` SHALL print one line per repository with key, size in MB, number of worktrees and last use.
 `yade cache prune` SHALL print every removed worktree and the size freed.
 
 #### Scenario: List

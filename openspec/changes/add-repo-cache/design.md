@@ -45,7 +45,7 @@ first 8 hex characters of SHA-256 of the normalized URL (so `org/a-b` and `org/a
 
 ## D5 Cleanup
 
-`yade cache prune`, also called automatically after each `Checkout` when the cache is above the limit:
+`yade cache prune` (run by hand or by the scheduled run of change 9):
 
 1. Remove worktrees not used for `--older-than` days (default 7), oldest first (`git worktree remove --force`,
    then `git worktree prune`).
@@ -57,6 +57,7 @@ Worktrees in use are never removed. `yade cache list` prints one line per reposi
 
 ## D6 Credentials
 
-A URL with user information (`https://user:token@host/...`) is rejected:
+Only `https://`, `ssh://` and `file://` URLs are accepted. A URL with user information (`https://user:token@host/...`)
+is rejected; only an ssh user name without password (`ssh://git@host/...`) is allowed:
 `repository URL must not contain credentials; use the git credential helper`. Logs and errors show URLs
 without query strings. Tests use `file://` repositories only.
