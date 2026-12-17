@@ -1,6 +1,7 @@
 # YADE – instructions for coding agents
 
-- Read `docs/konzept/yade-konzept.md` first; it is the source for every OpenSpec change. Order of changes: `docs/plan/roadmap.md`.
+- Read `docs/konzept/yade-konzept.md` and `docs/decisions.md` first; never ask again what `docs/decisions.md` decides.
+  The concept is the source for every OpenSpec change. Order of changes: `docs/plan/roadmap.md`.
 - Spec-driven with OpenSpec: no code without a change under `openspec/changes/`. Every task states how it is
   verified.
 - Stack: .NET 10, C#, same settings as the owner's MCP servers (`Directory.Build.props`). The tray app comes last
