@@ -95,6 +95,11 @@ Nichts wird ohne Bestätigung angelegt; Überschneidungen mit bestehenden Regeln
 4. Freigabe auf Anweisung als Commit im Regel-Repo; komplexe Regeln erst `observe`, später `released`.
 5. Fällt eine Regel durch: Verbesserungsschleife am Regeltext mit dem Menschen.
 
+Testfälle liegen im Regel-Repo unter `evaluation/<Regel-ID>/`: Schlechtfall (Regel muss anschlagen) und Gutfall
+(darf nicht anschlagen). Zwei Arten: Trockenübung mit synthetischen Dateien (prüft das Prinzip, Demo) und Verweis auf
+echte PRs (Repo, Commits, erwartete Datei und Zeile; den Code holt der Repo-Cache). Für echte Regeln zählen echte PRs.
+Mindestens ein Schlecht- und ein Gutfall, im Regel-Repo erhöhbar.
+
 Ergebnisansicht im Terminal: pro Modell fünf Kästchen (gefüllt = Treffer), Prozent, Status, Kosten, Zeit.
 
 **Interaktionsmuster** (OpenCode / Copilot CLI): Anstoss → Vorschlag → Auswahl → Baselines bestätigen →
@@ -134,5 +139,4 @@ Details und Stand je Change: `docs/plan/roadmap.md`.
 - Verhalten bei Last: Ratenlimits, Fehler 429/5xx, Wiederholung.
 - Bildeingabe über die Schnittstelle (für draw.io-PNG im Gym) ungeprüft.
 - Prompt-Caching und sein Einfluss auf die Kosten ungeprüft.
-- Mindestzahl Baselines pro Regel vor dem Messen.
 - draw.io-Extraktion: in .NET umsetzen.
