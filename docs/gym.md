@@ -76,3 +76,24 @@ Result: evaluation/results/DEMO-001/20261217-083000.json
 ```
 
 The result file holds every run with hit, findings, tokens, cost and time. Commit it with the rule when releasing.
+
+## Release
+
+```text
+yade gym classify <root> <rule-id> [--model <id>] [--models-file <file>]
+yade gym release <root> <rule-id> [--status observe|released] [--model <id>] [--level <id>] [--severity <s>] [--no-commit]
+yade gym add-case <root> <rule-id> --name <name> --expect finding|clean --file <path> --from <local file> [--line <n>]
+```
+
+- **classify** proposes level and severity: it compares the rule with the definitions and examples in `yade.json`
+  (`levels[].definition`, `levels[].examples`, `severities[]`; built-in texts otherwise) and with the up to five most
+  similar `observe` or `released` rules (shared tags, then same category). One model call.
+- **release** reads the newest result file. Gate 1: every bad case hit in 4 of 5 runs. Gate 2: no finding on any good
+  case. The model is `--model` or the result's proposal. It writes `status` (default `observe`), `model`, and, if given,
+  `level` and `severity` into the rule file, changes nothing else, and commits rule file and result file in the rule
+  repository (`Release DEMO-001 as observe with model-b (gate 1 5/5, gate 2 0 false positives)`). It refuses when a gate
+  fails, the measurement is older than the rule or the cases, or other changes are staged. It never pushes.
+- **add-case** appends a dry-run case, e.g. a false positive from a review as a new good case.
+
+The skill `skills/yade-gym/SKILL.md` walks through measure, improve, classify and release in OpenCode or Copilot CLI;
+copy it into the skill folder of the tool.

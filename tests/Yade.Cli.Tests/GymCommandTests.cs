@@ -115,6 +115,58 @@ public sealed class GymCommandTests : IDisposable
         Assert.StartsWith("Usage:", output.ToString(), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Classify_prints_proposal_reason_and_similar_rules()
+    {
+        var (code, lines, _) = Run(
+            (_, _, _) => (200, """{"level":"L2","severity":"major","reason":"Hides failures.","similar":[]}"""),
+            "classify", _root, "DEMO-001", "--model", "model-a");
+
+        Assert.Equal(0, code);
+        Assert.Equal("DEMO-001 No silent catch", lines[0]);
+        Assert.Equal("Proposal: L2 major (now: L2 major)", lines[1]);
+        Assert.Equal("Reason: Hides failures.", lines[2]);
+        Assert.StartsWith("Similar: ", lines[3], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Measure_then_release_without_commit()
+    {
+        Run(Correct, "measure", _root, "DEMO-001", "--models", "model-b");
+
+        var (code, lines, _) = Run(Correct, "release", _root, "DEMO-001", "--status", "observe", "--severity", "major", "--no-commit");
+
+        Assert.Equal(0, code);
+        Assert.Equal("Release DEMO-001 as observe with model-b (gate 1 5/5, gate 2 0 false positives)", lines[0]);
+        Assert.Equal("Changed rules/code/no-silent-catch.md; not committed.", lines[1]);
+        var rule = File.ReadAllText(Path.Join(_root, "rules", "code", "no-silent-catch.md"));
+        Assert.Contains("status: observe", rule, StringComparison.Ordinal);
+        Assert.Contains("model: model-b", rule, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Release_without_measurement_exits_with_1()
+    {
+        var (code, lines, _) = Run(Correct, "release", _root, "DEMO-001", "--no-commit");
+
+        Assert.Equal(1, code);
+        Assert.Equal("error: no measurement for DEMO-001; run yade gym measure first", lines[0]);
+    }
+
+    [Fact]
+    public void Add_case_appends_a_good_case()
+    {
+        var local = Path.Join(_temp, "retry.cs");
+        File.WriteAllText(local, "class Retry { }\n");
+
+        var (code, lines, _) = Run(Correct, "add-case", _root, "DEMO-001", "--name", "good: retry", "--expect", "clean",
+            "--file", "src/Retry.cs", "--from", local);
+
+        Assert.Equal(0, code);
+        Assert.Equal("Added case 'good: retry' to DEMO-001 in evaluation/expected-findings.md.", lines[0]);
+        Assert.Contains("### good: retry", File.ReadAllText(Path.Join(_root, "evaluation", "expected-findings.md")), StringComparison.Ordinal);
+    }
+
     private static string FindRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
