@@ -65,6 +65,8 @@ Textaufbau: `# <title>`, `## Objective`, `## Instructions`, `## Pass when`, `## 
 ## 4. Review
 
 - Prüft nur den Diff gegen den Zielbranch; `applies_to` entscheidet, ob eine Regel läuft.
+- Lokal in OpenCode: Skill listet die offenen PRs; dann „Regel X auf PR Y anwenden“ oder „aktive Regeln auf PR Y
+  anwenden“. Keine eigene Oberfläche vor dem Tray.
 - Befund beginnt mit `[severity | level]`, nennt Regel-ID (Link auf den Commit-Stand der Regel), Datei, Zeile,
   verletztes Kriterium.
 - Lokal: Befund für Befund bestätigen oder als False Positive markieren (wird Testfall fürs Gym), dann auf
@@ -92,13 +94,18 @@ Nichts wird ohne Bestätigung angelegt; Überschneidungen mit bestehenden Regeln
 1. Messen: pro Modell mindestens 5 Läufe auf derselben Baseline (einmal aus dem Cache bereitgestellt).
 2. Tor 1: mindestens 4 von 5 Treffern. Das günstigste Modell darüber wird vorgeschlagen.
 3. Tor 2: Gegenprobe auf unauffälligem PR ohne Fehlalarm; frühere False Positives laufen mit.
-4. Freigabe auf Anweisung als Commit im Regel-Repo; komplexe Regeln erst `observe`, später `released`.
+4. Freigabe auf Anweisung als Commit im Regel-Repo; komplexe Regeln erst `observe`, später `released`. Dabei schlägt
+   das Tool Level und Severity vor: Vergleich mit den Definitionen und Beispielen in `yade.json` und mit den ähnlichsten
+   freigegebenen Regeln, Begründung in einem Satz; der Mensch bestätigt oder ändert. So bleibt die Einstufung einheitlich.
 5. Fällt eine Regel durch: Verbesserungsschleife am Regeltext mit dem Menschen.
 
-Testfälle liegen im Regel-Repo unter `evaluation/<Regel-ID>/`: Schlechtfall (Regel muss anschlagen) und Gutfall
-(darf nicht anschlagen). Zwei Arten: Trockenübung mit synthetischen Dateien (prüft das Prinzip, Demo) und Verweis auf
-echte PRs (Repo, Commits, erwartete Datei und Zeile; den Code holt der Repo-Cache). Für echte Regeln zählen echte PRs.
-Mindestens ein Schlecht- und ein Gutfall, im Regel-Repo erhöhbar.
+Testfälle liegen im Regel-Repo in einer Datei `evaluation/expected-findings.md`: Schlechtfälle (Regel muss
+anschlagen) und Gutfälle (darf nicht anschlagen). Zwei Arten: Trockenübung mit synthetischen Dateien in der Datei und
+Verweis auf echte PRs (Repo, Commits, erwartete Datei und Zeile; den Code holt der Repo-Cache). Echte PRs sind kein
+Muss, denn eine Regel aus Freitext hat oft noch keinen PR, aber ein Vorteil; das Ergebnis zeigt, ob welche dabei
+waren. Mindestens ein Schlecht- und ein Gutfall, im Regel-Repo erhöhbar.
+Verglichen wird ein festes Modell-Set aus `yade.json` des Regel-Repos plus das Modell der Regel; `--models` ersetzt es
+für einen Lauf.
 
 Ergebnisansicht im Terminal: pro Modell fünf Kästchen (gefüllt = Treffer), Prozent, Status, Kosten, Zeit.
 
@@ -119,7 +126,8 @@ Gym › 11 Treffer, einzeln zur Bestätigung … 7 bestätigt. Als draft angeleg
 .NET wie die MCP-Server des Owners. Erst wenn Schritte 1–4 sich bewährt haben.
 - Verbindungen: API-Key und Repo-Token im Windows-Anmeldeinformationsspeicher, nur maskiert angezeigt.
 - Geplanten Lauf in der Windows-Aufgabenplanung anlegen; Status und Benachrichtigung bei neuen Befunden.
-- Ansicht offene PRs mit Autor:in und Drilldown auf Befunde (Apply, False Positive, An Gym melden).
+- Ansicht offene PRs mit Autor:in und Drilldown auf Befunde (Apply, False Positive, An Gym melden). Neue PRs per
+  Polling mit einstellbarem Intervall; Service Hook (Webhook) des Azure DevOps Servers höchstens später.
 - Freigabe pro Benutzer: Allow (automatisch kommentieren), Ask (vorlegen), Block (nie); lokal beim Tray-Benutzer.
   Kommentare laufen unter dem Benutzer des Trays. Regeln auf `observe` kommentieren nie automatisch.
 
