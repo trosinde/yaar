@@ -3,6 +3,9 @@
     <RootNamespace>Yade.Core</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="YamlDotNet" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="Yade.Core.Tests" />
   </ItemGroup>
 </Project>

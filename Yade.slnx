@@ -1,8 +1,10 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Yade.Cli/Yade.Cli.csproj" />
     <Project Path="src/Yade.Core/Yade.Core.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Yade.Cli.Tests/Yade.Cli.Tests.csproj" />
     <Project Path="tests/Yade.Core.Tests/Yade.Core.Tests.csproj" />
   </Folder>
   <Folder Name="/Solution Items/">
