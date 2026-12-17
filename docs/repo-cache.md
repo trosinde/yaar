@@ -59,4 +59,4 @@ error: repository URL must not contain credentials; use the git credential helpe
 Git asks its credential helper (Git Credential Manager on Windows); YADE never stores credentials and git never
 prompts on the terminal (`GIT_TERMINAL_PROMPT=0`).
 
-Requires git 2.40 or newer.
+Requires git 2.44 or newer.

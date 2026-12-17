@@ -53,7 +53,7 @@ public sealed class GitRunner(Action<IReadOnlyList<string>>? onCommand = null)
         }
         catch (Win32Exception ex)
         {
-            throw new InvalidOperationException("git not found; install git 2.40 or newer", ex);
+            throw new InvalidOperationException("git not found; install git 2.44 or newer", ex);
         }
 
         using (process)

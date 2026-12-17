@@ -113,5 +113,8 @@ public sealed partial class RepoCache(CacheLayout layout, GitRunner git, TimePro
         }
     }
 
-    private bool HasCommit(string bare, string commit) => git.Run(bare, "cat-file", "-e", commit + "^{commit}").Succeeded;
+    /// <summary>Checks the clone only: without <c>--no-lazy-fetch</c> a blobless clone would fetch a missing commit
+    /// object by id, which some servers refuse and which skips the ref.</summary>
+    private bool HasCommit(string bare, string commit) =>
+        git.Run(bare, "--no-lazy-fetch", "cat-file", "-e", commit + "^{commit}").Succeeded;
 }

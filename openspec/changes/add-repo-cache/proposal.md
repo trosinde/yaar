@@ -21,5 +21,5 @@ worktree per commit.
 ## Impact
 
 - New capability `repo-cache`.
-- Uses the `git` command line (2.40 or newer) as a process; no new package.
+- Uses the `git` command line (2.44 or newer) as a process; no new package.
 - Needs `Yade.Cli` from `add-rule-format` (pull request #4) for the commands.

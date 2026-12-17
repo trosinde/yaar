@@ -53,13 +53,13 @@ public sealed class CacheLayout
     {
         ArgumentNullException.ThrowIfNull(url);
         var host = string.IsNullOrEmpty(url.Host) ? "local" : url.Host;
-        var path = url.AbsolutePath.TrimEnd('/');
+        var path = url.AbsolutePath.Trim('/');
         if (path.EndsWith(".git", StringComparison.OrdinalIgnoreCase))
         {
             path = path[..^4];
         }
 
-        var normalized = (host + path).ToLowerInvariant();
+        var normalized = (host + "/" + path).ToLowerInvariant();
         var name = new StringBuilder(normalized.Length);
         foreach (var c in normalized)
         {
