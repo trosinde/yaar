@@ -9,22 +9,22 @@
 
 ## 2. Loader in Yade.Core
 
-- [ ] 2.1 Add `YamlDotNet` to `Directory.Packages.props` (approved by the owner, design D1). Verify: package
+- [x] 2.1 Add `YamlDotNet` to `Directory.Packages.props` (approved by the owner, design D1). Verify: package
   pinned in `Directory.Packages.props`, SBOM lists it.
-- [ ] 2.2 `Rule` record and `RuleLoader.Load(root)` returning rules and errors (design D2–D5). Verify: unit tests
+- [x] 2.2 `Rule` record and `RuleLoader.Load(root)` returning rules and errors (design D2–D5). Verify: unit tests
   `RuleLoaderTests` for every scenario of spec `rule-format`.
-- [ ] 2.3 `YadeConfig` reading `yade.json` with defaults (design D6). Verify: unit tests `YadeConfigTests`.
+- [x] 2.3 `YadeConfig` reading `yade.json` with defaults (design D6). Verify: unit tests `YadeConfigTests`.
 
 ## 3. Command line
 
-- [ ] 3.1 Project `src/Yade.Cli` with `yade rules validate <root>`; one line per rule
+- [x] 3.1 Project `src/Yade.Cli` with `yade rules validate <root>`; one line per rule
   (`<id>  <status>  <level>  <severity>  <model>`), then the errors, exit code 0/1. Verify: tests
   `RulesValidateTests` run the command on `demo` (exit 0) and `demo/invalid` (exit 1, every error listed).
-- [ ] 3.2 Add `src/Yade.Cli` to `Yade.slnx` and `build/sbom.slnf`. Verify: CI green, SBOM lists YamlDotNet.
+- [x] 3.2 Add `src/Yade.Cli` to `Yade.slnx` and `build/sbom.slnf`. Verify: CI green, SBOM lists YamlDotNet.
 
 ## 4. Documentation
 
-- [ ] 4.1 `docs/rules.md` (English): every field and section, defaults, examples, how errors look. Verify: review
+- [x] 4.1 `docs/rules.md` (English): every field and section, defaults, examples, how errors look. Verify: review
   in the pull request.
 - [ ] 4.2 Verify against real rules: the owner runs `yade rules validate` on the rule repository locally; any
   deviation is fixed in the format or reported as a rule problem. Verify: exit code 0 or a list of findings the

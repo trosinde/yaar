@@ -1,0 +1,70 @@
+namespace Yade.Core.Tests;
+
+public class YadeConfigTests
+{
+    [Fact]
+    public void Missing_file_gives_the_default_levels_and_no_default_model()
+    {
+        using var root = new TempRoot();
+        var errors = new List<RuleError>();
+
+        var config = YadeConfig.Load(root.Root, errors);
+
+        Assert.Empty(errors);
+        Assert.Equal(new[] { "L1", "L2", "L3", "L4" }, config.Levels.Select(l => l.Id));
+        Assert.Equal("Convention", config.Levels[1].Label);
+        Assert.Null(config.DefaultModel);
+    }
+
+    [Fact]
+    public void Levels_and_default_model_are_read()
+    {
+        using var root = new TempRoot().With("yade.json", """
+            {
+              // comments are allowed
+              "levels": [ { "id": "A", "label": "First" }, { "id": "B" } ],
+              "defaultModel": "model-a",
+              "unknown": true
+            }
+            """);
+        var errors = new List<RuleError>();
+
+        var config = YadeConfig.Load(root.Root, errors);
+
+        Assert.Empty(errors);
+        Assert.Equal(new[] { new RuleLevel("A", "First"), new RuleLevel("B", "") }, config.Levels);
+        Assert.Equal("model-a", config.DefaultModel);
+    }
+
+    [Fact]
+    public void Missing_levels_keep_the_defaults()
+    {
+        using var root = new TempRoot().With("yade.json", """{ "defaultModel": "model-a" }""");
+        var errors = new List<RuleError>();
+
+        var config = YadeConfig.Load(root.Root, errors);
+
+        Assert.Empty(errors);
+        Assert.Equal(4, config.Levels.Count);
+    }
+
+    [Theory]
+    [InlineData("""{ "levels": [] }""", "levels: expected a list of at least one level")]
+    [InlineData("""{ "levels": [ { "label": "No id" } ] }""", "levels: every level needs an id")]
+    [InlineData("""{ "levels": [ { "id": "A" }, { "id": "A" } ] }""", "levels: duplicate id 'A'")]
+    [InlineData("""{ "defaultModel": 42 }""", "defaultModel: expected a model name")]
+    [InlineData("""[ 1 ]""", "expected an object")]
+    [InlineData("""{ "levels": """, "invalid JSON")]
+    public void Problems_are_reported_and_defaults_kept(string json, string message)
+    {
+        using var root = new TempRoot().With("yade.json", json);
+        var errors = new List<RuleError>();
+
+        var config = YadeConfig.Load(root.Root, errors);
+
+        var error = Assert.Single(errors);
+        Assert.Equal("yade.json", error.File);
+        Assert.Contains(message, error.Message, StringComparison.Ordinal);
+        Assert.Equal(4, config.Levels.Count);
+    }
+}
