@@ -168,12 +168,15 @@ public sealed record YadeConfig(IReadOnlyList<RuleLevel> Levels, string? Default
         var levels = new Dictionary<string, Definition>(Definitions.BuiltIn.Levels, StringComparer.Ordinal);
         if (json.TryGetProperty("levels", out var levelList) && levelList.ValueKind == JsonValueKind.Array)
         {
-            foreach (var level in levelList.EnumerateArray().Where(l => l.ValueKind == JsonValueKind.Object))
+            var withId = levelList.EnumerateArray()
+                .Where(l => l.ValueKind == JsonValueKind.Object
+                    && l.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String)
+                .Select(l => (Id: l.GetProperty("id").GetString()!.Trim(), Item: l));
+            foreach (var (levelId, item) in withId)
             {
-                if (level.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String
-                    && ReadDefinition(level, $"levels[{id.GetString()}]", errors) is { } definition)
+                if (ReadDefinition(item, $"levels[{levelId}]", errors) is { } definition)
                 {
-                    levels[id.GetString()!.Trim()] = definition;
+                    levels[levelId] = definition;
                 }
             }
         }
