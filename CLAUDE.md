@@ -1,0 +1,13 @@
+# YADE – instructions for coding agents
+
+- Read `docs/konzept/yade-konzept.md` first; it is the source for every OpenSpec change.
+- Spec-driven with OpenSpec: no code without a change under `openspec/changes/`. Every task states how it is
+  verified.
+- Stack: .NET 10, C#, same settings as the owner's MCP servers (`Directory.Build.props`). The tray app comes last
+  and follows the owner's MCP tray standard.
+- Model access: one API key in the OpenAI format; models of several vendors behind it. Never a real key in the
+  repo, in tests or in logs.
+- No project data: only synthetic data under `demo/`. Never real repositories, URLs, code, review comments,
+  people or rules.
+- Everything in English: code, specs, UI strings, messages. The concept is in German.
+- Repository settings and branch protection: `/setup-repository`, owner only, local session with `gh` admin rights.
