@@ -3,7 +3,7 @@
 ## Why
 
 Every part of YADE (review, gym, quality report) reads the same rules. The rules that exist today live in a
-rule repository (59 rules in five categories, in use by the Digital Expert agent). YADE must read them
+rule repository (59 rules in five categories, in use by an existing review agent). YADE must read them
 unchanged, so the format is taken from those rules and not invented: one Markdown file per rule, YAML front
 matter plus a fixed body structure. YADE adds optional fields (`model`, `status`, `sets`) for the gym.
 

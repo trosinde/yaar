@@ -14,11 +14,13 @@ prüft, wird sie im **Gym** gemessen. Drei Teile teilen einen Kern:
 
 ## 1. Rahmen
 
-- .NET 10, ein Repo mit den Paketen `core`, `review`, `gym`, zuletzt `tray`. Regeln liegen in eigenen Regel-Repos.
+- .NET 10, ein Tool-Repo: Kern `Yade.Core`, Kommandozeile `yade` (`Yade.Cli`); Review und Gym kommen als Befehle
+  dazu, zuletzt das Tray. Regeln liegen in eigenen Regel-Repos.
 - Lokal aus OpenCode oder GitHub Copilot CLI über Skills; bei Kompromissen in der Darstellung hat OpenCode Vorrang.
   Die Pipeline ruft die Kommandozeile direkt auf.
-- Modellzugang: ein API-Key, Schnittstelle im OpenAI-Format, Modelle mehrerer Anbieter. Kosten rechnet das Tool
-  selbst aus den Token (Schätzung, Preisliste in der Konfiguration, Währung USD).
+- Modellzugang: ein API-Key, Schnittstelle im OpenAI-Format, Modelle mehrerer Anbieter (Spike bestätigt). Key aus
+  Umgebungsvariable oder verschlüsselt im Windows-Speicher. Kosten rechnet das Tool selbst aus den Token
+  (Schätzung, Obergrenze; Preisliste in der lokalen Konfiguration, die Schnittstelle liefert keine Preise; USD).
 - Keine Projektdaten im Repo. Entwicklung mit synthetischen Daten unter `demo/`.
 
 ## 2. Regelformat (Kern)
@@ -55,8 +57,8 @@ Textaufbau: `# <title>`, `## Objective`, `## Instructions`, `## Pass when`, `## 
 | Baustein | Aufgabe |
 |---|---|
 | Rule Loader | Regeldateien lesen, Felder und Abschnitte prüfen |
-| Model Catalog | angebotene Modelle abfragen (Spike: liefert die Schnittstelle eine Liste?) plus Preis |
-| Model Gateway | ein Aufruf pro Regel, erzwungenes JSON, Token und Kosten je Aufruf |
+| Model Catalog | Modellliste der Schnittstelle (`/v1/models`), Modell-IDs exakt wie geliefert, Preis aus der Konfiguration |
+| Model Gateway | ein Aufruf pro Regel, erzwungenes JSON (Codeblock entfernen, gegen Schema prüfen), Token und Kosten je Aufruf |
 | Read Tools | Datei lesen, im Repo suchen, draw.io-Diagramm aus PNG lesen; sonst keine Tools |
 | Repo Cache | ein Klon pro Repo und Rechner, `git fetch` inkrementell, Worktree pro Commit, Aufräumen |
 
@@ -118,14 +120,19 @@ Gym › 11 Treffer, einzeln zur Bestätigung … 7 bestätigt. Als draft angeleg
 
 ## 7. Umsetzungsreihenfolge
 
-1. Regelformat und Schema im Kern
-2. Gym
-3. Lokaler Review (dann Qualitätsbericht und geplanter Lauf)
-4. Pipeline-Anbindung
-5. Tray
+Fertig (Stand 17.12.2026): Regelformat, Spike Modellschnittstelle, Modellzugang, Repo-Cache. Weiter:
+
+1. Gym: Messen, dann Freigabe, dann Regelfindung
+2. Lokaler Review (dann Qualitätsbericht und geplanter Lauf)
+3. Pipeline-Anbindung
+4. Tray
+
+Details und Stand je Change: `docs/plan/roadmap.md`.
 
 ## 8. Offen
 
-- Spike Modellschnittstelle: Modellliste vorhanden? Alle Anbieter im OpenAI-Format?
+- Verhalten bei Last: Ratenlimits, Fehler 429/5xx, Wiederholung.
+- Bildeingabe über die Schnittstelle (für draw.io-PNG im Gym) ungeprüft.
+- Prompt-Caching und sein Einfluss auf die Kosten ungeprüft.
 - Mindestzahl Baselines pro Regel vor dem Messen.
 - draw.io-Extraktion: in .NET umsetzen.
