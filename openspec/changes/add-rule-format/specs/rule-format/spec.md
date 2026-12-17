@@ -46,13 +46,13 @@ optional. Other sections SHALL be kept and ignored.
 
 ### Requirement: YADE fields and defaults
 The loader SHALL read the optional fields `applies_to`, `model`, `status` and `sets`. A missing `status` SHALL
-be `released`, or `deprecated` when `enabled` is `false`. A missing `model` SHALL be the configured
-`defaultModel`, and an error when none is configured. Unknown fields SHALL be kept and ignored.
-`enabled: false` with a `status` other than `deprecated` SHALL be an error.
+be `draft`. A missing `model` SHALL be the configured `defaultModel`, and an error when none is configured.
+Unknown fields SHALL be kept and ignored. `enabled: false` with `status` `observe` or `released` SHALL be an
+error.
 
-#### Scenario: Existing rule without status
+#### Scenario: Rule without status
 - **WHEN** a rule has `enabled: true` and no `status`
-- **THEN** its status is `released`
+- **THEN** its status is `draft`
 
 #### Scenario: Contradiction
 - **WHEN** a rule has `enabled: false` and `status: released`

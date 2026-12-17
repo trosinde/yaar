@@ -43,8 +43,9 @@ sets: [security]             # YADE: optional
 Textaufbau: `# <title>`, `## Objective`, `## Instructions`, `## Pass when`, `## Fail when`, `## Finding`; optional
 `## Do not flag`, `## Context`.
 
-- Fehlt `status`, gilt `released` (bei `enabled: false` `deprecated`), damit bestehende Regeln unverändert weiterlaufen.
-  Das Gym legt neue Regeln mit `status: draft` an. `observe`: läuft lokal auf echten PRs, nur für die ausführende
+- Fehlt `status`, gilt `draft`: fehlende Angaben heißen immer „nicht aktiv“. Bestehende Regeln ohne `status` laufen
+  also erst nach einer bewussten Freigabe (`observe`, `released`). `enabled: false` mit `observe` oder `released`
+  ist ein Fehler. `observe`: läuft lokal auf echten PRs, nur für die ausführende
   Person sichtbar, kommentiert nie automatisch, nicht in der Pipeline. Scharf ist erst `released`.
 - `model` muss im Modellkatalog stehen; ein unbekanntes Modell ist ein Fehler, kein stiller Fallback.
 - Schema und Loader sind der erste Umsetzungsschritt (Change `add-rule-format`).

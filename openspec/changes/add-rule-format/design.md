@@ -32,14 +32,14 @@ The format is derived from an existing rule repository (its README "Rule format"
 
 | Field | Missing → |
 |---|---|
-| `status` | `enabled: false` → `deprecated`, otherwise `released` |
+| `status` | `draft` |
 | `model` | `defaultModel` from `yade.json`; none configured → error |
 | `sets` | empty |
 | `applies_to` | all files |
 
-`status` missing means `released` (the concept said `draft`), because the existing rules are in production use
-and must keep running unchanged. Rules created by the gym write `status: draft` explicitly. `enabled: false`
-together with a `status` other than `deprecated` is an error (contradiction).
+Missing information means "not active": a rule without `status` is `draft` and does not run on real pull
+requests. Existing rules without `status` therefore need a deliberate release (`observe`, `released`) before
+YADE runs them. `enabled: false` together with `observe` or `released` is an error (contradiction).
 
 ## D5 Errors
 
