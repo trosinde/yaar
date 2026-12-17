@@ -28,7 +28,8 @@ first 8 hex characters of SHA-256 of the normalized URL (so `org/a-b` and `org/a
 - First use: `git clone --bare --filter=blob:none <url> repos/<key>.git`. Blobs are loaded when a worktree needs
   them, so only the files of the checked-out commits are transferred. A server without filter support gets a full
   bare clone (git falls back by itself; the warning is logged).
-- Later use: `git cat-file -e <commit>^{commit}`; if the commit exists, no network access. Otherwise
+- Later use: `git --no-lazy-fetch cat-file -e <commit>^{commit}` (git 2.44 or newer; without the option a
+  blobless clone fetches a missing commit by id); if the commit exists, no network access. Otherwise
   `git fetch --filter=blob:none origin <ref>` (the branch or pull request ref the caller passes); if the commit is
   still missing afterwards, the call fails with `commit <id> not found in <ref>`.
 - One process at a time changes a clone: exclusive lock file `locks/<key>.lock`, wait up to 5 minutes, then
