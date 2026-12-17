@@ -86,20 +86,13 @@ public sealed class RepoCacheTests : IDisposable
         var commit = _source.Commit();
 
         var leases = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => Task.Run(() => _cache.Checkout(_source.Url, "main", commit))));
-        try
-        {
-            Assert.Single(leases.Select(l => l.WorkingCopy).Distinct());
-            Assert.Equal(1, Count("clone"));
-            Assert.Equal(1, Count("worktree add"));
-            Assert.Equal(0, Count("fetch"));
-        }
-        finally
-        {
-            foreach (var lease in leases)
-            {
-                lease.Dispose();
-            }
-        }
+        var folders = leases.Select(l => l.WorkingCopy).Distinct().ToList();
+        Array.ForEach(leases, l => l.Dispose());
+
+        Assert.Single(folders);
+        Assert.Equal(1, Count("clone"));
+        Assert.Equal(1, Count("worktree add"));
+        Assert.Equal(0, Count("fetch"));
     }
 
     [Fact]
