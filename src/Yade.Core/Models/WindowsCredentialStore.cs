@@ -86,7 +86,12 @@ public sealed class WindowsCredentialStore : IKeyStore
         }
 
         var error = Marshal.GetLastWin32Error();
-        return error == ErrorNotFound ? false : throw new Win32Exception(error);
+        if (error != ErrorNotFound)
+        {
+            throw new Win32Exception(error);
+        }
+
+        return false;
     }
 
     private static byte[] ReadBlob(Credential credential)
