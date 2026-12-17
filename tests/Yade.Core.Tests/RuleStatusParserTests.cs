@@ -1,5 +1,3 @@
-using Yade.Core;
-
 namespace Yade.Core.Tests;
 
 public class RuleStatusParserTests

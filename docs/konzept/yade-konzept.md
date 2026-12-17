@@ -23,27 +23,38 @@ prüft, wird sie im **Gym** gemessen. Drei Teile teilen einen Kern:
 
 ## 2. Regelformat (Kern)
 
-Agent Skills: pro Regel ein Ordner mit `SKILL.md`. Pflicht `name`, `description`; Zusatzfelder:
+Bestehendes Regelformat der Regel-Repos, unverändert lesbar: pro Regel eine Markdown-Datei
+`rules/<kategorie>/<name>.md` mit YAML-Kopf und festem Textaufbau. YADE ergänzt optionale Felder.
 
 ```yaml
-model: gpt-4.1-mini          # Modell aus dem Modellkatalog
-level: L2                    # L1 Mechanisch, L2 Konvention, L3 Design, L4 Systemisch (Liste konfigurierbar)
-severity: action_required    # oder informational
-status: draft                # draft, observe, released, deprecated
-sets: [security]
-applies_to: ["**/*.cs"]
+id: API-001                  # <KATEGORIE>-<NNN>, eindeutig, nie wiederverwendet
+title: Minimal API
+enabled: true                # false = Regel wird übersprungen
+level: L3                    # L1 Mechanisch, L2 Konvention, L3 Design, L4 Systemisch (Liste konfigurierbar)
+severity: major              # critical, major, minor
+tags: [api, interfaces]
+sources: [https://wiki.example.local/page]
+applies_to: ["**/*.cs"]      # optional, leer = alle Dateien
+model: gpt-4.1-mini          # YADE: Modell aus dem Modellkatalog
+status: draft                # YADE: draft, observe, released, deprecated
+sets: [security]             # YADE: optional
 ```
 
-- Fehlt `status`, gilt `draft`. `observe`: läuft lokal auf echten PRs, nur für die ausführende Person sichtbar,
-  kommentiert nie automatisch, nicht in der Pipeline. Scharf ist erst `released`.
+Textaufbau: `# <title>`, `## Objective`, `## Instructions`, `## Pass when`, `## Fail when`, `## Finding`; optional
+`## Do not flag`, `## Context`.
+
+- Fehlt `status`, gilt `draft`: fehlende Angaben heißen immer „nicht aktiv“. Bestehende Regeln ohne `status` laufen
+  also erst nach einer bewussten Freigabe (`observe`, `released`). `enabled: false` mit `observe` oder `released`
+  ist ein Fehler. `observe`: läuft lokal auf echten PRs, nur für die ausführende
+  Person sichtbar, kommentiert nie automatisch, nicht in der Pipeline. Scharf ist erst `released`.
 - `model` muss im Modellkatalog stehen; ein unbekanntes Modell ist ein Fehler, kein stiller Fallback.
-- Erster Umsetzungsschritt: das Format aus bestehenden Regeln ableiten und als Schema im Kern ablegen.
+- Schema und Loader sind der erste Umsetzungsschritt (Change `add-rule-format`).
 
 ## 3. Kern
 
 | Baustein | Aufgabe |
 |---|---|
-| Rule Loader | `SKILL.md` lesen, Felder prüfen |
+| Rule Loader | Regeldateien lesen, Felder und Abschnitte prüfen |
 | Model Catalog | angebotene Modelle abfragen (Spike: liefert die Schnittstelle eine Liste?) plus Preis |
 | Model Gateway | ein Aufruf pro Regel, erzwungenes JSON, Token und Kosten je Aufruf |
 | Read Tools | Datei lesen, im Repo suchen, draw.io-Diagramm aus PNG lesen; sonst keine Tools |
@@ -56,7 +67,7 @@ applies_to: ["**/*.cs"]
   verletztes Kriterium.
 - Lokal: Befund für Befund bestätigen oder als False Positive markieren (wird Testfall fürs Gym), dann auf
   Anweisung als PR-Kommentar unter dem eigenen Benutzer.
-- Pipeline: nur `released`, Kommentare direkt, Build rot bei `action_required`.
+- Pipeline: nur `released`, Kommentare direkt, Build rot bei `critical` und `major`.
 - Geplanter Lauf (Windows-Aufgabenplanung): alle offenen PRs, PRs ohne neuen Commit überspringen, Übersicht der
   Befunde, nichts schreiben. `apply <befund-id>` trägt einzelne Befunde ein.
 - Qualitätsbericht: Batch über alle PRs eines Zeitraums, nur Bericht, lokal als JSON und Markdown. Pro Regel
@@ -89,7 +100,7 @@ Entwurf anlegen → Messen. Beispiel:
 
 ```
 Du  › Mich stört, dass Exceptions geschluckt werden, ohne Log.
-Gym › Entwurf no-silent-catch, L2, action_required. Ausnahme beim Herunterfahren?
+Gym › Entwurf no-silent-catch, L2, major. Ausnahme beim Herunterfahren?
 Du  › Ja.
 Gym › Suche in 120 PRs der letzten 6 Monate, geschätzt 4 USD. Starten?
 Du  › Ja.
