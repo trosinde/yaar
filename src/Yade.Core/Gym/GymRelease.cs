@@ -1,0 +1,214 @@
+using System.Globalization;
+using System.Text;
+using Yade.Core.Cache;
+
+namespace Yade.Core.Gym;
+
+/// <summary>Changes a rule file's front matter and keeps every other byte (design D4).</summary>
+public static class RuleFileWriter
+{
+    /// <summary>Sets the given fields (e.g. <c>status</c>) in the front matter: replaces the line <c>name: …</c> at the
+    /// top level or adds it before the closing <c>---</c>.</summary>
+    public static string SetFields(string text, IReadOnlyList<(string Name, string Value)> fields)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(fields);
+        var newline = text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
+        var lines = text.Split('\n').Select(l => l.TrimEnd('\r')).ToList();
+        if (lines.Count == 0 || lines[0].TrimEnd() != "---")
+        {
+            throw new InvalidOperationException("rule file has no front matter");
+        }
+
+        var end = lines.FindIndex(1, l => l.TrimEnd() == "---");
+        if (end < 0)
+        {
+            throw new InvalidOperationException("rule file front matter is not closed");
+        }
+
+        foreach (var (name, value) in fields)
+        {
+            var index = lines.FindIndex(1, end - 1,
+                l => l.StartsWith(name, StringComparison.Ordinal) && l[name.Length..].TrimStart().StartsWith(':'));
+            if (index >= 0)
+            {
+                lines[index] = name + ": " + value;
+            }
+            else
+            {
+                lines.Insert(end, name + ": " + value);
+                end++;
+            }
+        }
+
+        return string.Join(newline, lines);
+    }
+}
+
+/// <summary>What a release changed.</summary>
+public sealed record ReleaseOutcome(string RuleFile, string ResultFile, string Model, bool Committed, string Message);
+
+/// <summary>Releases a rule: gates, front matter, commit in the rule repository (design D2, D4, D5).</summary>
+public sealed class GymRelease(GitRunner git)
+{
+    /// <summary>Releases <paramref name="ruleId"/> as <paramref name="status"/> (observe or released).</summary>
+    public ReleaseOutcome Release(string root, string ruleId, RuleStatus status, string? model, string? level, Severity? severity, bool commit)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(root);
+        if (status is not (RuleStatus.Observe or RuleStatus.Released))
+        {
+            throw new ArgumentException("status must be observe or released", nameof(status));
+        }
+
+        var rules = RuleLoader.Load(root);
+        var rule = rules.Rules.FirstOrDefault(r => r.Id == ruleId)
+            ?? throw new InvalidOperationException($"rule '{ruleId}' not found or invalid");
+        if (level is not null && !rules.Config.Levels.Any(l => l.Id == level))
+        {
+            throw new InvalidOperationException(
+                $"unknown level '{level}'; configured: {string.Join(", ", rules.Config.Levels.Select(l => l.Id))}");
+        }
+
+        var result = GymResults.Latest(root, ruleId);
+        GymResults.EnsureCurrent(root, result, rule.RelativePath, git);
+        var stored = GymResults.CheckGates(result, model);
+
+        var inGit = commit && git.Run(root, "rev-parse", "--is-inside-work-tree").Output == "true";
+        if (commit && !inGit)
+        {
+            throw new InvalidOperationException($"{root} is not a git work tree; use --no-commit");
+        }
+
+        if (inGit && git.Check(root, "diff", "--cached", "--name-only").Length > 0)
+        {
+            throw new InvalidOperationException("other changes are staged; commit or unstage them first");
+        }
+
+        var file = Path.Join(root, rule.RelativePath);
+        var original = File.ReadAllText(file);
+        var fields = new List<(string, string)> { ("status", Name(status)), ("model", stored.Id) };
+        if (level is not null)
+        {
+            fields.Add(("level", level));
+        }
+
+        if (severity is { } s)
+        {
+            fields.Add(("severity", GymClassify.Name(s)));
+        }
+
+        File.WriteAllText(file, RuleFileWriter.SetFields(original, fields));
+        var reloaded = RuleLoader.Load(root);
+        if (!reloaded.Rules.Any(r => r.Id == ruleId))
+        {
+            File.WriteAllText(file, original);
+            throw new InvalidOperationException("the changed rule file is not valid; it was restored: "
+                + string.Join("; ", reloaded.Errors.Where(e => e.File == rule.RelativePath)));
+        }
+
+        var minimumHits = stored.Cases.Where(c => c.Expect == Expectation.Finding).Min(c => c.Hits);
+        var message = string.Create(CultureInfo.InvariantCulture,
+            $"Release {ruleId} as {Name(status)} with {stored.Id} (gate 1 {minimumHits}/{result.Runs}, gate 2 0 false positives)");
+        if (inGit)
+        {
+            git.Check(root, "add", "--", rule.RelativePath, result.RelativePath);
+            git.Check(root, "commit", "--quiet", "-m", message);
+        }
+
+        return new ReleaseOutcome(rule.RelativePath, result.RelativePath, stored.Id, inGit, message);
+    }
+
+    private static string Name(RuleStatus status) => status == RuleStatus.Released ? "released" : "observe";
+}
+
+/// <summary>Adds a dry-run case to <c>evaluation/expected-findings.md</c> (design D6).</summary>
+public static class AddCase
+{
+    public static void Add(string root, string ruleId, string name, Expectation expect, string file, string content, int? line)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(root);
+        ArgumentException.ThrowIfNullOrWhiteSpace(ruleId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentException.ThrowIfNullOrWhiteSpace(file);
+        ArgumentNullException.ThrowIfNull(content);
+        if (content.Split('\n').Any(l => l.TrimStart().StartsWith("```", StringComparison.Ordinal)))
+        {
+            throw new InvalidOperationException("the file contains a line starting with ```; it cannot be stored as a code block");
+        }
+
+        var path = Path.Join(root, ExpectedFindings.RelativePath);
+        var original = File.Exists(path) ? File.ReadAllText(path) : null;
+        var existing = original is null ? null : ExpectedFindings.Parse(original.Split('\n').Select(l => l.TrimEnd('\r')).ToList());
+        if (existing?.For(ruleId).Any(c => c.Name == name) == true)
+        {
+            throw new InvalidOperationException($"case '{name}' already exists in {ruleId}");
+        }
+
+        var block = new StringBuilder()
+            .Append("### ").Append(name).Append('\n')
+            .Append("- expect: ").Append(expect == Expectation.Finding ? "finding" : "clean").Append('\n')
+            .Append("- file: ").Append(file).Append('\n');
+        if (line is { } number)
+        {
+            block.Append("- line: ").Append(number.ToString(CultureInfo.InvariantCulture)).Append('\n');
+        }
+
+        block.Append("\n```\n").Append(content.Replace("\r\n", "\n", StringComparison.Ordinal).TrimEnd('\n')).Append("\n```\n");
+
+        var lines = (original ?? "# Expected findings\n").Replace("\r\n", "\n", StringComparison.Ordinal).TrimEnd('\n').Split('\n').ToList();
+        var section = lines.FindIndex(l => l.Trim() == "## " + ruleId);
+        if (section < 0)
+        {
+            lines.AddRange(["", "## " + ruleId, "", block.ToString().TrimEnd('\n')]);
+        }
+        else
+        {
+            var next = NextSection(lines, section + 1);
+            lines.InsertRange(next, ["", block.ToString().TrimEnd('\n')]);
+        }
+
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var text = string.Join('\n', lines) + "\n";
+        File.WriteAllText(path, text);
+        var check = ExpectedFindings.Parse(text.Split('\n'));
+        if (check.Errors.Count > 0 || !check.For(ruleId).Any(c => c.Name == name))
+        {
+            if (original is null)
+            {
+                File.Delete(path);
+            }
+            else
+            {
+                File.WriteAllText(path, original);
+            }
+
+            throw new InvalidOperationException("the new case could not be read back; the file was restored: "
+                + string.Join("; ", check.Errors));
+        }
+    }
+
+    /// <summary>Index of the next <c>##</c> heading outside code blocks, or the end; trailing blank lines stay after the case.</summary>
+    private static int NextSection(List<string> lines, int start)
+    {
+        var fenced = false;
+        for (var i = start; i < lines.Count; i++)
+        {
+            if (lines[i].TrimStart().StartsWith("```", StringComparison.Ordinal))
+            {
+                fenced = !fenced;
+            }
+            else if (!fenced && lines[i].StartsWith("## ", StringComparison.Ordinal))
+            {
+                var end = i;
+                while (end > start && lines[end - 1].Trim().Length == 0)
+                {
+                    end--;
+                }
+
+                return end;
+            }
+        }
+
+        return lines.Count;
+    }
+}

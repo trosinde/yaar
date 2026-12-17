@@ -9,7 +9,11 @@ namespace Yade.Cli;
 /// <summary><c>yade gym measure</c> (spec <c>gym-measure</c>).</summary>
 internal static class GymCommand
 {
-    private static readonly string[] Options = ["--models", "--runs", "--parallel", "--models-file", "--cache"];
+    private static readonly string[] Options =
+        ["--models", "--runs", "--parallel", "--models-file", "--cache", "--status", "--model", "--level", "--severity",
+         "--name", "--expect", "--file", "--from", "--line"];
+
+    private static readonly string[] Flags = ["--no-commit"];
 
     /// <summary>Runs a gym command; returns the exit code, or null for an unknown command.</summary>
     public static int? Run(
@@ -31,10 +35,33 @@ internal static class GymCommand
             {
                 options[args[i]] = args[++i];
             }
+            else if (Array.IndexOf(Flags, args[i]) >= 0)
+            {
+                options[args[i]] = "true";
+            }
             else
             {
                 return null;
             }
+        }
+
+        try
+        {
+            switch (positional)
+            {
+                case ["classify", var classifyRoot, var classifyRule]:
+                    return Classify(classifyRoot, classifyRule, options, output, environment, handler, store);
+                case ["release", var releaseRoot, var releaseRule]:
+                    return Release(releaseRoot, releaseRule, options, output);
+                case ["add-case", var caseRoot, var caseRule]:
+                    return AddCaseCommand(caseRoot, caseRule, options, output);
+            }
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or IOException or UnauthorizedAccessException
+            or HttpRequestException or TaskCanceledException or PlatformNotSupportedException or System.ComponentModel.Win32Exception)
+        {
+            output.WriteLine("error: " + ex.Message);
+            return 1;
         }
 
         if (positional is not ["measure", var root, var ruleId])
@@ -130,6 +157,85 @@ internal static class GymCommand
 
         output.WriteLine("Result: " + GymReport.WriteResult(root, result));
         return result.Proposal is null ? 1 : 0;
+    }
+
+    private static int Classify(
+        string root,
+        string ruleId,
+        Dictionary<string, string> options,
+        TextWriter output,
+        Func<string, string?> environment,
+        HttpMessageHandler? handler,
+        IKeyStore? store)
+    {
+        var rules = RuleLoader.Load(root);
+        var rule = rules.Rules.FirstOrDefault(r => r.Id == ruleId)
+            ?? throw new InvalidOperationException($"rule '{ruleId}' not found or invalid");
+        var settings = ModelSettings.Load(ModelSettings.ResolvePath(options.GetValueOrDefault("--models-file"), environment));
+        var key = ApiKey.Read(settings.ApiKeyEnvironmentVariable, environment, store);
+        using var http = handler is null ? new HttpClient() : new HttpClient(handler, disposeHandler: false);
+        var catalog = ModelCatalog.LoadAsync(settings, http, key).GetAwaiter().GetResult();
+        var model = catalog.Require(options.GetValueOrDefault("--model") ?? rule.Model);
+        var proposal = new GymClassify(new ModelGateway(settings, http, key))
+            .ClassifyAsync(rule, rules.Config, rules.Rules, model).GetAwaiter().GetResult();
+
+        output.WriteLine($"{rule.Id} {rule.Title}");
+        output.WriteLine($"Proposal: {proposal.Level} {GymClassify.Name(proposal.Severity)} (now: {rule.Level} {GymClassify.Name(rule.Severity)})");
+        output.WriteLine("Reason: " + proposal.Reason);
+        output.WriteLine("Similar: " + (proposal.Similar.Count == 0
+            ? "none"
+            : string.Join(", ", proposal.Similar.Select(r => $"{r.Id} ({r.Level} {GymClassify.Name(r.Severity)})"))));
+        return 0;
+    }
+
+    private static int Release(string root, string ruleId, Dictionary<string, string> options, TextWriter output)
+    {
+        var status = options.GetValueOrDefault("--status", "observe") switch
+        {
+            "observe" => RuleStatus.Observe,
+            "released" => RuleStatus.Released,
+            var other => throw new ArgumentException($"--status: unknown value '{other}' (expected observe, released)"),
+        };
+        Severity? severity = options.GetValueOrDefault("--severity") switch
+        {
+            null => null,
+            "critical" => Severity.Critical,
+            "major" => Severity.Major,
+            "minor" => Severity.Minor,
+            var other => throw new ArgumentException($"--severity: unknown value '{other}' (expected critical, major, minor)"),
+        };
+
+        var outcome = new GymRelease(new GitRunner()).Release(root, ruleId, status, options.GetValueOrDefault("--model"),
+            options.GetValueOrDefault("--level"), severity, commit: !options.ContainsKey("--no-commit"));
+        output.WriteLine(outcome.Message);
+        output.WriteLine(outcome.Committed
+            ? $"Committed {outcome.RuleFile} and {outcome.ResultFile} (not pushed)."
+            : $"Changed {outcome.RuleFile}; not committed.");
+        return 0;
+    }
+
+    private static int AddCaseCommand(string root, string ruleId, Dictionary<string, string> options, TextWriter output)
+    {
+        string Required(string name) => options.GetValueOrDefault(name) ?? throw new ArgumentException($"{name} is required");
+
+        var expect = Required("--expect") switch
+        {
+            "finding" => Expectation.Finding,
+            "clean" => Expectation.Clean,
+            var other => throw new ArgumentException($"--expect: unknown value '{other}' (expected finding, clean)"),
+        };
+        int? line = null;
+        if (options.TryGetValue("--line", out var text))
+        {
+            line = int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number >= 1
+                ? number
+                : throw new ArgumentException("--line expects a whole number of at least 1");
+        }
+
+        var name = Required("--name");
+        AddCase.Add(root, ruleId, name, expect, Required("--file"), File.ReadAllText(Required("--from")), line);
+        output.WriteLine($"Added case '{name}' to {ruleId} in {ExpectedFindings.RelativePath}.");
+        return 0;
     }
 
     private static bool TryNumber(Dictionary<string, string> options, string name, int fallback, out int value)

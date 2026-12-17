@@ -16,6 +16,11 @@ internal static class CommandLine
                 yade models key set|clear [--models <file>]   (set reads the key from standard input; Windows only)
                 yade gym measure <root> <rule-id> [--models <id,id>] [--runs <n>] [--parallel <n>]
                                  [--models-file <file>] [--cache <dir>]
+                yade gym classify <root> <rule-id> [--model <id>] [--models-file <file>]
+                yade gym release <root> <rule-id> [--status observe|released] [--model <id>] [--level <id>]
+                                 [--severity critical|major|minor] [--no-commit]
+                yade gym add-case <root> <rule-id> --name <name> --expect finding|clean --file <path in case>
+                                 --from <local file> [--line <n>]
 
         <root> is a rule repository: rules/<category>/<name>.md and an optional yade.json.
         The cache is --cache, else YADE_CACHE, else the local application data folder.

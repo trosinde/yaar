@@ -4,8 +4,8 @@
 
 `evaluation/results/<rule-id>/` holds the result files of `add-gym-measure`; the newest file name wins. Release and
 classify read it; without one: `no measurement for <rule-id>; run yade gym measure first`. A result is stale when the
-rule file or `expected-findings.md` changed after it (file times, or the git log when the repository is clean):
-`measurement is older than the rule; measure again`.
+rule file or `expected-findings.md` changed after it (file times, or the git log when the file has no local changes):
+`measurement is older than <file>; measure again`.
 
 ## D2 Gates
 
@@ -14,6 +14,7 @@ rule file or `expected-findings.md` changed after it (file times, or the git log
 - Model: `--model`, else the proposal of the result. A model that was not measured: `model <id> was not measured`.
 - Refusal names the gate and the case: `gate 1 failed: 'bad: exception swallowed' hit 3 of 5 (needs 4)`,
   `gate 2 failed: 'good: exception logged' had a finding in 2 of 5 runs`.
+- Default status: `observe`.
 
 ## D3 Classification
 

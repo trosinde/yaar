@@ -15,6 +15,9 @@ public sealed record YadeConfig(IReadOnlyList<RuleLevel> Levels, string? Default
     /// <summary>Gym settings, key <c>gym</c> (change add-gym-measure, design D1).</summary>
     public GymSettings Gym { get; init; } = GymSettings.Default;
 
+    /// <summary>Definitions and examples per level and severity (change add-gym-release, design D3).</summary>
+    public Definitions Definitions { get; init; } = Definitions.BuiltIn;
+
     /// <summary>Used when the root has no <c>yade.json</c>: levels L1 to L4, no default model.</summary>
     public static YadeConfig Default { get; } = new(
         [
@@ -67,6 +70,7 @@ public sealed record YadeConfig(IReadOnlyList<RuleLevel> Levels, string? Default
             return new YadeConfig(ReadLevels(json, errors) ?? Default.Levels, ReadDefaultModel(json, errors))
             {
                 Gym = ReadGym(json, errors),
+                Definitions = ReadDefinitions(json, errors),
             };
         }
     }
@@ -159,6 +163,77 @@ public sealed record YadeConfig(IReadOnlyList<RuleLevel> Levels, string? Default
             models);
     }
 
+    private static Definitions ReadDefinitions(JsonElement json, ICollection<RuleError> errors)
+    {
+        var levels = new Dictionary<string, Definition>(Definitions.BuiltIn.Levels, StringComparer.Ordinal);
+        if (json.TryGetProperty("levels", out var levelList) && levelList.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var level in levelList.EnumerateArray().Where(l => l.ValueKind == JsonValueKind.Object))
+            {
+                if (level.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String
+                    && ReadDefinition(level, $"levels[{id.GetString()}]", errors) is { } definition)
+                {
+                    levels[id.GetString()!.Trim()] = definition;
+                }
+            }
+        }
+
+        var severities = new Dictionary<string, Definition>(Definitions.BuiltIn.Severities, StringComparer.Ordinal);
+        if (json.TryGetProperty("severities", out var severityList))
+        {
+            if (severityList.ValueKind != JsonValueKind.Array)
+            {
+                errors.Add(new RuleError(FileName, null, "severities: expected a list of { \"id\", \"definition\", \"examples\" }"));
+            }
+            else
+            {
+                foreach (var severity in severityList.EnumerateArray())
+                {
+                    var id = severity.ValueKind == JsonValueKind.Object && severity.TryGetProperty("id", out var i)
+                        && i.ValueKind == JsonValueKind.String ? i.GetString()! : "";
+                    if (!Definitions.BuiltIn.Severities.ContainsKey(id))
+                    {
+                        errors.Add(new RuleError(FileName, null, $"severities: unknown id '{id}' (expected critical, major, minor)"));
+                    }
+                    else if (ReadDefinition(severity, $"severities[{id}]", errors) is { } definition)
+                    {
+                        severities[id] = definition;
+                    }
+                }
+            }
+        }
+
+        return new Definitions(levels, severities);
+    }
+
+    private static Definition? ReadDefinition(JsonElement item, string name, ICollection<RuleError> errors)
+    {
+        if (!item.TryGetProperty("definition", out var text))
+        {
+            return null;
+        }
+
+        if (text.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(text.GetString()))
+        {
+            errors.Add(new RuleError(FileName, null, $"{name}.definition: expected text"));
+            return null;
+        }
+
+        var examples = new List<string>();
+        if (item.TryGetProperty("examples", out var list))
+        {
+            if (list.ValueKind != JsonValueKind.Array || list.EnumerateArray().Any(e => e.ValueKind != JsonValueKind.String))
+            {
+                errors.Add(new RuleError(FileName, null, $"{name}.examples: expected a list of text"));
+                return null;
+            }
+
+            examples.AddRange(list.EnumerateArray().Select(e => e.GetString()!));
+        }
+
+        return new Definition(text.GetString()!.Trim(), examples);
+    }
+
     private static int Minimum(JsonElement gym, string name, ICollection<RuleError> errors)
     {
         if (!gym.TryGetProperty(name, out var value))
@@ -186,4 +261,31 @@ public sealed record YadeConfig(IReadOnlyList<RuleLevel> Levels, string? Default
 public sealed record GymSettings(int MinBadCases, int MinGoodCases, IReadOnlyList<string> Models)
 {
     public static GymSettings Default { get; } = new(1, 1, []);
+}
+
+/// <summary>What a level or severity means, with examples, for consistent classification.</summary>
+public sealed record Definition(string Text, IReadOnlyList<string> Examples);
+
+/// <summary>Definitions per level id and per severity (critical, major, minor).</summary>
+public sealed record Definitions(IReadOnlyDictionary<string, Definition> Levels, IReadOnlyDictionary<string, Definition> Severities)
+{
+    /// <summary>Used where <c>yade.json</c> gives no definition.</summary>
+    public static Definitions BuiltIn { get; } = new(
+        new Dictionary<string, Definition>(StringComparer.Ordinal)
+        {
+            ["L1"] = new("Mechanical: a local, syntactic check a linter could almost do.", ["Unused using directive.", "Missing null check on a public argument."]),
+            ["L2"] = new("Convention: an agreed team convention that needs some context.", ["Every caught exception is logged.", "Logging goes through the agreed facade."]),
+            ["L3"] = new("Design: a design principle across classes or layers.", ["Fields that own disposable objects are disposed.", "No direct database access from the UI layer."]),
+            ["L4"] = new("Systemic: architecture across components or services.", ["Public summaries are kept current with the architecture.", "No new dependency between product lines."]),
+        },
+        new Dictionary<string, Definition>(StringComparer.Ordinal)
+        {
+            ["critical"] = new("Causes data loss, a security issue or an outage when merged.", ["Secret in source code.", "Unvalidated input in a query."]),
+            ["major"] = new("Likely causes a defect or hides one; must be fixed before merge.", ["Swallowed exception.", "Leaked disposable resource."]),
+            ["minor"] = new("Maintainability or consistency; fix when convenient.", ["Naming outside the guideline.", "Outdated documentation link."]),
+        });
+
+    public Definition Level(string id) => Levels.GetValueOrDefault(id) ?? new Definition("(no definition)", []);
+
+    public Definition Severity(string id) => Severities.GetValueOrDefault(id) ?? new Definition("(no definition)", []);
 }
