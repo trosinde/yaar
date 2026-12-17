@@ -16,4 +16,4 @@ Releases of the later tray app are signed with a self-signed certificate. Its pu
 
 | Subject | Thumbprint (SHA-1) | Valid until |
 |---|---|---|
-| `CN=YADE` | not created yet | – |
+| `CN=YADE` | `2771AF8C0F76EB63E953567C529C4BD5B3F5D556` | 2029-12-17 |
