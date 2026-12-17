@@ -27,7 +27,7 @@ public sealed class ModelsCommandTests : IDisposable
     public void List_prints_one_line_per_model()
     {
         const string list = """{"data":[{"id":"model-b"},{"id":"model-a","max_input_tokens":1000000,"max_output_tokens":128000}]}""";
-        var output = new StringWriter();
+        using var output = new StringWriter();
 
         var code = ModelsCommand.Run(["list", "--models", Settings()], output, n => n == "YADE_API_KEY" ? "test-key" : null, new Fake(list));
 
@@ -41,7 +41,7 @@ public sealed class ModelsCommandTests : IDisposable
     [Fact]
     public void Missing_settings_file_is_an_error()
     {
-        var output = new StringWriter();
+        using var output = new StringWriter();
         var file = Path.Join(_temp, "none.json");
 
         var code = ModelsCommand.Run(["list", "--models", file], output, _ => null);
@@ -51,6 +51,10 @@ public sealed class ModelsCommandTests : IDisposable
     }
 
     [Fact]
-    public void Unknown_command_returns_null() =>
-        Assert.Null(ModelsCommand.Run(["delete"], new StringWriter(), _ => null));
+    public void Unknown_command_returns_null()
+    {
+        using var output = new StringWriter();
+
+        Assert.Null(ModelsCommand.Run(["delete"], output, _ => null));
+    }
 }

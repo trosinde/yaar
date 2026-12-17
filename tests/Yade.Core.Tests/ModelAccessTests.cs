@@ -21,8 +21,10 @@ internal sealed class FakeEndpoint(params (int Status, string Body)[] replies) :
     }
 }
 
-public class ModelAccessTests
+public sealed class ModelAccessTests : IDisposable
 {
+    private readonly List<HttpClient> _clients = [];
+
     private const string Key = "test-key-123";
 
     private static readonly ModelSettings Settings = new(
@@ -49,7 +51,7 @@ public class ModelAccessTests
                     message = new
                     {
                         role = "assistant",
-                        content = (string?)null,
+                        content = default(string),
                         tool_calls = new[] { new { id = "c1", type = "function", function = new { name = "read_file", arguments = args } } },
                     },
                 },
@@ -57,7 +59,22 @@ public class ModelAccessTests
             usage = new { prompt_tokens = input, completion_tokens = output },
         });
 
-    private static ModelGateway Gateway(FakeEndpoint endpoint) => new(Settings, new HttpClient(endpoint), Key);
+    private ModelGateway Gateway(FakeEndpoint endpoint) => new(Settings, Client(endpoint), Key);
+
+    private HttpClient Client(HttpMessageHandler? handler = null)
+    {
+        var client = handler is null ? new HttpClient() : new HttpClient(handler);
+        _clients.Add(client);
+        return client;
+    }
+
+    public void Dispose()
+    {
+        foreach (var client in _clients)
+        {
+            client.Dispose();
+        }
+    }
 
     private sealed class ReadFile : IReadTool
     {
@@ -82,7 +99,7 @@ public class ModelAccessTests
         const string list = """{"data":[{"id":"model-b","max_input_tokens":10},{"id":"model-a","max_input_tokens":1000000,"max_output_tokens":128000}]}""";
         var endpoint = new FakeEndpoint((200, list));
 
-        var catalog = await ModelCatalog.LoadAsync(Settings, new HttpClient(endpoint), Key, TestContext.Current.CancellationToken);
+        var catalog = await ModelCatalog.LoadAsync(Settings, Client(endpoint), Key, TestContext.Current.CancellationToken);
 
         Assert.Equal(new ModelPrice(2.0m, 8.0m), catalog.Require("model-a").Price);
         Assert.Null(catalog.Require("model-b").Price);
@@ -176,7 +193,7 @@ public class ModelAccessTests
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(
             () => gateway.RunAsync(ModelA, "s", "u", cancellationToken: TestContext.Current.CancellationToken));
-        var missing = Assert.Throws<InvalidOperationException>(() => ModelGateway.Create(Settings, new HttpClient(), _ => null));
+        var missing = Assert.Throws<InvalidOperationException>(() => ModelGateway.Create(Settings, Client(), _ => null));
 
         Assert.StartsWith("model endpoint answered 401", error.Message, StringComparison.Ordinal);
         Assert.DoesNotContain(Key, error.ToString(), StringComparison.Ordinal);
