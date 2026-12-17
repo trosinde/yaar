@@ -1,0 +1,140 @@
+using System.Globalization;
+using System.Text.Json;
+
+namespace Yade.Core.Models;
+
+/// <summary>Price of a model in USD per million tokens.</summary>
+public sealed record ModelPrice(decimal InputPerMillion, decimal OutputPerMillion)
+{
+    public decimal Cost(long inputTokens, long outputTokens) =>
+        (inputTokens * InputPerMillion + outputTokens * OutputPerMillion) / 1_000_000m;
+
+    public override string ToString() =>
+        string.Create(CultureInfo.InvariantCulture, $"{InputPerMillion:0.00}/{OutputPerMillion:0.00} USD per 1M");
+}
+
+/// <summary>Machine settings of the model endpoint, file <c>models.json</c> (design D1).</summary>
+public sealed record ModelSettings(Uri BaseUrl, string ApiKeyEnvironmentVariable, IReadOnlyDictionary<string, ModelPrice> Prices)
+{
+    public const string FileName = "models.json";
+    public const string EnvironmentVariable = "YADE_MODELS";
+    public const string DefaultKeyVariable = "YADE_API_KEY";
+
+    /// <summary>Option, else <c>YADE_MODELS</c>, else <c>models.json</c> in the local application data folder.</summary>
+    public static string ResolvePath(string? option, Func<string, string?> environment)
+    {
+        ArgumentNullException.ThrowIfNull(environment);
+        if (!string.IsNullOrWhiteSpace(option))
+        {
+            return option;
+        }
+
+        var fromEnvironment = environment(EnvironmentVariable);
+        return !string.IsNullOrWhiteSpace(fromEnvironment)
+            ? fromEnvironment
+            : Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "yade", FileName);
+    }
+
+    /// <summary>Reads the settings; throws <see cref="InvalidOperationException"/> with a readable message.</summary>
+    public static ModelSettings Load(string file)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(file);
+        if (!File.Exists(file))
+        {
+            throw new InvalidOperationException($"settings file not found: {file}");
+        }
+
+        JsonDocument document;
+        try
+        {
+            document = JsonDocument.Parse(File.ReadAllText(file), new JsonDocumentOptions
+            {
+                AllowTrailingCommas = true,
+                CommentHandling = JsonCommentHandling.Skip,
+            });
+        }
+        catch (JsonException ex)
+        {
+            throw new InvalidOperationException($"{file}: invalid JSON: {ex.Message}", ex);
+        }
+
+        using (document)
+        {
+            var json = document.RootElement;
+            if (json.ValueKind != JsonValueKind.Object)
+            {
+                throw new InvalidOperationException($"{file}: expected an object with baseUrl and prices");
+            }
+
+            return new ModelSettings(ReadBaseUrl(json, file), ReadKeyVariable(json, file), ReadPrices(json, file));
+        }
+    }
+
+    private static Uri ReadBaseUrl(JsonElement json, string file)
+    {
+        if (!json.TryGetProperty("baseUrl", out var value)
+            || value.ValueKind != JsonValueKind.String
+            || !Uri.TryCreate(value.GetString(), UriKind.Absolute, out var url)
+            || url.Scheme is not ("http" or "https"))
+        {
+            throw new InvalidOperationException($"{file}: baseUrl: expected an http or https URL");
+        }
+
+        if (url.UserInfo.Length > 0)
+        {
+            throw new InvalidOperationException($"{file}: baseUrl: must not contain user information");
+        }
+
+        // A trailing slash keeps relative paths ("models") below the last segment.
+        return new Uri(url.AbsoluteUri.TrimEnd('/') + "/");
+    }
+
+    private static string ReadKeyVariable(JsonElement json, string file)
+    {
+        if (!json.TryGetProperty("apiKeyEnv", out var value))
+        {
+            return DefaultKeyVariable;
+        }
+
+        return value.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(value.GetString())
+            ? value.GetString()!.Trim()
+            : throw new InvalidOperationException($"{file}: apiKeyEnv: expected the name of an environment variable");
+    }
+
+    private static Dictionary<string, ModelPrice> ReadPrices(JsonElement json, string file)
+    {
+        var prices = new Dictionary<string, ModelPrice>(StringComparer.Ordinal);
+        if (!json.TryGetProperty("prices", out var list))
+        {
+            return prices;
+        }
+
+        if (list.ValueKind != JsonValueKind.Object)
+        {
+            throw new InvalidOperationException($"{file}: prices: expected an object with one entry per model");
+        }
+
+        foreach (var entry in list.EnumerateObject())
+        {
+            prices[entry.Name] = new ModelPrice(
+                Price(entry, "inputPerMillion", file),
+                Price(entry, "outputPerMillion", file));
+        }
+
+        return prices;
+    }
+
+    private static decimal Price(JsonProperty model, string name, string file)
+    {
+        if (model.Value.ValueKind == JsonValueKind.Object
+            && model.Value.TryGetProperty(name, out var value)
+            && value.ValueKind == JsonValueKind.Number
+            && value.TryGetDecimal(out var price)
+            && price >= 0)
+        {
+            return price;
+        }
+
+        throw new InvalidOperationException($"{file}: prices.{model.Name}.{name}: expected a number of 0 or more");
+    }
+}

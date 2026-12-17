@@ -11,9 +11,12 @@ internal static class CommandLine
                 yade cache checkout <url> <ref> <commit> [--cache <dir>]
                 yade cache list [--cache <dir>]
                 yade cache prune [--older-than <days>] [--max-size <GB>] [--cache <dir>]
+                yade models list [--models <file>]
 
         <root> is a rule repository: rules/<category>/<name>.md and an optional yade.json.
         The cache is --cache, else YADE_CACHE, else the local application data folder.
+        The model settings are --models, else YADE_MODELS, else models.json in the local application data folder;
+        the API key is read from the environment variable named there (default YADE_API_KEY).
         """;
 
     /// <summary>Runs the command in <paramref name="args"/>; returns the exit code.</summary>
@@ -21,6 +24,7 @@ internal static class CommandLine
     {
         ["rules", "validate", var root] => ValidateRules(root, output),
         ["cache", .. var rest] => CacheCommand.Run(rest, output, Environment.GetEnvironmentVariable) ?? PrintUsage(output),
+        ["models", .. var rest] => ModelsCommand.Run(rest, output, Environment.GetEnvironmentVariable) ?? PrintUsage(output),
         _ => PrintUsage(output),
     };
 
