@@ -101,16 +101,19 @@ public static partial class RuleLoader
             var title = Text("title");
             var enabled = Enabled();
             var level = Level();
-            var severity = Choice("severity", ["critical", "major", "minor"]) switch
+            Severity? severity = Choice("severity", ["critical", "major", "minor"]) switch
             {
                 "critical" => Severity.Critical,
                 "major" => Severity.Major,
                 "minor" => Severity.Minor,
-                _ => (Severity?)null,
+                _ => null,
             };
-            var status = _fields.ContainsKey("status")
-                ? Choice("status", ["draft", "observe", "released", "deprecated"]) is { } s ? RuleStatusParser.Parse(s) : (RuleStatus?)null
-                : RuleStatus.Draft;
+            RuleStatus? status = RuleStatus.Draft;
+            if (_fields.ContainsKey("status"))
+            {
+                var value = Choice("status", ["draft", "observe", "released", "deprecated"]);
+                status = value is null ? null : RuleStatusParser.Parse(value);
+            }
             var tags = TextList("tags", required: true, minItems: 0);
             var sources = TextList("sources", required: true, minItems: 1);
             var appliesTo = TextList("applies_to", required: false, minItems: 0) ?? [];
