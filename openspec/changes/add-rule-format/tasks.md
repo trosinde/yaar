@@ -9,8 +9,8 @@
 
 ## 2. Loader in Yade.Core
 
-- [ ] 2.1 Add `YamlDotNet` to `Directory.Packages.props` after the owner's OK (design D1). Verify: owner's
-  approval comment in the pull request.
+- [ ] 2.1 Add `YamlDotNet` to `Directory.Packages.props` (approved by the owner, design D1). Verify: package
+  pinned in `Directory.Packages.props`, SBOM lists it.
 - [ ] 2.2 `Rule` record and `RuleLoader.Load(path)` returning rules and errors (design D2–D4). Verify: unit tests
   `RuleLoaderTests` for every scenario of spec `rule-format`.
 - [ ] 2.3 `YadeConfig` reading `yade.json` with defaults (design D5). Verify: unit tests `YadeConfigTests`.

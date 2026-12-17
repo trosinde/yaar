@@ -3,7 +3,7 @@
 ## D1 YAML parser
 
 Front matter is YAML. Writing a parser is not worth it; `YamlDotNet` (MIT) is the common choice in .NET.
-The owner approves the package in the pull request; without approval the change stops here.
+Approved by the owner on 2026-12-17 (pull request #1).
 
 ## D2 Front matter boundaries
 

@@ -24,4 +24,4 @@ usable in other tools that read the Agent Skills format (they read only `name` a
 ## Impact
 
 - New capability `rule-format`.
-- New projects `src/Yade.Cli`, new package `YamlDotNet` in `Yade.Core` (needs the owner's OK, see design D1).
+- New projects `src/Yade.Cli`, new package `YamlDotNet` in `Yade.Core` (approved by the owner, design D1).
