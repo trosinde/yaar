@@ -19,9 +19,9 @@ public sealed class ReviewCommandTests : IDisposable
         var demo = Path.Join(FindRoot(), "demo");
         foreach (var file in Directory.EnumerateFiles(demo, "*", SearchOption.AllDirectories))
         {
-            var target = Path.Join(_rules, Path.GetRelativePath(demo, file));
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.Copy(file, target);
+            var copy = Path.Join(_rules, Path.GetRelativePath(demo, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
+            File.Copy(file, copy);
         }
 
         var source = Path.Join(_temp, "source");
