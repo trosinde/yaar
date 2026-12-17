@@ -50,7 +50,7 @@ public sealed class GymMeasureTests : IDisposable
     {
         var measure = Measure((model, user, call) => BadOnlySometimes(user, call, model == "model-a" ? 5 : 2));
 
-        var result = await measure.MeasureAsync(DemoRule(), DemoCases(), [ModelA, ModelB]);
+        var result = await measure.MeasureAsync(DemoRule(), DemoCases(), [ModelA, ModelB], cancellationToken: TestContext.Current.CancellationToken);
 
         var a = result.Models.Single(m => m.Model.Id == "model-a");
         var b = result.Models.Single(m => m.Model.Id == "model-b");
@@ -67,7 +67,7 @@ public sealed class GymMeasureTests : IDisposable
     {
         var measure = Measure((_, user, call) => BadOnlySometimes(user, call, 4));
 
-        var result = await measure.MeasureAsync(DemoRule(), DemoCases(), [ModelA, ModelB, ModelC]);
+        var result = await measure.MeasureAsync(DemoRule(), DemoCases(), [ModelA, ModelB, ModelC], cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.All(result.Models, m => Assert.True(m.PassesGate1));
         Assert.Equal("model-b", result.Proposal?.Model.Id);
@@ -81,7 +81,7 @@ public sealed class GymMeasureTests : IDisposable
     {
         var measure = Measure((_, _, _) => (200, GymFakeEndpoint.Finding("src/Demo/OrderWorker.cs", 11)));
 
-        var result = await measure.MeasureAsync(DemoRule(), DemoCases(), [ModelA]);
+        var result = await measure.MeasureAsync(DemoRule(), DemoCases(), [ModelA], cancellationToken: TestContext.Current.CancellationToken);
 
         var model = Assert.Single(result.Models);
         Assert.True(model.PassesGate1);
@@ -96,7 +96,7 @@ public sealed class GymMeasureTests : IDisposable
             ? (500, "")
             : BadOnlySometimes(user, call, 5));
 
-        var result = await measure.MeasureAsync(DemoRule(), DemoCases(), [ModelA]);
+        var result = await measure.MeasureAsync(DemoRule(), DemoCases(), [ModelA], cancellationToken: TestContext.Current.CancellationToken);
 
         var bad = Assert.Single(result.Models).Cases.Single(c => c.Case.Expect == Expectation.Finding);
         Assert.Equal(4, bad.Hits);
@@ -109,7 +109,7 @@ public sealed class GymMeasureTests : IDisposable
     {
         var measure = Measure((_, _, _) => (200, GymFakeEndpoint.NoFindings));
 
-        var result = await measure.MeasureAsync(DemoRule(), DemoCases(), [ModelA, ModelB], runs: 3);
+        var result = await measure.MeasureAsync(DemoRule(), DemoCases(), [ModelA, ModelB], runs: 3, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Null(result.Proposal);
         Assert.Equal(3, result.Models[0].Cases[0].Runs.Count);
