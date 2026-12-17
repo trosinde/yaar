@@ -76,7 +76,7 @@ internal static class ModelsCommand
             return 1;
         }
 
-        var target = WindowsCredentialStore.Target(variable);
+        var target = ProtectedKeyStore.Target(variable);
         if (action == "clear")
         {
             output.WriteLine(store.Delete(target) ? "Key removed." : "No key was stored.");

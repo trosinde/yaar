@@ -29,7 +29,7 @@ internal static class CommandLine
         ["cache", .. var rest] => CacheCommand.Run(rest, output, Environment.GetEnvironmentVariable) ?? PrintUsage(output),
         ["models", .. var rest] => ModelsCommand.Run(
             rest, output, Environment.GetEnvironmentVariable,
-            store: WindowsCredentialStore.IsSupported ? new WindowsCredentialStore() : null) ?? PrintUsage(output),
+            store: ProtectedKeyStore.IsSupported ? new ProtectedKeyStore() : null) ?? PrintUsage(output),
         _ => PrintUsage(output),
     };
 

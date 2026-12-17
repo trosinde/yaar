@@ -244,25 +244,21 @@ public sealed class ModelAccessTests : IDisposable
 
     public static bool IsWindows => OperatingSystem.IsWindows();
 
-    [Fact(SkipUnless = nameof(IsWindows), SkipType = typeof(ModelAccessTests), Skip = "Windows Credential Manager")]
-    public void Windows_credential_store_round_trip()
+    [Fact(SkipUnless = nameof(IsWindows), SkipType = typeof(ModelAccessTests), Skip = "DPAPI is Windows only")]
+    public void Protected_key_store_round_trip()
     {
-        var store = new WindowsCredentialStore();
-        var target = WindowsCredentialStore.Target("YADE_TEST_" + Guid.NewGuid().ToString("N", System.Globalization.CultureInfo.InvariantCulture));
-        try
-        {
-            Assert.Null(store.Read(target));
+        using var temp = new TempRoot();
+        var store = new ProtectedKeyStore(temp.Root);
+        var target = ProtectedKeyStore.Target("YADE_TEST_KEY");
 
-            store.Write(target, "secret-value-äöü");
+        Assert.Null(store.Read(target));
 
-            Assert.Equal("secret-value-äöü", store.Read(target));
-            Assert.True(store.Delete(target));
-            Assert.Null(store.Read(target));
-            Assert.False(store.Delete(target));
-        }
-        finally
-        {
-            store.Delete(target);
-        }
+        store.Write(target, "secret-value-äöü");
+
+        Assert.Equal("secret-value-äöü", store.Read(target));
+        Assert.DoesNotContain("secret-value", File.ReadAllText(Directory.GetFiles(temp.Root)[0], System.Text.Encoding.Latin1), StringComparison.Ordinal);
+        Assert.True(store.Delete(target));
+        Assert.Null(store.Read(target));
+        Assert.False(store.Delete(target));
     }
 }

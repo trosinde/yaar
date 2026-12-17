@@ -58,7 +58,7 @@ The result SHALL contain the tokens of all rounds and the estimated cost in USD.
 - **THEN** the cost is unknown (not 0)
 
 ### Requirement: API key from the environment or the credential store
-The key SHALL come from the environment variable named in `models.json`, else from the Windows credential store
+The key SHALL come from the environment variable named in `models.json`, else from the YADE key store (DPAPI-protected file)
 (target `yade/<variable>`), and SHALL NOT appear in any message, result, file or output.
 
 #### Scenario: Missing key
@@ -87,7 +87,7 @@ The key SHALL come from the environment variable named in `models.json`, else fr
 - **THEN** the output is `error: settings file not found: <file>` and the exit code is 1
 
 ### Requirement: Key commands
-`yade models key set` SHALL read the key from standard input and store it in the Windows credential store;
+`yade models key set` SHALL read the key from standard input and store it in the YADE key store (DPAPI-protected file);
 `yade models key clear` SHALL remove it. Neither SHALL print the key.
 
 #### Scenario: Set and clear

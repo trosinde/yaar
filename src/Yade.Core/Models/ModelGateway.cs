@@ -220,7 +220,7 @@ public static class ApiKey
         var value = environment(variable);
         if (string.IsNullOrWhiteSpace(value) && store is not null)
         {
-            value = store.Read(WindowsCredentialStore.Target(variable));
+            value = store.Read(ProtectedKeyStore.Target(variable));
             if (string.IsNullOrWhiteSpace(value))
             {
                 throw new InvalidOperationException(

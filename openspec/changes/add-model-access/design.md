@@ -49,7 +49,7 @@ Neither messages nor results contain the key; it is only set as a header on the 
 
 ## D6 Key source
 
-Order: environment variable (name from `apiKeyEnv`), then the Windows credential store, generic credential
-`yade/<variable>` of the current user (`advapi32` `CredRead/CredWrite/CredDelete` through P/Invoke, no package).
+Order: environment variable (name from `apiKeyEnv`), then the YADE key store, key
+`yade/<variable>` of the current user: a file in `%LOCALAPPDATA%\yade\keys\`, encrypted with DPAPI (`ProtectedData`, first-party package `System.Security.Cryptography.ProtectedData`; a P/Invoke to `advapi32` was rejected by CodeQL).
 The store sits behind `IKeyStore`; other systems have none and use the environment. `yade models key set` reads
 one line from standard input (not an argument, so the key stays out of shell history).
