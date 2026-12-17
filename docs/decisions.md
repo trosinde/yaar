@@ -24,3 +24,7 @@ New decisions are added at the end with date and number; a changed decision gets
 | 17 | 2026-12-17 | Quality report: a report only, no comments, `released` rules only. Scheduled runs are started by the operating system's task scheduler. |
 | 18 | 2026-12-17 | Tray: comments are posted as the user running the tray (no technical user). Allow / Ask / Block per pull request author, stored locally for the tray user. |
 | 19 | 2026-12-17 | Gym models: a defined comparison set in the rule repository's `yade.json` (`gym.models`), measured together with the rule's own model. `--models` on the command line overrides it for one run. |
+| 20 | 2026-12-17 | No own UI before the tray. Local use runs through OpenCode and Copilot CLI skills. |
+| 21 | 2026-12-17 | Local review in OpenCode: a skill lists the open pull requests; then "apply rule X to pull request Y" or "apply the active rules to pull request Y". |
+| 22 | 2026-12-17 | New pull requests are detected by polling with a configurable interval (Azure DevOps Server on premises). A service hook (webhook) is only a later option. Both belong to the tray, not to the command line. |
+| 23 | 2026-12-17 | Consistent classification: `yade.json` holds a short definition with examples for every level and severity. On release the tool proposes level and severity with a one-sentence reason and the most similar released rules; the owner confirms or changes. Part of `add-gym-release`. |
