@@ -14,7 +14,7 @@ section per case. Fields as a list `- name: value`. A dry-run case has one or mo
 ### bad: exception swallowed
 - expect: finding
 - file: src/Worker.cs
-- line: 9
+- line: 11
 
 ```csharp
 ...synthetic code...

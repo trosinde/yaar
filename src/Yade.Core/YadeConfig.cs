@@ -12,6 +12,9 @@ public sealed record YadeConfig(IReadOnlyList<RuleLevel> Levels, string? Default
 {
     public const string FileName = "yade.json";
 
+    /// <summary>Gym settings, key <c>gym</c> (change add-gym-measure, design D1).</summary>
+    public GymSettings Gym { get; init; } = GymSettings.Default;
+
     /// <summary>Used when the root has no <c>yade.json</c>: levels L1 to L4, no default model.</summary>
     public static YadeConfig Default { get; } = new(
         [
@@ -61,7 +64,10 @@ public sealed record YadeConfig(IReadOnlyList<RuleLevel> Levels, string? Default
                 return Default;
             }
 
-            return new YadeConfig(ReadLevels(json, errors) ?? Default.Levels, ReadDefaultModel(json, errors));
+            return new YadeConfig(ReadLevels(json, errors) ?? Default.Levels, ReadDefaultModel(json, errors))
+            {
+                Gym = ReadGym(json, errors),
+            };
         }
     }
 
@@ -120,9 +126,64 @@ public sealed record YadeConfig(IReadOnlyList<RuleLevel> Levels, string? Default
         return model.GetString()!.Trim();
     }
 
+    private static GymSettings ReadGym(JsonElement json, ICollection<RuleError> errors)
+    {
+        if (!json.TryGetProperty("gym", out var gym) || gym.ValueKind == JsonValueKind.Null)
+        {
+            return GymSettings.Default;
+        }
+
+        if (gym.ValueKind != JsonValueKind.Object)
+        {
+            errors.Add(new RuleError(FileName, null, "gym: expected an object with minBadCases, minGoodCases and models"));
+            return GymSettings.Default;
+        }
+
+        var models = new List<string>();
+        if (gym.TryGetProperty("models", out var list))
+        {
+            if (list.ValueKind != JsonValueKind.Array
+                || list.EnumerateArray().Any(m => m.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(m.GetString())))
+            {
+                errors.Add(new RuleError(FileName, null, "gym.models: expected a list of model ids"));
+            }
+            else
+            {
+                models.AddRange(list.EnumerateArray().Select(m => m.GetString()!.Trim()).Distinct(StringComparer.Ordinal));
+            }
+        }
+
+        return new GymSettings(
+            Minimum(gym, "minBadCases", errors),
+            Minimum(gym, "minGoodCases", errors),
+            models);
+    }
+
+    private static int Minimum(JsonElement gym, string name, ICollection<RuleError> errors)
+    {
+        if (!gym.TryGetProperty(name, out var value))
+        {
+            return 1;
+        }
+
+        if (value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var number) && number >= 1)
+        {
+            return number;
+        }
+
+        errors.Add(new RuleError(FileName, null, $"gym.{name}: expected a whole number of at least 1"));
+        return 1;
+    }
+
     private static string FirstSentence(string message)
     {
         var end = message.IndexOf(". ", StringComparison.Ordinal);
         return end < 0 ? message : message[..(end + 1)];
     }
+}
+
+/// <summary>Gym settings of a rule repository: minimum cases per rule and the models to compare.</summary>
+public sealed record GymSettings(int MinBadCases, int MinGoodCases, IReadOnlyList<string> Models)
+{
+    public static GymSettings Default { get; } = new(1, 1, []);
 }
