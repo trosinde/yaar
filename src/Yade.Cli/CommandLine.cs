@@ -8,7 +8,9 @@ namespace Yade.Cli;
 internal static class CommandLine
 {
     public const string Usage = """
-        Usage:  yade projects [add <name> --repo <url> --rules <folder> | remove <name>]
+        Usage:  yade setup [--skills-dir <dir>] [--no-path]   (skills for OpenCode / Copilot CLI, settings, first project)
+                yade --version
+                yade projects [add <name> --repo <url> --rules <folder> | remove <name>]
                 yade rules validate <root>
                 yade rules list <root>
                 yade cache checkout <url> <ref> <commit> [--cache <dir>]
@@ -58,6 +60,8 @@ internal static class CommandLine
 
     private static int Dispatch(string[] args, TextWriter output) => args switch
     {
+        ["--version"] => PrintVersion(output),
+        ["setup", .. var setupArgs] => SetupCommand.Run(setupArgs, output, Console.In, Environment.GetEnvironmentVariable) ?? PrintUsage(output),
         ["rules", "validate", var root] => ValidateRules(root, output),
         ["rules", "list", var listRoot] => ProjectsCommand.ListRules(listRoot, output),
         ["projects", .. var projectArgs] => ProjectsCommand.Run(projectArgs, output, Environment.GetEnvironmentVariable) ?? PrintUsage(output),
@@ -98,6 +102,12 @@ internal static class CommandLine
         output.WriteLine(string.Create(CultureInfo.InvariantCulture,
             $"{result.Rules.Count} valid rules, {result.Errors.Count} errors"));
         return result.IsValid ? 0 : 1;
+    }
+
+    private static int PrintVersion(TextWriter output)
+    {
+        output.WriteLine("yade " + SetupCommand.Version);
+        return 0;
     }
 
     private static int PrintUsage(TextWriter output)

@@ -1,0 +1,132 @@
+name: Release
+
+# Tag v<major>.<minor>.<patch>[-pre] -> yade.exe (win-x64, self-contained, single file), signed when the signing
+# certificate secret exists (regular releases must be signed), zip with skills, docs and demo, SBOM, checksums.
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing tag to release, e.g. v0.1.0-preview.1'
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+
+jobs:
+  release:
+    name: Build, sign and publish
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Check version
+        shell: pwsh
+        run: |
+          if ($env:TAG -notmatch '^v\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') { throw "Invalid tag: $env:TAG" }
+
+      - name: Test
+        run: dotnet test Yade.slnx -c Release
+
+      - name: Publish
+        shell: pwsh
+        run: |
+          $version = $env:TAG.TrimStart('v')
+          dotnet publish src/Yade.Cli/Yade.Cli.csproj -c Release -r win-x64 --self-contained `
+            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:Version=$version `
+            -o artifacts/publish
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path artifacts/publish/yade.exe)) { throw 'yade.exe missing' }
+          if (-not (Test-Path artifacts/publish/skills/yade-gym/SKILL.md)) { throw 'skills missing' }
+
+      - name: Sign
+        shell: pwsh
+        env:
+          PFX_BASE64: ${{ secrets.SIGNING_PFX_BASE64 }}
+          PFX_PASSWORD: ${{ secrets.SIGNING_PFX_PASSWORD }}
+        run: |
+          if ([string]::IsNullOrEmpty($env:PFX_BASE64)) {
+            if (-not $env:TAG.Contains('-')) { throw 'SIGNING_PFX_BASE64 is missing: regular releases must be signed.' }
+            Write-Warning 'No signing certificate: prerelease is unsigned.'
+            exit 0
+          }
+          $pfx = Join-Path $env:RUNNER_TEMP 'signing.pfx'
+          try {
+            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:PFX_BASE64))
+            $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" |
+              Sort-Object FullName -Descending | Select-Object -First 1
+            if (-not $signtool) { throw 'signtool.exe not found (Windows SDK).' }
+            & $signtool.FullName sign /f $pfx /p $env:PFX_PASSWORD /fd sha256 /tr http://timestamp.digicert.com /td sha256 artifacts/publish/yade.exe
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          finally {
+            Remove-Item $pfx -Force -ErrorAction SilentlyContinue
+          }
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $version = $env:TAG.TrimStart('v')
+          $stage = "artifacts/stage/yade-$version"
+          New-Item -ItemType Directory -Force $stage | Out-Null
+          Copy-Item artifacts/publish/* $stage -Recurse
+          Copy-Item docs $stage/docs -Recurse
+          Remove-Item $stage/docs/konzept -Recurse -Force
+          Copy-Item demo $stage/demo -Recurse
+          Copy-Item LICENSE, README.md $stage
+          New-Item -ItemType Directory -Force artifacts/release | Out-Null
+          Compress-Archive -Path "$stage/*" -DestinationPath "artifacts/release/yade-$version-win-x64.zip"
+
+      - name: SBOM (CycloneDX)
+        shell: pwsh
+        run: |
+          $version = $env:TAG.TrimStart('v')
+          dotnet tool install --global CycloneDX --version 6.3.2
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet-CycloneDX build/sbom.slnf --output artifacts/sbom --filename sbom.cdx.json --output-format Json `
+            --spec-version 1.6 --set-name YADE --set-version $version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item artifacts/sbom/sbom.cdx.json "artifacts/release/yade-$version-sbom.cdx.json"
+
+      - name: Scan SBOM (Grype, fails on high or critical)
+        uses: anchore/scan-action@v7.4.3
+        with:
+          sbom: artifacts/sbom/sbom.cdx.json
+          fail-build: true
+          severity-cutoff: high
+          output-format: table
+
+      - name: Checksums and release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $files = @(Get-ChildItem artifacts/release -File | Sort-Object Name)
+          $files | ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)" } |
+            Set-Content artifacts/release/SHA256SUMS.txt -Encoding ascii
+          $assets = @(Get-ChildItem artifacts/release -File | ForEach-Object FullName)
+          $flags = @('--generate-notes', '--verify-tag')
+          if ($env:TAG.Contains('-')) { $flags += '--prerelease' }
+          gh release create $env:TAG @assets --title "YADE $env:TAG" @flags
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

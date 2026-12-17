@@ -10,4 +10,8 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Yade.Cli.Tests" />
   </ItemGroup>
+  <!-- The skills ship next to yade.exe; yade setup copies them to ~/.agents/skills (change add-release). -->
+  <ItemGroup>
+    <None Include="..\..\skills\**\SKILL.md" LinkBase="skills" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>
