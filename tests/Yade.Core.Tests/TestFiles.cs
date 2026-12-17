@@ -1,4 +1,5 @@
 using System.Globalization;
+using Yade.Core.Cache;
 
 namespace Yade.Core.Tests;
 
@@ -36,5 +37,40 @@ internal sealed class TempRoot : IDisposable
         return this;
     }
 
-    public void Dispose() => Directory.Delete(Root, recursive: true);
+    public void Dispose() => CacheFiles.DeleteDirectory(Root);
+}
+
+/// <summary>A synthetic git repository in the temp folder, reachable as a <c>file://</c> URL.</summary>
+internal sealed class SourceRepo : IDisposable
+{
+    private readonly TempRoot _temp = new();
+    private readonly GitRunner _git = new();
+    private int _commits;
+
+    public SourceRepo()
+    {
+        Folder = Path.Join(_temp.Root, "source");
+        Directory.CreateDirectory(Folder);
+        _git.Check(Folder, "init", "--quiet", "-b", "main");
+        _git.Check(Folder, "config", "user.name", "YADE Test");
+        _git.Check(Folder, "config", "user.email", "test@example.local");
+        _git.Check(Folder, "config", "commit.gpgsign", "false");
+    }
+
+    public string Folder { get; }
+
+    public string Url => new Uri(Folder).AbsoluteUri;
+
+    /// <summary>Commits <c>file.txt</c> with content <c>change &lt;n&gt;</c>; returns the commit id.</summary>
+    public string Commit()
+    {
+        _commits++;
+        var text = "change " + _commits.ToString(CultureInfo.InvariantCulture);
+        File.WriteAllText(Path.Join(Folder, "file.txt"), text);
+        _git.Check(Folder, "add", "--all");
+        _git.Check(Folder, "commit", "--quiet", "-m", text);
+        return _git.Check(Folder, "rev-parse", "HEAD");
+    }
+
+    public void Dispose() => _temp.Dispose();
 }

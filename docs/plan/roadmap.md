@@ -2,13 +2,15 @@
 
 Source: `docs/konzept/yade-konzept.md`. One change at a time: `/opsx:propose` → owner approves → `/opsx:apply`
 → pull request → `/opsx:archive`. The next change starts after the previous one is merged.
-Only change 1 is fully specified under `openspec/changes/`; the others are proposed from this list when their
-turn comes.
+Changes are proposed from this list when their turn comes.
+
+Order change (owner, 2026-12-17): the spike (2) needs the real endpoint and key, which this cloud session does not
+have; it is deferred and run by the owner locally. `add-repo-cache` (4) comes next, it depends only on 0.
 
 | # | Change | Scope | Depends on | Done when |
 |---|---|---|---|---|
 | 0 | `setup-repository` | Repository hardening like the owner's MCP servers, .NET skeleton | – | merged, `/setup-repository` audit all `OK` |
-| 1 | `add-rule-format` | Rule format (SKILL.md + front matter), schema, loader, `yade rules validate` | 0 | demo rules validate; invalid rules are reported with file and field |
+| 1 | `add-rule-format` | Rule format (Markdown file per rule, front matter), schema, loader, `yade rules validate` | 0 | demo rules validate; invalid rules are reported with file and field |
 | 2 | `spike-model-endpoint` | Spike, no product code: does the endpoint list models; do all vendors answer in the OpenAI format; token usage in the response | 1 | one-page report in `docs/spikes/` |
 | 3 | `add-model-access` | Model catalog (list or config), price list, gateway (one call per rule, forced JSON, read tools), cost estimate in USD, API key from environment / Windows credential store | 2 | fake endpoint tests: catalog, unknown model error, cost per call |
 | 4 | `add-repo-cache` | One clone per repo and machine, incremental fetch, worktree per commit, size limit, cleanup | 0 | tests on a local bare repo: second run fetches only new commits |
