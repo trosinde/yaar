@@ -57,13 +57,18 @@ The result SHALL contain the tokens of all rounds and the estimated cost in USD.
 - **WHEN** the model has no price
 - **THEN** the cost is unknown (not 0)
 
-### Requirement: API key from the environment
-The key SHALL come from the environment variable named in `models.json` and SHALL NOT appear in any message,
-result or file.
+### Requirement: API key from the environment or the credential store
+The key SHALL come from the environment variable named in `models.json`, else from the Windows credential store
+(target `yade/<variable>`), and SHALL NOT appear in any message, result, file or output.
 
 #### Scenario: Missing key
-- **WHEN** the variable is not set
+- **WHEN** the variable is not set and no credential store is available
 - **THEN** the call fails with `environment variable YADE_API_KEY is not set`
+
+#### Scenario: Stored key
+- **WHEN** the variable is not set and the credential store holds a key
+- **THEN** the stored key is used; with neither, the call fails with
+  `environment variable YADE_API_KEY is not set and no key is stored; run 'yade models key set'`
 
 #### Scenario: Endpoint error
 - **WHEN** the endpoint answers 401
@@ -80,3 +85,16 @@ result or file.
 #### Scenario: Missing settings
 - **WHEN** `models.json` does not exist
 - **THEN** the output is `error: settings file not found: <file>` and the exit code is 1
+
+### Requirement: Key commands
+`yade models key set` SHALL read the key from standard input and store it in the Windows credential store;
+`yade models key clear` SHALL remove it. Neither SHALL print the key.
+
+#### Scenario: Set and clear
+- **WHEN** `yade models key set` reads `secret-key`, then `yade models key clear` runs twice
+- **THEN** the outputs are `Key stored.`, `Key removed.` and `No key was stored.`, exit code 0 each
+
+#### Scenario: Nothing to store
+- **WHEN** standard input is empty, or the credential store is not available (not Windows)
+- **THEN** the output is `error: no key on standard input` or
+  `error: the credential store is only available on Windows`, exit code 1

@@ -46,3 +46,10 @@ Neither messages nor results contain the key; it is only set as a header on the 
 ## D5 Testability
 
 `HttpClient` is injected; tests use a fake `HttpMessageHandler`. No network access in tests.
+
+## D6 Key source
+
+Order: environment variable (name from `apiKeyEnv`), then the Windows credential store, generic credential
+`yade/<variable>` of the current user (`advapi32` `CredRead/CredWrite/CredDelete` through P/Invoke, no package).
+The store sits behind `IKeyStore`; other systems have none and use the environment. `yade models key set` reads
+one line from standard input (not an argument, so the key stays out of shell history).

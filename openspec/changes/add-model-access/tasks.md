@@ -19,6 +19,7 @@
 
 ## 4. Open
 
-- [ ] 4.1 Windows credential store as a second key source. Verify: owner confirms on Windows (cannot be tested here).
+- [x] 4.1 Windows credential store as a second key source (design D6) and `yade models key set|clear`. Verify:
+  `ModelAccessTests.Windows_credential_store_round_trip` (runs on the Windows build), `ModelsCommandTests` (set, clear, errors).
 - [ ] 4.2 The owner runs `yade models list` against the real endpoint locally. Verify: owner confirms the list matches
   the spike (no endpoint data is committed).

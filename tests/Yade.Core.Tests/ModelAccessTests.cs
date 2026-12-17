@@ -222,4 +222,47 @@ public sealed class ModelAccessTests : IDisposable
         Assert.Equal("opt.json", ModelSettings.ResolvePath("opt.json", _ => "env.json"));
         Assert.Equal("env.json", ModelSettings.ResolvePath(null, _ => "env.json"));
     }
+
+    private sealed class MemoryStore(string? value) : IKeyStore
+    {
+        public string? Read(string target) => target == "yade/YADE_API_KEY" ? value : null;
+
+        public void Write(string target, string secret) => throw new NotSupportedException();
+
+        public bool Delete(string target) => throw new NotSupportedException();
+    }
+
+    [Fact]
+    public void Key_comes_from_the_environment_first_then_from_the_store()
+    {
+        Assert.Equal("from-env", ApiKey.Read("YADE_API_KEY", _ => "from-env", new MemoryStore("from-store")));
+        Assert.Equal("from-store", ApiKey.Read("YADE_API_KEY", _ => null, new MemoryStore(" from-store ")));
+        Assert.Equal(
+            "environment variable YADE_API_KEY is not set and no key is stored; run 'yade models key set'",
+            Assert.Throws<InvalidOperationException>(() => ApiKey.Read("YADE_API_KEY", _ => null, new MemoryStore(null))).Message);
+    }
+
+    public static bool IsWindows => OperatingSystem.IsWindows();
+
+    [Fact(SkipUnless = nameof(IsWindows), SkipType = typeof(ModelAccessTests), Skip = "Windows Credential Manager")]
+    public void Windows_credential_store_round_trip()
+    {
+        var store = new WindowsCredentialStore();
+        var target = WindowsCredentialStore.Target("YADE_TEST_" + Guid.NewGuid().ToString("N", System.Globalization.CultureInfo.InvariantCulture));
+        try
+        {
+            Assert.Null(store.Read(target));
+
+            store.Write(target, "secret-value-äöü");
+
+            Assert.Equal("secret-value-äöü", store.Read(target));
+            Assert.True(store.Delete(target));
+            Assert.Null(store.Read(target));
+            Assert.False(store.Delete(target));
+        }
+        finally
+        {
+            store.Delete(target);
+        }
+    }
 }
