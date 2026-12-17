@@ -1,0 +1,89 @@
+using System.Globalization;
+
+namespace Yade.Cli.Tests;
+
+public class RulesValidateTests
+{
+    private static readonly string Root = FindRoot();
+
+    private static (int ExitCode, string[] Lines) Run(params string[] args)
+    {
+        using var output = new StringWriter(CultureInfo.InvariantCulture);
+        var exitCode = CommandLine.Run(args, output);
+        return (exitCode, output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+    }
+
+    [Fact]
+    public void Demo_rules_are_listed_and_exit_code_is_0()
+    {
+        var (exitCode, lines) = Run("rules", "validate", Path.Join(Root, "demo"));
+
+        Assert.Equal(0, exitCode);
+        Assert.Equal(
+            new[]
+            {
+                "DEMO-001  draft  L2  major  gpt-4.1-mini",
+                "DEMO-002  draft  L1  minor  gpt-4.1-mini",
+                "DEMO-003  observe  L3  critical  gpt-4.1",
+                "DEMO-004  released  L2  minor  gpt-4.1-mini",
+                "DEMO-005  deprecated  L2  minor  gpt-4.1-mini",
+                "5 valid rules, 0 errors",
+            },
+            lines);
+    }
+
+    [Fact]
+    public void Invalid_rules_are_all_reported_and_exit_code_is_1()
+    {
+        var (exitCode, lines) = Run("rules", "validate", Path.Join(Root, "demo", "invalid"));
+
+        Assert.Equal(1, exitCode);
+        var text = string.Join('\n', lines);
+        Assert.Contains("rules/bad/missing-front-matter.md missing front matter", text, StringComparison.Ordinal);
+        Assert.Contains("rules/bad/unknown-severity.md:6 severity: unknown value 'high' (expected critical, major, minor)", text, StringComparison.Ordinal);
+        Assert.Contains("rules/bad/unknown-status.md:10 status: unknown value 'sharp' (expected draft, observe, released, deprecated)", text, StringComparison.Ordinal);
+        Assert.Contains("rules/bad/disabled-but-released.md:10 enabled: false contradicts status: released", text, StringComparison.Ordinal);
+        Assert.Contains("rules/bad/missing-section.md missing section 'Fail when'", text, StringComparison.Ordinal);
+        Assert.Contains("rules/bad/duplicate-id-a.md:2 id: duplicate 'BAD-003' in rules/bad/duplicate-id-a.md, rules/bad/duplicate-id-b.md", text, StringComparison.Ordinal);
+        Assert.Contains("rules/bad/duplicate-id-b.md:2 id: duplicate 'BAD-003'", text, StringComparison.Ordinal);
+        Assert.EndsWith("0 valid rules, 7 errors", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Missing_folder_exits_with_1()
+    {
+        var (exitCode, lines) = Run("rules", "validate", Path.Join(Root, "demo", "does-not-exist"));
+
+        Assert.Equal(1, exitCode);
+        Assert.StartsWith("Folder not found", lines[0], StringComparison.Ordinal);
+    }
+
+    public static TheoryData<string[]> UnknownCommands() => new()
+    {
+        Array.Empty<string>(),
+        new[] { "rules" },
+        new[] { "rules", "validate" },
+        new[] { "other", "command", "x" },
+    };
+
+    [Theory]
+    [MemberData(nameof(UnknownCommands))]
+    public void Unknown_command_prints_usage_and_exits_with_2(string[] args)
+    {
+        var (exitCode, lines) = Run(args);
+
+        Assert.Equal(2, exitCode);
+        Assert.StartsWith("Usage:", lines[0], StringComparison.Ordinal);
+    }
+
+    private static string FindRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Join(dir.FullName, "Yade.slnx")))
+        {
+            dir = dir.Parent;
+        }
+
+        return dir?.FullName ?? throw new InvalidOperationException("Yade.slnx not found above the test output.");
+    }
+}

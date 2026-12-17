@@ -2,6 +2,7 @@
   "solution": {
     "path": "../Yade.slnx",
     "projects": [
+      "src/Yade.Cli/Yade.Cli.csproj",
       "src/Yade.Core/Yade.Core.csproj"
     ]
   }

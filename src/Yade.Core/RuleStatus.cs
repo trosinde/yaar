@@ -1,6 +1,6 @@
 namespace Yade.Core;
 
-/// <summary>Release status of a rule, field <c>status</c> in its SKILL.md.</summary>
+/// <summary>Release status of a rule, field <c>status</c> in its rule file.</summary>
 public enum RuleStatus
 {
     /// <summary>In development; runs locally only when asked for.</summary>

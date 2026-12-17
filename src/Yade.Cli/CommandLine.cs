@@ -1,0 +1,68 @@
+using System.Globalization;
+using Yade.Core;
+
+namespace Yade.Cli;
+
+/// <summary>Commands of the <c>yade</c> tool.</summary>
+internal static class CommandLine
+{
+    public const string Usage = """
+        Usage:  yade rules validate <root>
+
+        <root> is a rule repository: rules/<category>/<name>.md and an optional yade.json.
+        """;
+
+    /// <summary>Runs the command in <paramref name="args"/>; returns the exit code.</summary>
+    public static int Run(IReadOnlyList<string> args, TextWriter output) => args switch
+    {
+        ["rules", "validate", var root] => ValidateRules(root, output),
+        _ => PrintUsage(output),
+    };
+
+    /// <summary>Lists every valid rule (<c>id  status  level  severity  model</c>), then every error.
+    /// Exit code 0 without errors, 1 otherwise.</summary>
+    internal static int ValidateRules(string root, TextWriter output)
+    {
+        if (!Directory.Exists(root))
+        {
+            output.WriteLine($"Folder not found: {root}");
+            return 1;
+        }
+
+        var result = RuleLoader.Load(root);
+        foreach (var rule in result.Rules.OrderBy(r => r.Id, StringComparer.Ordinal))
+        {
+            output.WriteLine(string.Join("  ", rule.Id, Name(rule.Status), rule.Level, Name(rule.Severity), rule.Model));
+        }
+
+        foreach (var error in result.Errors)
+        {
+            output.WriteLine(error.ToString());
+        }
+
+        output.WriteLine(string.Create(CultureInfo.InvariantCulture,
+            $"{result.Rules.Count} valid rules, {result.Errors.Count} errors"));
+        return result.IsValid ? 0 : 1;
+    }
+
+    private static int PrintUsage(TextWriter output)
+    {
+        output.WriteLine(Usage);
+        return 2;
+    }
+
+    private static string Name(RuleStatus status) => status switch
+    {
+        RuleStatus.Draft => "draft",
+        RuleStatus.Observe => "observe",
+        RuleStatus.Released => "released",
+        _ => "deprecated",
+    };
+
+    private static string Name(Severity severity) => severity switch
+    {
+        Severity.Critical => "critical",
+        Severity.Major => "major",
+        _ => "minor",
+    };
+}
