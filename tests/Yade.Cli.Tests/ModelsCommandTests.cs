@@ -1,0 +1,56 @@
+using System.Globalization;
+
+namespace Yade.Cli.Tests;
+
+public sealed class ModelsCommandTests : IDisposable
+{
+    private readonly string _temp = Path.Join(Path.GetTempPath(), "yade-tests", Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+
+    public ModelsCommandTests() => Directory.CreateDirectory(_temp);
+
+    public void Dispose() => Directory.Delete(_temp, recursive: true);
+
+    private sealed class Fake(string body) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage { Content = new StringContent(body) });
+    }
+
+    private string Settings()
+    {
+        var file = Path.Join(_temp, "models.json");
+        File.WriteAllText(file, """{"baseUrl":"https://llm.example.local/v1","prices":{"model-a":{"inputPerMillion":1,"outputPerMillion":4}}}""");
+        return file;
+    }
+
+    [Fact]
+    public void List_prints_one_line_per_model()
+    {
+        const string list = """{"data":[{"id":"model-b"},{"id":"model-a","max_input_tokens":1000000,"max_output_tokens":128000}]}""";
+        var output = new StringWriter();
+
+        var code = ModelsCommand.Run(["list", "--models", Settings()], output, n => n == "YADE_API_KEY" ? "test-key" : null, new Fake(list));
+
+        Assert.Equal(0, code);
+        Assert.Equal(
+            "model-a  1000000  128000  1.00/4.00 USD per 1M" + Environment.NewLine + "model-b  -  -  no price" + Environment.NewLine,
+            output.ToString());
+        Assert.DoesNotContain("test-key", output.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Missing_settings_file_is_an_error()
+    {
+        var output = new StringWriter();
+        var file = Path.Join(_temp, "none.json");
+
+        var code = ModelsCommand.Run(["list", "--models", file], output, _ => null);
+
+        Assert.Equal(1, code);
+        Assert.Equal($"error: settings file not found: {file}" + Environment.NewLine, output.ToString());
+    }
+
+    [Fact]
+    public void Unknown_command_returns_null() =>
+        Assert.Null(ModelsCommand.Run(["delete"], new StringWriter(), _ => null));
+}
