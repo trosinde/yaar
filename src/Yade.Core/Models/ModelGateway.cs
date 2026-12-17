@@ -30,11 +30,11 @@ public sealed class ModelGateway(ModelSettings settings, HttpClient http, string
     public const int DefaultMaxToolRounds = 8;
     private const int DefaultMaxOutputTokens = 16_000;
 
-    /// <summary>Creates a gateway with the key from the variable named in the settings.</summary>
-    public static ModelGateway Create(ModelSettings settings, HttpClient http, Func<string, string?> environment)
+    /// <summary>Creates a gateway with the key from the variable named in the settings, else from the key store.</summary>
+    public static ModelGateway Create(ModelSettings settings, HttpClient http, Func<string, string?> environment, IKeyStore? store = null)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        return new ModelGateway(settings, http, ApiKey.Read(settings.ApiKeyEnvironmentVariable, environment));
+        return new ModelGateway(settings, http, ApiKey.Read(settings.ApiKeyEnvironmentVariable, environment, store));
     }
 
     public async Task<GatewayResult> RunAsync(
@@ -211,13 +211,23 @@ public sealed class ModelGateway(ModelSettings settings, HttpClient http, string
     }
 }
 
-/// <summary>Reads the API key from the environment; it is never stored or printed.</summary>
+/// <summary>Reads the API key from the environment, else from the key store; it is never printed.</summary>
 public static class ApiKey
 {
-    public static string Read(string variable, Func<string, string?> environment)
+    public static string Read(string variable, Func<string, string?> environment, IKeyStore? store = null)
     {
         ArgumentNullException.ThrowIfNull(environment);
         var value = environment(variable);
+        if (string.IsNullOrWhiteSpace(value) && store is not null)
+        {
+            value = store.Read(ProtectedKeyStore.Target(variable));
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                throw new InvalidOperationException(
+                    $"environment variable {variable} is not set and no key is stored; run 'yade models key set'");
+            }
+        }
+
         return string.IsNullOrWhiteSpace(value)
             ? throw new InvalidOperationException($"environment variable {variable} is not set")
             : value.Trim();

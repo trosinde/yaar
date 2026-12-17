@@ -1,4 +1,5 @@
 using System.Globalization;
+using Yade.Core.Models;
 
 namespace Yade.Cli.Tests;
 
@@ -52,6 +53,52 @@ public sealed class ModelsCommandTests : IDisposable
             "model-a  1000000  128000  1.00/4.00 USD per 1M" + Environment.NewLine + "model-b  -  -  no price" + Environment.NewLine,
             output.ToString());
         Assert.DoesNotContain("test-key", output.ToString(), StringComparison.Ordinal);
+    }
+
+    private sealed class MemoryStore : IKeyStore
+    {
+        public Dictionary<string, string> Entries { get; } = [];
+
+        public string? Read(string target) => Entries.GetValueOrDefault(target);
+
+        public void Write(string target, string secret) => Entries[target] = secret;
+
+        public bool Delete(string target) => Entries.Remove(target);
+    }
+
+    [Fact]
+    public void Key_set_reads_standard_input_and_clear_removes_it()
+    {
+        var store = new MemoryStore();
+        using var output = new StringWriter();
+        using var input = new StringReader("secret-key\n");
+
+        var set = ModelsCommand.Run(["key", "set", "--models", Settings()], output, _ => null, store: store, input: input);
+        var clear = ModelsCommand.Run(["key", "clear", "--models", Settings()], output, _ => null, store: store);
+        var again = ModelsCommand.Run(["key", "clear", "--models", Settings()], output, _ => null, store: store);
+
+        Assert.Equal((0, 0, 0), (set, clear, again));
+        Assert.Equal(
+            "Key stored." + Environment.NewLine + "Key removed." + Environment.NewLine + "No key was stored." + Environment.NewLine,
+            output.ToString());
+        Assert.DoesNotContain("secret-key", output.ToString(), StringComparison.Ordinal);
+        Assert.Empty(store.Entries);
+    }
+
+    [Fact]
+    public void Key_set_without_input_or_store_is_an_error()
+    {
+        using var output = new StringWriter();
+        using var empty = new StringReader("");
+
+        var noInput = ModelsCommand.Run(["key", "set", "--models", Settings()], output, _ => null, store: new MemoryStore(), input: empty);
+        var noStore = ModelsCommand.Run(["key", "set", "--models", Settings()], output, _ => null);
+
+        Assert.Equal((1, 1), (noInput, noStore));
+        Assert.Equal(
+            "error: no key on standard input" + Environment.NewLine
+            + "error: the credential store is only available on Windows" + Environment.NewLine,
+            output.ToString());
     }
 
     [Fact]

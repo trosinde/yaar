@@ -18,7 +18,7 @@ is a synthetic example.
 
 - `baseUrl`: required, http or https, no user information.
 - `apiKeyEnv`: name of the environment variable with the key (default `YADE_API_KEY`). The key is never in the file,
-  in output or in logs.
+  in output or in logs. If the variable is not set, the key is read from the YADE key store (DPAPI-protected file).
 - `prices`: USD per million tokens. The endpoint lists no prices. A model without a price works, its cost is
   reported as unknown.
 
@@ -26,7 +26,12 @@ is a synthetic example.
 
 ```text
 yade models list [--models <file>]
+yade models key set [--models <file>]     # reads the key from standard input
+yade models key clear [--models <file>]
 ```
+
+The key is stored in `%LOCALAPPDATA%\yade\keys\`, encrypted with Windows DPAPI for the current user. Example:
+`$env:YADE_API_KEY | yade models key set`, then clear the variable.
 
 One line per model: `id  max input  max output  price`, e.g. `model-a  1000000  128000  1.00/4.00 USD per 1M`.
 
