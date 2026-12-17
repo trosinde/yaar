@@ -1,0 +1,8 @@
+{
+  "solution": {
+    "path": "../Yade.slnx",
+    "projects": [
+      "src/Yade.Core/Yade.Core.csproj"
+    ]
+  }
+}

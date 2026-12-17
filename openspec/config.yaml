@@ -1,0 +1,21 @@
+schema: spec-driven
+
+context: |
+  YADE (Yet Another Digital Expert): reviews pull requests against rules with large language models, one model
+  per rule, and measures rules in a gym before they review real pull requests.
+  - Concept: docs/konzept/yade-konzept.md (German).
+  - Platform: .NET 10. Core as a command-line tool; local use from OpenCode or GitHub Copilot CLI, pipeline use
+    without them; a .NET tray app comes last.
+  - Rules: Agent Skills format (one folder per rule with SKILL.md), extra front-matter fields model, level,
+    severity, status (draft, observe, released, deprecated), sets, applies_to. Rules live in their own repository.
+  - Model access: one API key, OpenAI-format endpoint, models of several vendors. Costs are estimated from tokens.
+  - No project data anywhere: only synthetic demo data under demo/, placeholders such as
+    https://dev.example.local/org/project.
+  - Secrets: API key and tokens never in plain text on disk, in logs, in tests or commits.
+  - Everything in English: artifacts, UI strings, messages.
+
+rules:
+  specs:
+    - Quote UI strings and console output exactly as the tool shows them.
+  tasks:
+    - Every task states how it is verified (test name, command or manual check).
