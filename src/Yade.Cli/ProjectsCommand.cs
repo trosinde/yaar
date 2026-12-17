@@ -46,15 +46,15 @@ internal static class ProjectsCommand
                     }
 
                     return 0;
-                case ["add", var name] when options.ContainsKey("--repo") && options.ContainsKey("--rules"):
-                    _ = Yade.Core.Review.AzureDevOpsRepo.Parse(options["--repo"]);
-                    var rules = Path.GetFullPath(options["--rules"]);
+                case ["add", var name] when options.TryGetValue("--repo", out var repo) && options.TryGetValue("--rules", out var folder):
+                    _ = Yade.Core.Review.AzureDevOpsRepo.Parse(repo);
+                    var rules = Path.GetFullPath(folder);
                     if (!Directory.Exists(rules))
                     {
                         throw new InvalidOperationException($"rule repository folder not found: {rules}");
                     }
 
-                    ProjectSettings.Save(file, new Project(name, options["--repo"], rules));
+                    ProjectSettings.Save(file, new Project(name, repo, rules));
                     output.WriteLine($"Project '{name}' saved in {file}.");
                     return 0;
                 case ["remove", var name]:

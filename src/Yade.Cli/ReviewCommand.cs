@@ -39,14 +39,13 @@ internal static class ReviewCommand
             }
         }
 
-        if (positional is not (["prs"] or ["run", _] or ["apply"] or ["false-positive", _]) || !options.ContainsKey("--repo"))
+        if (positional is not (["prs"] or ["run", _] or ["apply"] or ["false-positive", _]) || !options.TryGetValue("--repo", out var repo))
         {
             return null;
         }
 
         try
         {
-            var repo = options["--repo"];
             var token = environment(AzureDevOpsHost.TokenVariable);
             using var hostHandler = handler is null ? new HttpClientHandler { UseDefaultCredentials = token is null } : null;
             using var hostClient = new HttpClient((HttpMessageHandler?)hostHandler ?? handler!, disposeHandler: false);
