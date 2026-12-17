@@ -1,65 +1,84 @@
 ## ADDED Requirements
 
 ### Requirement: Rule files
-A rule SHALL be a folder containing `SKILL.md` that starts with YAML front matter between two lines `---`,
-followed by the rule text in Markdown. Front matter fields `name` and `description` SHALL be non-empty strings.
+A rule SHALL be a Markdown file `rules/<category>/<name>.md` that starts with YAML front matter between two
+lines `---`, followed by the rule text. The loader SHALL read every `.md` file below `rules/` of the given root
+and nothing else.
 
-#### Scenario: Valid minimal rule
-- **WHEN** a folder holds a `SKILL.md` with `name`, `description` and `level`
-- **THEN** the loader returns one rule with that name and no error
+#### Scenario: Valid rule
+- **WHEN** `rules/code/no-silent-catch.md` has all required fields and sections
+- **THEN** the loader returns one rule with its `id` and category `code` and no error
 
 #### Scenario: Missing front matter
-- **WHEN** `SKILL.md` does not start with a line `---`
+- **WHEN** a rule file does not start with a line `---`
 - **THEN** the loader reports "missing front matter" with the file path and returns no rule for it
 
-#### Scenario: Empty description
-- **WHEN** `description` is missing or empty
-- **THEN** the loader reports the file, the field `description` and "required, non-empty text"
+#### Scenario: Files outside rules
+- **WHEN** the root holds `templates/rule.md` and `evaluation/expected-findings.md`
+- **THEN** neither is read as a rule
 
-### Requirement: Optional fields and defaults
-The loader SHALL read `model`, `level`, `severity`, `status`, `sets` and `applies_to` and apply the defaults
-`status: draft`, `severity: informational`, `model` from the configured `defaultModel`, empty `sets` and all
-files for `applies_to`. Unknown fields SHALL be kept and ignored.
+### Requirement: Required front matter
+Front matter SHALL contain `id`, `title`, `enabled`, `level`, `severity`, `tags` and `sources`. `id` SHALL
+match `<CATEGORY>-<NNN>` and be unique under the root. `severity` SHALL be `critical`, `major` or `minor`.
+`level` SHALL be one of the configured levels (default `L1`, `L2`, `L3`, `L4`).
 
-#### Scenario: Rule without status
-- **WHEN** a rule has no `status`
-- **THEN** its status is `draft`
+#### Scenario: Unknown severity
+- **WHEN** a rule has `severity: high`
+- **THEN** the loader reports `severity: unknown value 'high' (expected critical, major, minor)` with file and
+  line
 
-#### Scenario: Unknown extra field
-- **WHEN** a rule has a field `owner: team-a`
-- **THEN** the rule loads without error and the field is ignored
-
-### Requirement: Allowed values
-`status` SHALL be one of `draft`, `observe`, `released`, `deprecated`; `severity` one of `action_required`,
-`informational`; `level` one of the configured levels (default `L1`, `L2`, `L3`, `L4`). Any other value SHALL be
-an error that names file, line, field and the allowed values.
-
-#### Scenario: Unknown status
-- **WHEN** a rule has `status: sharp`
-- **THEN** the loader reports `status: unknown value 'sharp' (expected draft, observe, released, deprecated)`
-  with file and line
+#### Scenario: Duplicate id
+- **WHEN** two rules have `id: API-001`
+- **THEN** the loader reports the duplicate with both file paths
 
 #### Scenario: Custom levels
 - **WHEN** `yade.json` defines the levels `A` and `B` and a rule has `level: L2`
 - **THEN** the loader reports that `L2` is not one of `A`, `B`
 
+### Requirement: Required body
+The body SHALL start with `# <title>` equal to `title` and contain the sections `## Objective`,
+`## Instructions`, `## Pass when`, `## Fail when` and `## Finding`. `## Do not flag` and `## Context` are
+optional. Other sections SHALL be kept and ignored.
+
+#### Scenario: Missing section
+- **WHEN** a rule has no `## Fail when`
+- **THEN** the loader reports the file and "missing section 'Fail when'"
+
+### Requirement: YADE fields and defaults
+The loader SHALL read the optional fields `applies_to`, `model`, `status` and `sets`. A missing `status` SHALL
+be `draft`. A missing `model` SHALL be the configured `defaultModel`, and an error when none is configured.
+Unknown fields SHALL be kept and ignored. `enabled: false` with `status` `observe` or `released` SHALL be an
+error.
+
+#### Scenario: Rule without status
+- **WHEN** a rule has `enabled: true` and no `status`
+- **THEN** its status is `draft`
+
+#### Scenario: Contradiction
+- **WHEN** a rule has `enabled: false` and `status: released`
+- **THEN** the loader reports the contradiction with file and line
+
+#### Scenario: Unknown status
+- **WHEN** a rule has `status: sharp`
+- **THEN** the loader reports `status: unknown value 'sharp' (expected draft, observe, released, deprecated)`
+
 ### Requirement: All errors at once
-The loader SHALL check every rule under the given path and report all errors together.
+The loader SHALL check every rule under the root and report all errors together.
 
 #### Scenario: Two broken rules
-- **WHEN** a folder holds two rules, each with one error
+- **WHEN** two rules each have one error
 - **THEN** both errors are reported in one run
 
 ### Requirement: Validate command
-`yade rules validate <path>` SHALL list every valid rule with name, status, level and model, then all errors,
-and exit with code 0 when there is no error and 1 otherwise.
+`yade rules validate <root>` SHALL list every valid rule with id, status, level, severity and model, then all
+errors, and exit with code 0 when there is no error and 1 otherwise.
 
 #### Scenario: Demo rules
-- **WHEN** the owner runs `yade rules validate demo/rules`
+- **WHEN** the owner runs `yade rules validate demo`
 - **THEN** every demo rule is listed and the exit code is 0
 
 #### Scenario: Invalid rules
-- **WHEN** the owner runs `yade rules validate demo/invalid-rules`
+- **WHEN** the owner runs `yade rules validate demo/invalid`
 - **THEN** every broken rule is reported and the exit code is 1
 
 ### Requirement: Schema for editors
@@ -67,5 +86,5 @@ The repository SHALL contain `schemas/rule.schema.json` describing the front mat
 validate against it.
 
 #### Scenario: Schema matches demo rules
-- **WHEN** the test suite validates `demo/rules/*/SKILL.md` front matter against the schema
+- **WHEN** the test suite validates the front matter of `demo/rules/**/*.md` against the schema
 - **THEN** no file fails
