@@ -62,6 +62,9 @@ public sealed class GymMeasure(ModelGateway gateway, RepoCache? cache = null, Gi
     public const int DefaultRuns = 5;
     public const int DefaultParallel = 4;
 
+    private static readonly string[] PromptSections =
+        ["Objective", "Instructions", "Pass when", "Fail when", "Do not flag", "Context", "Finding"];
+
     /// <summary>Hits a bad case needs: <c>ceil(0.8 × runs)</c>, i.e. 4 of 5.</summary>
     public static int RequiredHits(int runs) => (int)Math.Ceiling(runs * 0.8);
 
@@ -91,12 +94,9 @@ public sealed class GymMeasure(ModelGateway gateway, RepoCache? cache = null, Gi
             .Append("Use an empty list when the change follows the rule. Line numbers refer to the new version of the file.\n")
             .Append("You may call read_file to read more of a file of the change.\n\n")
             .Append("# Rule ").Append(rule.Id).Append(": ").Append(rule.Title).Append('\n');
-        foreach (var section in new[] { "Objective", "Instructions", "Pass when", "Fail when", "Do not flag", "Context", "Finding" })
+        foreach (var section in PromptSections.Where(rule.Sections.ContainsKey))
         {
-            if (rule.Sections.TryGetValue(section, out var text))
-            {
-                prompt.Append("\n## ").Append(section).Append('\n').Append(text).Append('\n');
-            }
+            prompt.Append("\n## ").Append(section).Append('\n').Append(rule.Sections[section]).Append('\n');
         }
 
         return prompt.ToString();
