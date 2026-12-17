@@ -34,6 +34,18 @@ Real pull requests SHALL NOT be required.
 `yade gym measure` SHALL run every case 5 times (or `--runs`) per model and SHALL pass gate 1 for a model when
 every bad case is hit in at least 4 of 5 runs. It SHALL propose the cheapest model that passes.
 
+#### Scenario: Defined model set
+- **WHEN** `yade.json` has `gym.models` `[model-a, model-b]`, the rule has `model: model-c` and no `--models` is given
+- **THEN** model-a, model-b and model-c are measured
+
+#### Scenario: Models from the command line
+- **WHEN** `--models model-b` is given
+- **THEN** only model-b is measured, whatever `yade.json` says
+
+#### Scenario: Unknown model
+- **WHEN** a model of the set is not in the catalog
+- **THEN** measuring stops before any call with `unknown model '<id>'; available: <ids>`
+
 #### Scenario: Two models
 - **WHEN** model A hits the bad case 5 of 5 times and model B 2 of 5 times
 - **THEN** A passes gate 1, B fails, and A is proposed

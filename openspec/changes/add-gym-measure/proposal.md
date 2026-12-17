@@ -16,6 +16,8 @@ result view.
     the code comes from the repository cache, never into the rule repository.
   Real pull requests are optional but an advantage; the result says whether any were used.
 - Minimum: one bad and one good case per rule; the rule repository may raise it in `yade.json`.
+- Models to compare: `--models a,b`, else a defined set in `yade.json` (`gym.models`) plus the rule's own model,
+  else only the rule's model.
 - `yade gym measure <root> <rule-id> [--models a,b] [--runs 5]`: every case, every model, 5 runs each, through the
   model gateway with read tools; gate 1 = every bad case found in at least 4 of 5 runs; the cheapest model that
   passes is proposed.

@@ -16,6 +16,8 @@
 - [ ] 2.2 Findings format and hit check (D3, D4). Verify: `HitTests` (file match, ±3 lines, good case, no file).
 - [ ] 2.3 `GymMeasure` with runs, models, parallel limit, gate 1, proposal (D4). Verify: `GymMeasureTests` on the fake
   endpoint (two models, cheapest passing, false positive, failed call, no price).
+- [ ] 2.4 Model selection: `--models`, `gym.models` plus the rule's model, rule's model (D4). Verify: `GymMeasureTests`
+  (defined set, command line wins, unknown model before any call).
 
 ## 3. Command and view
 

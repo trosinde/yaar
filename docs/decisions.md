@@ -23,3 +23,4 @@ New decisions are added at the end with date and number; a changed decision gets
 | 16 | 2026-12-17 | Gym gate 1: at least 4 of 5 runs per model hit every bad case; the cheapest passing model is proposed. Gate 2 (no false positives on good cases) and the release commit come with `add-gym-release`. |
 | 17 | 2026-12-17 | Quality report: a report only, no comments, `released` rules only. Scheduled runs are started by the operating system's task scheduler. |
 | 18 | 2026-12-17 | Tray: comments are posted as the user running the tray (no technical user). Allow / Ask / Block per pull request author, stored locally for the tray user. |
+| 19 | 2026-12-17 | Gym models: a defined comparison set in the rule repository's `yade.json` (`gym.models`), measured together with the rule's own model. `--models` on the command line overrides it for one run. |

@@ -43,6 +43,8 @@ section per case. Fields as a list `- name: value`. A dry-run case has one or mo
 - A rule without a section, or with fewer cases than the minimum, cannot be measured:
   `DEMO-001 needs at least 1 bad and 1 good case (found 1 bad, 0 good)`.
 - Minimum in `yade.json`: `"gym": { "minBadCases": 1, "minGoodCases": 1 }` (defaults 1 and 1).
+- Comparison set in `yade.json`: `"gym": { "models": ["model-a", "model-b", "model-c"] }`, e.g. one cheap, one
+  medium, one strong model, so everyone in the team compares the same models.
 - If the existing rule repository already uses `expected-findings.md` in another layout, the owner aligns it in
   task 5.2; the parser stays tolerant: unknown fields and sections are ignored.
 
@@ -66,7 +68,10 @@ Parsed by the gateway (fences removed, JSON object required). A finding without 
 
 ## D4 Run, hit, gate
 
-- Runs: `--runs` (default 5) per case and model; `--models` (default the rule's `model`), ids from the catalog.
+- Runs: `--runs` (default 5) per case and model.
+- Models, first match wins: `--models a,b`; else the set `gym.models` from `yade.json` plus the rule's own `model`
+  (once); else only the rule's `model`. Every id must be in the catalog, otherwise
+  `unknown model '<id>'; available: <ids>` before any call.
   At most 4 calls at the same time (`--parallel`).
 - Hit, bad case: at least one finding in the expected file (and within ±3 lines if `line` is given).
 - Hit, good case: no finding at all. A miss on a good case is a false positive.

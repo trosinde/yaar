@@ -100,6 +100,8 @@ anschlagen) und Gutfälle (darf nicht anschlagen). Zwei Arten: Trockenübung mit
 Verweis auf echte PRs (Repo, Commits, erwartete Datei und Zeile; den Code holt der Repo-Cache). Echte PRs sind kein
 Muss, denn eine Regel aus Freitext hat oft noch keinen PR, aber ein Vorteil; das Ergebnis zeigt, ob welche dabei
 waren. Mindestens ein Schlecht- und ein Gutfall, im Regel-Repo erhöhbar.
+Verglichen wird ein festes Modell-Set aus `yade.json` des Regel-Repos plus das Modell der Regel; `--models` ersetzt es
+für einen Lauf.
 
 Ergebnisansicht im Terminal: pro Modell fünf Kästchen (gefüllt = Treffer), Prozent, Status, Kosten, Zeit.
 
