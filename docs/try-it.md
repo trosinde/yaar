@@ -7,13 +7,15 @@ Nothing in this pass writes to a remote repository except step 9, and only for t
 
 ## 0. Prepare (once)
 
-1. .NET 10 SDK and git 2.44 or newer. From the repository root: `dotnet build` — no errors.
-2. Shortcut for the commands below (PowerShell): `function yade { dotnet run --project src/Yade.Cli -- @args }`
-3. Model settings `%LOCALAPPDATA%\yade\models.json` (see `docs/model-access.md`): your endpoint as `baseUrl`, prices
-   for the models you want to compare.
+1. git 2.44 or newer. Unpack the release zip (e.g. `%LOCALAPPDATA%\Programs\yade`) and run `yade setup` there: skills
+   for OpenCode and Copilot CLI, model endpoint, first project (you can also add it in step 7), PATH.
+   Without a release: .NET 10 SDK, `dotnet build`, and `function yade { dotnet run --project src/Yade.Cli -- @args }`.
+2. `yade --version` shows the installed version.
+3. Model settings `%LOCALAPPDATA%\yade\models.json` (written by setup; see `docs/model-access.md`): add prices for the
+   models you want to compare.
 4. API key: `yade models key set` and paste the key (stored encrypted), or set `YADE_API_KEY`.
 5. Azure DevOps: on the company network the Windows sign-in is used; otherwise set `YADE_AZDO_TOKEN`.
-6. Rule repository: copy `demo` to e.g. `C:\yade-try\rules`, then `git init`, `git add -A`, `git commit -m start`
+6. Rule repository: copy `demo` (in the zip) to e.g. `C:\yade-try\rules`, then `git init`, `git add -A`, `git commit -m start`
    inside it (the release step commits there). In `yade.json` set `gym.models` to two or three model ids from step 2.
 7. Project: `yade projects add try --repo <url of an Azure DevOps repository> --rules C:\yade-try\rules`
 
@@ -66,6 +68,5 @@ pull request, under your name. Delete it there afterwards if it was only a test.
 
 ## In OpenCode
 
-Copy `skills/yade-gym` and `skills/yade-review` into the skill folder of OpenCode (or Copilot CLI) and ask: "show my
-projects", "measure DEMO-001", "review pull request 42 with the active rules". `add-release` will do this copy with
-`yade setup`.
+`yade setup` put the skills `yade-gym` and `yade-review` into `~/.agents/skills`, where OpenCode and Copilot CLI find
+them. Ask: "show my YADE projects", "measure DEMO-001", "review pull request 42 with the active rules".
