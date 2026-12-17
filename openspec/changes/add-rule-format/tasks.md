@@ -2,9 +2,9 @@
 
 ## 1. Format and schema
 
-- [ ] 1.1 Add `schemas/rule.schema.json` (JSON Schema 2020-12) for the front matter. Verify: test validates all
+- [x] 1.1 Add `schemas/rule.schema.json` (JSON Schema 2020-12) for the front matter. Verify: test validates all
   files under `demo/rules/` against the schema without errors.
-- [ ] 1.2 Demo rules under `demo/rules/<category>/` covering every field and every status, plus `demo/invalid/rules/`
+- [x] 1.2 Demo rules under `demo/rules/<category>/` covering every field and every status, plus `demo/invalid/rules/`
   with one broken rule per error case. Verify: reviewed in the pull request; used by the tests below.
 
 ## 2. Loader in Yade.Core
