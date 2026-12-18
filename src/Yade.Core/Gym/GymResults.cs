@@ -117,9 +117,8 @@ public static class GymResults
             var log = git.Run(root, "log", "--format=%cI%x09%s", "--", relative);
             if (log.Succeeded && log.Output.Length > 0)
             {
-                foreach (var entry in log.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+                foreach (var parts in log.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(entry => entry.Split('\t', 2)))
                 {
-                    var parts = entry.Split('\t', 2);
                     if (parts.Length == 2 && ReleaseCommitPrefixes.Any(prefix => parts[1].StartsWith(prefix, StringComparison.Ordinal)))
                     {
                         continue;
