@@ -8,11 +8,12 @@
 
 ## Why
 
-AI coding assistants write more code than ever, and every line of it ends up in a pull request. The number and size of
-pull requests grows much faster than the number of people who can review them: architects and senior developers
-become the bottleneck, and many pull requests get merged with a quick glance or none at all.
+With AI coding assistants, the review load grows sharply: they write more code than ever, and every line of it ends up
+in a pull request. The number and size of pull requests grows much faster than the number of people who can review
+them – architects and senior developers become the bottleneck, and many pull requests get merged with a quick glance
+or none at all.
 
-YADE takes the repeatable part of that load off the reviewers. Each of your team's review rules – "catch blocks do not
+YADE exists to mitigate this review overload. It takes the repeatable part of the load off the reviewers. Each of your team's review rules – "catch blocks do not
 swallow exceptions", "disposable fields are disposed", "names follow the guideline" – becomes a short Markdown file,
 and a language model checks every pull request against it, with file, line and a suggested fix. Before a rule checks
 real code, it is measured in a **gym** on examples until it is reliable, with the cheapest model that is good enough.
