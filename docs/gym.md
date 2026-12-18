@@ -8,6 +8,18 @@ yade gym measure <root> <rule-id> [--models <id,id>] [--runs <n>] [--parallel <n
 
 `<root>` is the rule repository. Exit code 0 when at least one model passes gate 1, 1 otherwise, 2 for usage errors.
 
+## Showing a result again
+
+```text
+yade gym show <root> <rule-id> [--list]
+```
+
+prints the last measurement as one table from its result file, without any model call: one row per model with the
+boxes per case, total percent, gate 1, cost in USD and mean time, then the total cost and the proposal. A cost the
+measurement could not compute (no price then) is computed from today's prices in the model settings and marked `≈`.
+`--list` lists every measurement of the rule, newest first, with date, proposal and percent per model. The skill
+`yade-gym-results` does this for "show the gym results of API-001".
+
 ## Progress and several measurements
 
 `gym measure` prints one line per model call while it runs, e.g.

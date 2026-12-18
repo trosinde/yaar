@@ -13,7 +13,7 @@ internal static class GymCommand
         ["--models", "--runs", "--parallel", "--models-file", "--cache", "--status", "--model", "--level", "--severity",
          "--name", "--expect", "--file", "--from", "--line", "--runs-dir", "--max-measurements"];
 
-    private static readonly string[] Flags = ["--no-commit"];
+    private static readonly string[] Flags = ["--no-commit", "--list"];
 
     /// <summary>Runs a gym command; returns the exit code, or null for an unknown command.</summary>
     public static int? Run(
@@ -55,6 +55,8 @@ internal static class GymCommand
                     return Release(releaseRoot, releaseRule, options, output);
                 case ["add-case", var caseRoot, var caseRule]:
                     return AddCaseCommand(caseRoot, caseRule, options, output);
+                case ["show", var showRoot, var showRule]:
+                    return Show(showRoot, showRule, options, output, environment);
                 case ["status"]:
                     return Status(null, options, output, environment);
                 case ["status", var statusRoot]:
@@ -252,6 +254,64 @@ internal static class GymCommand
     private static string Left(TimeSpan left) => left.TotalSeconds < 60
         ? string.Create(CultureInfo.InvariantCulture, $"about {Math.Max(1, (int)Math.Round(left.TotalSeconds))} s left")
         : string.Create(CultureInfo.InvariantCulture, $"about {(int)Math.Ceiling(left.TotalMinutes)} min left");
+
+    /// <summary><c>yade gym show &lt;root&gt; &lt;rule-id&gt; [--list]</c>: the last measurement as one table (boxes per case,
+    /// percent, gate 1, cost, time) from its result file; <c>--list</c> lists every measurement of the rule.</summary>
+    private static int Show(string root, string ruleId, Dictionary<string, string> options, TextWriter output, Func<string, string?> environment)
+    {
+        var files = GymReport.ResultFiles(root, ruleId);
+        if (files.Count == 0)
+        {
+            output.WriteLine($"No measurement of {ruleId} yet; run yade gym measure first.");
+            return 1;
+        }
+
+        var title = RuleLoader.Load(root).Rules.FirstOrDefault(r => r.Id == ruleId)?.Title;
+        if (options.ContainsKey("--list"))
+        {
+            for (var i = 0; i < files.Count; i++)
+            {
+                var stored = GymResults.Read(Path.Join(root, files[i]), files[i]);
+                output.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                    $"{i + 1,2}  {stored.Started.ToLocalTime():yyyy-MM-dd HH:mm}  proposal {stored.Proposal ?? "none"}  {string.Join("  ", stored.Models.Select(m => $"{m.Id} {Percent(m)} %"))}"));
+            }
+
+            return 0;
+        }
+
+        IReadOnlyDictionary<string, ModelPrice>? prices = null;
+        var settingsFile = ModelSettings.ResolvePath(options.GetValueOrDefault("--models-file"), environment);
+        if (File.Exists(settingsFile))
+        {
+            prices = ModelSettings.Load(settingsFile).Prices;
+        }
+
+        var table = GymReport.ReadTable(root, files[0], title, prices);
+        foreach (var line in table.Above)
+        {
+            output.WriteLine(line);
+        }
+
+        TextTable.Write(output, table.Columns, table.Rows, aligned: !Console.IsOutputRedirected);
+        foreach (var line in table.Below)
+        {
+            output.WriteLine(line);
+        }
+
+        if (files.Count > 1)
+        {
+            output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{files.Count - 1} older measurements: yade gym show {ruleId} --list"));
+        }
+
+        return 0;
+    }
+
+    private static int Percent(StoredModel model)
+    {
+        var runs = model.Cases.Sum(c => c.Runs);
+        var right = model.Cases.Sum(c => c.Hits);
+        return runs == 0 ? 0 : (int)Math.Round(100.0 * right / runs, MidpointRounding.AwayFromZero);
+    }
 
     /// <summary><c>yade gym status [root]</c>: running measurements and those of the last day, one row each.</summary>
     private static int Status(string? root, Dictionary<string, string> options, TextWriter output, Func<string, string?> environment)

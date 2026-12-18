@@ -69,5 +69,5 @@ pull request, under your name. Delete it there afterwards if it was only a test.
 
 ## In OpenCode
 
-`yade setup` put the skills `yade-rules`, `yade-develop`, `yade-gym` and `yade-review` into `~/.agents/skills`, where OpenCode and Copilot CLI find
+`yade setup` put the skills `yade-rules`, `yade-develop`, `yade-gym`, `yade-gym-results` and `yade-review` into `~/.agents/skills`, where OpenCode and Copilot CLI find
 them. Ask: "show my YADE projects", "measure DEMO-001", "review pull request 42 with the active rules".
