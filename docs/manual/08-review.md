@@ -152,4 +152,5 @@ notes off for a rule repository: `"stats": { "enabled": false }` in `yade.json`.
 ## Later: in the pipeline
 
 Planned (roadmap): released rules run automatically for every pull request in the build pipeline and post their
-findings themselves; `observe` rules continue to need you.
+findings themselves; `observe` rules continue to need you. What you can prepare in Azure DevOps now (pipeline, branch policy, permissions), with links to the Azure DevOps
+documentation: [Pull request check in the pipeline](13-pipeline.md).
