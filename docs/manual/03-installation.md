@@ -24,7 +24,7 @@ them. Nothing to answer.
 ```text
   1  API key and model endpoint (OpenAI format)
   2  GitHub Copilot (your own license; YADE signs you in with a code in the browser)
-  3  both; Copilot is used for models both offer
+  3  both; the endpoint first, Copilot only when an endpoint call fails
 Model source, Enter keeps 1: 2
 ```
 
