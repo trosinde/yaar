@@ -13,5 +13,17 @@ Status: preview. Concept (German): [docs/konzept/yade-konzept.md](docs/konzept/y
 3. Store the API key: `yade models key set` (paste the key; stored encrypted).
 4. Follow [docs/try-it.md](docs/try-it.md) once, or ask OpenCode: "show my YADE projects".
 
-Commands: `yade` without arguments. Docs: [rules](docs/rules.md), [gym](docs/gym.md), [review](docs/review.md),
+## Use
+
+The common path – see rules, improve one on a pull request, measure, release, review – with the commands for each
+step: **[docs/guide.md](docs/guide.md)**.
+
+```text
+yade rules list --project <project>
+yade gym measure <rule-id> --project <project>
+yade gym release <rule-id> --project <project> --status observe
+yade review run --project <project> --pr <id>
+```
+
+All commands: `yade` without arguments. Docs: [guide](docs/guide.md), [rules](docs/rules.md), [gym](docs/gym.md), [review](docs/review.md),
 [model access](docs/model-access.md), [repository cache](docs/repo-cache.md).
