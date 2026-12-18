@@ -6,20 +6,36 @@ using Yade.Core.Models;
 namespace Yade.Core.Gym;
 
 /// <summary>One run of one case with one model.</summary>
-/// <param name="Error">Message of a failed call; such a run is a miss.</param>
+/// <param name="Error">Message of a failed call.</param>
+/// <param name="Unavailable">The model could not be asked even after retries (network, time-out, endpoint error): the
+/// run says nothing about the rule, it is neither a hit nor a miss and makes the measurement incomplete. A wrong or
+/// invalid answer is a miss.</param>
 public sealed record RunResult(
-    bool Hit, IReadOnlyList<Finding> Findings, long InputTokens, long OutputTokens, decimal? CostUsd, TimeSpan Duration, string? Error);
+    bool Hit, IReadOnlyList<Finding> Findings, long InputTokens, long OutputTokens, decimal? CostUsd, TimeSpan Duration, string? Error,
+    bool Unavailable = false);
 
 /// <summary>All runs of one case with one model.</summary>
 public sealed record CaseResult(TestCase Case, IReadOnlyList<RunResult> Runs)
 {
     public int Hits => Runs.Count(r => r.Hit);
+
+    /// <summary>Runs that could not ask the model.</summary>
+    public int Unavailable => Runs.Count(r => r.Unavailable);
+
+    /// <summary>Runs that asked the model and did not do what the case expects.</summary>
+    public int Misses => Runs.Count(r => !r.Hit && !r.Unavailable);
 }
 
 /// <summary>All cases of one model, gate 1 and cost (design D4).</summary>
 public sealed record ModelResult(ModelInfo Model, IReadOnlyList<CaseResult> Cases, int RequiredHits)
 {
     private IEnumerable<RunResult> AllRuns => Cases.SelectMany(c => c.Runs);
+
+    /// <summary>Runs that could not ask the model (change fix-gym-transport-errors).</summary>
+    public int UnavailableRuns => AllRuns.Count(r => r.Unavailable);
+
+    /// <summary>Some runs could not ask the model: no proposal and no release until measured again.</summary>
+    public bool Incomplete => UnavailableRuns > 0;
 
     /// <summary>Every bad case hit in at least <see cref="RequiredHits"/> runs.</summary>
     public bool PassesGate1 =>
@@ -36,7 +52,7 @@ public sealed record ModelResult(ModelInfo Model, IReadOnlyList<CaseResult> Case
     {
         get
         {
-            var runs = AllRuns.Count();
+            var runs = AllRuns.Count(r => !r.Unavailable);
             return runs == 0 ? 0 : (int)Math.Round(100.0 * AllRuns.Count(r => r.Hit) / runs, MidpointRounding.AwayFromZero);
         }
     }
@@ -55,9 +71,9 @@ public sealed record MeasureResult(Rule Rule, int Runs, IReadOnlyList<TestCase> 
     public int PullRequestCases => Cases.Count(c => !c.IsDryRun);
 
     /// <summary>The cheapest fully measured model that passes gate 1 (unknown cost last), or null. Gate 2 is checked
-    /// on release, which names the good case.</summary>
+    /// on release, which names the good case. A model with runs that could not ask it is not fully measured.</summary>
     public ModelResult? Proposal => Models
-        .Where(m => m.Note is null && m.PassesGate1)
+        .Where(m => m.Note is null && !m.Incomplete && m.PassesGate1)
         .OrderBy(m => m.CostPerRun ?? decimal.MaxValue)
         .ThenBy(m => m.Model.Id, StringComparer.Ordinal)
         .FirstOrDefault();
@@ -68,6 +84,10 @@ public sealed class GymMeasure(ModelGateway gateway, RepoCache? cache = null, Gi
 {
     public const int DefaultRuns = 5;
     public const int DefaultParallel = 4;
+
+    /// <summary>Waits before the retries of a call that could not reach the model; the number of entries is the number
+    /// of retries (change fix-gym-transport-errors).</summary>
+    public IReadOnlyList<TimeSpan> RetryDelays { get; init; } = [TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(15)];
 
     private static readonly string[] PromptSections =
         ["Objective", "Instructions", "Pass when", "Fail when", "Do not flag", "Context", "Finding"];
@@ -146,7 +166,7 @@ public sealed class GymMeasure(ModelGateway gateway, RepoCache? cache = null, Gi
                 .Select(async run =>
                 {
                     var result = await RunAsync(model, testCase, system, user, input.ReadTool, gate, cancellationToken).ConfigureAwait(false);
-                    progress?.Invoke(new GymRunDone(model.Id, testCase.Name, run + 1, runs, result.Hit, result.Error, result.Duration));
+                    progress?.Invoke(new GymRunDone(model.Id, testCase.Name, run + 1, runs, result.Hit, result.Error, result.Duration, result.Unavailable));
                     return result;
                 })).ConfigureAwait(false)));
             foreach (var (id, results) in await Task.WhenAll(perCase).ConfigureAwait(false))
@@ -168,15 +188,21 @@ public sealed class GymMeasure(ModelGateway gateway, RepoCache? cache = null, Gi
     public static string? Failed(IReadOnlyList<CaseResult> cases, int requiredHits)
     {
         ArgumentNullException.ThrowIfNull(cases);
-        if (cases.FirstOrDefault(c => c.Case.Expect == Expectation.Finding && c.Hits < requiredHits) is { } bad)
+        if (cases.FirstOrDefault(c => c.Case.Expect == Expectation.Finding && c.Misses > c.Runs.Count - requiredHits) is { } bad)
         {
             return string.Create(System.Globalization.CultureInfo.InvariantCulture,
                 $"stopped early: '{bad.Case.Name}' hit {bad.Hits} of {bad.Runs.Count}, gate 1 needs {requiredHits}");
         }
 
-        return cases.FirstOrDefault(c => c.Case.Expect == Expectation.Clean && c.Hits < c.Runs.Count) is { } good
-            ? string.Create(System.Globalization.CultureInfo.InvariantCulture,
-                $"stopped early: finding on good case '{good.Case.Name}' in {good.Runs.Count - good.Hits} of {good.Runs.Count} runs (gate 2)")
+        if (cases.FirstOrDefault(c => c.Case.Expect == Expectation.Clean && c.Misses > 0) is { } good)
+        {
+            return string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                $"stopped early: finding on good case '{good.Case.Name}' in {good.Misses} of {good.Runs.Count} runs (gate 2)");
+        }
+
+        // Not the rule's fault: the model could not be asked at all, so the other cases would fail the same way.
+        return cases.FirstOrDefault(c => c.Runs.Count > 0 && c.Unavailable == c.Runs.Count) is { } unreachable
+            ? $"stopped: model not reachable ('{unreachable.Case.Name}': {unreachable.Runs[0].Error}); measure again"
             : null;
     }
 
@@ -220,7 +246,7 @@ public sealed class GymMeasure(ModelGateway gateway, RepoCache? cache = null, Gi
                 var runResults = await Task.WhenAll(Enumerable.Range(0, runs).Select(async run =>
                 {
                     var result = await RunAsync(model, testCase, system, prepared.User, prepared.Input.ReadTool, gate, cancellationToken).ConfigureAwait(false);
-                    progress?.Invoke(new GymRunDone(model.Id, testCase.Name, run + 1, runs, result.Hit, result.Error, result.Duration));
+                    progress?.Invoke(new GymRunDone(model.Id, testCase.Name, run + 1, runs, result.Hit, result.Error, result.Duration, result.Unavailable));
                     return result;
                 })).ConfigureAwait(false);
                 caseResults.Add(new CaseResult(testCase, runResults));
@@ -233,7 +259,7 @@ public sealed class GymMeasure(ModelGateway gateway, RepoCache? cache = null, Gi
 
             var modelResult = new ModelResult(model, caseResults, required) { Note = note };
             results.Add(modelResult);
-            if (ladder && note is null && modelResult.PassesGate1 && modelResult.PassesGate2)
+            if (ladder && note is null && !modelResult.Incomplete && modelResult.PassesGate1 && modelResult.PassesGate2)
             {
                 passed = model.Id;
             }
@@ -281,22 +307,65 @@ public sealed class GymMeasure(ModelGateway gateway, RepoCache? cache = null, Gi
         CancellationToken cancellationToken)
     {
         await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-        var watch = Stopwatch.StartNew();
         try
         {
-            var answer = await gateway.RunAsync(model, system, user, [tool], cancellationToken: cancellationToken).ConfigureAwait(false);
-            var findings = Findings.Parse(answer.Json);
-            return new RunResult(Findings.IsHit(testCase, findings), findings, answer.InputTokens, answer.OutputTokens,
-                answer.CostUsd, watch.Elapsed, null);
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or TaskCanceledException
-            && !cancellationToken.IsCancellationRequested)
-        {
-            return new RunResult(false, [], 0, 0, null, watch.Elapsed, ex.Message);
+            for (var attempt = 0; ; attempt++)
+            {
+                var watch = Stopwatch.StartNew();
+                try
+                {
+                    var answer = await gateway.RunAsync(model, system, user, [tool], cancellationToken: cancellationToken).ConfigureAwait(false);
+                    var findings = Findings.Parse(answer.Json);
+                    return new RunResult(Findings.IsHit(testCase, findings), findings, answer.InputTokens, answer.OutputTokens,
+                        answer.CostUsd, watch.Elapsed, null);
+                }
+                catch (Exception ex) when (IsUnavailable(ex) && !cancellationToken.IsCancellationRequested)
+                {
+                    if (IsTransient(ex) && attempt < RetryDelays.Count)
+                    {
+                        await Task.Delay(RetryDelays[attempt], cancellationToken).ConfigureAwait(false);
+                        continue;
+                    }
+
+                    var tries = attempt + 1;
+                    return new RunResult(false, [], 0, 0, null, watch.Elapsed,
+                        Describe(ex) + (tries > 1 ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $" (after {tries} tries)") : ""),
+                        Unavailable: true);
+                }
+                catch (Exception ex) when (ex is InvalidOperationException && !cancellationToken.IsCancellationRequested)
+                {
+                    // The model answered, but not with usable findings: a miss of this model.
+                    return new RunResult(false, [], 0, 0, null, watch.Elapsed, Describe(ex));
+                }
+            }
         }
         finally
         {
             gate.Release();
         }
+    }
+
+    /// <summary>The model could not be asked: transport error, time-out, error status of the endpoint, failure of the
+    /// model source. Not the rule's or the model's fault.</summary>
+    public static bool IsUnavailable(Exception error) =>
+        error is ModelUnavailableException or HttpRequestException or TaskCanceledException or TimeoutException or IOException;
+
+    private static bool IsTransient(Exception error) => error is not ModelUnavailableException { Transient: false };
+
+    /// <summary>The message with the causes behind it, e.g. "An error occurred while sending the request (No such host
+    /// is known.)", so a measurement says why a call failed.</summary>
+    public static string Describe(Exception error)
+    {
+        ArgumentNullException.ThrowIfNull(error);
+        var messages = new List<string>();
+        for (var current = error; current is not null && messages.Count < 4; current = current.InnerException)
+        {
+            if (!messages.Any(m => m.Contains(current.Message, StringComparison.Ordinal)))
+            {
+                messages.Add(current.Message);
+            }
+        }
+
+        return messages.Count == 1 ? messages[0] : messages[0] + " (" + string.Join("; ", messages.Skip(1)) + ")";
     }
 }

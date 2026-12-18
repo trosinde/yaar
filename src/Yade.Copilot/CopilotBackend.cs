@@ -140,14 +140,14 @@ public sealed class CopilotBackend : IModelBackend, IAsyncDisposable
         return options;
     }
 
-    /// <summary>An error of the Copilot runtime as a plain <see cref="InvalidOperationException"/>, so every caller
+    /// <summary>An error of the Copilot runtime as a <see cref="ModelUnavailableException"/>, so every caller
     /// reports it like other model errors instead of crashing; "not authenticated" says how to sign in.</summary>
-    public static InvalidOperationException Plain(RemoteRpcException error)
+    public static ModelUnavailableException Plain(RemoteRpcException error)
     {
         ArgumentNullException.ThrowIfNull(error);
         return error.Message.Contains("not authenticated", StringComparison.OrdinalIgnoreCase)
-            ? new InvalidOperationException(NotSignedIn, error)
-            : new InvalidOperationException("GitHub Copilot: " + error.Message, error);
+            ? new ModelUnavailableException(NotSignedIn, transient: false, innerException: error)
+            : new ModelUnavailableException("GitHub Copilot: " + error.Message, transient: true, innerException: error);
     }
 
     /// <summary>Message when the Copilot runtime has no signed-in user.</summary>

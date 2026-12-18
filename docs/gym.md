@@ -103,7 +103,9 @@ must be `{"findings":[{"file":…,"line":…,"message":…,"fix":…}]}`.
 
 Each case runs `--runs` times (default 5) per model, at most `--parallel` calls at a time (default 4). A model passes
 gate 1 when every bad case is hit in at least 4 of 5 runs (`ceil(0.8 × runs)`). Good cases are shown; a finding there
-is a false positive (gate 2 comes with `add-gym-release`). A failed call is a miss and is listed. The cheapest model
+is a false positive (gate 2 comes with `add-gym-release`). A wrong or invalid answer is a miss. A call that cannot reach the model
+(network, time-out, error status, Copilot error) is retried twice when that may help, then shown as `×` "not run" with
+its cause: it is neither hit nor miss, and the model is "incomplete" – no proposal, no release, measure again. The cheapest model
 that passes is proposed.
 
 ```text

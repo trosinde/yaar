@@ -11,6 +11,9 @@ public static class GymReport
     public const char Hit = '■';
     public const char Miss = '□';
 
+    /// <summary>The run could not ask the model (change fix-gym-transport-errors).</summary>
+    public const char NotRun = '×';
+
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
     /// <summary>Header, one line per model, failed runs, proposal.</summary>
@@ -34,8 +37,14 @@ public static class GymReport
             }
 
             var boxes = string.Join("  ", model.Cases.Select(c => c.Case.Name + "  " + Boxes(c)));
+            var gate = model.Incomplete ? "incomplete" : "gate 1 " + (model.PassesGate1 ? "passed" : "failed");
             lines.Add(string.Create(CultureInfo.InvariantCulture,
-                $"{model.Model.Id.PadRight(width)}  {boxes}  {model.Percent} %  gate 1 {(model.PassesGate1 ? "passed" : "failed")}  {Cost(model.CostUsd)}  {model.MeanSeconds:0.0} s"));
+                $"{model.Model.Id.PadRight(width)}  {boxes}  {model.Percent} %  {gate}  {Cost(model.CostUsd)}  {model.MeanSeconds:0.0} s"));
+            if (model.Incomplete)
+            {
+                lines.Add("  " + Incomplete(model.UnavailableRuns));
+            }
+
             if (model.Note is not null)
             {
                 lines.Add("  " + model.Note);
@@ -51,7 +60,9 @@ public static class GymReport
 
         lines.Add(result.Proposal is { } proposal
             ? "Proposal: " + proposal.Model.Id
-            : "Proposal: none (no model passed gate 1)");
+            : result.Models.Any(m => m.Incomplete)
+                ? "Proposal: none (some runs could not reach the model; measure again)"
+                : "Proposal: none (no model passed gate 1)");
         return lines;
     }
 
@@ -122,13 +133,19 @@ public static class GymReport
                     below.Add(id + ": " + n.GetString());
                 }
 
+                var unavailable = allRuns.Count(NotRunIn);
+                if (unavailable > 0)
+                {
+                    below.Add(id + ": " + Incomplete(unavailable));
+                }
+
                 rows.Add([
                     id,
                     .. caseNames.Select(name => byName.TryGetValue(name, out var cs)
-                        ? string.Concat(cs.GetProperty("runs").EnumerateArray().Select(r => r.GetProperty("hit").GetBoolean() ? Hit : Miss))
+                        ? string.Concat(cs.GetProperty("runs").EnumerateArray().Select(r => NotRunIn(r) ? NotRun : r.GetProperty("hit").GetBoolean() ? Hit : Miss))
                         : "-"),
                     cases.Count == 0 ? "-" : string.Create(CultureInfo.InvariantCulture, $"{model.GetProperty("percent").GetInt32()} %"),
-                    cases.Count == 0 ? "not measured" : model.GetProperty("gate1").GetBoolean() ? "passed" : "failed",
+                    cases.Count == 0 ? "not measured" : unavailable > 0 ? "incomplete" : model.GetProperty("gate1").GetBoolean() ? "passed" : "failed",
                     cost is { } shown ? mark + shown.ToString("0.000", CultureInfo.InvariantCulture) : "unknown",
                     string.Create(CultureInfo.InvariantCulture, $"{model.GetProperty("meanSeconds").GetDouble():0.0} s"),
                 ]);
@@ -148,7 +165,9 @@ public static class GymReport
             below.Insert(0, string.Create(CultureInfo.InvariantCulture, $"Total cost: {totalText} for {calls} calls{note}"));
             below.Add(json.TryGetProperty("proposal", out var p) && p.ValueKind == JsonValueKind.String
                 ? "Proposal: " + p.GetString()
-                : "Proposal: none (no model passed gate 1)");
+                : models.Any(m => m.GetProperty("cases").EnumerateArray().SelectMany(cs => cs.GetProperty("runs").EnumerateArray()).Any(NotRunIn))
+                    ? "Proposal: none (some runs could not reach the model; measure again)"
+                    : "Proposal: none (no model passed gate 1)");
             return new ResultTable(above, columns, rows, below);
         }
         catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
@@ -196,6 +215,7 @@ public static class GymReport
             model = m.Model.Id,
             note = m.Note,
             gate1 = m.PassesGate1,
+            incomplete = m.Incomplete,
             percent = m.Percent,
             costUsd = m.CostUsd,
             meanSeconds = Math.Round(m.MeanSeconds, 2),
@@ -213,6 +233,7 @@ public static class GymReport
                     costUsd = r.CostUsd,
                     seconds = Math.Round(r.Duration.TotalSeconds, 2),
                     error = r.Error,
+                    unavailable = r.Unavailable,
                 }),
             }),
         }),
@@ -223,11 +244,18 @@ public static class GymReport
         var boxes = new StringBuilder(result.Runs.Count);
         foreach (var run in result.Runs)
         {
-            boxes.Append(run.Hit ? Hit : Miss);
+            boxes.Append(run.Unavailable ? NotRun : run.Hit ? Hit : Miss);
         }
 
         return boxes.ToString();
     }
+
+    /// <summary>A stored run that could not ask the model; older result files do not have the field.</summary>
+    private static bool NotRunIn(JsonElement run) =>
+        run.TryGetProperty("unavailable", out var u) && u.ValueKind == JsonValueKind.True;
+
+    private static string Incomplete(int runs) => string.Create(CultureInfo.InvariantCulture,
+        $"incomplete: {runs} {(runs == 1 ? "run" : "runs")} could not reach the model ({NotRun}), not counted; measure again");
 
     private static string Cost(decimal? cost) =>
         cost is { } value ? value.ToString("0.000", CultureInfo.InvariantCulture) + " USD" : "cost unknown";

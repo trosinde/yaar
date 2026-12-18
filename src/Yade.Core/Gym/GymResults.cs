@@ -8,7 +8,8 @@ namespace Yade.Core.Gym;
 public sealed record StoredCase(string Name, Expectation Expect, int Hits, int Runs);
 
 /// <summary>One model in a result file.</summary>
-public sealed record StoredModel(string Id, IReadOnlyList<StoredCase> Cases);
+/// <param name="UnavailableRuns">Runs that could not ask the model (change fix-gym-transport-errors); 0 in older files.</param>
+public sealed record StoredModel(string Id, IReadOnlyList<StoredCase> Cases, int UnavailableRuns = 0);
 
 /// <summary>A result file of <c>yade gym measure</c>, read back for the release (design D1).</summary>
 /// <param name="RelativePath">Path below the rule root with forward slashes.</param>
@@ -48,7 +49,9 @@ public static class GymResults
                     c.GetProperty("name").GetString()!,
                     c.GetProperty("expect").GetString() == "finding" ? Expectation.Finding : Expectation.Clean,
                     c.GetProperty("hits").GetInt32(),
-                    c.GetProperty("runs").GetArrayLength())).ToList())).ToList();
+                    c.GetProperty("runs").GetArrayLength())).ToList(),
+                m.GetProperty("cases").EnumerateArray().SelectMany(c => c.GetProperty("runs").EnumerateArray())
+                    .Count(r => r.TryGetProperty("unavailable", out var u) && u.ValueKind == JsonValueKind.True))).ToList();
             return new StoredResult(
                 relativePath,
                 json.GetProperty("rule").GetString()!,
@@ -145,6 +148,12 @@ public static class GymResults
         var id = model ?? result.Proposal ?? throw new InvalidOperationException("gate 1 failed: no model passed; improve the rule and measure again");
         var stored = result.Models.FirstOrDefault(m => m.Id == id)
             ?? throw new InvalidOperationException($"model {id} was not measured");
+
+        if (stored.UnavailableRuns > 0)
+        {
+            throw new InvalidOperationException(string.Create(CultureInfo.InvariantCulture,
+                $"measurement incomplete: {stored.UnavailableRuns} runs of {id} could not reach the model; measure again"));
+        }
 
         if (stored.Cases.FirstOrDefault(c => c.Expect == Expectation.Finding && c.Hits < result.RequiredHits) is { } bad)
         {

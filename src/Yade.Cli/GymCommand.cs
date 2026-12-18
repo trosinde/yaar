@@ -202,7 +202,7 @@ internal static class GymCommand
                 done++;
                 var elapsed = DateTimeOffset.UtcNow - started;
                 var left = done >= total ? "" : " · " + Left(TimeSpan.FromTicks(elapsed.Ticks / done * (total - done)));
-                var outcome = run.Error is null ? (run.Hit ? "hit" : "miss") : "miss (" + run.Error + ")";
+                var outcome = run.Unavailable ? "not run (" + run.Error + ")" : run.Error is null ? (run.Hit ? "hit" : "miss") : "miss (" + run.Error + ")";
                 output.WriteLine(string.Create(CultureInfo.InvariantCulture,
                     $"[{done.ToString(CultureInfo.InvariantCulture).PadLeft(total.ToString(CultureInfo.InvariantCulture).Length)}/{total}] {run.Model} · {run.Case} · run {run.Run}/{run.Runs} · {outcome} · {run.Duration.TotalSeconds:0.0} s{left}"));
                 output.Flush();

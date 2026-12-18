@@ -42,6 +42,9 @@ The assistant answers in its own words, says it does not know `yade`, or reports
 | `N measurements are running …; at most N at once` | the limit of parallel measurements is reached | wait, or `--max-measurements <n>` |
 | `gate 1 failed: …` | a bad case was found too rarely | improve the rule, measure again |
 | `gate 2 failed: …` | a finding on a good case | improve "Do not flag", measure again |
+| `incomplete: N runs could not reach the model (×)` | network, VPN, time-out or the model source failed; the cause is listed below | check the connection, measure again |
+| `measurement incomplete: … could not reach the model; measure again` | release of an incomplete measurement | measure again |
+| `stopped: model not reachable (…)` | every run of a case failed to reach the model | check network/VPN or sign-in; the next model is measured |
 | `measurement is older than …; measure again` | rule or cases changed after measuring | measure again |
 | `other changes are staged; commit or unstage them first` | staged files in the rule folder | commit or `git restore --staged .` |
 
