@@ -204,7 +204,7 @@ internal sealed class ProjectDialog(
 
     private static int Count(RuleSet rules, RuleStatus status) => rules.Rules.Count(r => r.Status == status);
 
-    private IReadOnlyList<string>? ChooseModels(string folder)
+    private List<string>? ChooseModels(string folder)
     {
         var configured = YadeConfig.Load(folder, new List<RuleError>()).Gym.Models;
         output.WriteLine("  Models of yade.json in the rule repository: " + (configured.Count == 0 ? "none" : string.Join(", ", configured)));
