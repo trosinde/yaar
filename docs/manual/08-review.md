@@ -48,11 +48,12 @@ asks you:
 - **post** – it becomes a comment on that line, under your name:
   `yade review apply --project demo --pr 42 --finding 1,2`
 
-  The comment starts with severity and level, then a short description (one or two sentences), the fix and a link to
-  the rule's wiki page (when `wiki.pageUrl` is set, chapter 5):
+  The comment starts with a coloured mark and severity and level – 🔴 critical, 🟠 major, 🟡 minor – then a short
+  description (one or two sentences), the fix and a link to the rule's wiki page (when `wiki.pageUrl` is set,
+  chapter 5):
 
   ```text
-  **[major | L2] DEMO-001 No silent catch**
+  🟠 **[major | L2] DEMO-001 No silent catch**
 
   The catch block swallows the exception, so a failing order is never noticed.
 

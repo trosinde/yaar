@@ -186,7 +186,7 @@ public sealed class Reviewer(ModelGateway gateway, RepoCache cache, GitRunner gi
     {
         ArgumentNullException.ThrowIfNull(finding);
         var text = new StringBuilder()
-            .Append("**[").Append(GymClassify.Name(finding.Severity)).Append(" | ").Append(finding.Level).Append("] ")
+            .Append(Mark(finding.Severity)).Append(" **[").Append(GymClassify.Name(finding.Severity)).Append(" | ").Append(finding.Level).Append("] ")
             .Append(finding.RuleId).Append(' ').Append(finding.RuleTitle).Append("**\n\n")
             .Append(finding.Message).Append('\n');
         if (!string.IsNullOrWhiteSpace(finding.Fix))
@@ -203,6 +203,15 @@ public sealed class Reviewer(ModelGateway gateway, RepoCache cache, GitRunner gi
 
         return text.Append("\n_YADE · rule ").Append(finding.RuleId).Append(commit).Append('_').ToString();
     }
+
+    /// <summary>Coloured mark of a severity at the start of a comment: 🔴 critical, 🟠 major, 🟡 minor (Azure DevOps
+    /// comments have no text colour, but show colour emojis).</summary>
+    public static string Mark(Severity severity) => severity switch
+    {
+        Severity.Critical => "\U0001F534",
+        Severity.Major => "\U0001F7E0",
+        _ => "\U0001F7E1",
+    };
 
     /// <summary>One line per finding: <c>[1] [major | L2] DEMO-001 src/A.cs:11 message</c>.</summary>
     public static string Line(ReviewFinding finding)

@@ -191,8 +191,19 @@ public sealed class ReviewerTests : IDisposable
         var finding = new ReviewFinding(1, "DEMO-001", "No silent catch", "L2", Severity.Major, RuleStatus.Observe, "src/A.cs", 11, "Swallowed.", "Log it.");
 
         Assert.Equal(
-            "**[major | L2] DEMO-001 No silent catch**\n\nSwallowed.\n\n**Fix:** Log it.\n\n_YADE · rule DEMO-001 at 0123456789ab_",
+            "🟠 **[major | L2] DEMO-001 No silent catch**\n\nSwallowed.\n\n**Fix:** Log it.\n\n_YADE · rule DEMO-001 at 0123456789ab_",
             Core.Review.Reviewer.Comment(finding, "0123456789abcdef"));
+    }
+
+    [Theory]
+    [InlineData(Severity.Critical, "🔴 **[critical | L2] ")]
+    [InlineData(Severity.Major, "🟠 **[major | L2] ")]
+    [InlineData(Severity.Minor, "🟡 **[minor | L2] ")]
+    public void Comment_starts_with_the_coloured_mark_of_its_severity(Severity severity, string start)
+    {
+        var finding = new ReviewFinding(1, "DEMO-001", "No silent catch", "L2", severity, RuleStatus.Released, "src/A.cs", 11, "Swallowed.", null);
+
+        Assert.StartsWith(start, Core.Review.Reviewer.Comment(finding, null), StringComparison.Ordinal);
     }
 
     [Fact]
