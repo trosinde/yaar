@@ -34,7 +34,9 @@ internal static class CommandLine
                 yade gym add-case <root> <rule-id> --name <name> --expect finding|clean --file <path in case>
                                  --from <local file> [--line <n>]
                 yade review prs --repo <url> [--target-branch <b>]
-                yade review run <root> --repo <url> --pr <id> [--rule <id> | --set <name>] [--models-file <file>]
+                yade review run <root> --repo <url> --pr <id> [--rule <id> | [--category <name>] [--status observe|released]
+                                 [--set <name>]] [--models-file <file>]
+                yade review overview <root> --repo <url> --pr <id>[,<id>…] [--all]   (matrix of the saved reviews, no model call)
                 yade review apply --repo <url> --pr <id> --finding <n>[,<n>]
                 yade review false-positive <root> --repo <url> --pr <id> --finding <n>
                 yade review show --repo <url> --pr <id> [--finding <n>[,<n>]] [--context <lines>]
@@ -82,7 +84,7 @@ internal static class CommandLine
             store: ProtectedKeyStore.IsSupported ? new ProtectedKeyStore() : null) ?? PrintUsage(output),
         ["review", .. var reviewArgs] => ReviewCommand.Run(
             reviewArgs, output, Environment.GetEnvironmentVariable,
-            store: ProtectedKeyStore.IsSupported ? new ProtectedKeyStore() : null) ?? PrintUsage(output),
+            store: ProtectedKeyStore.IsSupported ? new ProtectedKeyStore() : null, aligned: !Console.IsOutputRedirected) ?? PrintUsage(output),
         ["cache", .. var rest] => CacheCommand.Run(rest, output, Environment.GetEnvironmentVariable) ?? PrintUsage(output),
         ["stats", .. var rest] => StatsCommand.Run(rest, output, Environment.GetEnvironmentVariable) ?? PrintUsage(output),
         ["models", .. var rest] => ModelsCommand.Run(

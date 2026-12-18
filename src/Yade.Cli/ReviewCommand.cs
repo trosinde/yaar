@@ -8,19 +8,26 @@ using Yade.Core.Stats;
 
 namespace Yade.Cli;
 
-/// <summary><c>yade review prs|run|show|apply|false-positive|missed</c> (changes add-local-review, add-rule-improvement).</summary>
+/// <summary><c>yade review prs|run|overview|show|apply|false-positive|missed</c> (changes add-local-review, add-rule-improvement,
+/// add-review-batch-skill).</summary>
 internal static class ReviewCommand
 {
     private static readonly string[] Options =
-        ["--repo", "--pr", "--rule", "--set", "--finding", "--models-file", "--cache", "--reviews", "--parallel", "--api-version", "--target-branch", "--context", "--file", "--line", "--stats"];
+        ["--repo", "--pr", "--rule", "--set", "--category", "--status", "--finding", "--models-file", "--cache", "--reviews", "--parallel",
+         "--api-version", "--target-branch", "--context", "--file", "--line", "--stats"];
 
-    /// <summary>Runs a review command; returns the exit code, or null for an unknown command.</summary>
+    /// <summary>Options without a value.</summary>
+    private static readonly string[] Flags = ["--all"];
+
+    /// <summary>Runs a review command; returns the exit code, or null for an unknown command. <paramref name="aligned"/>
+    /// prints tables framed for a console instead of Markdown.</summary>
     public static int? Run(
         string[] args,
         TextWriter output,
         Func<string, string?> environment,
         HttpMessageHandler? handler = null,
-        IKeyStore? store = null)
+        IKeyStore? store = null,
+        bool aligned = false)
     {
         var positional = new List<string>();
         var options = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -29,6 +36,10 @@ internal static class ReviewCommand
             if (!args[i].StartsWith("--", StringComparison.Ordinal))
             {
                 positional.Add(args[i]);
+            }
+            else if (Array.IndexOf(Flags, args[i]) >= 0)
+            {
+                options[args[i]] = "true";
             }
             else if (Array.IndexOf(Options, args[i]) >= 0 && i + 1 < args.Length)
             {
@@ -40,7 +51,7 @@ internal static class ReviewCommand
             }
         }
 
-        if (positional is not (["prs"] or ["run", _] or ["show"] or ["apply"] or ["false-positive", _] or ["missed", _]) || !options.TryGetValue("--repo", out var repo))
+        if (positional is not (["prs"] or ["run", _] or ["overview", _] or ["show"] or ["apply"] or ["false-positive", _] or ["missed", _]) || !options.TryGetValue("--repo", out var repo))
         {
             return null;
         }
@@ -57,6 +68,7 @@ internal static class ReviewCommand
             {
                 "prs" => ListPullRequests(host, options.GetValueOrDefault("--target-branch"), output),
                 "run" => Review(positional[1], repo, host, options, reviews, output, environment, handler, store),
+                "overview" => Overview(positional[1], repo, options, reviews, output, aligned),
                 "show" => Show(repo, options, reviews, output, environment),
                 "apply" => Apply(repo, host, options, reviews, output),
                 "missed" => Missed(positional[1], repo, options, reviews, output),
@@ -105,13 +117,25 @@ internal static class ReviewCommand
             ? int.TryParse(p, NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n >= 1 ? n : throw new ArgumentException("--parallel expects a whole number of at least 1")
             : 4;
         var loaded = RuleLoader.Load(root);
-        var rules = Reviewer.Select(loaded.Rules, options.GetValueOrDefault("--rule"), options.GetValueOrDefault("--set"));
+        var ruleId = options.GetValueOrDefault("--rule");
+        var set = options.GetValueOrDefault("--set");
+        var category = options.GetValueOrDefault("--category");
+        var status = options.GetValueOrDefault("--status") switch
+        {
+            null => (RuleStatus?)null,
+            "observe" => RuleStatus.Observe,
+            "released" => RuleStatus.Released,
+            _ => throw new ArgumentException("--status expects observe or released"),
+        };
+        var rules = Reviewer.Select(loaded.Rules, ruleId, set, category, status);
         var pr = host.GetAsync(id).GetAwaiter().GetResult();
         output.WriteLine(string.Create(CultureInfo.InvariantCulture,
             $"PR {pr.Id} {pr.Title} ({pr.Author}) {Branch(pr.SourceRef)} -> {Branch(pr.TargetRef)}"));
         if (rules.Count == 0)
         {
-            output.WriteLine("No rules to run: no rule is observe or released (use --rule <id> for a single rule).");
+            output.WriteLine(category is null && status is null
+                ? "No rules to run: no rule is observe or released (use --rule <id> for a single rule)."
+                : "No rules to run: no enabled rule matches " + Reviewer.Describe(null, set, category, status) + ".");
             return 0;
         }
 
@@ -124,7 +148,8 @@ internal static class ReviewCommand
         var cache = new RepoCache(new CacheLayout(CacheLayout.ResolveRoot(options.GetValueOrDefault("--cache"), environment)), git);
         var rulesCommit = git.Run(root, "rev-parse", "HEAD") is { Succeeded: true } head ? head.Output : null;
         var result = new Reviewer(access.Gateway(), cache, git)
-            .ReviewAsync(repo, pr, rules, catalog.Require, rulesCommit, parallel).GetAwaiter().GetResult();
+            .ReviewAsync(repo, pr, rules, catalog.Require, rulesCommit, parallel).GetAwaiter().GetResult()
+            with { Selection = Reviewer.Describe(ruleId, set, category, status) };
 
         output.WriteLine("Rules: " + string.Join(", ", result.Rules)
             + (result.Skipped.Count > 0 ? " · skipped: " + string.Join(", ", result.Skipped) : ""));
@@ -199,6 +224,51 @@ internal static class ReviewCommand
 
     /// <summary>Findings of the saved review with the code around each line; the finding line is marked with
     /// <c>&gt;&gt;</c>. Reads single files of the source commit from the repository cache; posts nothing.</summary>
+    /// <summary><c>yade review overview &lt;root&gt; --repo &lt;url&gt; --pr &lt;id&gt;[,&lt;id&gt;…] [--all]</c>: matrix of the
+    /// saved reviews, no model call (change add-review-batch-skill).</summary>
+    private static int Overview(string root, string repo, Dictionary<string, string> options, string reviews, TextWriter output, bool aligned)
+    {
+        var ids = options.GetValueOrDefault("--pr")?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(text => int.TryParse(text.TrimStart('#'), NumberStyles.None, CultureInfo.InvariantCulture, out var n)
+                ? n
+                : throw new ArgumentException($"--pr expects pull request numbers, e.g. --pr 41,42; '{text}' is not one"))
+            .ToList();
+        if (ids is not { Count: > 0 })
+        {
+            throw new ArgumentException("--pr expects pull request numbers, e.g. --pr 41,42");
+        }
+
+        var saved = ids.Select(id => (PullRequest: id,
+            Review: File.Exists(ReviewStore.PathOf(reviews, repo, id)) ? ReviewStore.Load(reviews, repo, id) : null)).ToList();
+        var statuses = RuleLoader.Load(root).Rules.ToDictionary(r => r.Id, r => r.Status, StringComparer.Ordinal);
+        var selection = string.Join(" | ", saved.Select(s => s.Review?.Selection).OfType<string>().Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal));
+        var previous = OverviewStore.Load(reviews, repo, selection);
+        var (view, snapshot) = ReviewOverview.Build(AzureDevOpsRepo.Parse(repo).Repository, saved, statuses, previous,
+            options.ContainsKey("--all"), DateTimeOffset.Now);
+        OverviewStore.Save(reviews, repo, selection, snapshot);
+
+        output.WriteLine(view.Header);
+        if (!string.IsNullOrEmpty(view.Status))
+        {
+            output.WriteLine(view.Status);
+        }
+
+        foreach (var table in view.Tables)
+        {
+            output.WriteLine();
+            TextTable.Write(output, table.Columns, table.Rows, aligned);
+        }
+
+        output.WriteLine();
+        foreach (var note in view.Notes)
+        {
+            output.WriteLine(note);
+        }
+
+        output.WriteLine(view.Legend);
+        return 0;
+    }
+
     private static int Show(string repo, Dictionary<string, string> options, string reviews, TextWriter output, Func<string, string?> environment)
     {
         var id = PullRequest(options);

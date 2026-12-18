@@ -18,6 +18,10 @@ together with `--rule`. An unknown category or status SHALL be refused with the 
 - **WHEN** the user runs `yade review run --project demo --pr 42 --category code`
 - **THEN** DEMO-001, DEMO-003 and DEMO-004 run
 
+#### Scenario: Usage statistics
+- **WHEN** a review runs with `--category`, `--status` or `--set` (not `--rule`)
+- **THEN** its usage is recorded like any review over several rules (decision 37)
+
 #### Scenario: Nothing left
 - **WHEN** no enabled rule matches the filters
 - **THEN** the command names the filters, says that no rule matches and makes no model call

@@ -148,6 +148,70 @@ public sealed class ReviewCommandTests : IDisposable
     }
 
     [Fact]
+    public void Run_narrows_to_category_and_status()
+    {
+        var (code, lines) = Run("run", _rules, "--pr", "42", "--category", "naming", "--status", "released", "--stats", Path.Join(_temp, "stats"));
+
+        Assert.Equal(0, code);
+        Assert.Equal("Rules: DEMO-004", lines[1]);
+    }
+
+    [Fact]
+    public void Run_without_a_matching_rule_asks_no_model()
+    {
+        var (code, lines) = Run("run", _rules, "--pr", "42", "--category", "resources", "--status", "released");
+
+        Assert.Equal(0, code);
+        Assert.Equal("No rules to run: no enabled rule matches category resources · released.", lines[1]);
+        Assert.Empty(_models.ChatModels);
+    }
+
+    [Fact]
+    public void Run_refuses_category_with_rule_and_an_unknown_status()
+    {
+        var (code, lines) = Run("run", _rules, "--pr", "42", "--rule", "DEMO-001", "--category", "code");
+
+        Assert.Equal(1, code);
+        Assert.Equal("error: --category and --status do not combine with --rule", lines[0]);
+
+        (code, lines) = Run("run", _rules, "--pr", "42", "--status", "draft");
+
+        Assert.Equal(1, code);
+        Assert.Equal("error: --status expects observe or released", lines[0]);
+    }
+
+    [Fact]
+    public void Overview_shows_what_needs_attention_and_all_on_request()
+    {
+        UseKnownModelForDemo003();
+        Run("run", _rules, "--pr", "42", "--stats", Path.Join(_temp, "stats"));
+
+        var (code, lines) = Run("overview", _rules, "--pr", "42,43");
+
+        Assert.Equal(0, code);
+        Assert.StartsWith("Review overview · app · all categories · observe + released · 2 pull requests · 2 rules · ", lines[0], StringComparison.Ordinal);
+        Assert.Equal("1 pull request with findings · 1 not reviewed", lines[1]);
+        Assert.Equal("|  | PR | Title | Author | DEMO-003 ᵒ | DEMO-004 | Findings | USD |", lines[2]);
+        Assert.StartsWith("| 🔴 | #42 | Add order worker | Demo Author | 🔴 1 | ⚪ 1 | 🔴 1 · ⚪ 1 | ", lines[4], StringComparison.Ordinal);
+        Assert.StartsWith("|  | Hits |  |  | 1 / 1 | 1 / 1 | 2 in 1 of 2 PRs | ", lines[5], StringComparison.Ordinal);
+        Assert.Contains("Not reviewed: #43", lines);
+        Assert.DoesNotContain(_azure.Requests, r => r.Method == HttpMethod.Post);
+
+        (code, lines) = Run("overview", _rules, "--pr", "42", "--all");
+
+        Assert.Equal(0, code);
+        Assert.Equal("| PR | Title | Author | DEMO-003 ᵒ | DEMO-004 | Findings | USD |", lines[1]);
+    }
+
+    [Fact]
+    public void Console_table_counts_the_severity_circles_as_two_columns()
+    {
+        Assert.Equal(4, TextTable.Width("🔴 1"));
+        Assert.Equal(4, TextTable.Width("⚪ 1"));
+        Assert.Equal(1, TextTable.Width("✓"));
+    }
+
+    [Fact]
     public void Apply_refuses_when_the_pull_request_changed()
     {
         Run("run", _rules, "--pr", "42", "--rule", "DEMO-001");

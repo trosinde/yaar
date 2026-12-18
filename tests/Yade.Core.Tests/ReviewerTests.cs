@@ -161,6 +161,31 @@ public sealed class ReviewerTests : IDisposable
     }
 
     [Fact]
+    public void Category_and_status_narrow_the_active_rules()
+    {
+        var rules = RuleLoader.Load(Repo.Demo()).Rules;
+
+        Assert.Equal(new[] { "DEMO-004" }, Core.Review.Reviewer.Select(rules, null, null, null, RuleStatus.Released).Select(r => r.Id));
+        Assert.Equal(new[] { "DEMO-003" }, Core.Review.Reviewer.Select(rules, null, null, "resources", null).Select(r => r.Id));
+        Assert.Equal(new[] { "DEMO-003" }, Core.Review.Reviewer.Select(rules, null, "resources", "resources", RuleStatus.Observe).Select(r => r.Id));
+        Assert.Empty(Core.Review.Reviewer.Select(rules, null, null, "resources", RuleStatus.Released));
+        Assert.Empty(Core.Review.Reviewer.Select(rules, null, null, "code", null));
+        Assert.StartsWith("category 'nope' not found; categories: code, ",
+            Assert.Throws<ArgumentException>(() => Core.Review.Reviewer.Select(rules, null, null, "nope", null)).Message, StringComparison.Ordinal);
+        Assert.Equal("--category and --status do not combine with --rule",
+            Assert.Throws<ArgumentException>(() => Core.Review.Reviewer.Select(rules, "DEMO-001", null, "code", null)).Message);
+        Assert.Throws<ArgumentException>(() => Core.Review.Reviewer.Select(rules, null, null, null, RuleStatus.Draft));
+    }
+
+    [Fact]
+    public void Selection_is_described_for_the_overview()
+    {
+        Assert.Equal("category resources · released", Core.Review.Reviewer.Describe(null, null, "resources", RuleStatus.Released));
+        Assert.Equal("all categories · observe + released · set nightly", Core.Review.Reviewer.Describe(null, "nightly", null, null));
+        Assert.Equal("rule DEMO-001", Core.Review.Reviewer.Describe("DEMO-001", null, null, null));
+    }
+
+    [Fact]
     public void Comment_names_severity_level_rule_and_fix()
     {
         var finding = new ReviewFinding(1, "DEMO-001", "No silent catch", "L2", Severity.Major, RuleStatus.Observe, "src/A.cs", 11, "Swallowed.", "Log it.");

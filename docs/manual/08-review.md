@@ -32,7 +32,11 @@ Which rules run:
 
 - by default all rules in `observe` and `released`,
 - `--rule DEMO-001`: exactly this rule, whatever its status (for improving it, nothing is posted then),
-- `--set <name>`: the `observe` and `released` rules that list this set under `sets:` in their header.
+- `--set <name>`: the `observe` and `released` rules that list this set under `sets:` in their header,
+- `--category <name>`: only the rules of one category (folder below `rules/`),
+- `--status released` or `--status observe`: only rules with that status.
+
+`--category`, `--status` and `--set` combine; none of them goes together with `--rule`.
 
 Each rule looks only at the files it applies to (`applies_to`); a rule with no such file in the pull request is skipped and costs nothing.
 
@@ -49,11 +53,54 @@ asks you:
 
 `apply` refuses when the pull request got new commits since the review (`pull request changed since the review`): run the review again.
 
-## 4. Which rules are used at all
+## 4. All open pull requests at once
+
+Ask "run the open pull requests of demo against the code rules, released only". The skill `yade-review-batch` asks
+for what you did not say – first the **category** (or all), then the **status** (observe and released, or only one of
+them) – lists the open pull requests into the target branch, says how many model calls it can take at most and asks
+once. Then it reviews one pull request after the other without asking, one line each, and posts nothing.
+
+At the end one table, from the saved reviews and without a model call:
+
+```text
+yade review overview --project demo --pr 41,42,43,44,45,46
+```
+
+```text
+Review overview · app · category code · observe + released · 6 pull requests · 3 rules · 0.027 USD · 2026-12-18 15:10
+2 pull requests with findings · 1 clean · 1 no rule applies · 1 error
+```
+
+|  | PR | Title | Author | DEMO-001 | DEMO-003 ᵒ | Findings | USD |
+|---|---|---|---|---|---|---|---|
+| 🔴 | #42 | Add order worker | Demo Author | ✓ | 🔴 1 | 🔴 1 | 0.009 |
+| 🟡 | #46 | Payment retry (new) | Demo Author | 🟡 1 (+1 new) | – | 🟡 1 | 0.007 |
+|  | Hits |  |  | 1 / 3 | 1 / 2 | 2 in 2 of 6 PRs | 0.027 |
+
+```text
+✓ Clean: #41 Fix login timeout
+– No rule applies: #45 Bump dependencies
+× Error: #44 Refactor parser – DEMO-001: …
+○ Rules without a hit: DEMO-002 0 / 3
+```
+
+By default only what needs attention: pull requests with findings as rows, rules with a hit as columns, the most
+severe finding of each pull request in front. Clean pull requests, pull requests no rule applies to, errors and rules
+without a hit are one line each. `--all` shows every pull request and every rule.
+
+`✓` checked, nothing found · `–` no file of the pull request for this rule (no model call) · `🔴` critical, `🟡` major,
+`⚪` minor with the number of findings · `×` not run · `ᵒ` rule in `observe` · **Hits**: pull requests with a finding /
+pull requests checked · `new`: not in the last overview of the same selection.
+
+Details only when you ask: "show #42", "show #42 DEMO-003", or "go through #42" – then the skill `yade-review`
+continues finding by finding (section 3).
+
+## 5. Which rules are used at all
 
 Every review over several rules notes per rule, on your computer: **not applicable** (no changed file matches, no
 model call), **checked** without finding, **finding**, or **error**, with tokens and cost. No code and no finding
-text. A review of a single rule (`--rule`) is not counted. Two commands use these notes:
+text. A review of a single rule (`--rule`) is not counted; reviews with `--category`, `--status` or `--set` and the
+batch over all open pull requests are. Two commands use these notes:
 
 ```text
 yade stats collect --project demo     move them into the rule repository, branch yade-stats

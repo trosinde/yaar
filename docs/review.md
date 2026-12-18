@@ -8,7 +8,8 @@ yade projects add | edit <name>          (guided)
 yade projects add <name> --repo <url> [--branch <b>] (--rules <folder> | --rules-repo <url> [--rules <folder>]) [--rules-branch <b>]
 yade rules list <root> [--active] [--plain]
 yade review prs --repo <url>
-yade review run <root> --repo <url> --pr <id> [--rule <id> | --set <name>] [--models-file <file>] [--cache <dir>]
+yade review run <root> --repo <url> --pr <id> [--rule <id> | [--category <name>] [--status observe|released] [--set <name>]] [--models-file <file>] [--cache <dir>]
+yade review overview <root> --repo <url> --pr <id>[,<id>…] [--all]
 yade review apply --repo <url> --pr <id> --finding <n>[,<n>]
 yade review false-positive <root> --repo <url> --pr <id> --finding <n>
 yade review show --repo <url> --pr <id> [--finding <n>[,<n>]] [--context <lines>]
@@ -58,8 +59,9 @@ Repository URL `https://<server>/<collection>/<project>/_git/<repository>` (Azur
 
 ## Run
 
-Rules: `--rule <id>` (any status), `--set <name>` (observe and released rules of the set), otherwise all observe and
-released rules. The change is the pull request's diff from the merge base, per rule limited to `applies_to`. Each rule
+Rules: `--rule <id>` (any status), otherwise the enabled observe and released rules, narrowed by `--category <name>`
+(folder below `rules/`), `--status observe|released` and `--set <name>` (they combine; none with `--rule`). The review
+file keeps the selection (`category code · released`) and the author for the overview. The change is the pull request's diff from the merge base, per rule limited to `applies_to`. Each rule
 gets one model call with the same prompt as in the gym. Output:
 
 ```text
@@ -69,6 +71,18 @@ Rules: DEMO-001
     Fix: Log it.
 1 findings · 0.001 USD · saved …\reviews\…-pr42.json
 ```
+
+## Overview of several pull requests
+
+`yade review overview --pr 41,42,…` reads the saved reviews (no model call) and prints a matrix: pull requests as rows,
+rules as columns, one symbol per cell (`✓` nothing found, `–` not applicable, `🔴`/`🟡`/`⚪` critical/major/minor with
+the number of findings, `×` error), a last row with hits per rule (pull requests with a finding / pull requests
+checked), the findings and the cost. Default: only pull requests with findings and rules with a hit, a traffic-light
+column with the most severe finding, and one line each for clean pull requests, pull requests no rule applies to,
+errors, not reviewed pull requests and rules without a hit. `--all`: every pull request and rule. More than 8 rules
+are printed in blocks of 8 columns. `new` marks findings and pull requests that were not in the last overview of the
+same selection (`<repository>-overview.json` next to the reviews). Markdown for agents and files, framed in a console.
+The skill `yade-review-batch` runs the open pull requests and ends with this overview (decision 41).
 
 ## Apply and false positives
 
