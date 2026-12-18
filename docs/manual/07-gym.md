@@ -111,3 +111,19 @@ to the next rule. After every rule you see its gym table (boxes per case, total,
 did not pass – then with the reason and what would help. Rules where no model passed stay as they are; at the end you
 get one table with the result per rule.
 Improve those with `yade-gym`, and push the rule repository yourself.
+
+## 7. Improve a rule that does not pass
+
+Ask your assistant "DEMO-001 does not pass, improve it". The skill `yade-gym-improve` checks in this order and stops at
+the first that applies:
+
+1. **Overlap**: another rule finds the same problem – merge the two or retire one instead of tuning.
+2. **Too specific or too general**: it names the run that shows it and proposes a change to the rule text as a diff;
+   the rule file changes only after you agree.
+3. **The case**: when the rule is fine but the case is unclear or alone, it writes synthetic cases with you
+   (`yade gym add-case`), one with the problem and where possible a similar one without.
+
+Then it measures again and shows the view before and after; after three rounds without gate 1 you decide. When the
+rule has usage statistics from reviews (`yade stats show`), a rule that never finds anything is a candidate to retire.
+Each round gets one line in `evaluation/results/<rule-id>/improvements.md`, so nothing is tried twice. Release stays
+with `yade-gym`.
