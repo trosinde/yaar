@@ -124,9 +124,9 @@ public static class GymReport
                 }
             }
 
-            below.Insert(0, string.Create(CultureInfo.InvariantCulture,
-                $"Total cost: {(totalKnown ? total.ToString("0.000", CultureInfo.InvariantCulture) + " USD" : "unknown (prices missing in the model settings)")} for {calls} calls"
-                + (estimated ? " (≈ from today's prices; the measurement had none)" : "")));
+            var totalText = totalKnown ? total.ToString("0.000", CultureInfo.InvariantCulture) + " USD" : "unknown (prices missing in the model settings)";
+            var note = estimated ? " (≈ from today's prices; the measurement had none)" : "";
+            below.Insert(0, string.Create(CultureInfo.InvariantCulture, $"Total cost: {totalText} for {calls} calls{note}"));
             below.Add(json.TryGetProperty("proposal", out var p) && p.ValueKind == JsonValueKind.String
                 ? "Proposal: " + p.GetString()
                 : "Proposal: none (no model passed gate 1)");
