@@ -76,22 +76,22 @@ public sealed class JobsTests : IDisposable
         using var unknown = new ManualResetEventSlim();
         using var release = new ManualResetEventSlim();
 
-        var review = context.Jobs.Run("Review #42", (step, _) =>
+        var review = context.Jobs.Run("Review #42", (step, token) =>
         {
             step.Report("#42 · 3 of 4 rules", 0.75);
             known.Set();
-            release.Wait(TimeSpan.FromSeconds(30));
+            release.Wait(TimeSpan.FromSeconds(30), token);
             return 0;
         });
         known.Wait(TestContext.Current.CancellationToken);
         Assert.Equal(("1 running · 75 %", 0.75, false), (main.RingText, main.RingValue, main.RingSpins));
         Assert.Equal("75 %", context.Jobs.Jobs[0].Percent);
 
-        var sync = context.Jobs.Run("Sync rules of demo", (step, _) =>
+        var sync = context.Jobs.Run("Sync rules of demo", (step, token) =>
         {
             step.Report("fetching …");
             unknown.Set();
-            release.Wait(TimeSpan.FromSeconds(30));
+            release.Wait(TimeSpan.FromSeconds(30), token);
             return 0;
         });
         unknown.Wait(TestContext.Current.CancellationToken);
