@@ -144,8 +144,9 @@ UI-Design: Artefakt „YADE Fat Client – durchgängiges UI-Design“.
 - Ein Setup (Velopack) für Manager, `yade.exe` und Skills; das Zip bleibt für Pipelines. Gemeinsamer Datenordner
   `%LOCALAPPDATA%\yade`. OpenCode wird nicht mitinstalliert, der Manager erkennt es und verlinkt den Download.
 - Diagnose-Log für Manager, Installer und Kommandozeile, eine Datei pro Tag, 30 Tage, Geheimnisse maskiert.
-- Phasen: Shell und Setup (11a), Review (11b), Training (11c), Automatisierung mit geplantem Lauf, Polling und
-  Allow/Ask/Block pro Benutzer (11d), Reporting (11e).
+- Phasen: Shell und Setup (11a), Training (11b), Review (11c), Automatisierung mit geplantem Lauf, Polling und
+  Allow/Ask/Block pro Benutzer (11d), Reporting (11e). Training vor Review (Entscheidung 51).
+- Das Fenster bleibt bedienbar: längere Arbeit läuft im Hintergrund, Seiten zeigen eine Warteanzeige (Entscheidung 52).
 - Verbindungen: API-Key und Repo-Token im Windows-Anmeldeinformationsspeicher, nur maskiert angezeigt.
 - Freigabe pro Benutzer: Allow (automatisch kommentieren), Ask (vorlegen), Block (nie); lokal beim Benutzer des
   Managers. Regeln auf `observe` kommentieren nie automatisch.

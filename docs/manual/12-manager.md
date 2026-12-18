@@ -4,8 +4,12 @@ The YADE Manager is the window and tray icon that the setup `Yade-win-Setup.exe`
 [Installation and setup](03-installation.md#with-the-setup)). It works on the same files as the command line: what you
 set up in one is there in the other.
 
-This first version holds the frame, the setup assistant and the settings. Reviews, training and reports follow in the
-next versions; their pages already show what they will do and when they come.
+This version holds the frame, the setup assistant, the settings and **training** (rules, gym, release). Reviews and
+reports follow in the next versions; their pages already show what they will do and when they come.
+
+Long work never blocks the window: pages that read many files show a wait indicator ("Reading rules …"), and a thin bar
+over every page shows that jobs run (measurements, syncs, releases). Closing the window keeps them running; "Exit"
+asks while jobs run.
 
 ## First start
 
@@ -33,6 +37,37 @@ Without a model source or a project the manager opens its **setup assistant**:
 Closing the window keeps the manager running in the tray. Click the tray icon for the menu (status, projects, "Open
 manager", "Start with Windows", "Exit"); double-click opens the window. A red dot on the icon means: no model source or
 no project.
+
+## Train rules
+
+**Rules** lists the rules of the project as `yade rules list` does, with filters (all, in review, next step open;
+category, status, level). Above the table: the branch and commit of the rule folder, new commits on the server, local
+commits not pushed, and the errors. Each row has at most one button for the next step:
+
+| Button | When | What it does |
+|---|---|---|
+| Add cases | a bad or a good case is missing | opens OpenCode in the rule folder; the prompt is on the clipboard |
+| Measure | cases complete, never measured | starts the measurement in the gym |
+| Improve | measured, no model passed gate 1 | opens OpenCode with the prompt for the skill `yade-gym-improve` |
+| Release | draft with a passing model, or observe | opens the release panel |
+
+"Measure untested" measures all rules with cases and no measurement after one question that names the rules and the
+most model calls.
+
+**Rule detail** (click the id): status ladder, the rule's sections, the rule text, test cases, measurements with the
+newest as a table, examples and wiki, and the history of the rule file. "Release as observe" / "Release as released"
+opens the release panel: "Propose level and severity" asks the model once, you can change both, "Release and commit"
+runs the same checks as `yade gym release`, and "Push the rule repository afterwards" pushes the rule branch (never
+forced). A released rule can always be demoted to observe.
+
+**Gym** shows the measurements running and of the last day, and one measurement live: one box per run (■ did what it
+should, □ not or not yet, × not run), progress, remaining time and "Stop". At the end it says what to do next:
+"Release as observe" when a model passed, "Improve in OpenCode" when none did, "Measure again" when runs could not
+reach the model. The result file is written into the rule repository as on the command line.
+
+**OpenCode**: with OpenCode Desktop the manager opens the rule folder as a project; with only the command line it starts
+`opencode` in a console in that folder. The prompt is always on the clipboard – paste it into OpenCode. If the folder
+does not open (the project link of OpenCode Desktop is new), open the folder named in the message yourself.
 
 ## Settings
 
