@@ -95,6 +95,38 @@ public sealed class ModelGateway(ModelSettings settings, HttpClient http, string
         throw new InvalidOperationException("tool round limit reached");
     }
 
+    /// <summary>Sends a tiny request to check that the model answers; returns null when it does, else a short reason.</summary>
+    public async Task<string?> ProbeAsync(ModelInfo model, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        var request = new JsonObject
+        {
+            ["model"] = model.Id,
+            ["messages"] = new JsonArray { new JsonObject { ["role"] = "user", ["content"] = "Reply with: ok" } },
+            ["max_completion_tokens"] = 64,
+        };
+        try
+        {
+            using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(settings.BaseUrl, "chat/completions"))
+            {
+                Content = new StringContent(request.ToJsonString(), System.Text.Encoding.UTF8, "application/json"),
+            };
+            message.Headers.Authorization = new("Bearer", apiKey);
+            using var response = await http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+            if (response.StatusCode == HttpStatusCode.OK)
+            {
+                return null;
+            }
+
+            var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            return $"{(int)response.StatusCode}: {(body.Length > 120 ? body[..120] : body)}".ReplaceLineEndings(" ");
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            return ex.Message;
+        }
+    }
+
     internal static InvalidOperationException EndpointError(HttpResponseMessage response, string body)
     {
         var shown = body.Length > 200 ? body[..200] : body;

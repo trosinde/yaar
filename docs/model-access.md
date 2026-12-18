@@ -16,16 +16,22 @@ is a synthetic example.
 }
 ```
 
-- `baseUrl`: required, http or https, no user information.
+- `baseUrl`: required, http or https, no user information. The host alone is enough
+  (`https://llm.example.local` becomes `.../v1`); a pasted `/anthropic`, `/v1/messages` or
+  `/chat/completions` is reduced to `/v1`. Anthropic models need no separate endpoint: they answer on the OpenAI format.
 - `apiKeyEnv`: name of the environment variable with the key (default `YADE_API_KEY`). The key is never in the file,
   in output or in logs. If the variable is not set, the key is read from the YADE key store (DPAPI-protected file).
 - `prices`: USD per million tokens. The endpoint lists no prices. A model without a price works, its cost is
   reported as unknown.
 
+`yade setup` asks for the endpoint and the key, then lists the models and sends each one a tiny request:
+`OK` or `FAIL <reason>` per model and `n of m models available.`
+
 ## Commands
 
 ```text
 yade models list [--models <file>]
+yade models select --project <name>       # numbered list; writes gym.models into the rule repository's yade.json
 yade models key set [--models <file>]     # reads the key from standard input
 yade models key clear [--models <file>]
 ```

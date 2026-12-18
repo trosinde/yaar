@@ -1,6 +1,4 @@
 using System.Globalization;
-using System.Text.Json;
-using System.Text.Json.Nodes;
 using Yade.Core;
 using Yade.Core.Gym;
 using Yade.Core.Models;
@@ -163,29 +161,7 @@ internal sealed class ProjectDialog(
     }
 
     /// <summary>Writes <c>gym.models</c> into <c>yade.json</c> of the rule folder and keeps everything else.</summary>
-    public static void WriteGymModels(string folder, IReadOnlyList<string> models)
-    {
-        ArgumentNullException.ThrowIfNull(models);
-        var file = Path.Join(folder, YadeConfig.FileName);
-        var json = File.Exists(file)
-            ? JsonNode.Parse(File.ReadAllText(file), documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true }) as JsonObject
-                ?? throw new InvalidOperationException($"{file}: expected an object")
-            : new JsonObject();
-        if (json["gym"] is not JsonObject gym)
-        {
-            gym = new JsonObject();
-            json["gym"] = gym;
-        }
-
-        var array = new JsonArray();
-        foreach (var model in models)
-        {
-            array.Add(model);
-        }
-
-        gym["models"] = array;
-        File.WriteAllText(file, json.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
-    }
+    public static void WriteGymModels(string folder, IReadOnlyList<string> models) => ModelSelection.Write(folder, models);
 
     private void CheckRules(string folder)
     {
@@ -226,35 +202,7 @@ internal sealed class ProjectDialog(
             return null;
         }
 
-        if (configured.Count > 0 && Confirm("Keep them?", true))
-        {
-            return null;
-        }
-
-        var list = models.Models;
-        for (var i = 0; i < list.Count; i++)
-        {
-            output.WriteLine(string.Create(CultureInfo.InvariantCulture,
-                $"    {i + 1,2}  {list[i].Id}  {(list[i].Price is { } price ? price.ToString() : "no price")}"));
-        }
-
-        List<string> chosen = [];
-        Ask("Numbers of the models to compare, e.g. 1,3", null, text =>
-        {
-            chosen = [];
-            foreach (var part in text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-            {
-                if (!int.TryParse(part, NumberStyles.None, CultureInfo.InvariantCulture, out var n) || n < 1 || n > list.Count)
-                {
-                    return $"'{part}' is not a number from the list";
-                }
-
-                chosen.Add(list[n - 1].Id);
-            }
-
-            return chosen.Count == 0 ? "choose at least one model" : null;
-        });
-        return chosen.Distinct(StringComparer.Ordinal).ToList();
+        return ModelSelection.Choose(configured, models, output, input);
     }
 
     /// <summary>Asks until the check passes. Enter takes the default; without default an empty answer cancels.</summary>
