@@ -120,9 +120,9 @@ internal static class ReviewCommand
         var ruleId = options.GetValueOrDefault("--rule");
         var set = options.GetValueOrDefault("--set");
         var category = options.GetValueOrDefault("--category");
-        var status = options.GetValueOrDefault("--status") switch
+        RuleStatus? status = options.GetValueOrDefault("--status") switch
         {
-            null => (RuleStatus?)null,
+            null => null,
             "observe" => RuleStatus.Observe,
             "released" => RuleStatus.Released,
             _ => throw new ArgumentException("--status expects observe or released"),
