@@ -108,52 +108,87 @@ internal static class ModelSelection
         WriteJson(rulesFolder, json);
     }
 
-    /// <summary>Rules without their own <c>model</c> are rejected unless <c>yade.json</c> has <c>defaultModel</c>.
-    /// When that is the case, asks for one model and writes it; returns true when it was written.</summary>
-    public static bool EnsureDefaultModel(string rulesFolder, Func<ModelCatalog?> catalog, TextWriter output, TextReader input)
+    /// <summary>True when rules of the folder have no own <c>model</c> and <c>yade.json</c> has no <c>defaultModel</c>,
+    /// so none of them can be loaded.</summary>
+    public static bool NeedsDefaultModel(string rulesFolder) =>
+        Directory.Exists(rulesFolder)
+        && YadeConfig.Load(rulesFolder, new List<RuleError>()).DefaultModel is null
+        && RuleLoader.Load(rulesFolder).Errors.Any(e => e.ToString().Contains("has no defaultModel", StringComparison.Ordinal));
+
+    /// <summary>Shows the models numbered with the current default marked and reads one number. Enter (or end of input)
+    /// keeps the current one and returns null.</summary>
+    public static string? ChooseDefault(string? current, ModelCatalog catalog, TextWriter output, TextReader input)
     {
         ArgumentNullException.ThrowIfNull(catalog);
-        if (!Directory.Exists(rulesFolder) || YadeConfig.Load(rulesFolder, new List<RuleError>()).DefaultModel is not null
-            || !RuleLoader.Load(rulesFolder).Errors.Any(e => e.ToString().Contains("has no defaultModel", StringComparison.Ordinal)))
+        var models = catalog.Models;
+        if (models.Count == 0)
         {
-            return false;
+            output.WriteLine("  The endpoint lists no models.");
+            return null;
         }
 
-        output.WriteLine($"  Rules in {rulesFolder} have no model, so none can be loaded. Choose the model they use by default (defaultModel in {YadeConfig.FileName}).");
-        var models = catalog();
-        if (models is null || models.Models.Count == 0)
+        var width = models.Max(m => m.Id.Length);
+        for (var i = 0; i < models.Count; i++)
         {
-            output.WriteLine("  Model list not available; run 'yade setup' again when the endpoint is reachable.");
-            return false;
-        }
-
-        var width = models.Models.Max(m => m.Id.Length);
-        for (var i = 0; i < models.Models.Count; i++)
-        {
+            var mark = models[i].Id == current ? "*" : " ";
             output.WriteLine(string.Create(CultureInfo.InvariantCulture,
-                $"    {i + 1,2}  {models.Models[i].Id.PadRight(width)}  {models.Models[i].Price?.ToString() ?? "no price"}"));
+                $"   {mark}{i + 1,2}  {models[i].Id.PadRight(width)}  {models[i].Price?.ToString() ?? "no price"}"));
         }
 
         while (true)
         {
-            output.Write("  Number of the default model, empty to skip: ");
-            var answer = (input.ReadLine() ?? throw new OperationCanceledException()).Trim();
+            output.Write(current is null ? "  Number of the default model, Enter to skip: " : $"  Number of the default model, Enter keeps {current}: ");
+            var answer = input.ReadLine()?.Trim() ?? "";
             if (answer.Length == 0)
             {
-                output.WriteLine("  Skipped; the rules stay unusable until defaultModel is set (yade setup asks again).");
-                return false;
+                return null;
             }
 
-            if (int.TryParse(answer, NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n >= 1 && n <= models.Models.Count)
+            if (int.TryParse(answer, NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n >= 1 && n <= models.Count)
             {
-                var json = ReadJson(rulesFolder);
-                json["defaultModel"] = models.Models[n - 1].Id;
-                WriteJson(rulesFolder, json);
-                output.WriteLine($"  defaultModel in {Path.Join(rulesFolder, YadeConfig.FileName)}: {models.Models[n - 1].Id} (not committed)");
-                return true;
+                return models[n - 1].Id;
             }
 
-            output.WriteLine($"  Not accepted: use a number from 1 to {models.Models.Count}.");
+            output.WriteLine($"  Not accepted: use a number from 1 to {models.Count}.");
+        }
+    }
+
+    /// <summary>Writes <c>defaultModel</c> into <c>yade.json</c> of the rule folder and keeps everything else.</summary>
+    public static void WriteDefault(string rulesFolder, string model)
+    {
+        var json = ReadJson(rulesFolder);
+        json["defaultModel"] = model;
+        WriteJson(rulesFolder, json);
+    }
+
+    /// <summary>The default-model step of <c>yade setup</c> for one rule folder: shows the current value and lets the
+    /// user keep or change it; warns when rules cannot be loaded without one.</summary>
+    public static void AskDefaultModel(string label, string rulesFolder, Func<ModelCatalog?> catalog, TextWriter output, TextReader input)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        if (!Directory.Exists(rulesFolder))
+        {
+            return;
+        }
+
+        var current = YadeConfig.Load(rulesFolder, new List<RuleError>()).DefaultModel;
+        output.WriteLine($"  {label}: default model for rules without their own model: {current ?? "none"}");
+        if (NeedsDefaultModel(rulesFolder))
+        {
+            output.WriteLine("  Rules have no model and no default is set, so none of them can be loaded.");
+        }
+
+        var models = catalog();
+        if (models is null)
+        {
+            output.WriteLine("  Model list not available; run 'yade setup' again when the endpoint is reachable.");
+            return;
+        }
+
+        if (ChooseDefault(current, models, output, input) is { } chosen && chosen != current)
+        {
+            WriteDefault(rulesFolder, chosen);
+            output.WriteLine($"  defaultModel in {Path.Join(rulesFolder, YadeConfig.FileName)}: {chosen} (not committed)");
         }
     }
 

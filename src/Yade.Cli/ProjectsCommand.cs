@@ -63,7 +63,8 @@ internal static class ProjectsCommand
                     return 0;
                 case ["show", var showName]:
                     var shown = ProjectSettings.Find(file, showName);
-                    foreach (var line in ProjectDialog.Summary(shown, YadeConfig.Load(shown.Rules, new List<RuleError>()).Gym.Models))
+                    var shownConfig = YadeConfig.Load(shown.Rules, new List<RuleError>());
+                    foreach (var line in ProjectDialog.Summary(shown, shownConfig.Gym.Models, shownConfig.DefaultModel))
                     {
                         output.WriteLine(line);
                     }
@@ -123,10 +124,19 @@ internal static class ProjectsCommand
                 () => LoadCatalog(options.GetValueOrDefault("--models-file"), environment, handler, store));
             try
             {
-                var (project, gymModels) = dialog.Run(existing, current, positional.Count > 1 && current is null ? positional[1] : null);
+                var (project, gymModels, defaultModel) = dialog.Run(existing, current, positional.Count > 1 && current is null ? positional[1] : null);
                 if (gymModels is not null)
                 {
                     ProjectDialog.WriteGymModels(project.Rules, gymModels);
+                }
+
+                if (defaultModel is not null)
+                {
+                    ModelSelection.WriteDefault(project.Rules, defaultModel);
+                }
+
+                if (gymModels is not null || defaultModel is not null)
+                {
                     output.WriteLine($"  {YadeConfig.FileName} in the rule folder updated (not committed).");
                 }
 
@@ -135,8 +145,6 @@ internal static class ProjectsCommand
                     ProjectSettings.Remove(file, current.Name);
                 }
 
-                ModelSelection.EnsureDefaultModel(project.Rules,
-                    () => ModelSelection.LoadCatalog(output, environment, handler, store, options.GetValueOrDefault("--models-file")), output, input);
                 ProjectSettings.Save(file, project);
                 output.WriteLine($"Saved in {file}.");
                 output.WriteLine();

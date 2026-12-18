@@ -22,7 +22,7 @@ internal sealed class ProjectDialog(
     private const int MaxListed = 15;
 
     /// <summary>Runs the dialogue; returns the project to save and the gym models to write (null: unchanged).</summary>
-    public (Project Project, IReadOnlyList<string>? GymModels) Run(IReadOnlyList<Project> existing, Project? current, string? name)
+    public (Project Project, IReadOnlyList<string>? GymModels, string? DefaultModel) Run(IReadOnlyList<Project> existing, Project? current, string? name)
     {
         output.WriteLine(current is null
             ? "New YADE project. Empty answer or Ctrl+C cancels; nothing is saved before the summary."
@@ -137,12 +137,25 @@ internal sealed class ProjectDialog(
 
         CheckRules(folder);
 
-        output.WriteLine("3/4 Models for the gym");
-        var gymModels = ChooseModels(folder);
+        output.WriteLine("3/4 Models");
+        var config = YadeConfig.Load(folder, new List<RuleError>());
+        var models = LoadModels();
+        var gymModels = models is null ? null : ChooseGymModels(config.Gym.Models, models);
+        string? defaultModel = null;
+        if (models is not null)
+        {
+            output.WriteLine("  Default model for rules without their own model: " + (config.DefaultModel ?? "none"));
+            if (ModelSelection.NeedsDefaultModel(folder))
+            {
+                output.WriteLine("  Rules have no model and no default is set, so none of them can be loaded.");
+            }
+
+            defaultModel = ModelSelection.ChooseDefault(config.DefaultModel, models, output, input);
+        }
 
         output.WriteLine("4/4 Summary");
         var project = new Project(name, repo, folder, branch, rulesRepository, rulesBranch);
-        foreach (var line in Summary(project, gymModels ?? YadeConfig.Load(folder, new List<RuleError>()).Gym.Models))
+        foreach (var line in Summary(project, gymModels ?? config.Gym.Models, defaultModel ?? config.DefaultModel))
         {
             output.WriteLine("  " + line);
         }
@@ -152,11 +165,11 @@ internal sealed class ProjectDialog(
             throw new OperationCanceledException();
         }
 
-        return (project, gymModels);
+        return (project, gymModels, defaultModel);
     }
 
     /// <summary>The summary lines, also used by <c>yade projects show</c>.</summary>
-    public static IEnumerable<string> Summary(Project project, IReadOnlyList<string> gymModels)
+    public static IEnumerable<string> Summary(Project project, IReadOnlyList<string> gymModels, string? defaultModel)
     {
         ArgumentNullException.ThrowIfNull(project);
         yield return "Name           " + project.Name;
@@ -166,6 +179,7 @@ internal sealed class ProjectDialog(
         yield return "Rule branch    " + (project.RulesBranch ?? "(current branch)");
         yield return "Rule folder    " + project.Rules;
         yield return "Gym models     " + (gymModels.Count == 0 ? "(none; the rule's own model)" : string.Join(", ", gymModels));
+        yield return "Default model  " + (defaultModel ?? "(none; rules without model cannot be loaded)");
     }
 
     /// <summary>Writes <c>gym.models</c> into <c>yade.json</c> of the rule folder and keeps everything else.</summary>
@@ -188,10 +202,9 @@ internal sealed class ProjectDialog(
 
     private static int Count(RuleSet rules, RuleStatus status) => rules.Rules.Count(r => r.Status == status);
 
-    private List<string>? ChooseModels(string folder)
+    /// <summary>The models of the endpoint, or null with the reason printed.</summary>
+    private ModelCatalog? LoadModels()
     {
-        var configured = YadeConfig.Load(folder, new List<RuleError>()).Gym.Models;
-        output.WriteLine("  Models of yade.json in the rule repository: " + (configured.Count == 0 ? "none" : string.Join(", ", configured)));
         ModelCatalog? models;
         try
         {
@@ -207,9 +220,14 @@ internal sealed class ProjectDialog(
         if (models is null)
         {
             output.WriteLine("  No model endpoint set up (yade setup); choose later with yade projects edit.");
-            return null;
         }
 
+        return models;
+    }
+
+    private List<string>? ChooseGymModels(IReadOnlyList<string> configured, ModelCatalog models)
+    {
+        output.WriteLine("  Models of the gym (yade.json in the rule repository): " + (configured.Count == 0 ? "none" : string.Join(", ", configured)));
         return ModelSelection.Choose(configured, models, output, input);
     }
 
