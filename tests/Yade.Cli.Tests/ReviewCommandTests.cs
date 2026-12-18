@@ -63,9 +63,11 @@ public sealed class ReviewCommandTests : IDisposable
     {
         using var output = new StringWriter(CultureInfo.InvariantCulture);
         string[] all = [.. args, "--repo", Repo, "--reviews", Path.Join(_temp, "reviews")];
-        if (args[0] == "run")
+        if (args[0] is "run" or "show")
         {
-            all = [.. all, "--models-file", Path.Join(_rules, "models", "models.json"), "--cache", Path.Join(_temp, "cache")];
+            all = args[0] == "run"
+                ? [.. all, "--models-file", Path.Join(_rules, "models", "models.json"), "--cache", Path.Join(_temp, "cache")]
+                : [.. all, "--cache", Path.Join(_temp, "cache")];
         }
 
         var code = ReviewCommand.Run(all, output, n => n == "YADE_API_KEY" ? "test-key" : null, _handler);
@@ -124,6 +126,58 @@ public sealed class ReviewCommandTests : IDisposable
         Assert.Equal(0, code);
         Assert.StartsWith("Added 'good: false positive in pull request 42 src/Demo/OrderWorker.cs:11' to DEMO-001", lines[0], StringComparison.Ordinal);
         Assert.Contains("- repo: file://", File.ReadAllText(Path.Join(_rules, "evaluation", "expected-findings.md")), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Draft_rule_run_says_nothing_is_posted()
+    {
+        var (_, lines) = Run("run", _rules, "--pr", "42", "--rule", "DEMO-001");
+
+        Assert.StartsWith("Rule development: nothing is posted.", lines[^1], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Show_marks_the_finding_line_in_the_code()
+    {
+        Run("run", _rules, "--pr", "42", "--rule", "DEMO-001");
+
+        var (code, lines) = Run("show", "--pr", "42", "--context", "2");
+
+        Assert.Equal(0, code);
+        Assert.EndsWith("· 1 findings · rules DEMO-001 · nothing is posted", lines[0], StringComparison.Ordinal);
+        Assert.Equal("### [1] [major | L2] DEMO-001 src/Demo/OrderWorker.cs:11 Exception is swallowed.", lines[1]);
+        Assert.Equal("Fix: Log it.", lines[2]);
+        Assert.Equal("```", lines[3]);
+        Assert.Equal("9 |             queue.Dequeue().Process();", lines[4]);
+        Assert.Equal(">>   11 |         catch (InvalidOperationException)", lines[6]);
+        Assert.Equal("13 |             // ignored", lines[8]);
+        Assert.Equal("```", lines[9]);
+        Assert.DoesNotContain(_azure.Requests, r => r.Method == HttpMethod.Post);
+    }
+
+    [Fact]
+    public void Missed_problem_becomes_a_bad_case()
+    {
+        Run("run", _rules, "--pr", "42", "--rule", "DEMO-001");
+
+        var (code, lines) = Run("missed", _rules, "--pr", "42", "--rule", "DEMO-001", "--file", "src/Demo/OrderWorker.cs", "--line", "13");
+
+        Assert.Equal(0, code);
+        Assert.StartsWith("Added 'bad: missed in pull request 42 src/Demo/OrderWorker.cs:13' to DEMO-001", lines[0], StringComparison.Ordinal);
+        var cases = File.ReadAllText(Path.Join(_rules, "evaluation", "expected-findings.md"));
+        Assert.Contains("- expect: finding", cases, StringComparison.Ordinal);
+        Assert.Contains("- line: 13", cases, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Missed_with_unknown_rule_is_refused()
+    {
+        Run("run", _rules, "--pr", "42", "--rule", "DEMO-001");
+
+        var (code, lines) = Run("missed", _rules, "--pr", "42", "--rule", "DEMO-999", "--file", "a.cs");
+
+        Assert.Equal(1, code);
+        Assert.StartsWith("error: rule DEMO-999 is not in", lines[0], StringComparison.Ordinal);
     }
 
     [Fact]

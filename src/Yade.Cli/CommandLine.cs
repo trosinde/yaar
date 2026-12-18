@@ -33,6 +33,8 @@ internal static class CommandLine
                 yade review run <root> --repo <url> --pr <id> [--rule <id> | --set <name>] [--models-file <file>]
                 yade review apply --repo <url> --pr <id> --finding <n>[,<n>]
                 yade review false-positive <root> --repo <url> --pr <id> --finding <n>
+                yade review show --repo <url> --pr <id> [--finding <n>[,<n>]] [--context <lines>]
+                yade review missed <root> --repo <url> --pr <id> --rule <id> --file <path> [--line <n>]
 
         --project <name> replaces <root> and --repo with the project's rule folder and repository
         (yade projects; file projects.json in the local application data folder, or YADE_PROJECTS).

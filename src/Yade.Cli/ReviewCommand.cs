@@ -7,11 +7,11 @@ using Yade.Core.Review;
 
 namespace Yade.Cli;
 
-/// <summary><c>yade review prs|run|apply|false-positive</c> (change add-local-review).</summary>
+/// <summary><c>yade review prs|run|show|apply|false-positive|missed</c> (changes add-local-review, add-rule-development).</summary>
 internal static class ReviewCommand
 {
     private static readonly string[] Options =
-        ["--repo", "--pr", "--rule", "--set", "--finding", "--models-file", "--cache", "--reviews", "--parallel", "--api-version", "--target-branch"];
+        ["--repo", "--pr", "--rule", "--set", "--finding", "--models-file", "--cache", "--reviews", "--parallel", "--api-version", "--target-branch", "--context", "--file", "--line"];
 
     /// <summary>Runs a review command; returns the exit code, or null for an unknown command.</summary>
     public static int? Run(
@@ -39,7 +39,7 @@ internal static class ReviewCommand
             }
         }
 
-        if (positional is not (["prs"] or ["run", _] or ["apply"] or ["false-positive", _]) || !options.TryGetValue("--repo", out var repo))
+        if (positional is not (["prs"] or ["run", _] or ["show"] or ["apply"] or ["false-positive", _] or ["missed", _]) || !options.TryGetValue("--repo", out var repo))
         {
             return null;
         }
@@ -56,7 +56,9 @@ internal static class ReviewCommand
             {
                 "prs" => ListPullRequests(host, options.GetValueOrDefault("--target-branch"), output),
                 "run" => Review(positional[1], repo, host, options, reviews, output, environment, handler, store),
+                "show" => Show(repo, options, reviews, output, environment),
                 "apply" => Apply(repo, host, options, reviews, output),
+                "missed" => Missed(positional[1], repo, options, reviews, output),
                 _ => FalsePositive(positional[1], repo, host, options, reviews, output),
             };
         }
@@ -141,13 +143,99 @@ internal static class ReviewCommand
         var file = ReviewStore.Save(reviews, result);
         var cost = result.CostUsd is { } c ? c.ToString("0.000", CultureInfo.InvariantCulture) + " USD" : "cost unknown";
         output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{result.Findings.Count} findings · {cost} · saved {file}"));
-        if (result.Findings.Count > 0)
+        if (rules.All(r => r.Status == RuleStatus.Draft))
+        {
+            output.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                $"Rule development: nothing is posted. Next: yade review show --repo {repo} --pr {pr.Id}  ·  false-positive --finding <n>  ·  missed --rule <id> --file <path> --line <n>"));
+        }
+        else if (result.Findings.Count > 0)
         {
             output.WriteLine(string.Create(CultureInfo.InvariantCulture,
                 $"Next: yade review apply --repo {repo} --pr {pr.Id} --finding <n>[,<n>]  or  yade review false-positive <rules> --repo {repo} --pr {pr.Id} --finding <n>"));
         }
 
         return result.Errors.Count == 0 ? 0 : 1;
+    }
+
+    /// <summary>Findings of the saved review with the code around each line; the finding line is marked with
+    /// <c>&gt;&gt;</c>. Reads the source commit from the repository cache; posts nothing.</summary>
+    private static int Show(string repo, Dictionary<string, string> options, string reviews, TextWriter output, Func<string, string?> environment)
+    {
+        var id = PullRequest(options);
+        var review = ReviewStore.Load(reviews, repo, id);
+        var findings = options.ContainsKey("--finding") ? Selected(review, options) : [.. review.Findings];
+        var context = options.TryGetValue("--context", out var c)
+            ? int.TryParse(c, NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n <= 50 ? n : throw new ArgumentException("--context expects a whole number from 0 to 50")
+            : 3;
+        output.WriteLine(string.Create(CultureInfo.InvariantCulture,
+            $"PR {review.PullRequest} {review.Title} · {findings.Count} findings · rules {string.Join(", ", review.Rules)} · nothing is posted"));
+        if (findings.Count == 0)
+        {
+            return 0;
+        }
+
+        var git = new GitRunner();
+        var cache = new RepoCache(new CacheLayout(CacheLayout.ResolveRoot(options.GetValueOrDefault("--cache"), environment)), git);
+        using var lease = cache.Checkout(review.CloneUrl, review.SourceRef, review.SourceCommit);
+        var root = Path.GetFullPath(lease.WorkingCopy);
+        foreach (var finding in findings)
+        {
+            output.WriteLine();
+            output.WriteLine("### " + Reviewer.Line(finding));
+            if (!string.IsNullOrWhiteSpace(finding.Fix))
+            {
+                output.WriteLine("Fix: " + finding.Fix);
+            }
+
+            if (finding.File is null)
+            {
+                continue;
+            }
+
+            var path = Path.GetFullPath(Path.Join(root, finding.File));
+            if (!path.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal) || !File.Exists(path))
+            {
+                output.WriteLine($"(file {finding.File} is not in the pull request)");
+                continue;
+            }
+
+            var lines = File.ReadAllLines(path);
+            var line = finding.Line is { } l && l >= 1 && l <= lines.Length ? l : (int?)null;
+            var from = line is { } at ? Math.Max(1, at - context) : 1;
+            var to = line is { } end ? Math.Min(lines.Length, end + context) : Math.Min(lines.Length, (2 * context) + 1);
+            output.WriteLine("```");
+            for (var i = from; i <= to; i++)
+            {
+                output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{(i == line ? ">>" : "  ")} {i,4} | {lines[i - 1]}"));
+            }
+
+            output.WriteLine("```");
+        }
+
+        return 0;
+    }
+
+    /// <summary>A problem the rule did not find becomes a bad case of the pull request.</summary>
+    private static int Missed(string root, string repo, Dictionary<string, string> options, string reviews, TextWriter output)
+    {
+        var id = PullRequest(options);
+        var review = ReviewStore.Load(reviews, repo, id);
+        var ruleId = options.GetValueOrDefault("--rule") ?? throw new ArgumentException("--rule expects the id of the rule that missed it");
+        if (!RuleLoader.Load(root).Rules.Any(r => r.Id == ruleId))
+        {
+            throw new ArgumentException($"rule {ruleId} is not in {root}");
+        }
+
+        var file = options.GetValueOrDefault("--file") ?? throw new ArgumentException("--file expects the path of the file in the pull request");
+        int? line = options.TryGetValue("--line", out var text)
+            ? int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n >= 1 ? n : throw new ArgumentException("--line expects a line number")
+            : null;
+        var at = line is { } number ? ":" + number.ToString(CultureInfo.InvariantCulture) : "";
+        var name = string.Create(CultureInfo.InvariantCulture, $"bad: missed in pull request {id} {file}{at}");
+        AddCase.AddPullRequest(root, ruleId, name, Expectation.Finding,
+            new PullRequestRef(review.CloneUrl, review.SourceRef, review.BaseCommit, review.SourceCommit), file, line);
+        output.WriteLine($"Added '{name}' to {ruleId} in {ExpectedFindings.RelativePath}; measure the rule again.");
+        return 0;
     }
 
     private static int Apply(string repo, AzureDevOpsHost host, Dictionary<string, string> options, string reviews, TextWriter output)
