@@ -22,6 +22,12 @@ internal static class ModelsCommand
             CommentHandling = System.Text.Json.JsonCommentHandling.Skip,
         })?.AsObject() ?? throw new InvalidOperationException($"{file}: expected an object");
         json["copilot"] = new System.Text.Json.Nodes.JsonObject { ["enabled"] = on };
+        if (!on)
+        {
+            // Without Copilot the endpoint is the only source again (change fix-setup-keeps-endpoint).
+            json.Remove("endpoint");
+        }
+
         File.WriteAllText(file, json.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
         output.WriteLine(on
             ? $"GitHub Copilot models on ({file}). They appear as copilot/<id> in yade models list; sign in with: yade models copilot login (or set {Yade.Copilot.CopilotBackend.TokenVariable})."
