@@ -34,6 +34,19 @@ and code style; every warning breaks the build – the same settings as the owne
 `yade 0.0.0-dev+3b37958 (built ..., path)` for a local build and `yade 0.1.0+3b37958` for a release. Without git the
 build still works, the version then has no commit.
 
+## Projects and layers
+
+| Project | Layer | References |
+|---|---|---|
+| `src/Yade.Core` | domain: rules, gym, review, cache, model gateway, statistics; no wiring | – |
+| `src/Yade.Copilot` | GitHub Copilot as a second model source (`Microsoft.Copilot.SDK`) | Core |
+| `src/Yade.Application` | workflows and wiring: `YadeEnvironment`, `ModelAccess`, one service per area (gym, review, projects, models, setup, stats, cache) | Core, Copilot |
+| `src/Yade.Cli` | client: arguments, questions, text output, exit codes | Application |
+
+A client never builds infrastructure itself (decision 43): it asks `YadeEnvironment` or a service. Services return
+records, report progress as events and never write to a console; `tests/Yade.Application.Tests/ArchitectureTests.cs`
+checks the references and the command line. A new client (tray, web) references only `Yade.Application`.
+
 ## Build the manual
 
 ```powershell

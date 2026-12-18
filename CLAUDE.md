@@ -6,6 +6,8 @@
   verified.
 - Stack: .NET 10, C#, same settings as the owner's MCP servers (`Directory.Build.props`). The tray app comes last
   and follows the owner's MCP tray standard.
+- Layers (decision 43): `Yade.Core` domain, `Yade.Application` workflows and wiring, clients (`Yade.Cli`, later the
+  tray) only input and output. New logic goes into a service of `Yade.Application`, never into a client.
 - Model access: one API key in the OpenAI format; models of several vendors behind it. Optionally the user's own
   GitHub Copilot license through the Copilot SDK (project `Yade.Copilot`, models `copilot/<id>`, decision 32). Never a
   real key or token in the repo, in tests or in logs.

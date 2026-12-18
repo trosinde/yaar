@@ -1,0 +1,187 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Yade.Copilot;
+using Yade.Core.Models;
+
+namespace Yade.Application;
+
+/// <summary>A skill copied into the skills folder, or a retired one removed.</summary>
+public sealed record SkillInstalled(string Name, string Folder, bool Removed);
+
+/// <summary>Where the models come from: 1 the endpoint (API key), 2 GitHub Copilot, 3 both. <paramref name="Endpoint"/> is
+/// the endpoint URL in the settings, also when it is switched off.</summary>
+public sealed record ModelSource(int Choice, bool SettingsExist, Uri? Endpoint);
+
+/// <summary>Whether an API key is there: from the environment, stored, and whether a store exists at all.</summary>
+public sealed record ApiKeyState(bool FromEnvironment, bool Stored, bool StoreAvailable);
+
+/// <summary>One endpoint model probed with a tiny request; <paramref name="Problem"/> is null when it answered.</summary>
+public sealed record ModelProbe(ModelInfo Model, string? Problem, double Seconds);
+
+/// <summary>Result of the model check of <c>setup</c>.</summary>
+/// <param name="EndpointModels">Models the endpoint lists (Copilot models are not probed: each call counts).</param>
+public sealed record ModelCheck(ModelSettings Settings, int EndpointModels, int CopilotModels, IReadOnlyList<ModelProbe> Probes);
+
+/// <summary>Setup of YADE for a user: skills for OpenCode and Copilot CLI, model source, endpoint, key, model check, PATH
+/// (change add-release, decision 26). The command line asks the questions; a later tray uses the same steps.</summary>
+public sealed class SetupService(YadeEnvironment environment)
+{
+    private static readonly JsonDocumentOptions Lenient = new() { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip };
+
+    /// <summary>Skills of earlier versions that were renamed; setup removes them so agents do not see both.</summary>
+    private static readonly string[] RetiredSkills = ["yade-develop"];
+
+    private readonly YadeEnvironment _environment = environment ?? throw new ArgumentNullException(nameof(environment));
+
+    /// <summary>Folder both OpenCode and Copilot CLI read personal skills from.</summary>
+    public static string DefaultSkillsFolder =>
+        Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".agents", "skills");
+
+    /// <summary>Copies every skill of <paramref name="source"/> into <paramref name="target"/> and removes retired ones;
+    /// <paramref name="done"/> is told after each.</summary>
+    public static void InstallSkills(string source, string target, Action<SkillInstalled> done)
+    {
+        ArgumentNullException.ThrowIfNull(done);
+        if (!Directory.Exists(source))
+        {
+            throw new InvalidOperationException($"skills not found next to yade: {source}");
+        }
+
+        foreach (var skill in Directory.EnumerateDirectories(source).Where(d => File.Exists(Path.Join(d, "SKILL.md"))).Order(StringComparer.Ordinal))
+        {
+            var folder = Path.Join(target, Path.GetFileName(skill));
+            Directory.CreateDirectory(folder);
+            File.Copy(Path.Join(skill, "SKILL.md"), Path.Join(folder, "SKILL.md"), overwrite: true);
+            done(new SkillInstalled(Path.GetFileName(skill), folder, false));
+        }
+
+        foreach (var retired in RetiredSkills.Select(name => Path.Join(target, name)).Where(Directory.Exists))
+        {
+            Directory.Delete(retired, recursive: true);
+            done(new SkillInstalled(Path.GetFileName(retired), retired, true));
+        }
+    }
+
+    /// <summary>The model source in the settings file; 1 (endpoint) without a file.</summary>
+    public static ModelSource CurrentModelSource(string file)
+    {
+        var settings = File.Exists(file) ? ModelSettings.Load(file) : null;
+        var choice = settings is null ? 1 : settings.Copilot ? settings.Endpoint ? 3 : 2 : 1;
+        return new ModelSource(choice, settings is not null, settings?.BaseUrl);
+    }
+
+    /// <summary>Writes the model source (change add-copilot-provider). Copilot only switches the endpoint off but keeps
+    /// its URL, so choosing 1 or 3 later needs no URL again (change fix-setup-keeps-endpoint). Without a settings file
+    /// and without Copilot nothing is written.</summary>
+    public static void SetModelSource(string file, int choice)
+    {
+        var copilot = choice is 2 or 3;
+        if (!File.Exists(file) && !copilot)
+        {
+            return;
+        }
+
+        var json = File.Exists(file)
+            ? JsonNode.Parse(File.ReadAllText(file), documentOptions: Lenient)!.AsObject()
+            : new JsonObject { ["apiKeyEnv"] = ModelSettings.DefaultKeyVariable, ["prices"] = new JsonObject() };
+        json["copilot"] = new JsonObject { ["enabled"] = copilot };
+        if (choice == 2 && json.ContainsKey("baseUrl"))
+        {
+            json["endpoint"] = new JsonObject { ["enabled"] = false };
+        }
+        else
+        {
+            json.Remove("endpoint");
+        }
+
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
+        File.WriteAllText(file, json.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+    }
+
+    /// <summary>The endpoint URL of the settings file, or null.</summary>
+    public static string? CurrentEndpoint(string file) =>
+        File.Exists(file) ? ModelSettings.Load(file).BaseUrl?.AbsoluteUri.TrimEnd('/') : null;
+
+    /// <summary>Writes the endpoint URL; keeps prices and the key variable of an existing file. Returns the normalised URL.</summary>
+    public static string SetEndpoint(string file, string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https") || uri.UserInfo.Length > 0)
+        {
+            throw new ArgumentException("model endpoint: expected an http or https URL without credentials");
+        }
+
+        var json = File.Exists(file) ? JsonNode.Parse(File.ReadAllText(file), documentOptions: Lenient)!.AsObject() : new JsonObject
+        {
+            ["apiKeyEnv"] = ModelSettings.DefaultKeyVariable,
+            ["prices"] = new JsonObject(),
+        };
+        var normalized = ModelSettings.Normalize(uri);
+        json["baseUrl"] = normalized;
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
+        File.WriteAllText(file, json.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+        return normalized;
+    }
+
+    /// <summary>Name of the API key's variable: from the settings file, else the default.</summary>
+    public static string KeyVariable(string file) =>
+        File.Exists(file) ? ModelSettings.Load(file).ApiKeyEnvironmentVariable : ModelSettings.DefaultKeyVariable;
+
+    public ApiKeyState KeyState(string variable) => new(
+        !string.IsNullOrWhiteSpace(_environment.Variables(variable)),
+        !string.IsNullOrWhiteSpace(_environment.KeyStore?.Read(ProtectedKeyStore.Target(variable))),
+        _environment.KeyStore is not null);
+
+    /// <summary>Stores the API key encrypted.</summary>
+    public void StoreKey(string variable, string secret) =>
+        (_environment.KeyStore ?? throw new PlatformNotSupportedException("the credential store is only available on Windows"))
+            .Write(ProtectedKeyStore.Target(variable), secret);
+
+    /// <summary>The model settings, or null when there is no settings file yet.</summary>
+    public static ModelSettings? LoadSettings(string file) => File.Exists(file) ? ModelSettings.Load(file) : null;
+
+    /// <summary>The API key of the settings; throws <see cref="InvalidOperationException"/> when there is none.</summary>
+    public string ReadKey(ModelSettings settings) => _environment.ReadKey(settings);
+
+    /// <summary>Opens the model sources for the check (60 s per call). Open a new one after a Copilot sign-in.</summary>
+    public ModelAccess OpenForCheck(ModelSettings settings, string key) => _environment.OpenModels(settings, key, TimeSpan.FromSeconds(60));
+
+    /// <summary>Lists the models of every source and probes each endpoint model with a tiny request, all at once.</summary>
+    public static ModelCheck CheckModels(ModelAccess access)
+    {
+        ArgumentNullException.ThrowIfNull(access);
+        var all = access.Catalog();
+        var gateway = access.Gateway();
+        var endpointModels = all.Models.Where(m => !m.Id.StartsWith(CopilotBackend.ModelPrefix, StringComparison.Ordinal)).ToList();
+        var checks = endpointModels.Select(m => (Model: m, Task: TimedProbe(gateway, m))).ToList();
+        var probes = checks.Select(c =>
+        {
+            var (problem, seconds) = c.Task.GetAwaiter().GetResult();
+            return new ModelProbe(c.Model, problem, seconds);
+        }).ToList();
+        return new ModelCheck(access.Settings, endpointModels.Count, all.Models.Count - endpointModels.Count, probes);
+    }
+
+    private static async Task<(string? Problem, double Seconds)> TimedProbe(ModelGateway gateway, ModelInfo model)
+    {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var problem = await gateway.ProbeAsync(model).ConfigureAwait(false);
+        return (problem, watch.Elapsed.TotalSeconds);
+    }
+
+    /// <summary>The folder of the running program, as it would appear in PATH.</summary>
+    public static string ProgramFolder => AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar);
+
+    /// <summary>True when the user's PATH contains <paramref name="folder"/> (Windows only).</summary>
+    public static bool UserPathContains(string folder)
+    {
+        var path = Environment.GetEnvironmentVariable("PATH", EnvironmentVariableTarget.User) ?? "";
+        return path.Split(';').Any(p => p.TrimEnd(Path.DirectorySeparatorChar).Equals(folder, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>Appends <paramref name="folder"/> to the user's PATH (Windows only).</summary>
+    public static void AddToUserPath(string folder)
+    {
+        var path = Environment.GetEnvironmentVariable("PATH", EnvironmentVariableTarget.User) ?? "";
+        Environment.SetEnvironmentVariable("PATH", path.Length == 0 ? folder : path.TrimEnd(';') + ";" + folder, EnvironmentVariableTarget.User);
+    }
+}

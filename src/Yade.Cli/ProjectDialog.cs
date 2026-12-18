@@ -1,6 +1,6 @@
 using System.Globalization;
+using Yade.Application;
 using Yade.Core;
-using Yade.Core.Gym;
 using Yade.Core.Models;
 using Yade.Core.Review;
 
@@ -138,14 +138,14 @@ internal sealed class ProjectDialog(
         CheckRules(folder);
 
         output.WriteLine("3/4 Models");
-        var config = YadeConfig.Load(folder, new List<RuleError>());
+        var config = RuleConfigFile.Load(folder);
         var models = LoadModels();
         var gymModels = models is null ? null : ChooseGymModels(config.Gym.Models, models);
         string? defaultModel = null;
         if (models is not null)
         {
             output.WriteLine("  Default model for rules without their own model: " + (config.DefaultModel ?? "none"));
-            if (ModelSelection.NeedsDefaultModel(folder))
+            if (RuleConfigFile.NeedsDefaultModel(folder))
             {
                 output.WriteLine("  Rules have no model and no default is set, so none of them can be loaded.");
             }
@@ -183,24 +183,20 @@ internal sealed class ProjectDialog(
     }
 
     /// <summary>Writes <c>gym.models</c> into <c>yade.json</c> of the rule folder and keeps everything else.</summary>
-    public static void WriteGymModels(string folder, IReadOnlyList<string> models) => ModelSelection.Write(folder, models);
+    public static void WriteGymModels(string folder, IReadOnlyList<string> models) => RuleConfigFile.WriteGymModels(folder, models);
 
     private void CheckRules(string folder)
     {
         output.Write("  Checking rules ... ");
-        var loaded = RuleLoader.Load(folder);
-        var cases = ExpectedFindings.Load(folder);
-        var withCases = loaded.Rules.Count(r => cases.For(r.Id).Count > 0);
+        var check = ProjectService.CheckRules(folder);
         output.WriteLine(string.Create(CultureInfo.InvariantCulture,
-            $"{loaded.Rules.Count} rules: {Count(loaded, RuleStatus.Released)} released, {Count(loaded, RuleStatus.Observe)} observe, " +
-            $"{Count(loaded, RuleStatus.Draft)} draft; {loaded.Errors.Count + cases.Errors.Count} errors; {withCases} with test cases"));
-        foreach (var error in loaded.Errors.Concat(cases.Errors).Take(5))
+            $"{check.Rules} rules: {check.Released} released, {check.Observe} observe, " +
+            $"{check.Draft} draft; {check.Errors} errors; {check.WithCases} with test cases"));
+        foreach (var error in check.FirstErrors)
         {
             output.WriteLine("    " + error);
         }
     }
-
-    private static int Count(RuleSet rules, RuleStatus status) => rules.Rules.Count(r => r.Status == status);
 
     /// <summary>The models of the endpoint, or null with the reason printed.</summary>
     private ModelCatalog? LoadModels()

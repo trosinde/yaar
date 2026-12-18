@@ -1,0 +1,291 @@
+using System.Globalization;
+using Yade.Core;
+using Yade.Core.Gym;
+using Yade.Core.Review;
+using Yade.Core.Stats;
+
+namespace Yade.Application;
+
+/// <summary>Which rules a review runs: one rule, a set, or the rules in review filtered by category and status.</summary>
+public sealed record ReviewSelection(string? RuleId = null, string? Set = null, string? Category = null, RuleStatus? Status = null)
+{
+    /// <summary>Text of the selection as saved with the review and shown in the overview.</summary>
+    public string Describe() => Reviewer.Describe(RuleId, Set, Category, Status);
+}
+
+/// <summary>A review ready to run: the pull request and the selected rules.</summary>
+public sealed record ReviewPlan(string Root, RuleSet Loaded, IReadOnlyList<Rule> Rules, PullRequestInfo PullRequest, ReviewSelection Selection);
+
+/// <summary>Model settings, cache, parallel calls and statistics folder of a review run.</summary>
+public sealed record ReviewRunOptions(string? ModelsFile = null, string? Cache = null, int Parallel = 4, string? StatsFolder = null);
+
+/// <summary>What happened to the usage record of a review (change add-rule-usage-stats).</summary>
+public enum UsageRecording
+{
+    /// <summary>Single-rule runs (rule improvement) are not counted.</summary>
+    NotCounted,
+    SwitchedOff,
+    NoRemote,
+    Recorded,
+    Failed,
+}
+
+/// <summary>A saved review: its file and the usage record's fate; <paramref name="UsageProblem"/> when it failed.</summary>
+public sealed record ReviewSaved(string File, UsageRecording Usage, string? UsageProblem);
+
+/// <summary>One line of code shown with a finding.</summary>
+public sealed record ExcerptLine(int Number, string Text, bool Marked);
+
+/// <summary>A finding with the code around its line. <paramref name="NotInPullRequest"/> when its file is not in the pull
+/// request; no lines when the finding names no file.</summary>
+public sealed record FindingExcerpt(ReviewFinding Finding, bool NotInPullRequest, IReadOnlyList<ExcerptLine> Lines);
+
+/// <summary>Local review of the pull requests of one repository (changes add-local-review, add-rule-improvement,
+/// add-review-batch-skill). Dispose it to close the Azure DevOps connection.</summary>
+public sealed class ReviewService : IDisposable
+{
+    private readonly YadeEnvironment _environment;
+    private readonly AzureConnection _azure;
+    private readonly AzureDevOpsHost _host;
+    private readonly string _repository;
+
+    /// <param name="repositoryUrl">The Azure DevOps repository; a URL that is none throws <see cref="ArgumentException"/>.</param>
+    /// <param name="reviewsFolder">Where reviews are saved; null takes <c>YADE_REVIEWS</c> or the default folder.</param>
+    public ReviewService(YadeEnvironment environment, string repositoryUrl, string? apiVersion = null, string? reviewsFolder = null)
+    {
+        ArgumentNullException.ThrowIfNull(environment);
+        ArgumentNullException.ThrowIfNull(repositoryUrl);
+        _environment = environment;
+        _repository = repositoryUrl;
+        _azure = environment.ConnectAzure(apiVersion);
+        try
+        {
+            _host = _azure.Host(repositoryUrl);
+            Reviews = ReviewStore.ResolveFolder(reviewsFolder, environment.Variables);
+        }
+        catch
+        {
+            _azure.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>Folder of the saved reviews.</summary>
+    public string Reviews { get; }
+
+    /// <summary>Open pull requests, optionally only those into <paramref name="targetBranch"/>.</summary>
+    public IReadOnlyList<PullRequestInfo> OpenPullRequests(string? targetBranch) =>
+        _host.ListActiveAsync(targetBranch).GetAwaiter().GetResult();
+
+    /// <summary>Loads the rules, selects them and reads the pull request.</summary>
+    public ReviewPlan Plan(string root, int pullRequest, ReviewSelection selection)
+    {
+        ArgumentNullException.ThrowIfNull(selection);
+        var loaded = RuleLoader.Load(root);
+        var rules = Reviewer.Select(loaded.Rules, selection.RuleId, selection.Set, selection.Category, selection.Status);
+        var pr = _host.GetAsync(pullRequest).GetAwaiter().GetResult();
+        return new ReviewPlan(root, loaded, rules, pr, selection);
+    }
+
+    /// <summary>Runs the selected rules on the changes of the pull request. Nothing is saved or posted.</summary>
+    public ReviewResult Run(ReviewPlan plan, ReviewRunOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        ArgumentNullException.ThrowIfNull(options);
+        using var access = _environment.OpenModels(options.ModelsFile);
+        var catalog = access.Catalog();
+        var git = _environment.Git;
+        var cache = _environment.OpenCache(options.Cache);
+        var rulesCommit = git.Run(plan.Root, "rev-parse", "HEAD") is { Succeeded: true } head ? head.Output : null;
+        return new Reviewer(access.Gateway(), cache, git)
+            .ReviewAsync(_repository, plan.PullRequest, plan.Rules, catalog.Require, rulesCommit, options.Parallel).GetAwaiter().GetResult()
+            with { Selection = plan.Selection.Describe() };
+    }
+
+    /// <summary>Saves the review and, unless it ran a single rule, records the rules' usage in the local outbox.
+    /// <paramref name="version"/> is the client's version for the usage record.</summary>
+    public ReviewSaved Save(ReviewPlan plan, ReviewResult result, ReviewRunOptions options, string version)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        ArgumentNullException.ThrowIfNull(options);
+        var file = ReviewStore.Save(Reviews, result);
+        // Single-rule runs (rule development and improvement) would distort the usage statistics.
+        if (plan.Selection.RuleId is not null)
+        {
+            return new ReviewSaved(file, UsageRecording.NotCounted, null);
+        }
+
+        if (!plan.Loaded.Config.Stats.Enabled)
+        {
+            return new ReviewSaved(file, UsageRecording.SwitchedOff, null);
+        }
+
+        var remote = _environment.Git.Run(plan.Root, "remote", "get-url", "origin");
+        if (!remote.Succeeded || remote.Output.Length == 0)
+        {
+            return new ReviewSaved(file, UsageRecording.NoRemote, null);
+        }
+
+        var folder = UsageOutbox.ResolveFolder(options.StatsFolder, _environment.Variables);
+        try
+        {
+            var record = UsageRecord.From(result, remote.Output, pipeline: !string.IsNullOrEmpty(_environment.Variables("TF_BUILD")),
+                version, DateTimeOffset.UtcNow);
+            new UsageOutbox(folder).Write(record);
+            return new ReviewSaved(file, UsageRecording.Recorded, null);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return new ReviewSaved(file, UsageRecording.Failed, $"({folder}): {ex.Message}");
+        }
+    }
+
+    /// <summary>Matrix of the saved reviews of the pull requests, no model call (change add-review-batch-skill). Keeps a
+    /// snapshot so the next overview shows what is new.</summary>
+    public OverviewView Overview(string root, IReadOnlyList<int> pullRequests, bool all)
+    {
+        ArgumentNullException.ThrowIfNull(pullRequests);
+        var saved = pullRequests.Select(id => (PullRequest: id,
+            Review: File.Exists(ReviewStore.PathOf(Reviews, _repository, id)) ? ReviewStore.Load(Reviews, _repository, id) : null)).ToList();
+        var statuses = RuleLoader.Load(root).Rules.ToDictionary(r => r.Id, r => r.Status, StringComparer.Ordinal);
+        var selection = string.Join(" | ", saved.Select(s => s.Review?.Selection).OfType<string>().Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal));
+        var previous = OverviewStore.Load(Reviews, _repository, selection);
+        var (view, snapshot) = ReviewOverview.Build(AzureDevOpsRepo.Parse(_repository).Repository, saved, statuses, previous,
+            all, DateTimeOffset.Now);
+        OverviewStore.Save(Reviews, _repository, selection, snapshot);
+        return view;
+    }
+
+    /// <summary>The saved review of the pull request; throws when there is none.</summary>
+    public ReviewResult Load(int pullRequest) => ReviewStore.Load(Reviews, _repository, pullRequest);
+
+    /// <summary>The findings with the given numbers; an unknown number throws <see cref="ArgumentException"/>.</summary>
+    public static IReadOnlyList<ReviewFinding> SelectFindings(ReviewResult review, IReadOnlyList<string> numbers)
+    {
+        ArgumentNullException.ThrowIfNull(review);
+        ArgumentNullException.ThrowIfNull(numbers);
+        return numbers.Select(text =>
+            int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var number) && review.Findings.FirstOrDefault(f => f.Number == number) is { } finding
+                ? finding
+                : throw new ArgumentException($"finding '{text}' is not in the review")).ToList();
+    }
+
+    /// <summary>The code around each finding's line from the source commit, read single files from the repository cache;
+    /// posts nothing.</summary>
+    public IReadOnlyList<FindingExcerpt> Excerpts(ReviewResult review, IReadOnlyList<ReviewFinding> findings, int context, string? cache)
+    {
+        ArgumentNullException.ThrowIfNull(review);
+        ArgumentNullException.ThrowIfNull(findings);
+        if (findings.Count == 0)
+        {
+            return [];
+        }
+
+        var git = _environment.Git;
+        var repoCache = _environment.OpenCache(cache);
+        repoCache.EnsureCommit(review.CloneUrl, review.SourceRef, review.SourceCommit);
+        var files = new CommitFiles(git, repoCache.ClonePath(review.CloneUrl), review.SourceCommit);
+        var excerpts = new List<FindingExcerpt>();
+        foreach (var finding in findings)
+        {
+            if (finding.File is null)
+            {
+                excerpts.Add(new FindingExcerpt(finding, false, []));
+                continue;
+            }
+
+            string? text;
+            try
+            {
+                text = files.Read(finding.File);
+            }
+            catch (ArgumentException)
+            {
+                text = null;
+            }
+
+            if (text is null)
+            {
+                excerpts.Add(new FindingExcerpt(finding, true, []));
+                continue;
+            }
+
+            var lines = text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+            if (lines.Length > 0 && lines[^1].Length == 0)
+            {
+                lines = lines[..^1];
+            }
+
+            int? line = finding.Line is { } l && l >= 1 && l <= lines.Length ? l : null;
+            var from = line is { } at ? Math.Max(1, at - context) : 1;
+            var to = line is { } end ? Math.Min(lines.Length, end + context) : Math.Min(lines.Length, (2 * context) + 1);
+            var shown = new List<ExcerptLine>();
+            for (var i = from; i <= to; i++)
+            {
+                shown.Add(new ExcerptLine(i, lines[i - 1], i == line));
+            }
+
+            excerpts.Add(new FindingExcerpt(finding, false, shown));
+        }
+
+        return excerpts;
+    }
+
+    /// <summary>Posts the findings as comments on the pull request under the user's account, after checking that the
+    /// pull request did not change since the review. <paramref name="posted"/> is told after each comment.</summary>
+    public void Apply(int pullRequest, IReadOnlyList<string> numbers, Action<ReviewFinding> posted)
+    {
+        ArgumentNullException.ThrowIfNull(posted);
+        var review = Load(pullRequest);
+        var findings = SelectFindings(review, numbers);
+        var pr = _host.GetAsync(pullRequest).GetAwaiter().GetResult();
+        if (!pr.SourceCommit.Equals(review.SourceCommit, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException($"pull request changed since the review (now {pr.SourceCommit[..12]}); run yade review run again");
+        }
+
+        foreach (var finding in findings)
+        {
+            _host.PostCommentAsync(pullRequest, finding.File, finding.Line, Reviewer.Comment(finding, review.RulesCommit)).GetAwaiter().GetResult();
+            posted(finding);
+        }
+    }
+
+    /// <summary>Wrong findings become good cases of their rules; <paramref name="added"/> gets the rule and the case name.</summary>
+    public void FalsePositive(string root, int pullRequest, IReadOnlyList<string> numbers, Action<string, string> added)
+    {
+        ArgumentNullException.ThrowIfNull(added);
+        var review = Load(pullRequest);
+        foreach (var finding in SelectFindings(review, numbers))
+        {
+            if (finding.File is null)
+            {
+                throw new InvalidOperationException(string.Create(CultureInfo.InvariantCulture,
+                    $"finding {finding.Number} names no file; it cannot become a test case"));
+            }
+
+            var name = string.Create(CultureInfo.InvariantCulture, $"good: false positive in pull request {pullRequest} {finding.File}:{finding.Line}");
+            AddCase.AddPullRequest(root, finding.RuleId, name, Expectation.Clean,
+                new PullRequestRef(review.CloneUrl, review.SourceRef, review.BaseCommit, review.SourceCommit), finding.File, null);
+            added(finding.RuleId, name);
+        }
+    }
+
+    /// <summary>A problem the rule did not find becomes a bad case of the pull request; returns the case name.</summary>
+    public string Missed(string root, int pullRequest, string ruleId, string file, int? line)
+    {
+        var review = Load(pullRequest);
+        if (!RuleLoader.Load(root).Rules.Any(r => r.Id == ruleId))
+        {
+            throw new ArgumentException($"rule {ruleId} is not in {root}");
+        }
+
+        var at = line is { } number ? ":" + number.ToString(CultureInfo.InvariantCulture) : "";
+        var name = string.Create(CultureInfo.InvariantCulture, $"bad: missed in pull request {pullRequest} {file}{at}");
+        AddCase.AddPullRequest(root, ruleId, name, Expectation.Finding,
+            new PullRequestRef(review.CloneUrl, review.SourceRef, review.BaseCommit, review.SourceCommit), file, line);
+        return name;
+    }
+
+    public void Dispose() => _azure.Dispose();
+}

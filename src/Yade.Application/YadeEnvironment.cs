@@ -1,0 +1,120 @@
+using Yade.Core.Cache;
+using Yade.Core.Models;
+using Yade.Core.Review;
+
+namespace Yade.Application;
+
+/// <summary>What every workflow needs from its client: environment variables, the credential store and, for tests, an
+/// HTTP handler. It builds the infrastructure (HTTP, git, repository cache, model access, Azure DevOps), so a client
+/// never does (decision 43).</summary>
+public sealed class YadeEnvironment
+{
+    private readonly HttpMessageHandler? _handler;
+
+    /// <param name="variables">Reads an environment variable; null when it is not set.</param>
+    /// <param name="keyStore">The credential store, or null where there is none (not Windows).</param>
+    /// <param name="handler">HTTP handler for tests; null uses the network.</param>
+    public YadeEnvironment(Func<string, string?> variables, IKeyStore? keyStore = null, HttpMessageHandler? handler = null)
+    {
+        ArgumentNullException.ThrowIfNull(variables);
+        Variables = variables;
+        KeyStore = keyStore;
+        _handler = handler;
+    }
+
+    /// <summary>The environment of the current process and user, with the Windows credential store where available.</summary>
+    public static YadeEnvironment ForCurrentUser() =>
+        new(Environment.GetEnvironmentVariable, ProtectedKeyStore.IsSupported ? new ProtectedKeyStore() : null);
+
+    public Func<string, string?> Variables { get; }
+
+    public IKeyStore? KeyStore { get; }
+
+    /// <summary>The git command line.</summary>
+    public GitRunner Git { get; } = new();
+
+    /// <summary>A new HTTP client; <paramref name="timeout"/> applies to the network only (tests keep their handler).</summary>
+    public HttpClient CreateHttp(TimeSpan? timeout = null)
+    {
+        if (_handler is not null)
+        {
+            return new HttpClient(_handler, disposeHandler: false);
+        }
+
+        var http = new HttpClient();
+        if (timeout is { } limit)
+        {
+            http.Timeout = limit;
+        }
+
+        return http;
+    }
+
+    /// <summary>Path of the model settings: the option, else <c>YADE_MODELS</c>, else the default file.</summary>
+    public string ModelSettingsPath(string? option) => ModelSettings.ResolvePath(option, Variables);
+
+    public ModelSettings LoadModelSettings(string? option) => ModelSettings.Load(ModelSettingsPath(option));
+
+    /// <summary>The API key of the settings from the environment or the credential store; empty without endpoint.</summary>
+    public string ReadKey(ModelSettings settings) => ModelAccess.ReadKey(settings, Variables, KeyStore);
+
+    /// <summary>Opens the model sources of the settings file: reads the settings and the key, then the access owns its
+    /// HTTP client.</summary>
+    public ModelAccess OpenModels(string? modelsFile, TimeSpan? timeout = null)
+    {
+        var settings = LoadModelSettings(modelsFile);
+        return OpenModels(settings, ReadKey(settings), timeout);
+    }
+
+    /// <summary>Opens the model sources with settings and key already read.</summary>
+    public ModelAccess OpenModels(ModelSettings settings, string key, TimeSpan? timeout = null)
+    {
+        var http = CreateHttp(timeout);
+        try
+        {
+            return new ModelAccess(settings, http, key, Variables, ownsHttp: true);
+        }
+        catch
+        {
+            http.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>The cache layout: the option, else <c>YADE_CACHE</c>, else the local application data folder.</summary>
+    public CacheLayout CacheAt(string? option) => new(CacheLayout.ResolveRoot(option, Variables));
+
+    /// <summary>The repository cache; <paramref name="log"/> gets its progress messages.</summary>
+    public RepoCache OpenCache(string? option, Action<string>? log = null) => new(CacheAt(option), Git) { Log = log };
+
+    /// <summary>Azure DevOps with <c>YADE_AZDO_TOKEN</c>, else the Windows sign-in.</summary>
+    public AzureConnection ConnectAzure(string? apiVersion = null) =>
+        new(_handler, Variables(AzureDevOpsHost.TokenVariable), apiVersion ?? AzureDevOpsHost.DefaultApiVersion);
+}
+
+/// <summary>An HTTP connection to Azure DevOps Server; one <see cref="AzureDevOpsHost"/> per repository.</summary>
+public sealed class AzureConnection : IDisposable
+{
+    private readonly HttpClient _http;
+    private readonly string? _token;
+    private readonly string _apiVersion;
+
+    internal AzureConnection(HttpMessageHandler? handler, string? token, string apiVersion)
+    {
+        _token = token;
+        _apiVersion = apiVersion;
+        _http = handler is null
+            ? new HttpClient(new HttpClientHandler { UseDefaultCredentials = token is null })
+            : new HttpClient(handler, disposeHandler: false);
+    }
+
+    /// <summary>How YADE signs in: the token's variable or the Windows sign-in.</summary>
+    public string SignIn => _token is null ? "Windows sign-in" : AzureDevOpsHost.TokenVariable;
+
+    /// <summary>The host of a repository URL; throws <see cref="ArgumentException"/> for a URL that is no Azure DevOps
+    /// repository.</summary>
+    public AzureDevOpsHost Host(string repositoryUrl) =>
+        new(_http, AzureDevOpsRepo.Parse(repositoryUrl), _token, _apiVersion);
+
+    public void Dispose() => _http.Dispose();
+}

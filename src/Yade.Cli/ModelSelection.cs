@@ -1,7 +1,5 @@
 using System.Globalization;
-using System.Text.Json;
-using System.Text.Json.Nodes;
-using Yade.Core;
+using Yade.Application;
 using Yade.Core.Models;
 
 namespace Yade.Cli;
@@ -15,11 +13,7 @@ internal static class ModelSelection
     {
         try
         {
-            var settings = ModelSettings.Load(ModelSettings.ResolvePath(modelsFile, environment));
-            var key = ModelAccess.ReadKey(settings, environment, store);
-            using var http = handler is null ? new HttpClient { Timeout = TimeSpan.FromSeconds(30) } : new HttpClient(handler, disposeHandler: false);
-            using var access = new ModelAccess(settings, http, key, environment);
-            return access.Catalog();
+            return new ModelService(new YadeEnvironment(environment, store, handler)).Catalog(modelsFile, TimeSpan.FromSeconds(30));
         }
         catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or TaskCanceledException)
         {
@@ -105,34 +99,6 @@ internal static class ModelSelection
     private static HashSet<string> Marked(IReadOnlyList<string> current, IReadOnlyList<ModelInfo> models) =>
         current.Select(id => Match(id, models)?.Id).OfType<string>().ToHashSet(StringComparer.Ordinal);
 
-    /// <summary>Writes <c>gym.models</c> into <c>yade.json</c> of the rule folder and keeps everything else.</summary>
-    public static void Write(string rulesFolder, IReadOnlyList<string> models)
-    {
-        ArgumentNullException.ThrowIfNull(models);
-        var json = ReadJson(rulesFolder);
-        if (json["gym"] is not JsonObject gym)
-        {
-            gym = new JsonObject();
-            json["gym"] = gym;
-        }
-
-        var array = new JsonArray();
-        foreach (var model in models)
-        {
-            array.Add(model);
-        }
-
-        gym["models"] = array;
-        WriteJson(rulesFolder, json);
-    }
-
-    /// <summary>True when rules of the folder have no own <c>model</c> and <c>yade.json</c> has no <c>defaultModel</c>,
-    /// so none of them can be loaded.</summary>
-    public static bool NeedsDefaultModel(string rulesFolder) =>
-        Directory.Exists(rulesFolder)
-        && YadeConfig.Load(rulesFolder, new List<RuleError>()).DefaultModel is null
-        && RuleLoader.Load(rulesFolder).Errors.Any(e => e.ToString().Contains("has no defaultModel", StringComparison.Ordinal));
-
     /// <summary>Shows the models numbered with the current default marked and reads one number. Enter (or end of input)
     /// keeps the current one and returns null.</summary>
     public static string? ChooseDefault(string? current, ModelCatalog catalog, TextWriter output, TextReader input)
@@ -172,14 +138,6 @@ internal static class ModelSelection
         }
     }
 
-    /// <summary>Writes <c>defaultModel</c> into <c>yade.json</c> of the rule folder and keeps everything else.</summary>
-    public static void WriteDefault(string rulesFolder, string model)
-    {
-        var json = ReadJson(rulesFolder);
-        json["defaultModel"] = model;
-        WriteJson(rulesFolder, json);
-    }
-
     /// <summary>The default-model step of <c>yade setup</c> for one rule folder: shows the current value and lets the
     /// user keep or change it; warns when rules cannot be loaded without one.</summary>
     public static void AskDefaultModel(string label, string rulesFolder, Func<ModelCatalog?> catalog, TextWriter output, TextReader input)
@@ -190,11 +148,11 @@ internal static class ModelSelection
             return;
         }
 
-        var config = YadeConfig.Load(rulesFolder, new List<RuleError>());
+        var config = RuleConfigFile.Load(rulesFolder);
         var current = config.DefaultModel;
         output.WriteLine($"  {label}: gym models: {(config.Gym.Models.Count == 0 ? "none" : string.Join(", ", config.Gym.Models))} (change with yade models select)");
         output.WriteLine($"  {label}: default model for rules without their own model: {current ?? "none"}");
-        if (NeedsDefaultModel(rulesFolder))
+        if (RuleConfigFile.NeedsDefaultModel(rulesFolder))
         {
             output.WriteLine("  Rules have no model and no default is set, so none of them can be loaded.");
         }
@@ -208,27 +166,15 @@ internal static class ModelSelection
 
         if (ChooseDefault(current, models, output, input) is { } chosen && chosen != current)
         {
-            WriteDefault(rulesFolder, chosen);
-            output.WriteLine($"  defaultModel in {Path.Join(rulesFolder, YadeConfig.FileName)}: {chosen} (not committed)");
+            RuleConfigFile.WriteDefaultModel(rulesFolder, chosen);
+            output.WriteLine($"  defaultModel in {RuleConfigFile.PathOf(rulesFolder)}: {chosen} (not committed)");
         }
     }
-
-    private static JsonObject ReadJson(string rulesFolder)
-    {
-        var file = Path.Join(rulesFolder, YadeConfig.FileName);
-        return File.Exists(file)
-            ? JsonNode.Parse(File.ReadAllText(file), documentOptions: new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip }) as JsonObject
-                ?? throw new InvalidOperationException($"{file}: expected an object")
-            : new JsonObject();
-    }
-
-    private static void WriteJson(string rulesFolder, JsonObject json) =>
-        File.WriteAllText(Path.Join(rulesFolder, YadeConfig.FileName), json.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
 
     /// <summary><c>yade models select</c>: choose and write at once. Returns false when nothing was written.</summary>
     public static bool Run(string rulesFolder, ModelCatalog catalog, TextWriter output, TextReader input)
     {
-        var current = YadeConfig.Load(rulesFolder, new List<RuleError>()).Gym.Models;
+        var current = RuleConfigFile.Load(rulesFolder).Gym.Models;
         var chosen = Choose(current, catalog, output, input);
         if (chosen is null)
         {
@@ -236,8 +182,8 @@ internal static class ModelSelection
             return false;
         }
 
-        Write(rulesFolder, chosen);
-        output.WriteLine($"  gym.models in {Path.Join(rulesFolder, YadeConfig.FileName)}: {string.Join(", ", chosen)}");
+        RuleConfigFile.WriteGymModels(rulesFolder, chosen);
+        output.WriteLine($"  gym.models in {RuleConfigFile.PathOf(rulesFolder)}: {string.Join(", ", chosen)}");
         return true;
     }
 }
