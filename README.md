@@ -79,6 +79,15 @@ Release DEMO-001 as observe with gpt-4.1-mini (gate 1 5/5, gate 2 0 false positi
 
 Wrong findings and missed problems from real pull requests become new test cases, so a rule gets better with use.
 
+### Open pull requests
+
+"which pull requests are open in demo" – or `yade review prs --project demo` (into the project's target branch):
+
+```text
+#42  Add order worker  Demo Author  feature -> main  2026-12-17
+#43  Update logging  Demo Author  logging -> main  2026-12-18
+```
+
 ### Review a pull request
 
 "review pull request 42 in demo" – or `yade review run --project demo --pr 42`:
@@ -95,6 +104,43 @@ Each rule looks only at the files it applies to; a rule with no such file in the
 through the findings one by one – the assistant shows the code around each line – and decide: **post** it as a comment
 under your name (`yade review apply --project demo --pr 42 --finding 1`), **wrong** (it becomes a good test case for
 the rule), or **skip**.
+
+Without `--rule` all rules in review run (observe and released). Narrow them with `--category <name>` (folder below
+`rules/`), `--status released` or `--status observe`, and `--set <name>`; they combine.
+
+### Review all open pull requests
+
+"run the open pull requests of demo against the resources rules" – the assistant asks for what you did not say: first
+the **category** (or all), then the **status** (observe and released, or only one of them). It lists the open pull
+requests, says how many model calls it can take at most and asks once. Then it reviews one pull request after the other,
+one line each, and posts nothing. On the command line, per pull request and then the overview:
+
+```text
+yade review run --project demo --pr 42 --category resources --status observe
+yade review run --project demo --pr 43 --category resources --status observe
+yade review overview --project demo --pr 42,43
+```
+
+The overview reads the saved reviews (no model call) and shows only what needs attention: pull requests with findings
+as rows, rules with a hit as columns, the most severe finding in front.
+
+Review overview · app · category resources · observe · 2 pull requests · 1 rule · 0.005 USD · 2026-12-18 15:10<br>
+1 pull request with findings · 1 clean
+
+|  | PR | Title | Author | DEMO-003 ᵒ | Findings | USD |
+|---|---|---|---|---|---|---|
+| 🔴 | #42 | Add order worker | Demo Author | 🔴 1 | 🔴 1 | 0.003 |
+|  | Hits |  |  | 1 / 2 | 1 in 1 of 2 PRs | 0.005 |
+
+```text
+✓ Clean: #43 Update logging
+```
+
+`✓` nothing found · `–` no file for the rule · `🔴` critical, `🟡` major, `⚪` minor with the number of findings · `×`
+not run · `ᵒ` rule in observe · **Hits**: pull requests with a finding / pull requests checked. Clean pull requests,
+errors and rules without a hit are one line each below the table; findings that are new since the last overview are
+marked `new`. `--all` (or "full matrix") shows every pull request and every rule. Details only when you ask: "show
+#42", or "go through #42" to post, reject or skip finding by finding as above.
 
 ## What YADE promises
 
@@ -137,12 +183,13 @@ Done:
 - **Gym** – test cases, 5 runs per model, gates 1 and 2, cheapest model first, early stop, results and costs
 - **Release** – `observe` and `released` with a commit in the rule repository; back to `observe` at any time
 - **Local review** – run the rules on a pull request, go through the findings, post the chosen ones
+- **All open pull requests** – filter by category and status, one confirmation, overview of pull requests × rules
 - **Rule improvement** – try a rule on a pull request, turn wrong and missed findings into test cases
 - **Projects** – guided setup of code repository, rule repository, branches and models
 - **GitHub Copilot** – your own Copilot license as a model source
 - **Release package and manual** – zip with setup and skills for OpenCode and Copilot CLI, manual as PDF
 
-Next: review of all open pull requests at once, new rules from review comments and architecture documents, a
+Next: scheduled review of open pull requests with a quality report, new rules from review comments and architecture documents, a
 pipeline step for released rules, a tray app. Details: [roadmap](docs/plan/roadmap.md).
 
 Every change is first described in [`openspec/changes/`](openspec/changes) and then implemented – see
