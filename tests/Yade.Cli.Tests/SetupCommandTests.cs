@@ -1,4 +1,5 @@
 using System.Globalization;
+using Yade.Core;
 
 namespace Yade.Cli.Tests;
 
@@ -160,6 +161,28 @@ public sealed class SetupCommandTests : IDisposable
         Assert.Contains("1 of 2 models available.", output.ToString(), StringComparison.Ordinal);
         Assert.NotEmpty(endpoint.Urls);
         Assert.All(endpoint.Urls, u => Assert.StartsWith("https://new.example.local/v1/", u, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Setup_asks_for_the_default_model_when_rules_have_no_model()
+    {
+        var rules = Path.Join(_temp, "rules");
+        Directory.CreateDirectory(Path.Join(rules, "rules", "api"));
+        File.WriteAllText(Path.Join(rules, "rules", "api", "a.md"),
+            "---\nid: API-001\ntitle: A\nenabled: true\nlevel: L3\nseverity: minor\napplies_to:\n  - \"**/*.cs\"\n---\n\n# A\n\nText.\n");
+        ProjectSettings.Save(Path.Join(_temp, "projects.json"), new Project("demo", "https://devops.example.local/tfs/DefaultCollection/Demo/_git/app", rules));
+        using var output = new StringWriter(CultureInfo.InvariantCulture);
+        using var input = new StringReader("secret-key\nhttps://llm.example.local\n2\n");
+        using var endpoint = new Endpoint();
+
+        var code = SetupCommand.Run(
+            ["--skills-dir", Path.Join(_temp, "skills"), "--models-file", Path.Join(_temp, "models.json"),
+             "--projects-file", Path.Join(_temp, "projects.json"), "--no-path"],
+            output, input, _ => null, endpoint, new MemoryKeys());
+
+        Assert.Equal(0, code);
+        Assert.Contains("\"defaultModel\": \"model-b\"", File.ReadAllText(Path.Join(rules, "yade.json")), StringComparison.Ordinal);
+        Assert.DoesNotContain(RuleLoader.Load(rules).Errors, e => e.ToString().Contains("defaultModel", StringComparison.Ordinal));
     }
 
     [Fact]
