@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Reflection;
 using System.Text.Json.Nodes;
 using Yade.Core;
@@ -77,9 +78,24 @@ internal static class SetupCommand
         output.WriteLine($"== {title} ==");
     }
 
-    public static string Version =>
-        typeof(SetupCommand).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]
-        ?? "0.0.0";
+    private static string Informational =>
+        typeof(SetupCommand).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0";
+
+    public static string Version => Informational.Split('+')[0];
+
+    /// <summary>Short commit the build came from (the SDK appends it to the informational version), or null.</summary>
+    public static string? Commit => Informational.Split('+') is [_, var sha, ..] && sha.Length > 0 ? sha[..Math.Min(7, sha.Length)] : null;
+
+    /// <summary><c>yade 0.0.0-dev+7410756 (built 2026-12-18 07:14, C:\...\yade.exe)</c>: version, commit, time of the
+    /// running file and its path, so a rebuilt or a stale copy on the PATH is visible at once.</summary>
+    public static string Describe()
+    {
+        var path = Environment.ProcessPath;
+        var built = path is not null && File.Exists(path)
+            ? File.GetLastWriteTime(path).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
+            : "unknown";
+        return $"yade {Version}{(Commit is { } c ? "+" + c : "")} (built {built}, {path ?? "unknown path"})";
+    }
 
     internal static void InstallSkills(string source, string target, TextWriter output)
     {

@@ -115,7 +115,7 @@ internal static class CommandLine
 
     private static int PrintVersion(TextWriter output)
     {
-        output.WriteLine("yade " + SetupCommand.Version);
+        output.WriteLine(SetupCommand.Describe());
         return 0;
     }
 
