@@ -189,71 +189,85 @@ public sealed class GymMeasure(ModelGateway gateway, RepoCache? cache = null, Gi
     {
         var required = RequiredHits(runs);
         var order = ladder ? CheapestFirst(models) : models;
-        var inputs = new Dictionary<TestCase, (CaseInput Input, string User)>();
+        using var inputs = new PreparedInputs();
         var results = new List<ModelResult>();
         using var gate = new SemaphoreSlim(parallel);
-        try
+        string? passed = null;
+        foreach (var model in order)
         {
-            string? passed = null;
-            foreach (var model in order)
+            if (passed is not null)
             {
-                if (passed is not null)
-                {
-                    results.Add(new ModelResult(model, [], required) { Note = $"not measured: cheaper model {passed} passed" });
-                    continue;
-                }
-
-                var caseResults = new List<CaseResult>();
-                string? note = null;
-                foreach (var testCase in cases)
-                {
-                    if (stopEarly && Failed(caseResults, required) is { } reason)
-                    {
-                        note = reason;
-                        break;
-                    }
-
-                    if (!inputs.TryGetValue(testCase, out var prepared))
-                    {
-                        preparing?.Invoke(testCase);
-                        var input = CreateInput(rule, testCase);
-                        prepared = (input, "Change:\n```diff\n" + input.Diff + "```\n");
-                        inputs[testCase] = prepared;
-                    }
-
-                    var runResults = await Task.WhenAll(Enumerable.Range(0, runs).Select(async run =>
-                    {
-                        var result = await RunAsync(model, testCase, system, prepared.User, prepared.Input.ReadTool, gate, cancellationToken).ConfigureAwait(false);
-                        progress?.Invoke(new GymRunDone(model.Id, testCase.Name, run + 1, runs, result.Hit, result.Error, result.Duration));
-                        return result;
-                    })).ConfigureAwait(false);
-                    caseResults.Add(new CaseResult(testCase, runResults));
-                }
-
-                if (note is null && stopEarly && caseResults.Count < cases.Count && Failed(caseResults, required) is { } last)
-                {
-                    note = last;
-                }
-
-                var modelResult = new ModelResult(model, caseResults, required) { Note = note };
-                results.Add(modelResult);
-                if (ladder && note is null && modelResult.PassesGate1 && modelResult.PassesGate2)
-                {
-                    passed = model.Id;
-                }
+                results.Add(new ModelResult(model, [], required) { Note = $"not measured: cheaper model {passed} passed" });
+                continue;
             }
-        }
-        finally
-        {
-            foreach (var (input, _) in inputs.Values)
+
+            var caseResults = new List<CaseResult>();
+            string? note = null;
+            foreach (var testCase in cases)
             {
-                input.Dispose();
+                if (stopEarly && Failed(caseResults, required) is { } reason)
+                {
+                    note = reason;
+                    break;
+                }
+
+                var prepared = inputs.Get(testCase, () =>
+                {
+                    preparing?.Invoke(testCase);
+                    return CreateInput(rule, testCase);
+                });
+
+                var runResults = await Task.WhenAll(Enumerable.Range(0, runs).Select(async run =>
+                {
+                    var result = await RunAsync(model, testCase, system, prepared.User, prepared.Input.ReadTool, gate, cancellationToken).ConfigureAwait(false);
+                    progress?.Invoke(new GymRunDone(model.Id, testCase.Name, run + 1, runs, result.Hit, result.Error, result.Duration));
+                    return result;
+                })).ConfigureAwait(false);
+                caseResults.Add(new CaseResult(testCase, runResults));
+            }
+
+            if (note is null && stopEarly && caseResults.Count < cases.Count && Failed(caseResults, required) is { } last)
+            {
+                note = last;
+            }
+
+            var modelResult = new ModelResult(model, caseResults, required) { Note = note };
+            results.Add(modelResult);
+            if (ladder && note is null && modelResult.PassesGate1 && modelResult.PassesGate2)
+            {
+                passed = model.Id;
             }
         }
 
         // Keep the order the models were asked for in the view.
         var ordered = models.Select(m => results.First(r => r.Model.Id == m.Id)).ToList();
         return new MeasureResult(rule, runs, cases, ordered, started);
+    }
+
+    /// <summary>Case inputs built once per measurement and shared by all models; disposed together.</summary>
+    private sealed class PreparedInputs : IDisposable
+    {
+        private readonly Dictionary<TestCase, (CaseInput Input, string User)> _inputs = [];
+
+        public (CaseInput Input, string User) Get(TestCase testCase, Func<CaseInput> create)
+        {
+            if (!_inputs.TryGetValue(testCase, out var prepared))
+            {
+                var input = create();
+                prepared = (input, "Change:\n```diff\n" + input.Diff + "```\n");
+                _inputs[testCase] = prepared;
+            }
+
+            return prepared;
+        }
+
+        public void Dispose()
+        {
+            foreach (var (input, _) in _inputs.Values)
+            {
+                input.Dispose();
+            }
+        }
     }
 
     private CaseInput CreateInput(Rule rule, TestCase testCase) => testCase.IsDryRun
