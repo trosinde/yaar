@@ -63,12 +63,12 @@ public sealed class Reviewer(ModelGateway gateway, RepoCache cache, GitRunner gi
         }
 
         cache.EnsureCommit(pr.CloneUrl, pr.TargetRef, pr.TargetCommit);
-        using var lease = cache.Checkout(pr.CloneUrl, pr.SourceRef, pr.SourceCommit);
-        var baseCommit = git.Check(cache.ClonePath(pr.CloneUrl), "merge-base", pr.TargetCommit, pr.SourceCommit);
-        var changed = git.Check(lease.WorkingCopy, "diff", "--name-only", "--no-renames", baseCommit, pr.SourceCommit)
+        cache.EnsureCommit(pr.CloneUrl, pr.SourceRef, pr.SourceCommit);
+        var repository = cache.ClonePath(pr.CloneUrl);
+        var baseCommit = git.Check(repository, "merge-base", pr.TargetCommit, pr.SourceCommit);
+        var changed = git.Check(repository, "diff", "--name-only", "--no-renames", baseCommit, pr.SourceCommit)
             .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        var root = Path.GetFullPath(lease.WorkingCopy);
-        var tool = new ReadFileTool(path => CaseInput.ReadInside(root, path));
+        var tool = new ReadFileTool(new CommitFiles(git, repository, pr.SourceCommit).Read);
 
         var skipped = new List<string>();
         var errors = new List<string>();
@@ -85,7 +85,7 @@ public sealed class Reviewer(ModelGateway gateway, RepoCache cache, GitRunner gi
                 continue;
             }
 
-            var diff = git.Check(lease.WorkingCopy, ["diff", "--no-color", "--no-renames", "--unified=3", baseCommit, pr.SourceCommit, "--", .. files]);
+            var diff = git.Check(repository, ["diff", "--no-color", "--no-renames", "--unified=3", baseCommit, pr.SourceCommit, "--", .. files]);
             calls.Add(RunAsync(rule, diff));
         }
 

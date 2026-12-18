@@ -33,6 +33,11 @@ yade cache prune [--older-than <days>] [--max-size <GB>] [--cache <dir>]
 3. Commit missing: `git fetch origin <ref>`; still missing → `commit <id> not found in <ref>`.
 4. No folder for the commit yet: `git worktree add --detach`.
 
+Gym measurements, `review run` and `review show` do **not** check out a working copy (change lean-fetch): they make
+sure the commits are in the clone (steps 1 to 3), run `git diff` in the clone, which fetches only the contents of the
+changed files, and read further files one by one with `git cat-file blob <commit>:<path>` when the model asks for
+them. The first measurement on a large repository therefore loads the changed files, not the whole tree.
+
 Only one process changes a clone at a time; another waits up to 5 minutes, then fails with `cache busy: <key>`.
 The working copy is read only by convention: YADE never writes into it.
 

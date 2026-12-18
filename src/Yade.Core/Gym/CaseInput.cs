@@ -10,13 +10,10 @@ namespace Yade.Core.Gym;
 /// <summary>What the model gets for one case: the change as a unified diff and a read tool (design D2).</summary>
 public sealed class CaseInput : IDisposable
 {
-    private readonly CacheLease? _lease;
-
-    private CaseInput(string diff, IReadTool readTool, CacheLease? lease)
+    private CaseInput(string diff, IReadTool readTool)
     {
         Diff = diff;
         ReadTool = readTool;
-        _lease = lease;
     }
 
     public string Diff { get; }
@@ -41,38 +38,35 @@ public sealed class CaseInput : IDisposable
         }
 
         var contents = files.ToDictionary(f => Normalize(f.Path), f => f.Content, StringComparer.Ordinal);
-        return new CaseInput(diff.ToString(), new ReadFileTool(path => contents.GetValueOrDefault(Normalize(path))), null);
+        return new CaseInput(diff.ToString(), new ReadFileTool(path => contents.GetValueOrDefault(Normalize(path))));
     }
 
-    /// <summary>Pull request: <c>git diff base head</c> of the files in <paramref name="appliesTo"/>, read tool on the
-    /// worktree of <c>head</c>.</summary>
+    /// <summary>Pull request: <c>git diff base head</c> of the files in <paramref name="appliesTo"/>, run in the blobless
+    /// clone (only the blobs of the changed files are fetched); the read tool reads single files of <c>head</c>.</summary>
     public static CaseInput PullRequest(TestCase testCase, IReadOnlyList<string> appliesTo, RepoCache cache, GitRunner git)
     {
         ArgumentNullException.ThrowIfNull(testCase);
         ArgumentNullException.ThrowIfNull(cache);
         ArgumentNullException.ThrowIfNull(git);
         var pr = testCase.PullRequest ?? throw new ArgumentException("not a pull request case", nameof(testCase));
-        var lease = cache.Checkout(pr.Repo, pr.Ref, pr.Head);
-        try
-        {
-            var changed = git.Check(lease.WorkingCopy, "diff", "--name-only", "--no-renames", pr.Base, pr.Head)
-                .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .Where(f => Glob.Matches(appliesTo, f))
-                .ToList();
-            var diff = changed.Count == 0
-                ? ""
-                : git.Check(lease.WorkingCopy, ["diff", "--no-color", "--no-renames", "--unified=3", pr.Base, pr.Head, "--", .. changed]) + "\n";
-            var root = Path.GetFullPath(lease.WorkingCopy);
-            return new CaseInput(diff, new ReadFileTool(path => ReadInside(root, path)), lease);
-        }
-        catch
-        {
-            lease.Dispose();
-            throw;
-        }
+        cache.EnsureCommit(pr.Repo, pr.Ref, pr.Head);
+        var repository = cache.ClonePath(pr.Repo);
+        var changed = git.Check(repository, "diff", "--name-only", "--no-renames", pr.Base, pr.Head)
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(f => Glob.Matches(appliesTo, f))
+            .ToList();
+        var diff = changed.Count == 0
+            ? ""
+            : git.Check(repository, ["diff", "--no-color", "--no-renames", "--unified=3", pr.Base, pr.Head, "--", .. changed]) + "\n";
+        var files = new CommitFiles(git, repository, pr.Head);
+        return new CaseInput(diff, new ReadFileTool(files.Read));
     }
 
-    public void Dispose() => _lease?.Dispose();
+    /// <summary>Nothing to release since inputs no longer hold a working copy; kept so callers can stay with
+    /// <c>using</c>.</summary>
+    public void Dispose()
+    {
+    }
 
     internal static string Normalize(string path)
     {
@@ -94,19 +88,6 @@ public sealed class CaseInput : IDisposable
         }
 
         return lines;
-    }
-
-    /// <summary>Reads a file of the working copy; paths outside it are refused.</summary>
-    internal static string? ReadInside(string root, string path)
-    {
-        var full = Path.GetFullPath(Path.Join(root, Normalize(path)));
-        var prefix = root.EndsWith(Path.DirectorySeparatorChar) ? root : root + Path.DirectorySeparatorChar;
-        if (!full.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-        {
-            throw new ArgumentException($"path '{path}' is outside the working copy");
-        }
-
-        return File.Exists(full) ? File.ReadAllText(full) : null;
     }
 }
 

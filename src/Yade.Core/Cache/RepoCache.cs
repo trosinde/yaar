@@ -11,6 +11,9 @@ public sealed partial class RepoCache(CacheLayout layout, GitRunner git, TimePro
 
     private readonly TimeProvider _time = time ?? TimeProvider.System;
 
+    /// <summary>Told before the slow steps (first clone, fetch of a ref), so a command can show what it waits for.</summary>
+    public Action<string>? Log { get; init; }
+
     /// <summary>How long a checkout waits for another process that changes the same clone.</summary>
     public TimeSpan LockTimeout { get; init; } = TimeSpan.FromMinutes(5);
 
@@ -108,6 +111,7 @@ public sealed partial class RepoCache(CacheLayout layout, GitRunner git, TimePro
             return;
         }
 
+        Log?.Invoke($"fetching {gitRef} (commits only, no file contents) ...");
         git.Check(bare, "fetch", "--quiet", "origin", gitRef);
         if (!HasCommit(bare, commit))
         {
@@ -145,6 +149,7 @@ public sealed partial class RepoCache(CacheLayout layout, GitRunner git, TimePro
         var temp = bare + ".tmp-" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture);
         try
         {
+            Log?.Invoke($"first use of {CacheLayout.Key(ParseUrl(url))}: cloning commits only, no file contents ...");
             git.Check(null, "clone", "--bare", "--filter=blob:none", "--quiet", "--", url, temp);
             Directory.Move(temp, bare);
         }
