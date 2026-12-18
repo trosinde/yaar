@@ -34,8 +34,9 @@ command line. Never pushes; never writes project data into this tool's repositor
    rules. Ask the user to confirm or change them.
 5. **Release.** Ask for the status: `observe` (local only, for complex rules first) or `released`. Then
    `yade gym release <root> <rule-id> --status <status> --level <level> --severity <severity>`. It checks gate 1 and
-   gate 2 and commits the rule file and the result file locally. Report the commit message; tell the user to push
-   themselves.
+   gate 2, writes the rule's `## Examples` from its synthetic bad and good case and commits the rule file and the result
+   file locally. `released` needs both synthetic cases with code; when one is missing, use `yade-examples`. Report the
+   commit message; tell the user to push themselves. Afterwards offer `yade-wiki` to update the rule's wiki page.
 
 ## Rules
 

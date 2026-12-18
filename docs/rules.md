@@ -86,8 +86,14 @@ A rule without `status` is a draft, so an existing rule needs a deliberate relea
 | `## Finding` | yes |
 | `## Do not flag` | no |
 | `## Context` | no |
+| `## Examples` | no; written by YADE, needed for `released` |
 
 Sections may come in any order. Other sections are kept and ignored. Headings inside code blocks do not count.
+
+`## Examples` holds one bad and one good example (`### Bad: …`, `### Good: …`, each file as a code block). YADE copies
+them from the first synthetic bad and good case of the rule in `evaluation/expected-findings.md` (`yade rules examples`,
+and on every `yade gym release`); never edit them by hand. The section never goes to the model and does not count as a
+change of the rule, so writing it does not make a measurement old (decision 44).
 
 ## yade.json
 
@@ -105,6 +111,21 @@ Sections may come in any order. Other sections are kept and ignored. Headings in
 
 Both keys are optional. Without the file, the levels above apply and there is no default model. Comments
 and trailing commas are allowed. Never put an API key into this file.
+
+Wiki pages of the rules (decision 45, 46), optional:
+
+```json
+{
+  "wiki": {
+    "folder": "wiki",
+    "pageUrl": "https://devops.example.local/tfs/DefaultCollection/Demo/_wiki/wikis/rules/?pagePath=/{category}/{id}"
+  }
+}
+```
+
+`yade rules wiki` writes one page per rule (not deprecated) to `<folder>/<category>/<id>.md` and the index
+`<folder>/README.md`; the folder is published as a code wiki. `pageUrl` is the address of a rule's page with `{id}` and
+optionally `{category}`; with it, every review comment links the rule's page. Without it, comments carry no link.
 
 ## Errors
 

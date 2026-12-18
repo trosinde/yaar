@@ -9,9 +9,10 @@ using Yade.Core.Models;
 namespace Yade.Core.Review;
 
 /// <summary>One finding of a review, numbered for approval.</summary>
+/// <param name="RuleUrl">Wiki page of the rule (decision 46); null without <c>wiki.pageUrl</c> and in reviews saved before.</param>
 public sealed record ReviewFinding(
     int Number, string RuleId, string RuleTitle, string Level, Severity Severity, RuleStatus Status,
-    string? File, int? Line, string Message, string? Fix);
+    string? File, int? Line, string Message, string? Fix, string? RuleUrl = null);
 
 /// <summary>Result of reviewing one pull request; saved so findings can be applied one by one.</summary>
 /// <param name="BaseCommit">Merge base of target and source; the change is <c>git diff BaseCommit SourceCommit</c>.</param>
@@ -193,13 +194,14 @@ public sealed class Reviewer(ModelGateway gateway, RepoCache cache, GitRunner gi
             text.Append("\n**Fix:** ").Append(finding.Fix).Append('\n');
         }
 
-        text.Append("\n_YADE · rule ").Append(finding.RuleId);
-        if (rulesCommit is not null)
+        var commit = rulesCommit is null ? "" : " at " + (rulesCommit.Length > 12 ? rulesCommit[..12] : rulesCommit);
+        if (finding.RuleUrl is { } url)
         {
-            text.Append(" at ").Append(rulesCommit.Length > 12 ? rulesCommit[..12] : rulesCommit);
+            // With a wiki page the comment links the rule (decision 46).
+            return text.Append("\n[Rule ").Append(finding.RuleId).Append(" in the wiki](").Append(url).Append(") · _YADE · rules").Append(commit).Append('_').ToString();
         }
 
-        return text.Append('_').ToString();
+        return text.Append("\n_YADE · rule ").Append(finding.RuleId).Append(commit).Append('_').ToString();
     }
 
     /// <summary>One line per finding: <c>[1] [major | L2] DEMO-001 src/A.cs:11 message</c>.</summary>

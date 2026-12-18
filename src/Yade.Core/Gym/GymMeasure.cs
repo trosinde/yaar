@@ -119,6 +119,7 @@ public sealed class GymMeasure(ModelGateway gateway, RepoCache? cache = null, Gi
             .Append("You review a code change against one rule. Report only violations of this rule.\n")
             .Append("Answer with one JSON object: ").Append(Findings.Format).Append('\n')
             .Append("Use an empty list when the change follows the rule. Line numbers refer to the new version of the file.\n")
+            .Append("Keep each message to one or two sentences: what is wrong here and why it matters.\n")
             .Append("You may call read_file to read more of a file of the change.\n\n")
             .Append("# Rule ").Append(rule.Id).Append(": ").Append(rule.Title).Append('\n');
         foreach (var section in PromptSections.Where(rule.Sections.ContainsKey))

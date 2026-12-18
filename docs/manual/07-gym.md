@@ -90,7 +90,7 @@ A rule in `observe` runs in every review, but you decide each comment. When it h
 yade gym release --project demo DEMO-001 --status released
 ```
 
-No new measurement is needed: changing only status, model, level or severity does not make a measurement old.
+`released` needs a synthetic bad and good case with code: they become the rule's `## Examples` (chapter 5). No new measurement is needed: changing only status, model, level or severity does not make a measurement old.
 
 If a released rule causes trouble, put it back to observe at once – always possible, no measurement, no gates:
 

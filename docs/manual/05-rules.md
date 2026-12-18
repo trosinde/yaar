@@ -40,3 +40,29 @@ and Do not flag. The full format: [rules.md](../rules.md).
 
 You write and change the text of a rule like any other file. Status, model, level and severity are set by YADE when
 you release a rule (see [The gym](07-gym.md)), not by hand.
+
+## Examples in the rule
+
+Every released rule shows one bad and one good example in its section `## Examples`. YADE copies them from the rule's
+synthetic test cases (cases with code, not the ones that point to a real pull request):
+
+```text
+yade rules examples --project demo            # all rules
+yade rules examples --project demo DEMO-001   # one rule
+```
+
+It lists the rules that still lack a synthetic bad or good case. The skill `yade-examples` helps you write them.
+`yade gym release` writes the examples too, and refuses `released` without them. The section is only documentation:
+the model never sees it.
+
+## A wiki page per rule
+
+```text
+yade rules wiki --project demo
+```
+
+writes one page per rule into the folder `wiki/` of the rule repository, plus `wiki/README.md` with all rules. Publish
+that folder once in Azure DevOps as a code wiki (Overview → Wiki → Publish code as wiki); from then on every merge updates
+the wiki. Put the address of a rule page into `yade.json` as `wiki.pageUrl` with `{category}` and `{id}`
+([rules.md](../rules.md)), then every review comment links its rule's page. The skill `yade-wiki` does all of this with
+you. Never edit the pages by hand; change the rule and generate again.
