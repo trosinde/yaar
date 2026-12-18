@@ -14,7 +14,7 @@ finding. Never posts on its own.
    (a guided dialogue: code repository and target branch, rule repository and rule branch, gym models). If a command
    says the rule folder is on another branch, tell the user to switch it; never switch it yourself.
 2. **Rules.** `yade rules list --project <name>` (add `--active` when the user asks only for active rules).
-   Show the output exactly as printed: one table per category, numbered rows. Do not summarize or regroup it. "In
+   Show the output exactly as printed: one table with a Category column, numbered rows. Do not summarize or regroup it. "In
    review: yes" means the rule runs in a review (observe or released, enabled). The user may pick a rule by its number
    or id. For rules that are not ready, offer the gym skill (`yade-gym`).
 3. **Pull requests.** `yade review prs --project <name>`. Show the list; ask which pull request.

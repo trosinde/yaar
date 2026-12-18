@@ -20,7 +20,7 @@ tool's repository. For one rule with discussion (improving the text, classifying
    much lower, because the cheapest model runs first and the next only when it fails. Ask once: start? After the yes,
    do not ask again until the batch is done.
 4. **Per rule, in order:**
-   1. **Measure.** If **Last measurement** already names a proposal (a model passed before), try the release first
+   1. **Measure.** If **Measured** already shows `✓ <model>` (a model passed before), try the release first
       (step 3) and measure only when it is refused as `measurement is older than …`. Otherwise
       `yade gym measure --project <name> <rule-id>`. Run it in the foreground, never in the background; it prints
       progress lines.

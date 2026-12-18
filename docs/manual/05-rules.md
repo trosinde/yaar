@@ -6,27 +6,27 @@
 yade rules list --project demo
 ```
 
-Ask your assistant: "show the rules of demo" or "which rules are active in demo?". YADE prints one table per
-category:
+Ask your assistant: "show the rules of demo" or "which rules are active in demo?". YADE prints one table, sorted
+by category:
 
 ```text
-code
-+---+----------+----------------------------------------+---------+-----------+----------+------------------+-------------------------------------------------+-------------------------+
-| # | Rule     | Title                                  | Status  | In review | Severity | Cases bad / good | Last measurement                                | Next                    |
-+---+----------+----------------------------------------+---------+-----------+----------+------------------+-------------------------------------------------+-------------------------+
-| 1 | DEMO-001 | Catch blocks do not swallow exceptions | draft   | no        | major    | 1 / 2            | -                                               | measure                 |
-| 2 | DEMO-003 | Disposable fields are disposed         | observe | yes       | major    | 2 / 1            | 2026-12-17: bad 2/2, good 1/1, proposal model-b | release when it held up |
-+---+----------+----------------------------------------+---------+-----------+----------+------------------+-------------------------------------------------+-------------------------+
++---+----------+-----------+---------------------------+---------+-----------+----------+------------------+--------------------------------+-------------------------+
+| # | Rule     | Category  | Title                     | Status  | In review | Severity | Cases bad / good | Measured                       | Next                    |
++---+----------+-----------+---------------------------+---------+-----------+----------+------------------+--------------------------------+-------------------------+
+| 1 | DEMO-001 | code      | No silent catch           | draft   | no        | major    | 1 / 2            | 2026-12-18 ✗ bad 0/1, good 2/2 | measure                 |
+| 2 | DEMO-003 | resources | Dispose disposable fields | observe | yes       | critical | 2 / 1            | 2026-12-17 ✓ model-b           | release when it held up |
++---+----------+-----------+---------------------------+---------+-----------+----------+------------------+--------------------------------+-------------------------+
 ```
 
 | Column | Meaning |
 |---|---|
 | # | Number to pick a rule ("improve rule 2") |
+| Category | Folder of the rule below `rules/` |
 | Status | `draft`, `observe`, `released`, `deprecated` |
 | In review | `yes` when the rule runs in a review: switched on and `observe` or `released` |
 | Severity | `critical`, `major`, `minor` |
 | Cases bad / good | How many test cases the gym has for the rule |
-| Last measurement | Date, bad cases found and good cases clean, and the proposed model |
+| Measured | Date of the last measurement; `✓` and the model that passed, or `✗` and how many bad cases were found and good cases stayed clean; `-` not measured yet |
 | Next | What to do next: `add cases`, `measure`, `release when it held up`, or `active` |
 
 `--active` shows only the rules in review.

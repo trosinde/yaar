@@ -44,10 +44,10 @@ the rule folder is not on the rule branch (it never switches branches); `yade pr
 repository and fast-forwards the rule branch. `yade review prs --project` lists only pull requests into the target
 branch.
 
-`yade rules list` shows per rule: status, level, severity, bad and good cases, last measurement, next step.
-By default it prints one table per category, as a framed table in a console and as Markdown when the output goes to an agent or a file (`--plain`: one line per rule), with numbered rows and the column "In review" (yes for enabled rules
-in observe or released); "Last measurement" gives the date and, for the proposed model, how many bad cases were hit
-and how many good cases stayed clean. `--active` shows only the rules that run in a review.
+`yade rules list` shows per rule: category, status, level, severity, bad and good cases, last measurement, next step.
+By default it prints one table sorted by category, as a framed table in a console and as Markdown when the output goes to an agent or a file (`--plain`: one line per rule), with numbered rows and the column "In review" (yes for enabled rules
+in observe or released); "Measured" gives the date and `✓ <model>` when a model passed, else `✗` with how many bad cases
+were hit and how many good cases stayed clean. `--active` shows only the rules that run in a review.
 
 ## Azure DevOps
 

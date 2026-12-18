@@ -39,20 +39,14 @@ examples use the demo project that comes with the release.
 yade rules list --project demo
 ```
 
-#### code
+| # | Rule | Category | Title | Status | In review | Severity | Cases bad / good | Measured | Next |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | DEMO-001 | code | No silent catch | draft | no | major | 1 / 2 | 2026-12-18 ✓ gpt-4.1-mini | measure |
+| 2 | DEMO-003 | resources | Dispose disposable fields | observe | yes | critical | 0 / 0 | - | release when it held up |
 
-| # | Rule | Title | Status | In review | Severity | Cases bad / good | Last measurement | Next |
-|---|---|---|---|---|---|---|---|---|
-| 1 | DEMO-001 | No silent catch | draft | no | major | 1 / 2 | 2026-12-18: bad 1/1, good 2/2, proposal gpt-4.1-mini | measure |
-
-#### resources
-
-| # | Rule | Title | Status | In review | Severity | Cases bad / good | Last measurement | Next |
-|---|---|---|---|---|---|---|---|---|
-| 2 | DEMO-003 | Dispose disposable fields | observe | yes | critical | 0 / 0 | - | release when it held up |
-
-**Status** is the rule's state (draft → observe → released), **In review** says whether it runs in a review, and
-**Next** is the next step for the rule. `--active` shows only the rules in review.
+**Status** is the rule's state (draft → observe → released), **In review** says whether it runs in a review,
+**Measured** shows the last measurement (`✓` and the model that passed, or `✗`), and **Next** is the next step for the
+rule. `--active` shows only the rules in review.
 
 ### The gym: one rule, one model
 
