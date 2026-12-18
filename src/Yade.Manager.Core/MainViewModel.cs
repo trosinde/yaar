@@ -61,7 +61,9 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
             OnPropertyChanged(nameof(RunningJobs));
             OnPropertyChanged(nameof(JobsText));
             OnPropertyChanged(nameof(HasJobs));
+            OnJobsProgress();
         };
+        context.Jobs.ProgressChanged += (_, _) => OnJobsProgress();
 
         if (NeedsSetup)
         {
@@ -91,6 +93,23 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
     /// <summary>"2 running · 1 failed" in the sidebar (requirement "Jobs list"); empty without running or failed jobs.</summary>
     public string JobsText => JobsSummary(_context.Jobs.Running, _context.Jobs.Failed);
 
+    /// <summary>Text next to the ring: "2 running · 45 %", or "1 running" without a known amount (change
+    /// add-manager-progress-ring).</summary>
+    public string RingText => RingSummary(_context.Jobs.Running, _context.Jobs.Fraction);
+
+    /// <summary>"1 failed" next to the ring until "Clear done", else empty.</summary>
+    public string FailedText => _context.Jobs.Failed > 0 ? string.Create(CultureInfo.InvariantCulture, $"{_context.Jobs.Failed} failed") : "";
+
+    /// <summary>Part done of all running jobs (0 to 1), when all know it.</summary>
+    public double RingValue => _context.Jobs.Fraction ?? 0;
+
+    /// <summary>The ring spins: jobs run and not all of them know their amount.</summary>
+    public bool RingSpins => _context.Jobs.Running > 0 && _context.Jobs.Fraction is null;
+
+    public static string RingSummary(int running, double? fraction) =>
+        running == 0 ? ""
+        : string.Create(CultureInfo.InvariantCulture, $"{running} running") + (fraction is { } f ? string.Create(CultureInfo.InvariantCulture, $" · {Math.Round(f * 100)} %") : "");
+
     /// <summary>True while the list has jobs (running or not cleared yet).</summary>
     public bool HasJobs => _context.Jobs.Jobs.Count > 0;
 
@@ -102,6 +121,14 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
     }
 
     public RelayCommand ToggleJobsCommand { get; }
+
+    private void OnJobsProgress()
+    {
+        OnPropertyChanged(nameof(RingText));
+        OnPropertyChanged(nameof(RingValue));
+        OnPropertyChanged(nameof(RingSpins));
+        OnPropertyChanged(nameof(FailedText));
+    }
 
     public RelayCommand ClearDoneJobsCommand { get; }
 

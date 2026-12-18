@@ -32,6 +32,8 @@ public sealed class ReviewPagesTests : IDisposable
         var job = main.Jobs.Jobs.First(j => j.Name == "Review #42");
         Assert.Matches(@"^#42 · \d+ of \d+ rules$", job.Step);
         Assert.True(job.CanStop);
+        Assert.Equal(1d, job.Fraction);
+        Assert.Equal(1d, run.Fraction);
         Assert.Null(run.Step);
 
         main.OpenRunReview(null, start: true);

@@ -73,7 +73,7 @@ public sealed class AutomationTests : IDisposable
         await main.Automation.Running;
 
         var job = Assert.Single(context.Jobs.Jobs);
-        Assert.Equal(("Automatic review (polling)", "done"), (job.Name, job.Status));
+        Assert.Equal(("Automatic review (polling)", "done", 1d), (job.Name, job.Status, job.Fraction));
         Assert.Contains(azure.Requests, r => r.Method == HttpMethod.Post && r.Path.EndsWith("/threads", StringComparison.Ordinal));
         Assert.Contains("1 reviewed", main.Automation.LastSummary, StringComparison.Ordinal);
         var (title, text, open) = Assert.Single(_notifier.Shown);

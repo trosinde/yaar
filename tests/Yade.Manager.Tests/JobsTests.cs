@@ -67,6 +67,49 @@ public sealed class JobsTests : IDisposable
         Assert.False(main.HasJobs);
     }
 
+    [Fact]
+    public async Task Ring_is_filled_when_every_running_job_knows_its_amount_and_spins_otherwise()
+    {
+        var context = _manager.Context();
+        var main = new MainViewModel(context, new UpdateViewModel(new FakeUpdates("0.6.0", installed: false), _manager.Shell, () => 0));
+        using var known = new ManualResetEventSlim();
+        using var unknown = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+
+        var review = context.Jobs.Run("Review #42", (step, _) =>
+        {
+            step.Report("#42 · 3 of 4 rules", 0.75);
+            known.Set();
+            release.Wait(TimeSpan.FromSeconds(30));
+            return 0;
+        });
+        known.Wait(TestContext.Current.CancellationToken);
+        Assert.Equal(("1 running · 75 %", 0.75, false), (main.RingText, main.RingValue, main.RingSpins));
+        Assert.Equal("75 %", context.Jobs.Jobs[0].Percent);
+
+        var sync = context.Jobs.Run("Sync rules of demo", (step, _) =>
+        {
+            step.Report("fetching …");
+            unknown.Set();
+            release.Wait(TimeSpan.FromSeconds(30));
+            return 0;
+        });
+        unknown.Wait(TestContext.Current.CancellationToken);
+        Assert.Equal(("2 running", true), (main.RingText, main.RingSpins));
+        Assert.False(context.Jobs.Jobs[1].HasFraction);
+
+        release.Set();
+        await Task.WhenAll(review, sync);
+        Assert.Equal(("", false, 1d), (main.RingText, main.RingSpins, context.Jobs.Jobs[0].Fraction!.Value));
+    }
+
+    [Theory]
+    [InlineData(0, null, "")]
+    [InlineData(1, null, "1 running")]
+    [InlineData(2, 0.454, "2 running · 45 %")]
+    public void Ring_summary(int running, double? fraction, string text) =>
+        Assert.Equal(text, MainViewModel.RingSummary(running, fraction));
+
     [Theory]
     [InlineData(0, 0, "")]
     [InlineData(2, 0, "2 running")]

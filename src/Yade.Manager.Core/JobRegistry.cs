@@ -13,6 +13,7 @@ public sealed class Job : ObservableObject, IDisposable
     private readonly CancellationTokenSource _cancel = new();
     private string _status = "running";
     private string? _step;
+    private double? _fraction;
     private bool _isDone;
     private string? _error;
 
@@ -53,6 +54,29 @@ public sealed class Job : ObservableObject, IDisposable
         get => _step;
         internal set => Set(ref _step, value);
     }
+
+    /// <summary>Part done, 0 to 1, or null when the job does not know it (change add-manager-progress-ring, D1).</summary>
+    public double? Fraction
+    {
+        get => _fraction;
+        internal set
+        {
+            if (Set(ref _fraction, value))
+            {
+                OnPropertyChanged(nameof(HasFraction));
+                OnPropertyChanged(nameof(Value));
+                OnPropertyChanged(nameof(Percent));
+            }
+        }
+    }
+
+    public bool HasFraction => _fraction is not null;
+
+    /// <summary>The fraction for a progress bar (0 without one).</summary>
+    public double Value => _fraction ?? 0;
+
+    /// <summary>"45 %", or empty.</summary>
+    public string Percent => _fraction is { } f ? string.Create(CultureInfo.InvariantCulture, $"{Math.Round(f * 100)} %") : "";
 
     public bool IsDone
     {
@@ -106,12 +130,26 @@ public sealed class JobRegistry(IUiDispatcher dispatcher, DiagnosticLog? log = n
     /// <summary>Number of failed jobs in the list (until "Clear done").</summary>
     public int Failed => Jobs.Count(j => j.IsFailed);
 
+    /// <summary>Mean part done of the running jobs when all of them know it, else null (one indicator for related
+    /// tasks, change add-manager-progress-ring D1).</summary>
+    public double? Fraction
+    {
+        get
+        {
+            var running = Jobs.Where(j => !j.IsDone).ToList();
+            return running.Count > 0 && running.All(j => j.Fraction is not null) ? running.Average(j => j.Fraction!.Value) : null;
+        }
+    }
+
+    /// <summary>Raised on the UI thread when the step or the part done of a job changed.</summary>
+    public event EventHandler? ProgressChanged;
+
     public event EventHandler? Changed;
 
     /// <summary>Runs <paramref name="work"/> as a job; progress texts become the job's step. With
     /// <paramref name="canStop"/> the jobs list offers "Stop", which cancels the token handed to the work. The result or
     /// the exception of the work is the result of the task.</summary>
-    public async Task<T> Run<T>(string name, Func<IProgress<string>, CancellationToken, T> work, bool canStop = false)
+    public async Task<T> Run<T>(string name, Func<JobReporter, CancellationToken, T> work, bool canStop = false)
     {
         ArgumentNullException.ThrowIfNull(work);
         var job = new Job(name, canStop, DateTimeOffset.Now);
@@ -120,13 +158,29 @@ public sealed class JobRegistry(IUiDispatcher dispatcher, DiagnosticLog? log = n
             Jobs.Add(job);
             Changed?.Invoke(this, EventArgs.Empty);
         });
-        var progress = new Reporter(text => dispatcher.Post(() => job.Step = text));
+        var progress = new JobReporter((text, fraction) => dispatcher.Post(() =>
+        {
+            job.Step = text;
+            if (fraction is { } f)
+            {
+                job.Fraction = Math.Clamp(f, 0, 1);
+            }
+
+            ProgressChanged?.Invoke(this, EventArgs.Empty);
+        }));
         var watch = Stopwatch.StartNew();
         log?.Info("job", name + " started");
         try
         {
             var result = await Task.Run(() => work(progress, job.Token), job.Token);
-            dispatcher.Post(() => job.Status = "done");
+            dispatcher.Post(() =>
+            {
+                job.Status = "done";
+                if (job.Fraction is not null)
+                {
+                    job.Fraction = 1;
+                }
+            });
             log?.Info("job", string.Create(CultureInfo.InvariantCulture, $"{name} done in {watch.Elapsed.TotalSeconds:0.0} s"));
             return result;
         }
@@ -163,8 +217,18 @@ public sealed class JobRegistry(IUiDispatcher dispatcher, DiagnosticLog? log = n
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    private sealed class Reporter(Action<string> report) : IProgress<string>
-    {
-        public void Report(string value) => report(value);
-    }
+
+}
+
+/// <summary>What the work of a job reports: the step, and the part done when it is known (design D1 of
+/// add-manager-progress-ring). <see cref="Report(string)"/> keeps the part done.</summary>
+public sealed class JobReporter : IProgress<string>
+{
+    private readonly Action<string, double?> _report;
+
+    internal JobReporter(Action<string, double?> report) => _report = report;
+
+    public void Report(string value) => _report(value, null);
+
+    public void Report(string step, double fraction) => _report(step, fraction);
 }

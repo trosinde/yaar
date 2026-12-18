@@ -121,42 +121,7 @@
       </StackPanel>
 
       <StackPanel DockPanel.Dock="Bottom" Margin="4,8,0,0">
-        <!-- Jobs list (change add-manager-progress): name, start, current step, error, Stop, Clear done. -->
-        <Button x:Name="JobsButton" Style="{StaticResource Link}" HorizontalAlignment="Left" Margin="-4,0,0,2" FontSize="12"
-                Content="{Binding JobsText}" Command="{Binding ToggleJobsCommand}" AutomationProperties.Name="Jobs"
-                Visibility="{Binding JobsText, Converter={StaticResource Visible}}" />
-        <Popup IsOpen="{Binding JobsOpen, Mode=OneWay}" StaysOpen="True" PlacementTarget="{Binding ElementName=JobsButton}"
-               Placement="Top" AllowsTransparency="True">
-          <Border Width="440" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource CardBorderBrush}"
-                  BorderThickness="1" CornerRadius="8" Padding="12">
-            <StackPanel>
-              <DockPanel Margin="0,0,0,6">
-                <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Close" Command="{Binding ToggleJobsCommand}" />
-                <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Clear done" Command="{Binding ClearDoneJobsCommand}" Margin="0,0,8,0" />
-                <TextBlock Style="{StaticResource Label}" Text="Jobs" VerticalAlignment="Center" />
-              </DockPanel>
-              <ItemsControl ItemsSource="{Binding Jobs.Jobs}" MaxHeight="360" AutomationProperties.Name="Jobs list">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate DataType="{x:Type vm:Job}">
-                    <DockPanel Margin="0,4,0,4">
-                      <Button DockPanel.Dock="Right" Content="Stop" Command="{Binding StopCommand}" Margin="8,0,0,0" VerticalAlignment="Top"
-                              Visibility="{Binding CanStop, Converter={StaticResource Visible}}" />
-                      <StackPanel>
-                        <TextBlock TextWrapping="Wrap">
-                          <Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" /><Run Text=" · " /><Run Text="{Binding StartedText, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Status, Mode=OneWay}" />
-                        </TextBlock>
-                        <TextBlock Style="{StaticResource Subtle}" FontSize="12" Text="{Binding Step}" TextWrapping="Wrap"
-                                   Visibility="{Binding Step, Converter={StaticResource Visible}}" />
-                        <TextBlock Foreground="{DynamicResource RedFgBrush}" FontSize="12" Text="{Binding Error}" TextWrapping="Wrap"
-                                   Visibility="{Binding Error, Converter={StaticResource Visible}}" />
-                      </StackPanel>
-                    </DockPanel>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </StackPanel>
-          </Border>
-        </Popup>
+
         <TextBlock FontSize="12" AutomationProperties.Name="Version and updates">
           <Hyperlink Command="{Binding Updates.UpdateCommand}" Foreground="{DynamicResource AccentBrush}"><Run Text="{Binding Updates.Footer, Mode=OneWay}" /></Hyperlink>
         </TextBlock>
@@ -187,9 +152,88 @@
     <Border Grid.Column="1" Background="{DynamicResource ContentBgBrush}" BorderBrush="{DynamicResource CardBorderBrush}"
             BorderThickness="1,1,0,0" CornerRadius="8,0,0,0" Padding="28,20,28,0">
       <DockPanel>
-        <!-- Running jobs: a thin bar over every page, so long work is always visible and the window stays usable. -->
-        <ProgressBar DockPanel.Dock="Top" IsIndeterminate="True" Height="3" Margin="0,-12,0,9" BorderThickness="0"
-                     Visibility="{Binding RunningJobs, Converter={StaticResource Visible}}" AutomationProperties.Name="Jobs running" />
+        <!-- Running jobs (change add-manager-progress-ring): one ring for all of them in the header, filled by the part
+             done or spinning, with "2 running · 45 %"; fades in after one second, keeps its place, a click opens the
+             jobs list. -->
+        <Grid DockPanel.Dock="Top" Height="30" Margin="0,-12,0,6">
+          <Button x:Name="JobsButton" HorizontalAlignment="Right" Command="{Binding ToggleJobsCommand}" Padding="8,2"
+                  AutomationProperties.Name="Jobs" ToolTip="Jobs: open the list"
+                  Visibility="{Binding JobsText, Converter={StaticResource Visible}}">
+            <Button.Style>
+              <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                <Setter Property="Opacity" Value="0" />
+                <Style.Triggers>
+                  <Trigger Property="IsVisible" Value="True">
+                    <Trigger.EnterActions>
+                      <BeginStoryboard x:Name="FadeIn">
+                        <Storyboard>
+                          <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0" To="1" BeginTime="0:0:1" Duration="0:0:0.2" />
+                        </Storyboard>
+                      </BeginStoryboard>
+                    </Trigger.EnterActions>
+                    <Trigger.ExitActions>
+                      <RemoveStoryboard BeginStoryboardName="FadeIn" />
+                    </Trigger.ExitActions>
+                  </Trigger>
+                </Style.Triggers>
+              </Style>
+            </Button.Style>
+            <StackPanel Orientation="Horizontal">
+              <views:JobRing Value="{Binding RingValue}" Spinning="{Binding RingSpins}" Margin="0,0,8,0"
+                             Visibility="{Binding RunningJobs, Converter={StaticResource Visible}}" />
+              <TextBlock Text="{Binding RingText}" VerticalAlignment="Center" FontSize="13" />
+              <TextBlock Foreground="{DynamicResource RedFgBrush}" VerticalAlignment="Center" FontSize="13" Margin="8,0,0,0"
+                         Text="{Binding FailedText}" Visibility="{Binding FailedText, Converter={StaticResource Visible}}" />
+            </StackPanel>
+          </Button>
+        <Popup IsOpen="{Binding JobsOpen, Mode=OneWay}" StaysOpen="True" PlacementTarget="{Binding ElementName=JobsButton}" HorizontalOffset="-300"
+               Placement="Bottom" AllowsTransparency="True">
+          <Border Width="440" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource CardBorderBrush}"
+                  BorderThickness="1" CornerRadius="8" Padding="12">
+            <StackPanel>
+              <DockPanel Margin="0,0,0,6">
+                <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Close" Command="{Binding ToggleJobsCommand}" />
+                <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Clear done" Command="{Binding ClearDoneJobsCommand}" Margin="0,0,8,0" />
+                <TextBlock Style="{StaticResource Label}" Text="Jobs" VerticalAlignment="Center" />
+              </DockPanel>
+              <ItemsControl ItemsSource="{Binding Jobs.Jobs}" MaxHeight="360" AutomationProperties.Name="Jobs list">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="{x:Type vm:Job}">
+                    <DockPanel Margin="0,4,0,4">
+                      <Button DockPanel.Dock="Right" Content="Stop" Command="{Binding StopCommand}" Margin="8,0,0,0" VerticalAlignment="Top"
+                              Visibility="{Binding CanStop, Converter={StaticResource Visible}}" />
+                      <StackPanel>
+                        <TextBlock TextWrapping="Wrap">
+                          <Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" /><Run Text=" · " /><Run Text="{Binding StartedText, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Status, Mode=OneWay}" />
+                        </TextBlock>
+                        <ProgressBar Minimum="0" Maximum="1" Value="{Binding Value, Mode=OneWay}" Height="4" Margin="0,3,0,2" BorderThickness="0"
+                                     Visibility="{Binding IsDone, Converter={StaticResource Visible}, ConverterParameter=invert}">
+                          <ProgressBar.Style>
+                            <Style TargetType="ProgressBar" BasedOn="{StaticResource {x:Type ProgressBar}}">
+                              <Setter Property="IsIndeterminate" Value="False" />
+                              <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasFraction}" Value="False">
+                                  <Setter Property="IsIndeterminate" Value="True" />
+                                </DataTrigger>
+                              </Style.Triggers>
+                            </Style>
+                          </ProgressBar.Style>
+                        </ProgressBar>
+                        <TextBlock Style="{StaticResource Subtle}" FontSize="12" TextWrapping="Wrap"
+                                   Visibility="{Binding Step, Converter={StaticResource Visible}}">
+                          <Run Text="{Binding Step, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding Percent, Mode=OneWay}" />
+                        </TextBlock>
+                        <TextBlock Foreground="{DynamicResource RedFgBrush}" FontSize="12" Text="{Binding Error}" TextWrapping="Wrap"
+                                   Visibility="{Binding Error, Converter={StaticResource Visible}}" />
+                      </StackPanel>
+                    </DockPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+        </Popup>
+        </Grid>
         <ScrollViewer VerticalScrollBarVisibility="Auto">
           <ContentControl Content="{Binding Page}" Margin="0,0,0,24" />
         </ScrollViewer>
