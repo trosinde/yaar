@@ -26,6 +26,12 @@ public sealed record ModelResult(ModelInfo Model, IReadOnlyList<CaseResult> Case
         Cases.Any(c => c.Case.Expect == Expectation.Finding)
         && Cases.Where(c => c.Case.Expect == Expectation.Finding).All(c => c.Hits >= RequiredHits);
 
+    /// <summary>No finding on any good case (a hit on a good case means it stayed clean).</summary>
+    public bool PassesGate2 => Cases.Where(c => c.Case.Expect == Expectation.Clean).All(c => c.Hits == c.Runs.Count);
+
+    /// <summary>Why the model was stopped early or not measured (change add-gym-ladder); null when measured fully.</summary>
+    public string? Note { get; init; }
+
     public int Percent
     {
         get
@@ -48,9 +54,9 @@ public sealed record MeasureResult(Rule Rule, int Runs, IReadOnlyList<TestCase> 
 {
     public int PullRequestCases => Cases.Count(c => !c.IsDryRun);
 
-    /// <summary>The cheapest model that passes gate 1 (unknown cost last), or null.</summary>
+    /// <summary>The cheapest fully measured model that passes gate 1 and gate 2 (unknown cost last), or null.</summary>
     public ModelResult? Proposal => Models
-        .Where(m => m.PassesGate1)
+        .Where(m => m.Note is null && m.PassesGate1 && m.PassesGate2)
         .OrderBy(m => m.CostPerRun ?? decimal.MaxValue)
         .ThenBy(m => m.Model.Id, StringComparer.Ordinal)
         .FirstOrDefault();
@@ -110,6 +116,8 @@ public sealed class GymMeasure(ModelGateway gateway, RepoCache? cache = null, Gi
         int parallel = DefaultParallel,
         Action<GymRunDone>? progress = null,
         Action<TestCase>? preparing = null,
+        bool ladder = false,
+        bool stopEarly = false,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(rule);
@@ -120,6 +128,12 @@ public sealed class GymMeasure(ModelGateway gateway, RepoCache? cache = null, Gi
 
         var started = DateTimeOffset.UtcNow;
         var system = SystemPrompt(rule);
+        if (ladder || stopEarly)
+        {
+            return await MeasureStepwiseAsync(rule, cases, models, runs, parallel, ladder, stopEarly, system, started, progress, preparing, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
         var perModel = models.ToDictionary(m => m.Id, _ => new List<CaseResult>(), StringComparer.Ordinal);
         using var gate = new SemaphoreSlim(parallel);
         foreach (var testCase in cases)
@@ -142,6 +156,103 @@ public sealed class GymMeasure(ModelGateway gateway, RepoCache? cache = null, Gi
 
         return new MeasureResult(rule, runs, cases,
             models.Select(m => new ModelResult(m, perModel[m.Id], RequiredHits(runs))).ToList(), started);
+    }
+
+    /// <summary>Models ordered by price per million tokens (input plus output), unknown price last.</summary>
+    public static IReadOnlyList<ModelInfo> CheapestFirst(IEnumerable<ModelInfo> models) =>
+        [.. models.OrderBy(m => m.Price is { } p ? p.InputPerMillion + p.OutputPerMillion : decimal.MaxValue).ThenBy(m => m.Id, StringComparer.Ordinal)];
+
+    /// <summary>The outcome can no longer pass: a bad case missed more often than gate 1 allows, or a finding on a good
+    /// case (gate 2). Returns the reason, else null.</summary>
+    public static string? Failed(IReadOnlyList<CaseResult> cases, int requiredHits)
+    {
+        ArgumentNullException.ThrowIfNull(cases);
+        if (cases.FirstOrDefault(c => c.Case.Expect == Expectation.Finding && c.Hits < requiredHits) is { } bad)
+        {
+            return string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                $"stopped early: '{bad.Case.Name}' hit {bad.Hits} of {bad.Runs.Count}, gate 1 needs {requiredHits}");
+        }
+
+        return cases.FirstOrDefault(c => c.Case.Expect == Expectation.Clean && c.Hits < c.Runs.Count) is { } good
+            ? string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                $"stopped early: finding on good case '{good.Case.Name}' in {good.Runs.Count - good.Hits} of {good.Runs.Count} runs (gate 2)")
+            : null;
+    }
+
+    /// <summary>One model after the other (cheapest first with <paramref name="ladder"/>), each case with all runs.
+    /// With <paramref name="stopEarly"/> a model stops as soon as its result can no longer pass; with
+    /// <paramref name="ladder"/> the remaining models are not measured once one passed both gates.</summary>
+    private async Task<MeasureResult> MeasureStepwiseAsync(
+        Rule rule, IReadOnlyList<TestCase> cases, IReadOnlyList<ModelInfo> models, int runs, int parallel, bool ladder, bool stopEarly,
+        string system, DateTimeOffset started, Action<GymRunDone>? progress, Action<TestCase>? preparing, CancellationToken cancellationToken)
+    {
+        var required = RequiredHits(runs);
+        var order = ladder ? CheapestFirst(models) : models;
+        var inputs = new Dictionary<TestCase, (CaseInput Input, string User)>();
+        var results = new List<ModelResult>();
+        using var gate = new SemaphoreSlim(parallel);
+        try
+        {
+            string? passed = null;
+            foreach (var model in order)
+            {
+                if (passed is not null)
+                {
+                    results.Add(new ModelResult(model, [], required) { Note = $"not measured: cheaper model {passed} passed" });
+                    continue;
+                }
+
+                var caseResults = new List<CaseResult>();
+                string? note = null;
+                foreach (var testCase in cases)
+                {
+                    if (stopEarly && Failed(caseResults, required) is { } reason)
+                    {
+                        note = reason;
+                        break;
+                    }
+
+                    if (!inputs.TryGetValue(testCase, out var prepared))
+                    {
+                        preparing?.Invoke(testCase);
+                        var input = CreateInput(rule, testCase);
+                        prepared = (input, "Change:\n```diff\n" + input.Diff + "```\n");
+                        inputs[testCase] = prepared;
+                    }
+
+                    var runResults = await Task.WhenAll(Enumerable.Range(0, runs).Select(async run =>
+                    {
+                        var result = await RunAsync(model, testCase, system, prepared.User, prepared.Input.ReadTool, gate, cancellationToken).ConfigureAwait(false);
+                        progress?.Invoke(new GymRunDone(model.Id, testCase.Name, run + 1, runs, result.Hit, result.Error, result.Duration));
+                        return result;
+                    })).ConfigureAwait(false);
+                    caseResults.Add(new CaseResult(testCase, runResults));
+                }
+
+                if (note is null && stopEarly && caseResults.Count < cases.Count && Failed(caseResults, required) is { } last)
+                {
+                    note = last;
+                }
+
+                var modelResult = new ModelResult(model, caseResults, required) { Note = note };
+                results.Add(modelResult);
+                if (ladder && note is null && modelResult.PassesGate1 && modelResult.PassesGate2)
+                {
+                    passed = model.Id;
+                }
+            }
+        }
+        finally
+        {
+            foreach (var (input, _) in inputs.Values)
+            {
+                input.Dispose();
+            }
+        }
+
+        // Keep the order the models were asked for in the view.
+        var ordered = models.Select(m => results.First(r => r.Model.Id == m.Id)).ToList();
+        return new MeasureResult(rule, runs, cases, ordered, started);
     }
 
     private CaseInput CreateInput(Rule rule, TestCase testCase) => testCase.IsDryRun

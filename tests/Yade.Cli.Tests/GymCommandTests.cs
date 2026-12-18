@@ -30,7 +30,8 @@ public sealed class GymCommandTests : IDisposable
         var code = GymCommand.Run(all, output, Environment, endpoint);
         var lines = output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         _progress = lines.TakeWhile(l => !l.StartsWith("DEMO-", StringComparison.Ordinal)).ToArray();
-        return (code ?? -1, lines.Where(l => !l.StartsWith('[') && !l.StartsWith("Measuring ", StringComparison.Ordinal)).ToArray(), endpoint);
+        return (code ?? -1, lines.Where(l => !l.StartsWith('[') && !l.StartsWith("Measuring ", StringComparison.Ordinal)
+            && !l.StartsWith("Cheapest model first", StringComparison.Ordinal)).ToArray(), endpoint);
     }
 
     private string[] _progress = [];
@@ -47,7 +48,7 @@ public sealed class GymCommandTests : IDisposable
     [Fact]
     public void Demo_rule_is_measured_with_the_model_set_and_exit_code_is_0()
     {
-        var (code, lines, endpoint) = Run(Correct, "measure", _root, "DEMO-001");
+        var (code, lines, endpoint) = Run(Correct, "measure", _root, "DEMO-001", "--all");
 
         Assert.Equal(0, code);
         Assert.Equal("DEMO-001 No silent catch · 3 cases (dry run only) · 5 runs", lines[0]);
@@ -68,7 +69,7 @@ public sealed class GymCommandTests : IDisposable
         var (code, _, _) = Run(Correct, "measure", _root, "DEMO-001", "--models", "model-a", "--runs", "2");
 
         Assert.Equal(0, code);
-        Assert.Equal("Measuring DEMO-001: 1 models × 3 cases × 2 runs = 6 calls, up to 4 at once", _progress[0]);
+        Assert.Equal("Measuring DEMO-001: 1 models × 3 cases × 2 runs = up to 6 calls, up to 4 at once", _progress[0]);
         var calls = _progress.Where(l => l.StartsWith('[')).ToList();
         Assert.Equal(6, calls.Count);
         Assert.Matches(@"^\[1/6\] model-a · .+ · run [12]/2 · (hit|miss) · \d+\.\d s · about \d+ (s|min) left$", calls[0]);
@@ -104,7 +105,7 @@ public sealed class GymCommandTests : IDisposable
     [Fact]
     public void Show_prints_the_last_measurement_as_one_table_with_cost()
     {
-        var (_, measured, _) = Run(Correct, "measure", _root, "DEMO-001", "--models", "model-a,gpt-4.1-mini", "--runs", "2");
+        var (_, measured, _) = Run(Correct, "measure", _root, "DEMO-001", "--models", "model-a,gpt-4.1-mini", "--runs", "2", "--all");
         var file = measured.Single(l => l.StartsWith("Result: ", StringComparison.Ordinal))["Result: ".Length..];
 
         using var output = new StringWriter(CultureInfo.InvariantCulture);
@@ -159,6 +160,29 @@ public sealed class GymCommandTests : IDisposable
     }
 
     [Fact]
+    public void Cheapest_model_first_and_the_others_only_when_it_fails()
+    {
+        var (code, lines, endpoint) = Run(Correct, "measure", _root, "DEMO-001");
+
+        Assert.Equal(0, code);
+        Assert.All(endpoint.ChatModels, m => Assert.Equal("model-b", m));
+        Assert.Equal(15, endpoint.ChatModels.Count);
+        Assert.Contains(lines, l => l.StartsWith("model-a", StringComparison.Ordinal) && l.EndsWith("not measured: cheaper model model-b passed", StringComparison.Ordinal));
+        Assert.Contains(lines, l => l.StartsWith("gpt-4.1-mini", StringComparison.Ordinal) && l.Contains("not measured", StringComparison.Ordinal));
+        Assert.Contains("Proposal: model-b", lines);
+    }
+
+    [Fact]
+    public void A_model_that_cannot_pass_stops_early()
+    {
+        var (code, lines, endpoint) = Run((_, _, _) => (200, GymFakeEndpoint.NoFindings), "measure", _root, "DEMO-001", "--models", "model-a");
+
+        Assert.Equal(1, code);
+        Assert.True(endpoint.ChatModels.Count < 15, $"{endpoint.ChatModels.Count} calls");
+        Assert.Contains(lines, l => l.StartsWith("stopped early: '", StringComparison.Ordinal) && l.Contains("gate 1 needs 4", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Models_option_replaces_the_set()
     {
         var (code, lines, _) = Run(Correct, "measure", _root, "DEMO-001", "--models", "model-a", "--runs", "2");
@@ -174,7 +198,7 @@ public sealed class GymCommandTests : IDisposable
         var (code, lines, _) = Run((_, _, _) => (200, GymFakeEndpoint.NoFindings), "measure", _root, "DEMO-001", "--models", "model-a");
 
         Assert.Equal(1, code);
-        Assert.Contains("Proposal: none (no model passed gate 1)", lines);
+        Assert.Contains("Proposal: none (no model passed gate 1 and gate 2)", lines);
     }
 
     [Fact]

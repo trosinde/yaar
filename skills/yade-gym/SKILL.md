@@ -18,7 +18,9 @@ command line. Never pushes; never writes project data into this tool's repositor
    `yade gym add-case <root> <rule-id> --name "<name>" --expect clean|finding --file <path> --from <local file> [--line <n>]`.
 2. **Measure.** `yade gym measure <root> <rule-id>` (the model set of `yade.json` plus the rule's model; `--models a,b`
    to compare others). Run it in the foreground, never in the background: it prints one progress line per model call
-   (`[7/40] model · case · run 3/5 · hit · 2.1 s · about 2 min left`), so the user sees it move. At the end show the
+   (`[7/40] model · case · run 3/5 · hit · 2.1 s · about 2 min left`), so the user sees it move. By default the
+   cheapest model runs first and the next only if it fails; a model stops once it cannot pass. Use `--all` only when
+   the user wants to compare all models. At the end show the
    view as it is: one line per model with boxes (■ hit, □ miss), percent, gate 1, cost, time.
    **Several rules at once:** only when the user asks. Start each measurement in the background with its output in a
    file, at most 3 at the same time (yade refuses more). While they run, show `yade gym status` unchanged every 30

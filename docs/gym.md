@@ -8,6 +8,19 @@ yade gym measure <root> <rule-id> [--models <id,id>] [--runs <n>] [--parallel <n
 
 `<root>` is the rule repository. Exit code 0 when at least one model passes gate 1, 1 otherwise, 2 for usage errors.
 
+## Cheapest model first
+
+By default `gym measure` saves money:
+
+- **Ladder**: models run one after the other, cheapest first (input plus output price; models without price last). As
+  soon as one passes gate 1 and gate 2, the more expensive ones are not measured (`not measured: cheaper model …
+  passed`).
+- **Early stop**: a model stops when its result can no longer pass – a bad case already below the hits gate 1 needs, or
+  a finding on a good case (gate 2). The view and the result file say why (`stopped early: …`). A model that can still
+  pass always runs all its runs.
+
+`--all` measures every model with every run, e.g. to compare models.
+
 ## Showing a result again
 
 ```text

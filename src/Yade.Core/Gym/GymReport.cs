@@ -27,9 +27,19 @@ public static class GymReport
         var width = result.Models.Count == 0 ? 0 : result.Models.Max(m => m.Model.Id.Length);
         foreach (var model in result.Models)
         {
+            if (model.Cases.Count == 0)
+            {
+                lines.Add($"{model.Model.Id.PadRight(width)}  {model.Note ?? "not measured"}");
+                continue;
+            }
+
             var boxes = string.Join("  ", model.Cases.Select(c => c.Case.Name + "  " + Boxes(c)));
             lines.Add(string.Create(CultureInfo.InvariantCulture,
                 $"{model.Model.Id.PadRight(width)}  {boxes}  {model.Percent} %  gate 1 {(model.PassesGate1 ? "passed" : "failed")}  {Cost(model.CostUsd)}  {model.MeanSeconds:0.0} s"));
+            if (model.Note is not null)
+            {
+                lines.Add("  " + model.Note);
+            }
             foreach (var failure in model.Cases
                 .SelectMany(c => c.Runs.Where(r => r.Error is not null).Select(r => $"'{c.Case.Name}': {r.Error}"))
                 .Distinct(StringComparer.Ordinal)
@@ -41,7 +51,7 @@ public static class GymReport
 
         lines.Add(result.Proposal is { } proposal
             ? "Proposal: " + proposal.Model.Id
-            : "Proposal: none (no model passed gate 1)");
+            : "Proposal: none (no model passed gate 1 and gate 2)");
         return lines;
     }
 
@@ -62,7 +72,8 @@ public static class GymReport
             var models = json.GetProperty("models").EnumerateArray().ToList();
             var caseNames = models.Count == 0
                 ? []
-                : models[0].GetProperty("cases").EnumerateArray().Select(c => c.GetProperty("name").GetString()!).ToList();
+                : models.OrderByDescending(m => m.GetProperty("cases").GetArrayLength()).First()
+                    .GetProperty("cases").EnumerateArray().Select(c => c.GetProperty("name").GetString()!).ToList();
             var pullRequests = json.TryGetProperty("pullRequestCases", out var pr) ? pr.GetInt32() : 0;
             var kind = pullRequests == 0 ? "dry run only" : string.Create(CultureInfo.InvariantCulture, $"{pullRequests} pull requests");
             var started = DateTimeOffset.Parse(json.GetProperty("started").GetString()!, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal);
@@ -105,11 +116,19 @@ public static class GymReport
                     totalKnown = false;
                 }
 
+                var byName = cases.ToDictionary(cs => cs.GetProperty("name").GetString()!, StringComparer.Ordinal);
+                if (model.TryGetProperty("note", out var n) && n.ValueKind == JsonValueKind.String)
+                {
+                    below.Add(id + ": " + n.GetString());
+                }
+
                 rows.Add([
                     id,
-                    .. cases.Select(cs => string.Concat(cs.GetProperty("runs").EnumerateArray().Select(r => r.GetProperty("hit").GetBoolean() ? Hit : Miss))),
-                    string.Create(CultureInfo.InvariantCulture, $"{model.GetProperty("percent").GetInt32()} %"),
-                    model.GetProperty("gate1").GetBoolean() ? "passed" : "failed",
+                    .. caseNames.Select(name => byName.TryGetValue(name, out var cs)
+                        ? string.Concat(cs.GetProperty("runs").EnumerateArray().Select(r => r.GetProperty("hit").GetBoolean() ? Hit : Miss))
+                        : "-"),
+                    cases.Count == 0 ? "-" : string.Create(CultureInfo.InvariantCulture, $"{model.GetProperty("percent").GetInt32()} %"),
+                    cases.Count == 0 ? "not measured" : model.GetProperty("gate1").GetBoolean() ? "passed" : "failed",
                     cost is { } shown ? mark + shown.ToString("0.000", CultureInfo.InvariantCulture) : "unknown",
                     string.Create(CultureInfo.InvariantCulture, $"{model.GetProperty("meanSeconds").GetDouble():0.0} s"),
                 ]);
@@ -129,7 +148,7 @@ public static class GymReport
             below.Insert(0, string.Create(CultureInfo.InvariantCulture, $"Total cost: {totalText} for {calls} calls{note}"));
             below.Add(json.TryGetProperty("proposal", out var p) && p.ValueKind == JsonValueKind.String
                 ? "Proposal: " + p.GetString()
-                : "Proposal: none (no model passed gate 1)");
+                : "Proposal: none (no model passed gate 1 and gate 2)");
             return new ResultTable(above, columns, rows, below);
         }
         catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
@@ -175,6 +194,7 @@ public static class GymReport
         models = result.Models.Select(m => new
         {
             model = m.Model.Id,
+            note = m.Note,
             gate1 = m.PassesGate1,
             percent = m.Percent,
             costUsd = m.CostUsd,
