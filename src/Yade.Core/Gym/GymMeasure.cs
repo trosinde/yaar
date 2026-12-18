@@ -108,6 +108,8 @@ public sealed class GymMeasure(ModelGateway gateway, RepoCache? cache = null, Gi
         IReadOnlyList<ModelInfo> models,
         int runs = DefaultRuns,
         int parallel = DefaultParallel,
+        Action<GymRunDone>? progress = null,
+        Action<TestCase>? preparing = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(rule);
@@ -122,10 +124,16 @@ public sealed class GymMeasure(ModelGateway gateway, RepoCache? cache = null, Gi
         using var gate = new SemaphoreSlim(parallel);
         foreach (var testCase in cases)
         {
+            preparing?.Invoke(testCase);
             using var input = CreateInput(rule, testCase);
             var user = "Change:\n```diff\n" + input.Diff + "```\n";
             var perCase = models.Select(async model => (model.Id, Runs: await Task.WhenAll(Enumerable.Range(0, runs)
-                .Select(_ => RunAsync(model, testCase, system, user, input.ReadTool, gate, cancellationToken))).ConfigureAwait(false)));
+                .Select(async run =>
+                {
+                    var result = await RunAsync(model, testCase, system, user, input.ReadTool, gate, cancellationToken).ConfigureAwait(false);
+                    progress?.Invoke(new GymRunDone(model.Id, testCase.Name, run + 1, runs, result.Hit, result.Error, result.Duration));
+                    return result;
+                })).ConfigureAwait(false)));
             foreach (var (id, results) in await Task.WhenAll(perCase).ConfigureAwait(false))
             {
                 perModel[id].Add(new CaseResult(testCase, results));

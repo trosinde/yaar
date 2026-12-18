@@ -8,6 +8,20 @@ yade gym measure <root> <rule-id> [--models <id,id>] [--runs <n>] [--parallel <n
 
 `<root>` is the rule repository. Exit code 0 when at least one model passes gate 1, 1 otherwise, 2 for usage errors.
 
+## Progress and several measurements
+
+`gym measure` prints one line per model call while it runs, e.g.
+`[7/40] model-a · bad: exception swallowed · run 3/5 · hit · 2.1 s · about 2 min left`, and the view at the end.
+Each measurement also writes a status file (`%LOCALAPPDATA%\yade\gym-runs`, or `YADE_GYM_RUNS`, or `--runs-dir`).
+
+```text
+yade gym status [<root>]
+```
+
+shows running measurements and those of the last day: rule, progress, start, time left, state (running, finished,
+failed, stopped) and proposal. At most 3 measurements run at the same time on one computer (`--max-measurements <n>`
+on `gym measure` changes it); a fourth one, or the same rule twice, is refused before any model call.
+
 ## Test cases: `evaluation/expected-findings.md`
 
 One file per rule repository. One `##` section per rule id, one `###` section per case.

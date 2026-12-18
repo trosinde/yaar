@@ -27,9 +27,20 @@ public sealed class GymCommandTests : IDisposable
         using var output = new StringWriter(CultureInfo.InvariantCulture);
         using var endpoint = new GymFakeEndpoint(["model-a", "model-b", "gpt-4.1-mini"], script);
         string[] all = [.. args, "--models-file", Path.Join(_root, "models", "models.json"), "--cache", Path.Join(_temp, "cache")];
-        var code = GymCommand.Run(all, output, n => n == "YADE_API_KEY" ? "test-key" : null, endpoint);
-        return (code ?? -1, output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), endpoint);
+        var code = GymCommand.Run(all, output, Environment, endpoint);
+        var lines = output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        _progress = lines.TakeWhile(l => !l.StartsWith("DEMO-", StringComparison.Ordinal)).ToArray();
+        return (code ?? -1, lines.Where(l => !l.StartsWith('[') && !l.StartsWith("Measuring ", StringComparison.Ordinal)).ToArray(), endpoint);
     }
+
+    private string[] _progress = [];
+
+    private string? Environment(string name) => name switch
+    {
+        "YADE_API_KEY" => "test-key",
+        "YADE_GYM_RUNS" => Path.Join(_temp, "gym-runs"),
+        _ => null,
+    };
 
     private static (int, string) Correct(string _, string user, int __) => GymFakeEndpoint.Correct(user);
 
@@ -49,6 +60,54 @@ public sealed class GymCommandTests : IDisposable
         Assert.StartsWith("Result: evaluation/results/DEMO-001/", lines[5], StringComparison.Ordinal);
         Assert.True(File.Exists(Path.Join(_root, lines[5]["Result: ".Length..])));
         Assert.Equal(45, endpoint.ChatModels.Count);
+    }
+
+    [Fact]
+    public void Measure_prints_one_progress_line_per_call_and_a_status_file()
+    {
+        var (code, _, _) = Run(Correct, "measure", _root, "DEMO-001", "--models", "model-a", "--runs", "2");
+
+        Assert.Equal(0, code);
+        Assert.Equal("Measuring DEMO-001: 1 models × 3 cases × 2 runs = 6 calls, up to 4 at once", _progress[0]);
+        var calls = _progress.Where(l => l.StartsWith('[')).ToList();
+        Assert.Equal(6, calls.Count);
+        Assert.Matches(@"^\[1/6\] model-a · .+ · run [12]/2 · (hit|miss) · \d+\.\d s · about \d+ (s|min) left$", calls[0]);
+        Assert.StartsWith("[6/6] model-a", calls[5], StringComparison.Ordinal);
+        Assert.DoesNotContain("left", calls[5], StringComparison.Ordinal);
+
+        using var output = new StringWriter(CultureInfo.InvariantCulture);
+        Assert.Equal(0, GymCommand.Run(["status"], output, Environment));
+        var status = output.ToString();
+        Assert.Contains("| DEMO-001 | 6/6 (100%) |", status, StringComparison.Ordinal);
+        Assert.Contains("| finished | model-a |", status, StringComparison.Ordinal);
+        Assert.Contains("0 running, at most 3 at once.", status, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Measure_refuses_when_too_many_are_running()
+    {
+        var runs = new Yade.Core.Gym.GymRuns(Path.Join(_temp, "gym-runs"));
+        foreach (var rule in new[] { "API-001", "API-002" })
+        {
+            runs.Write(new Yade.Core.Gym.GymRunStatus(rule, Path.Join(_temp, "other"), System.Environment.ProcessId,
+                DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, 1, 10, Yade.Core.Gym.GymRuns.Running, null));
+        }
+
+        var (code, lines, endpoint) = Run(Correct, "measure", _root, "DEMO-001", "--max-measurements", "2");
+
+        Assert.Equal(1, code);
+        Assert.StartsWith("error: 2 measurements are running (", lines[0], StringComparison.Ordinal);
+        Assert.Contains("at most 2 at once", lines[0], StringComparison.Ordinal);
+        Assert.Empty(endpoint.ChatModels);
+    }
+
+    [Fact]
+    public void Status_without_measurements_says_so()
+    {
+        using var output = new StringWriter(CultureInfo.InvariantCulture);
+
+        Assert.Equal(0, GymCommand.Run(["status"], output, Environment));
+        Assert.Equal("No measurement running or finished in the last day.", output.ToString().Trim());
     }
 
     [Fact]

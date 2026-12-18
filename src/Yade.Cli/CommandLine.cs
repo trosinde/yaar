@@ -22,7 +22,8 @@ internal static class CommandLine
                 yade models list [--models <file>]
                 yade models select --project <name>   (choose the gym models from the list)
                 yade models key set|clear [--models <file>]   (set reads the key from standard input; Windows only)
-                yade gym measure <root> <rule-id> [--models <id,id>] [--runs <n>] [--parallel <n>]
+                yade gym measure <root> <rule-id> [--models <id,id>] [--runs <n>] [--parallel <n>] [--max-measurements <n>]
+                yade gym status [<root>]
                                  [--models-file <file>] [--cache <dir>]
                 yade gym classify <root> <rule-id> [--model <id>] [--models-file <file>]
                 yade gym release <root> <rule-id> [--status observe|released] [--model <id>] [--level <id>]

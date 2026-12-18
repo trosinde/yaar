@@ -17,7 +17,13 @@ command line. Never pushes; never writes project data into this tool's repositor
    user, or add a file with
    `yade gym add-case <root> <rule-id> --name "<name>" --expect clean|finding --file <path> --from <local file> [--line <n>]`.
 2. **Measure.** `yade gym measure <root> <rule-id>` (the model set of `yade.json` plus the rule's model; `--models a,b`
-   to compare others). Show the view as it is: one line per model with boxes (■ hit, □ miss), percent, gate 1, cost, time.
+   to compare others). Run it in the foreground, never in the background: it prints one progress line per model call
+   (`[7/40] model · case · run 3/5 · hit · 2.1 s · about 2 min left`), so the user sees it move. At the end show the
+   view as it is: one line per model with boxes (■ hit, □ miss), percent, gate 1, cost, time.
+   **Several rules at once:** only when the user asks. Start each measurement in the background with its output in a
+   file, at most 3 at the same time (yade refuses more). While they run, show `yade gym status` unchanged every 30
+   seconds or when the user asks; it has one row per measurement with progress, time left and state. When one is
+   finished, show the end of its output file (the view).
 3. **Improve when gate 1 fails.** Look at the missed runs in the result file (`evaluation/results/<rule-id>/…json`),
    propose a concrete change to the rule text (Instructions, Fail when, Do not flag), let the user decide, then measure
    again. A finding on a good case is a false positive: sharpen `Do not flag`.
