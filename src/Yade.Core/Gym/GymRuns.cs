@@ -159,17 +159,17 @@ public sealed class GymRuns(string folder)
             Number("done"), Number("total"), Text("state"), json["proposal"]?.GetValue<string>());
     }
 
-    private static void TryDelete(string file)
+    /// <summary>Old status files are housekeeping only: a file that cannot be removed now is tried again next time.</summary>
+    private static bool TryDelete(string file)
     {
         try
         {
             File.Delete(file);
+            return true;
         }
-        catch (IOException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-        }
-        catch (UnauthorizedAccessException)
-        {
+            return false;
         }
     }
 }
