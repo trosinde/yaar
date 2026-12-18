@@ -54,9 +54,10 @@ public sealed record MeasureResult(Rule Rule, int Runs, IReadOnlyList<TestCase> 
 {
     public int PullRequestCases => Cases.Count(c => !c.IsDryRun);
 
-    /// <summary>The cheapest fully measured model that passes gate 1 and gate 2 (unknown cost last), or null.</summary>
+    /// <summary>The cheapest fully measured model that passes gate 1 (unknown cost last), or null. Gate 2 is checked
+    /// on release, which names the good case.</summary>
     public ModelResult? Proposal => Models
-        .Where(m => m.Note is null && m.PassesGate1 && m.PassesGate2)
+        .Where(m => m.Note is null && m.PassesGate1)
         .OrderBy(m => m.CostPerRun ?? decimal.MaxValue)
         .ThenBy(m => m.Model.Id, StringComparer.Ordinal)
         .FirstOrDefault();

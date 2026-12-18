@@ -51,7 +51,7 @@ public static class GymReport
 
         lines.Add(result.Proposal is { } proposal
             ? "Proposal: " + proposal.Model.Id
-            : "Proposal: none (no model passed gate 1 and gate 2)");
+            : "Proposal: none (no model passed gate 1)");
         return lines;
     }
 
@@ -148,7 +148,7 @@ public static class GymReport
             below.Insert(0, string.Create(CultureInfo.InvariantCulture, $"Total cost: {totalText} for {calls} calls{note}"));
             below.Add(json.TryGetProperty("proposal", out var p) && p.ValueKind == JsonValueKind.String
                 ? "Proposal: " + p.GetString()
-                : "Proposal: none (no model passed gate 1 and gate 2)");
+                : "Proposal: none (no model passed gate 1)");
             return new ResultTable(above, columns, rows, below);
         }
         catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException or FormatException)

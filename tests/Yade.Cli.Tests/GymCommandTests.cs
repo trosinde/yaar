@@ -198,7 +198,7 @@ public sealed class GymCommandTests : IDisposable
         var (code, lines, _) = Run((_, _, _) => (200, GymFakeEndpoint.NoFindings), "measure", _root, "DEMO-001", "--models", "model-a");
 
         Assert.Equal(1, code);
-        Assert.Contains("Proposal: none (no model passed gate 1 and gate 2)", lines);
+        Assert.Contains("Proposal: none (no model passed gate 1)", lines);
     }
 
     [Fact]
