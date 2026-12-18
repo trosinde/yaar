@@ -1,7 +1,8 @@
 name: Release
 
 # Tag v<major>.<minor>.<patch>[-pre] -> yade.exe (win-x64, self-contained, single file), signed when the signing
-# certificate secret exists (regular releases must be signed), zip with skills, docs and demo, SBOM, checksums.
+# certificate secret exists (regular releases must be signed), zip with skills, docs, demo and the manual (PDF), the
+# manual also as a release asset, SBOM, checksums.
 
 on:
   push:
@@ -84,6 +85,12 @@ jobs:
             Remove-Item $pfx -Force -ErrorAction SilentlyContinue
           }
 
+      - name: Manual (PDF)
+        shell: pwsh
+        run: |
+          $version = $env:TAG.TrimStart('v')
+          ./build/Build-Manual.ps1 -Version $version -OutputDir artifacts/manual -Name "Yade-Manual-$version"
+
       - name: Package
         shell: pwsh
         run: |
@@ -95,7 +102,9 @@ jobs:
           Remove-Item $stage/docs/konzept -Recurse -Force
           Copy-Item demo $stage/demo -Recurse
           Copy-Item LICENSE, README.md $stage
+          Copy-Item "artifacts/manual/Yade-Manual-$version.pdf" $stage
           New-Item -ItemType Directory -Force artifacts/release | Out-Null
+          Copy-Item "artifacts/manual/Yade-Manual-$version.pdf" artifacts/release
           Compress-Archive -Path "$stage/*" -DestinationPath "artifacts/release/yade-$version-win-x64.zip"
 
       - name: SBOM (CycloneDX)

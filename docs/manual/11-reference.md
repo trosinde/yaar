@@ -1,0 +1,83 @@
+# Reference
+
+## Commands
+
+`--project <name>` can replace `<root>` (the rule folder) and `--repo <url>` in every command.
+
+| Command | What it does |
+|---|---|
+| `yade setup [--skills-dir <dir>] [--no-path]` | skills, model source, key, model check, first project, PATH |
+| `yade --version` | version, commit, build time, path of the exe |
+| `yade projects` | list projects |
+| `yade projects add` / `edit <name>` | guided dialogue (chapter 4) |
+| `yade projects add <name> --repo <url> [--branch <b>] (--rules <folder> \| --rules-repo <url> [--rules <folder>]) [--rules-branch <b>]` | add without questions |
+| `yade projects show\|sync\|remove <name>` | show, fetch newest rules, forget |
+| `yade rules list <root> [--active] [--plain]` | table of rules (chapter 5) |
+| `yade rules validate <root>` | check all rule files |
+| `yade models list` | models you can use |
+| `yade models select --project <name>` | choose the gym models |
+| `yade models key set\|clear` | store or remove the API key |
+| `yade models copilot on\|off` | GitHub Copilot as model source |
+| `yade gym measure <root> <rule> [--models <id,id>] [--runs <n>] [--parallel <n>] [--max-measurements <n>] [--all]` | measure a rule (chapter 7) |
+| `yade gym status [<root>]` | running and recent measurements |
+| `yade gym show <root> <rule> [--list]` | last or all results |
+| `yade gym classify <root> <rule> [--model <id>]` | propose level and severity |
+| `yade gym release <root> <rule> [--status observe\|released] [--model <id>] [--level <id>] [--severity critical\|major\|minor] [--no-commit]` | release or demote |
+| `yade gym add-case <root> <rule> --name <n> --expect finding\|clean --file <path> --from <file> [--line <n>]` | add a test case from a local file |
+| `yade review prs --repo <url>` | open pull requests into the target branch |
+| `yade review run <root> --repo <url> --pr <id> [--rule <id> \| --set <name>]` | run the rules (chapter 8) |
+| `yade review show --repo <url> --pr <id> [--finding <n>] [--context <lines>]` | findings with code |
+| `yade review apply --repo <url> --pr <id> --finding <n>[,<n>]` | post findings as comments |
+| `yade review false-positive <root> --repo <url> --pr <id> --finding <n>` | wrong finding → good case |
+| `yade review missed <root> --repo <url> --pr <id> --rule <id> --file <path> [--line <n>]` | missed problem → bad case |
+| `yade cache list` / `prune [--older-than <days>] [--max-size <GB>]` | local repository cache |
+
+Exit codes: `0` success, `1` error or gate failed, `2` wrong usage (the usage is printed).
+
+## Skills for your assistant
+
+| Skill | Say for example |
+|---|---|
+| `yade-rules` | "show the rules of demo" |
+| `yade-improve` | "try DEMO-001 on pull request 42" |
+| `yade-gym` | "measure DEMO-001", "release DEMO-001" |
+| `yade-gym-results` | "show the gym results of DEMO-001" |
+| `yade-review` | "review pull request 42 in demo" |
+
+## Files and folders
+
+All under `%LOCALAPPDATA%\yade` unless set otherwise; nothing of it belongs into a repository.
+
+| Path | Content | Other place |
+|---|---|---|
+| `projects.json` | your projects | `YADE_PROJECTS` |
+| `models.json` | endpoint, Copilot on/off, prices | `--models`, `YADE_MODELS` |
+| `keys\` | API key, encrypted for your Windows user | – |
+| `rules\<project>` | working folders of cloned rule repositories | chosen per project |
+| `cache\` | bare clones of code repositories (only changed files are read) | `--cache`, `YADE_CACHE` |
+| `reviews\` | saved review results | `YADE_REVIEWS` |
+| `gym-runs\` | status of running measurements | `--runs-dir`, `YADE_GYM_RUNS` |
+
+In the **rule repository**:
+
+| Path | Content |
+|---|---|
+| `rules/<category>/<name>.md` | the rules ([rules.md](../rules.md)) |
+| `evaluation/expected-findings.md` | test cases ([gym.md](../gym.md)) |
+| `evaluation/results/<rule>/<time>.json` | gym results, committed with the release |
+| `yade.json` | gym models, default model, levels, severities |
+
+## Environment variables
+
+| Variable | Purpose |
+|---|---|
+| `YADE_API_KEY` | API key (name changeable in `models.json`, `apiKeyEnv`) |
+| `YADE_COPILOT_TOKEN` | GitHub token for Copilot instead of the Copilot CLI sign-in |
+| `YADE_AZDO_TOKEN` | personal access token for Azure DevOps instead of the Windows sign-in |
+| `YADE_PROJECTS`, `YADE_MODELS`, `YADE_CACHE`, `YADE_REVIEWS`, `YADE_GYM_RUNS` | other places for the files above |
+
+## Further technical documents
+
+[rules.md](../rules.md) (rule format) · [gym.md](../gym.md) (test case format, gates) ·
+[review.md](../review.md) · [model-access.md](../model-access.md) · [repo-cache.md](../repo-cache.md) ·
+[decisions.md](../decisions.md)

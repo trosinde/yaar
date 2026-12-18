@@ -14,5 +14,7 @@
     <PackageVersion Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.12.0" />
     <!-- GitHub Copilot as a model source, only in Yade.Copilot (owner request 2026-12-18, decision 32). -->
     <PackageVersion Include="Microsoft.Copilot.SDK" Version="2.0.15" />
+    <!-- Manual build tool only (build/ManualBuilder, not shipped); same version as the owner's MCP servers. -->
+    <PackageVersion Include="Markdig" Version="1.6.0" />
   </ItemGroup>
 </Project>

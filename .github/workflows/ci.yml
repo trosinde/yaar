@@ -84,6 +84,18 @@ jobs:
           path: TestResults/
           if-no-files-found: warn
 
+      # The user manual as one HTML (docs/manual -> build/ManualBuilder); the release also prints it to PDF.
+      - name: Build manual (HTML)
+        shell: pwsh
+        run: ./build/Build-Manual.ps1 -SkipPdf -OutputDir artifacts/manual
+
+      - name: Upload manual
+        uses: actions/upload-artifact@v7
+        with:
+          name: manual-html
+          path: artifacts/manual/*.html
+          if-no-files-found: error
+
   openspec:
     name: OpenSpec validate
     runs-on: ubuntu-latest
