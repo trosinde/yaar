@@ -104,7 +104,7 @@ public sealed class TrainPagesTests : IDisposable
         await detail.Loading;
 
         Assert.StartsWith("Demote DEMO-004 to observe?", _manager.Shell.Questions[^1], StringComparison.Ordinal);
-        Assert.Equal("observe", detail.Status);
+        Assert.Equal("observe", detail.Status + (detail.Status == "observe" ? "" : " · " + detail.Message));
         Assert.Equal(2, detail.History.Count);
     }
 

@@ -153,7 +153,8 @@ public sealed class RuleRepository(GitRunner git)
                 : null;
 
         var tracked = target is not null && git.Run(folder, "rev-parse", "--verify", "--quiet", "origin/" + target).Succeeded;
-        var dirty = git.Run(folder, "status", "--porcelain") is { Succeeded: true } status && status.Output.Length > 0;
+        // Reads only: no index refresh, so a commit running at the same time never meets a held index.lock.
+        var dirty = git.Run(folder, "--no-optional-locks", "status", "--porcelain") is { Succeeded: true } status && status.Output.Length > 0;
         return new RuleFolderState(current, Head(folder),
             tracked ? Count("origin/" + target + "..HEAD") : null,
             tracked ? Count("HEAD..origin/" + target) : null,
