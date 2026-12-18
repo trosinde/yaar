@@ -191,16 +191,34 @@ public sealed class ReviewCommandTests : IDisposable
         Assert.Equal(0, code);
         Assert.StartsWith("Review overview · app · all categories · observe + released · 2 pull requests · 2 rules · ", lines[0], StringComparison.Ordinal);
         Assert.Equal("1 pull request with findings · 1 not reviewed", lines[1]);
-        Assert.Equal("|  | PR | Title | Author | DEMO-003 ᵒ | DEMO-004 | Findings | USD |", lines[2]);
-        Assert.StartsWith("| 🔴 | #42 | Add order worker | Demo Author | 🔴 1 | ⚪ 1 | 🔴 1 · ⚪ 1 | ", lines[4], StringComparison.Ordinal);
-        Assert.StartsWith("|  | Hits |  |  | 1 / 1 | 1 / 1 | 2 in 1 of 2 PRs | ", lines[5], StringComparison.Ordinal);
+        Assert.Equal("### naming · 1 rule · 1 finding in 1 pull request", lines[2]);
+        Assert.Equal("|  | PR | Title | Author | DEMO-004 | Findings | USD |", lines[3]);
+        Assert.StartsWith("| ⚪ | #42 | Add order worker | Demo Author | ⚪ 1 | ⚪ 1 | ", lines[5], StringComparison.Ordinal);
+        Assert.StartsWith("|  | Hits |  |  | 1 / 1 | 1 in 1 of 2 PRs | ", lines[6], StringComparison.Ordinal);
+        Assert.Equal("### resources · 1 rule · 1 finding in 1 pull request", lines[7]);
+        Assert.Equal("|  | PR | Title | Author | DEMO-003 ᵒ | Findings | USD |", lines[8]);
+        Assert.StartsWith("| 🔴 | #42 | Add order worker | Demo Author | 🔴 1 | 🔴 1 | ", lines[10], StringComparison.Ordinal);
         Assert.Contains("Not reviewed: #43", lines);
         Assert.DoesNotContain(_azure.Requests, r => r.Method == HttpMethod.Post);
+        Assert.StartsWith("[Open the overview in the browser](file:///", lines[^1], StringComparison.Ordinal);
+        var page = new Uri(lines[^1].Split('(', ')')[1]).LocalPath;
+        Assert.EndsWith("-overview.html", page, StringComparison.Ordinal);
+        Assert.Contains("Add order worker", File.ReadAllText(page), StringComparison.Ordinal);
 
         (code, lines) = Run("overview", _rules, "--pr", "42", "--all");
 
         Assert.Equal(0, code);
-        Assert.Equal("| PR | Title | Author | DEMO-003 ᵒ | DEMO-004 | Findings | USD |", lines[1]);
+        Assert.Equal("| PR | Title | Author | DEMO-004 | Findings | USD |", lines[2]);
+        Assert.Equal("| PR | Title | Author | DEMO-003 ᵒ | Findings | USD |", lines[7]);
+    }
+
+    [Fact]
+    public void Open_without_pull_requests_needs_an_earlier_overview()
+    {
+        var (code, lines) = Run("overview", _rules, "--open");
+
+        Assert.Equal(1, code);
+        Assert.StartsWith("error: no overview yet", lines[0], StringComparison.Ordinal);
     }
 
     [Fact]

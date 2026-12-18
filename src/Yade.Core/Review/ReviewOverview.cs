@@ -4,24 +4,38 @@ using Yade.Core.Cache;
 
 namespace Yade.Core.Review;
 
-/// <summary>One table of an overview: column titles and rows of cell texts.</summary>
-public sealed record OverviewTable(IReadOnlyList<string> Columns, IReadOnlyList<string[]> Rows);
+/// <summary>A rule as the overview needs it: title, category (folder below <c>rules/</c>) and status.</summary>
+public sealed record OverviewRule(string Title, string Category, RuleStatus Status);
 
-/// <summary>What <c>yade review overview</c> prints: a header line, an optional status line, one or more tables
-/// (blocks of at most <see cref="ReviewOverview.RuleColumnsPerTable"/> rule columns), notes and a legend.</summary>
+/// <summary>One table of an overview: the category it belongs to as title (empty when it continues the table before),
+/// column titles, rows of cell texts and an optional line below it.</summary>
+public sealed record OverviewTable(string Title, IReadOnlyList<string> Columns, IReadOnlyList<string[]> Rows, string? Note = null);
+
+/// <summary>What <c>yade review overview</c> prints: a header line, an optional status line, one table per rule category,
+/// notes and a legend.</summary>
 public sealed record OverviewView(
     string Header, string? Status, IReadOnlyList<OverviewTable> Tables, IReadOnlyList<string> Notes, string Legend);
 
 /// <summary>Pull requests and findings of the last overview of one selection, to mark what is new.</summary>
 public sealed record OverviewSnapshot(IReadOnlyList<int> PullRequests, IReadOnlyList<string> Findings);
 
-/// <summary>Matrix of pull requests (rows) and rules (columns) from saved reviews, without a model call
-/// (change add-review-batch-skill, decision 42). By default only what needs attention; <c>all</c> the full matrix.</summary>
+/// <summary>Matrix of pull requests (rows) and rules (columns) from saved reviews, without a model call, one table per
+/// rule category (changes add-review-batch-skill and change-overview-by-category, decisions 42 and 47). By default only
+/// what needs attention, never wider than a chat shows; <c>all</c> the full matrix. <see cref="Page"/> is the same
+/// overview as one HTML page.</summary>
 public static class ReviewOverview
 {
+    /// <summary>Most rule columns of one table. A category with more rules with a hit gets the narrow table, which names
+    /// the rules in one column; with <c>all</c> it is split into blocks of this many columns.</summary>
     public const int RuleColumnsPerTable = 8;
 
-    private enum Group
+    private const int RulesNamedPerRow = 4;
+    private const int NarrowTitleLength = 48;
+
+    /// <summary>Category of rules that are no longer in the rule repository.</summary>
+    private const string OtherCategory = "other";
+
+    internal enum Group
     {
         Critical,
         Major,
@@ -32,7 +46,7 @@ public static class ReviewOverview
         NotReviewed,
     }
 
-    private enum CellKind
+    internal enum CellKind
     {
         NotInRun,
         NotApplicable,
@@ -41,98 +55,88 @@ public static class ReviewOverview
         Error,
     }
 
-    private sealed record Cell(CellKind Kind, int Findings, int New, Severity? Worst);
+    internal sealed record Cell(CellKind Kind, IReadOnlyList<ReviewFinding> Findings, int New)
+    {
+        public Severity? Worst => Findings.Count > 0 ? Findings.Min(f => f.Severity) : null;
+    }
 
-    private sealed record Row(int Id, ReviewResult? Review, Dictionary<string, Cell> Cells, Group Group, bool IsNew);
+    /// <summary>One pull request, seen through some of the rules: all of them, or those of one category.</summary>
+    internal sealed record Row(
+        int Id, ReviewResult? Review, IReadOnlyList<ReviewFinding> Findings, IReadOnlyList<string> Errors, decimal? CostUsd,
+        Dictionary<string, Cell> Cells, Group Group, bool IsNew);
+
+    internal sealed record CategoryData(string Name, IReadOnlyList<string> Rules, IReadOnlyDictionary<string, string> ShortIds, string Prefix, IReadOnlyList<Row> Rows)
+    {
+        public IReadOnlyList<string> RulesWithHit { get; } =
+            Rules.Where(id => Rows.Any(r => r.Cells[id].Kind == CellKind.Finding)).ToList();
+    }
+
+    internal sealed record Data(string Header, IReadOnlyList<Row> Rows, IReadOnlyList<string> Rules, IReadOnlyList<CategoryData> Categories);
 
     /// <summary>Builds the view. <paramref name="reviews"/> holds one entry per pull request asked for, null when it was
-    /// never reviewed. <paramref name="statuses"/> marks observe rules with <c>ᵒ</c>. <paramref name="previous"/> is the
-    /// last overview of the same selection (null: nothing is marked new). Returns the view and the snapshot to keep.</summary>
+    /// never reviewed. <paramref name="rules"/> gives the category of each rule and marks observe rules with <c>ᵒ</c>.
+    /// <paramref name="previous"/> is the last overview of the same selection (null: nothing is marked new). Returns the
+    /// view and the snapshot to keep.</summary>
     public static (OverviewView View, OverviewSnapshot Snapshot) Build(
         string repositoryName,
         IReadOnlyList<(int PullRequest, ReviewResult? Review)> reviews,
-        IReadOnlyDictionary<string, RuleStatus> statuses,
+        IReadOnlyDictionary<string, OverviewRule> rules,
         OverviewSnapshot? previous,
         bool all,
         DateTimeOffset now)
     {
-        ArgumentNullException.ThrowIfNull(reviews);
-        ArgumentNullException.ThrowIfNull(statuses);
-        var knownFindings = previous is null ? null : new HashSet<string>(previous.Findings, StringComparer.Ordinal);
-        var knownPrs = previous?.PullRequests.ToHashSet();
-        var ruleIds = reviews.Where(r => r.Review is not null).SelectMany(r => r.Review!.Rules)
-            .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
-
-        var rows = reviews.DistinctBy(r => r.PullRequest)
-            .Select(r => ToRow(r.PullRequest, r.Review, ruleIds, knownFindings, knownPrs))
-            .OrderBy(r => r.Group).ThenBy(r => r.Id)
-            .ToList();
+        var data = Read(repositoryName, reviews, rules, previous, now);
+        var rows = data.Rows;
         var snapshot = new OverviewSnapshot(
             rows.Where(r => r.Review is not null).Select(r => r.Id).Order().ToList(),
-            rows.Where(r => r.Review is not null).SelectMany(r => r.Review!.Findings.Select(f => Key(r.Id, f))).Order(StringComparer.Ordinal).ToList());
+            rows.SelectMany(r => r.Findings.Select(f => Key(r.Id, f))).Order(StringComparer.Ordinal).ToList());
 
-        var reviewed = rows.Where(r => r.Review is not null).ToList();
-        var totalCost = reviewed.All(r => r.Review!.CostUsd is not null) ? reviewed.Sum(r => r.Review!.CostUsd!.Value) : (decimal?)null;
-        var selections = reviewed.Select(r => r.Review!.Selection).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
-        var header = string.Join(" · ", new[]
-        {
-            "Review overview",
-            repositoryName,
-            selections.Count switch { 0 => null, 1 => selections[0], _ => "mixed selections" },
-            Count(rows.Count, "pull request"),
-            Count(ruleIds.Count, "rule"),
-            Usd(totalCost) + " USD",
-            now.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
-        }.OfType<string>());
-
-        var findingRows = rows.Where(r => r.Group <= Group.Minor).ToList();
-        var shownRows = all ? rows : findingRows;
-        var shownRules = all ? ruleIds : ruleIds.Where(id => findingRows.Any(r => r.Cells[id].Kind == CellKind.Finding)).ToList();
-        IReadOnlyList<OverviewTable> tables = shownRows.Count == 0 || (!all && shownRules.Count == 0)
-            ? []
-            : Tables(shownRows, shownRules, statuses, all, Hits(rows, shownRules), Totals(rows, totalCost));
-
+        var tables = data.Categories.SelectMany(c => Tables(c, rules, all)).ToList();
         var notes = new List<string>();
         string? status = null;
         if (!all)
         {
-            status = string.Join(" · ", new[]
-            {
-                findingRows.Count > 0 ? Count(findingRows.Count, "pull request") + " with findings" : null,
-                Part(rows, Group.Clean, "clean"),
-                Part(rows, Group.NoRuleApplies, "no rule applies"),
-                Part(rows, Group.Error, rows.Count(r => r.Group == Group.Error) == 1 ? "error" : "errors"),
-                Part(rows, Group.NotReviewed, "not reviewed"),
-            }.OfType<string>());
-            if (findingRows.Count == 0)
+            status = Status(rows);
+            if (!rows.Any(r => r.Group <= Group.Minor))
             {
                 notes.Add("No findings.");
             }
 
             AddNote(notes, "✓ Clean:", rows.Where(r => r.Group == Group.Clean).Select(Name));
             AddNote(notes, "– No rule applies:", rows.Where(r => r.Group == Group.NoRuleApplies).Select(Name));
-            foreach (var row in rows.Where(r => r.Group == Group.Error))
-            {
-                notes.Add("× Error: " + Name(row) + " – " + string.Join("; ", row.Review!.Errors));
-            }
 
-            AddNote(notes, "Not reviewed:", rows.Where(r => r.Group == Group.NotReviewed).Select(r => "#" + Id(r.Id)));
-            var silent = ruleIds.Except(shownRules, StringComparer.Ordinal).Select(id => id + " " + Hit(rows, id)).ToList();
+            // Also for pull requests with findings: the narrow table has no cell that shows a rule that did not run.
+            foreach (var row in rows.Where(r => r.Errors.Count > 0))
+            {
+                notes.Add("× Error: " + Name(row) + " – " + string.Join("; ", row.Errors));
+            }
+        }
+
+        AddNote(notes, "Not reviewed:", rows.Where(r => r.Group == Group.NotReviewed).Select(r => "#" + Id(r.Id)));
+        if (!all)
+        {
+            var silent = data.Categories.SelectMany(c => c.Rules.Except(c.RulesWithHit, StringComparer.Ordinal)).Select(id => id + " " + Hit(rows, id)).ToList();
             if (silent.Count > 0)
             {
                 notes.Add("○ Rules without a hit: " + string.Join(" · ", silent));
             }
         }
-        else
-        {
-            AddNote(notes, "Not reviewed:", rows.Where(r => r.Group == Group.NotReviewed).Select(r => "#" + Id(r.Id)));
-        }
 
         var legend = "✓ nothing found · – no file for the rule · 🔴 critical 🟡 major ⚪ minor with the number of findings · × not run"
             + " · ᵒ observe, posted only with approval · hits = pull requests with a finding / pull requests checked"
             + (all ? "" : " · full matrix: --all");
-        return (new OverviewView(header, status, tables, notes, legend), snapshot);
+        return (new OverviewView(data.Header, status, tables, notes, legend), snapshot);
     }
+
+    /// <summary>The same overview as one HTML page without external resources: every rule a column, findings on click.
+    /// Parameters as in <see cref="Build"/>.</summary>
+    public static string Page(
+        string repositoryName,
+        IReadOnlyList<(int PullRequest, ReviewResult? Review)> reviews,
+        IReadOnlyDictionary<string, OverviewRule> rules,
+        OverviewSnapshot? previous,
+        DateTimeOffset now) =>
+        ReviewOverviewPage.Render(Read(repositoryName, reviews, rules, previous, now), rules);
 
     /// <summary>Key of a finding for "new": pull request, rule, file and message (lines move with every commit).</summary>
     public static string Key(int pullRequest, ReviewFinding finding)
@@ -148,38 +152,109 @@ public static class ReviewOverview
         _ => "⚪",
     };
 
-    private static Row ToRow(int id, ReviewResult? review, List<string> ruleIds, HashSet<string>? knownFindings, HashSet<int>? knownPrs)
+    private static Data Read(
+        string repositoryName,
+        IReadOnlyList<(int PullRequest, ReviewResult? Review)> reviews,
+        IReadOnlyDictionary<string, OverviewRule> rules,
+        OverviewSnapshot? previous,
+        DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(reviews);
+        ArgumentNullException.ThrowIfNull(rules);
+        var knownFindings = previous is null ? null : new HashSet<string>(previous.Findings, StringComparer.Ordinal);
+        var knownPrs = previous?.PullRequests.ToHashSet();
+        var ruleIds = reviews.Where(r => r.Review is not null).SelectMany(r => r.Review!.Rules)
+            .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
+        var asked = reviews.DistinctBy(r => r.PullRequest).ToList();
+
+        List<Row> Rows(List<string> ids, bool every) => asked
+            .Select(r => ToRow(r.PullRequest, r.Review, ids, every, knownFindings, knownPrs))
+            .OrderBy(r => r.Group)
+            .ThenByDescending(r => r.Findings.Count(f => f.Severity == r.Findings.Min(x => x.Severity)))
+            .ThenBy(r => r.Id)
+            .ToList();
+
+        var rows = Rows(ruleIds, true);
+        var groups = ruleIds.GroupBy(id => rules.TryGetValue(id, out var rule) ? rule.Category : OtherCategory, StringComparer.Ordinal)
+            .OrderBy(g => g.Key == OtherCategory).ThenBy(g => g.Key, StringComparer.Ordinal).ToList();
+        var categories = groups.Select(g =>
+        {
+            var ids = g.ToList();
+            var prefix = Prefix(ids);
+            return new CategoryData(g.Key, ids, ids.ToDictionary(id => id, id => id[prefix.Length..], StringComparer.Ordinal), prefix,
+                Rows(ids, groups.Count == 1));
+        }).ToList();
+
+        var reviewed = rows.Where(r => r.Review is not null).ToList();
+        var selections = reviewed.Select(r => r.Review!.Selection).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
+        var header = string.Join(" · ", new[]
+        {
+            "Review overview",
+            repositoryName,
+            selections.Count switch { 0 => null, 1 => selections[0], _ => "mixed selections" },
+            Count(rows.Count, "pull request"),
+            Count(ruleIds.Count, "rule"),
+            Usd(Cost(rows)) + " USD",
+            now.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
+        }.OfType<string>());
+        return new Data(header, rows, ruleIds, categories);
+    }
+
+    /// <summary>What all ids have in common up to the last hyphen (<c>API-</c> of <c>API-001</c> and <c>API-002</c>), so
+    /// column titles can be short; empty when they differ or there is only one.</summary>
+    private static string Prefix(List<string> ids)
+    {
+        var prefix = ids[0][..(ids[0].LastIndexOf('-') + 1)];
+        return ids.Count > 1 && prefix.Length > 0 && ids.All(id => id.LastIndexOf('-') + 1 == prefix.Length && id.Length > prefix.Length && id.StartsWith(prefix, StringComparison.Ordinal))
+            ? prefix
+            : "";
+    }
+
+    /// <param name="every"><paramref name="ruleIds"/> are all rules of the overview, so the cost is the review's.</param>
+    private static Row ToRow(int id, ReviewResult? review, List<string> ruleIds, bool every, HashSet<string>? knownFindings, HashSet<int>? knownPrs)
     {
         if (review is null)
         {
-            return new Row(id, null, ruleIds.ToDictionary(r => r, _ => new Cell(CellKind.NotInRun, 0, 0, null), StringComparer.Ordinal),
+            return new Row(id, null, [], [], null, ruleIds.ToDictionary(r => r, _ => new Cell(CellKind.NotInRun, [], 0), StringComparer.Ordinal),
                 Group.NotReviewed, false);
         }
 
         var cells = ruleIds.ToDictionary(r => r, r => CellOf(id, review, r, knownFindings), StringComparer.Ordinal);
-        var worst = review.Findings.Count > 0 ? review.Findings.Min(f => f.Severity) : (Severity?)null;
-        var group = worst switch
-        {
-            Severity.Critical => Group.Critical,
-            Severity.Major => Group.Major,
-            Severity.Minor => Group.Minor,
-            _ when review.Errors.Count > 0 => Group.Error,
-            _ when cells.Values.Any(c => c.Kind == CellKind.Checked) => Group.Clean,
-            _ => Group.NoRuleApplies,
-        };
-        return new Row(id, review, cells, group, knownPrs is not null && !knownPrs.Contains(id));
+        var findings = every ? review.Findings : review.Findings.Where(f => cells.ContainsKey(f.RuleId)).ToList();
+        // An error names its rule first ("API-001: timeout"); one without a rule concerns every category.
+        var errors = every
+            ? review.Errors
+            : review.Errors.Where(e => review.Rules.FirstOrDefault(r => e.StartsWith(r + ":", StringComparison.Ordinal)) is not { } rule || cells.ContainsKey(rule)).ToList();
+        var group = findings.Count > 0
+            ? findings.Min(f => f.Severity) switch
+            {
+                Severity.Critical => Group.Critical,
+                Severity.Major => Group.Major,
+                _ => Group.Minor,
+            }
+            : errors.Count > 0 ? Group.Error
+            : cells.Values.Any(c => c.Kind == CellKind.Checked) ? Group.Clean
+            : Group.NoRuleApplies;
+        return new Row(id, review, findings, errors, every ? review.CostUsd : CostOf(review, cells), cells, group,
+            knownPrs is not null && !knownPrs.Contains(id));
+    }
+
+    /// <summary>Cost of the calls of some rules; null when the review does not say it.</summary>
+    private static decimal? CostOf(ReviewResult review, Dictionary<string, Cell> cells)
+    {
+        var runs = review.Runs?.Where(r => cells.ContainsKey(r.RuleId) && r.Outcome != RuleOutcome.NotApplicable).ToList();
+        return runs is null || runs.Any(r => r.CostUsd is null) ? null : runs.Sum(r => r.CostUsd!.Value);
     }
 
     private static Cell CellOf(int id, ReviewResult review, string ruleId, HashSet<string>? knownFindings)
     {
         if (!review.Rules.Contains(ruleId, StringComparer.Ordinal))
         {
-            return new Cell(CellKind.NotInRun, 0, 0, null);
+            return new Cell(CellKind.NotInRun, [], 0);
         }
 
         var findings = review.Findings.Where(f => f.RuleId == ruleId).ToList();
         var fresh = knownFindings is null ? 0 : findings.Count(f => !knownFindings.Contains(Key(id, f)));
-        var worst = findings.Count > 0 ? findings.Min(f => f.Severity) : (Severity?)null;
         var outcome = review.Runs?.FirstOrDefault(r => r.RuleId == ruleId)?.Outcome;
         var kind = outcome switch
         {
@@ -193,84 +268,143 @@ public static class ReviewOverview
             _ when review.Skipped.Any(s => s.StartsWith(ruleId + " ", StringComparison.Ordinal)) => CellKind.NotApplicable,
             _ => CellKind.Checked,
         };
-        return new Cell(kind, findings.Count, fresh, worst);
+        return new Cell(kind, findings, fresh);
     }
 
-    private static List<OverviewTable> Tables(
-        List<Row> rows, List<string> rules, IReadOnlyDictionary<string, RuleStatus> statuses, bool all, string[] hits, string[] totals)
+    private static List<OverviewTable> Tables(CategoryData category, IReadOnlyDictionary<string, OverviewRule> rules, bool all)
+    {
+        var rows = all ? category.Rows : category.Rows.Where(r => r.Group <= Group.Minor).ToList();
+        if (rows.Count == 0 || (!all && category.RulesWithHit.Count == 0))
+        {
+            return [];
+        }
+
+        return !all && category.RulesWithHit.Count > RuleColumnsPerTable
+            ? [Narrow(category, rows, rules)]
+            : Matrix(category, rows, all ? category.Rules : category.RulesWithHit, rules, all);
+    }
+
+    /// <summary>Six columns however many rules there are: the rules with the most severe findings are named in the last
+    /// one. Chats break or cut wide Markdown tables; the matrix of such a category is on the page.</summary>
+    private static OverviewTable Narrow(CategoryData category, IReadOnlyList<Row> rows, IReadOnlyDictionary<string, OverviewRule> rules)
+    {
+        string[] columns = ["", "PR", "Title", "Author", "Findings", category.Prefix.Length > 0 ? $"Rules ({category.Prefix}…)" : "Rules"];
+        var cells = rows.Select(row => new[]
+        {
+            Symbol(row.Findings.Min(f => f.Severity)), "#" + Id(row.Id), Clip(row.Review!.Title) + (row.IsNew ? " (new)" : ""), row.Review.Author ?? "",
+            Findings(row) + (row.IsNew ? "" : New(row.Cells.Values.Sum(c => c.New))), NamedRules(category, row),
+        }).ToList();
+        var hits = "Hits: " + string.Join(" · ", category.RulesWithHit.Select(id => category.ShortIds[id] + Mark(rules, id) + " " + Hit(category.Rows, id)));
+        return new OverviewTable(Title(category), columns, cells, hits);
+    }
+
+    /// <summary>Critical and major rules by name, most findings first; the minor ones only counted, unless there is
+    /// nothing worse: <c>🟡 003 ×4, 010 ×2 · ⚪ 5 rules</c>.</summary>
+    private static string NamedRules(CategoryData category, Row row)
+    {
+        var worst = row.Findings.Min(f => f.Severity);
+        return string.Join(" · ", row.Findings.GroupBy(f => f.Severity).OrderBy(g => g.Key).Select(severity =>
+        {
+            var perRule = severity.GroupBy(f => f.RuleId, StringComparer.Ordinal).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal).ToList();
+            if (severity.Key == Severity.Minor && worst != Severity.Minor)
+            {
+                return Symbol(severity.Key) + " " + Count(perRule.Count, "rule");
+            }
+
+            var named = perRule.Take(RulesNamedPerRow)
+                .Select(g => string.Create(CultureInfo.InvariantCulture, $"{category.ShortIds[g.Key]} ×{g.Count()}"));
+            var more = perRule.Count - RulesNamedPerRow;
+            return Symbol(severity.Key) + " " + string.Join(", ", named) + (more > 0 ? string.Create(CultureInfo.InvariantCulture, $", +{more} more") : "");
+        }));
+    }
+
+    private static List<OverviewTable> Matrix(
+        CategoryData category, IReadOnlyList<Row> rows, IReadOnlyList<string> ruleIds, IReadOnlyDictionary<string, OverviewRule> rules, bool all)
     {
         var tables = new List<OverviewTable>();
-        List<string[]> blocks = rules.Count == 0 ? [[]] : [.. rules.Chunk(RuleColumnsPerTable)];
+        List<string[]> blocks = [.. ruleIds.Chunk(RuleColumnsPerTable)];
         for (var b = 0; b < blocks.Count; b++)
         {
             var last = b == blocks.Count - 1;
             var block = blocks[b];
-            var columns = new List<string>();
-            if (!all)
+            string[] light = all ? [] : [""];
+            string[] columns = [.. light, "PR", "Title", "Author", .. block.Select(id => id + Mark(rules, id)), .. last ? new[] { "Findings", "USD" } : []];
+            var cells = new List<string[]>();
+            foreach (var row in rows)
             {
-                columns.Add("");
+                cells.Add(
+                [
+                    .. all ? Array.Empty<string>() : [Symbol(row.Findings.Min(f => f.Severity))],
+                    "#" + Id(row.Id), (row.Review?.Title ?? "") + (row.IsNew ? " (new)" : ""), row.Review?.Author ?? "",
+                    .. block.Select(id => Text(row.Cells[id])),
+                    .. last ? new[] { Findings(row), row.Review is null ? "" : Usd(row.CostUsd) } : [],
+                ]);
             }
 
-            columns.AddRange(["PR", "Title", "Author"]);
-            columns.AddRange(block.Select(id => statuses.TryGetValue(id, out var s) && s == RuleStatus.Observe ? id + " ᵒ" : id));
-            if (last)
-            {
-                columns.AddRange(["Findings", "USD"]);
-            }
-
-            var cells = rows.Select(row =>
-            {
-                var cellsOfRow = new List<string>();
-                if (!all)
-                {
-                    cellsOfRow.Add(Symbol(row.Review!.Findings.Min(f => f.Severity)));
-                }
-
-                cellsOfRow.AddRange(["#" + Id(row.Id), Title(row), row.Review?.Author ?? ""]);
-                cellsOfRow.AddRange(block.Select(id => Text(row.Cells[id])));
-                if (last)
-                {
-                    cellsOfRow.AddRange([Findings(row), row.Review is null ? "" : Usd(row.Review.CostUsd)]);
-                }
-
-                return cellsOfRow.ToArray();
-            }).ToList();
-
-            var footer = new List<string>();
-            if (!all)
-            {
-                footer.Add("");
-            }
-
-            footer.AddRange(["Hits", "", ""]);
-            var offset = rules.IndexOf(block.FirstOrDefault() ?? "");
-            footer.AddRange(block.Select((_, i) => hits[offset + i]));
-            if (last)
-            {
-                footer.AddRange(totals);
-            }
-
-            cells.Add([.. footer]);
-            tables.Add(new OverviewTable(columns, cells));
+            cells.Add([.. light, "Hits", "", "", .. block.Select(id => Hit(category.Rows, id)), .. last ? Totals(category.Rows) : []]);
+            tables.Add(new OverviewTable(b == 0 ? Title(category) : "", columns, cells));
         }
 
         return tables;
     }
 
-    private static string[] Hits(List<Row> rows, List<string> rules) => rules.Select(id => Hit(rows, id)).ToArray();
-
-    private static string Hit(List<Row> rows, string ruleId)
+    internal static string Title(CategoryData category)
     {
-        var checkedRows = rows.Count(r => r.Cells.TryGetValue(ruleId, out var c) && c.Kind is CellKind.Checked or CellKind.Finding);
-        var hit = rows.Count(r => r.Cells.TryGetValue(ruleId, out var c) && c.Kind == CellKind.Finding);
+        var findings = category.Rows.Sum(r => r.Findings.Count);
+        return category.Name + " · " + Count(category.Rules.Count, "rule") + " · " + Count(findings, "finding")
+            + " in " + Count(category.Rows.Count(r => r.Group <= Group.Minor), "pull request");
+    }
+
+    internal static string Hit(IReadOnlyList<Row> rows, string ruleId)
+    {
+        var checkedRows = rows.Count(r => r.Cells[ruleId].Kind is CellKind.Checked or CellKind.Finding);
+        var hit = rows.Count(r => r.Cells[ruleId].Kind == CellKind.Finding);
         return string.Create(CultureInfo.InvariantCulture, $"{hit} / {checkedRows}");
     }
 
-    private static string[] Totals(List<Row> rows, decimal? cost)
+    internal static string[] Totals(IReadOnlyList<Row> rows) =>
+    [
+        string.Create(CultureInfo.InvariantCulture, $"{rows.Sum(r => r.Findings.Count)} in {rows.Count(r => r.Group <= Group.Minor)} of {rows.Count} PRs"),
+        Usd(Cost(rows)),
+    ];
+
+    internal static string Status(IReadOnlyList<Row> rows)
     {
-        var findings = rows.Sum(r => r.Review?.Findings.Count ?? 0);
         var withFindings = rows.Count(r => r.Group <= Group.Minor);
-        return [string.Create(CultureInfo.InvariantCulture, $"{findings} in {withFindings} of {rows.Count} PRs"), Usd(cost)];
+        return string.Join(" · ", new[]
+        {
+            withFindings > 0 ? Count(withFindings, "pull request") + " with findings" : null,
+            Part(rows, Group.Clean, "clean"),
+            Part(rows, Group.NoRuleApplies, "no rule applies"),
+            Part(rows, Group.Error, rows.Count(r => r.Group == Group.Error) == 1 ? "error" : "errors"),
+            Part(rows, Group.NotReviewed, "not reviewed"),
+        }.OfType<string>());
+    }
+
+    internal static string Mark(IReadOnlyDictionary<string, OverviewRule> rules, string ruleId) =>
+        rules.TryGetValue(ruleId, out var rule) && rule.Status == RuleStatus.Observe ? " ᵒ" : "";
+
+    internal static string Usd(decimal? cost) => cost is { } c ? c.ToString("0.000", CultureInfo.InvariantCulture) : "?";
+
+    internal static string Id(int id) => id.ToString(CultureInfo.InvariantCulture);
+
+    internal static string Count(int count, string noun) =>
+        string.Create(CultureInfo.InvariantCulture, $"{count} {noun}{(count == 1 ? "" : "s")}");
+
+    /// <summary>Text of a row without findings in the column "Findings"; null when it has findings.</summary>
+    internal static string? Outcome(Row row) => row.Group switch
+    {
+        Group.NotReviewed => "not reviewed",
+        Group.Clean => "clean",
+        Group.NoRuleApplies => "no rule applies",
+        Group.Error => "error: " + string.Join("; ", row.Errors),
+        _ => null,
+    };
+
+    private static decimal? Cost(IReadOnlyList<Row> rows)
+    {
+        var reviewed = rows.Where(r => r.Review is not null).ToList();
+        return reviewed.All(r => r.CostUsd is not null) ? reviewed.Sum(r => r.CostUsd!.Value) : null;
     }
 
     private static string Text(Cell cell) => cell.Kind switch
@@ -279,32 +413,19 @@ public static class ReviewOverview
         CellKind.NotApplicable => "–",
         CellKind.Checked => "✓",
         CellKind.Error => "×",
-        _ => string.Create(CultureInfo.InvariantCulture, $"{Symbol(cell.Worst ?? Severity.Minor)} {cell.Findings}")
-            + (cell.New > 0 ? string.Create(CultureInfo.InvariantCulture, $" (+{cell.New} new)") : ""),
+        _ => string.Create(CultureInfo.InvariantCulture, $"{Symbol(cell.Worst ?? Severity.Minor)} {cell.Findings.Count}") + New(cell.New),
     };
 
-    private static string Findings(Row row) => row.Group switch
-    {
-        Group.NotReviewed => "not reviewed",
-        Group.Clean => "clean",
-        Group.NoRuleApplies => "no rule applies",
-        Group.Error => "error: " + string.Join("; ", row.Review!.Errors),
-        _ => string.Join(" · ", row.Review!.Findings.GroupBy(f => f.Severity).OrderBy(g => g.Key)
-            .Select(g => string.Create(CultureInfo.InvariantCulture, $"{Symbol(g.Key)} {g.Count()}"))),
-    };
+    private static string New(int count) => count > 0 ? string.Create(CultureInfo.InvariantCulture, $" (+{count} new)") : "";
 
-    private static string Title(Row row) => (row.Review?.Title ?? "") + (row.IsNew ? " (new)" : "");
+    private static string Findings(Row row) => Outcome(row) ?? string.Join(" · ", row.Findings.GroupBy(f => f.Severity).OrderBy(g => g.Key)
+        .Select(g => string.Create(CultureInfo.InvariantCulture, $"{Symbol(g.Key)} {g.Count()}")));
+
+    private static string Clip(string title) => title.Length <= NarrowTitleLength ? title : title[..(NarrowTitleLength - 1)].TrimEnd() + "…";
 
     private static string Name(Row row) => "#" + Id(row.Id) + " " + (row.Review?.Title ?? "");
 
-    private static string Id(int id) => id.ToString(CultureInfo.InvariantCulture);
-
-    private static string Usd(decimal? cost) => cost is { } c ? c.ToString("0.000", CultureInfo.InvariantCulture) : "?";
-
-    private static string Count(int count, string noun) =>
-        string.Create(CultureInfo.InvariantCulture, $"{count} {noun}{(count == 1 ? "" : "s")}");
-
-    private static string? Part(List<Row> rows, Group group, string text)
+    private static string? Part(IReadOnlyList<Row> rows, Group group, string text)
     {
         var count = rows.Count(r => r.Group == group);
         return count == 0 ? null : string.Create(CultureInfo.InvariantCulture, $"{count} {text}");
@@ -320,13 +441,26 @@ public static class ReviewOverview
     }
 }
 
-/// <summary>Keeps the last overview per selection next to the saved reviews: <c>&lt;repository&gt;-overview.json</c>.</summary>
+/// <summary>Keeps the last overview per selection next to the saved reviews: <c>&lt;repository&gt;-overview.json</c>,
+/// and the page of the last overview: <c>&lt;repository&gt;-overview.html</c>.</summary>
 public static class OverviewStore
 {
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
 
     public static string PathOf(string folder, string repositoryUrl) =>
         Path.Join(folder, CacheLayout.Key(new Uri(repositoryUrl)) + "-overview.json");
+
+    /// <summary>File of the HTML page; every overview of the repository replaces it.</summary>
+    public static string PagePathOf(string folder, string repositoryUrl) =>
+        Path.ChangeExtension(PathOf(folder, repositoryUrl), ".html");
+
+    public static string SavePage(string folder, string repositoryUrl, string html)
+    {
+        var file = Path.GetFullPath(PagePathOf(folder, repositoryUrl));
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(file, html);
+        return file;
+    }
 
     /// <summary>The last snapshot of <paramref name="selection"/>, or null when there is none (or the file is unreadable).</summary>
     public static OverviewSnapshot? Load(string folder, string repositoryUrl, string selection)

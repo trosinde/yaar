@@ -8,11 +8,11 @@ public sealed class ReviewOverviewTests
     private const string Url = "https://devops.example.local/tfs/C/Demo/_git/app";
     private static readonly DateTimeOffset Now = new(2026, 12, 18, 15, 10, 0, TimeSpan.Zero);
 
-    private static readonly Dictionary<string, RuleStatus> Statuses = new(StringComparer.Ordinal)
+    private static readonly Dictionary<string, OverviewRule> Rules = new(StringComparer.Ordinal)
     {
-        ["DEMO-001"] = RuleStatus.Released,
-        ["DEMO-002"] = RuleStatus.Released,
-        ["DEMO-003"] = RuleStatus.Observe,
+        ["DEMO-001"] = new("Rule one", "code", RuleStatus.Released),
+        ["DEMO-002"] = new("Rule two", "code", RuleStatus.Released),
+        ["DEMO-003"] = new("Rule three", "code", RuleStatus.Observe),
     };
 
     private static RuleRun Run(string rule, RuleOutcome outcome, int findings = 0) =>
@@ -41,11 +41,12 @@ public sealed class ReviewOverviewTests
     [Fact]
     public void Default_shows_only_what_needs_attention()
     {
-        var (view, _) = ReviewOverview.Build("app", Sample(), Statuses, null, all: false, Now);
+        var (view, _) = ReviewOverview.Build("app", Sample(), Rules, null, all: false, Now);
 
         Assert.Equal("Review overview · app · category code · observe + released · 5 pull requests · 3 rules · 0.005 USD · 2026-12-18 15:10", view.Header);
         Assert.Equal("2 pull requests with findings · 1 clean · 1 no rule applies · 1 error", view.Status);
         var table = Assert.Single(view.Tables);
+        Assert.Equal("code · 3 rules · 2 findings in 2 pull requests", table.Title);
         Assert.Equal(new[] { "", "PR", "Title", "Author", "DEMO-001", "DEMO-003 ᵒ", "Findings", "USD" }, table.Columns);
         Assert.Equal(new[] { "🔴", "#42", "Order worker", "Demo Author", "✓", "🔴 1", "🔴 1", "0.001" }, table.Rows[0]);
         Assert.Equal(new[] { "🟡", "#46", "Payment retry", "Demo Author", "🟡 1", "–", "🟡 1", "0.001" }, table.Rows[1]);
@@ -63,7 +64,7 @@ public sealed class ReviewOverviewTests
     [Fact]
     public void All_shows_every_pull_request_and_rule()
     {
-        var (view, _) = ReviewOverview.Build("app", Sample(), Statuses, null, all: true, Now);
+        var (view, _) = ReviewOverview.Build("app", Sample(), Rules, null, all: true, Now);
 
         Assert.Null(view.Status);
         var table = Assert.Single(view.Tables);
@@ -80,13 +81,13 @@ public sealed class ReviewOverviewTests
     public void New_findings_and_pull_requests_are_marked_against_the_last_overview()
     {
         var reviews = Sample();
-        var (_, first) = ReviewOverview.Build("app", reviews.Where(r => r.Item1 != 46).ToList(), Statuses, null, all: false, Now);
+        var (_, first) = ReviewOverview.Build("app", reviews.Where(r => r.Item1 != 46).ToList(), Rules, null, all: false, Now);
         reviews[1] = (42, reviews[1].Item2! with
         {
             Findings = [Finding("DEMO-003", Severity.Critical), Finding("DEMO-003", Severity.Critical, "Second problem.")],
         });
 
-        var (view, second) = ReviewOverview.Build("app", reviews, Statuses, first, all: false, Now);
+        var (view, second) = ReviewOverview.Build("app", reviews, Rules, first, all: false, Now);
 
         var rows = Assert.Single(view.Tables).Rows;
         Assert.Equal("🔴 2 (+1 new)", rows[0][5]);
@@ -99,31 +100,130 @@ public sealed class ReviewOverviewTests
     [Fact]
     public void Without_a_last_overview_nothing_is_new()
     {
-        var (view, _) = ReviewOverview.Build("app", Sample(), Statuses, null, all: false, Now);
+        var (view, _) = ReviewOverview.Build("app", Sample(), Rules, null, all: false, Now);
 
         Assert.DoesNotContain(view.Tables.SelectMany(t => t.Rows).SelectMany(r => r), c => c.Contains("new", StringComparison.Ordinal));
     }
 
     [Fact]
-    public void Many_rules_are_split_into_blocks_of_eight()
+    public void Each_category_gets_its_own_table()
     {
-        var ids = Enumerable.Range(1, 10).Select(i => string.Create(CultureInfo.InvariantCulture, $"R-{i:00}")).ToList();
-        var review = Review(42, "Wide", [.. ids.Select(id => Run(id, RuleOutcome.Finding, 1))], [.. ids.Select(id => Finding(id, Severity.Minor))]);
+        var rules = new Dictionary<string, OverviewRule>(Rules, StringComparer.Ordinal) { ["DEMO-003"] = new("Rule three", "resources", RuleStatus.Observe) };
 
-        var (view, _) = ReviewOverview.Build("app", [(42, review)], new Dictionary<string, RuleStatus>(), null, all: false, Now);
+        var (view, _) = ReviewOverview.Build("app", Sample(), rules, null, all: false, Now);
+
+        Assert.Equal(new[] { "code · 2 rules · 1 finding in 1 pull request", "resources · 1 rule · 1 finding in 1 pull request" }, view.Tables.Select(t => t.Title));
+        Assert.Equal(new[] { "", "PR", "Title", "Author", "DEMO-001", "Findings", "USD" }, view.Tables[0].Columns);
+        Assert.Equal(new[] { "🟡", "#46", "Payment retry", "Demo Author", "🟡 1", "🟡 1", "0.002" }, view.Tables[0].Rows[0]);
+        Assert.Equal(new[] { "🔴", "#42", "Order worker", "Demo Author", "🔴 1", "🔴 1", "0.001" }, view.Tables[1].Rows[0]);
+        Assert.Equal("2 pull requests with findings · 1 clean · 1 no rule applies · 1 error", view.Status);
+        Assert.Contains("○ Rules without a hit: DEMO-002 0 / 3", view.Notes);
+    }
+
+    [Fact]
+    public void Rule_that_is_gone_is_listed_in_the_last_category()
+    {
+        var rules = new Dictionary<string, OverviewRule>(StringComparer.Ordinal) { ["DEMO-003"] = Rules["DEMO-003"] with { Category = "resources" } };
+
+        var (view, _) = ReviewOverview.Build("app", Sample(), rules, null, all: false, Now);
+
+        Assert.StartsWith("resources ", view.Tables[0].Title, StringComparison.Ordinal);
+        Assert.StartsWith("other ", view.Tables[1].Title, StringComparison.Ordinal);
+    }
+
+    /// <summary>Ten rules with a hit: API-01 major with three findings, API-02 major with one, the others minor.</summary>
+    private static List<(int, ReviewResult?)> Wide(out Dictionary<string, OverviewRule> rules)
+    {
+        var ids = Enumerable.Range(1, 10).Select(i => string.Create(CultureInfo.InvariantCulture, $"API-{i:00}")).ToList();
+        rules = ids.ToDictionary(id => id, id => new OverviewRule("Rule " + id, "api", id == "API-02" ? RuleStatus.Observe : RuleStatus.Released), StringComparer.Ordinal);
+        ReviewFinding[] findings =
+        [
+            Finding("API-01", Severity.Major, "One."), Finding("API-01", Severity.Major, "Two."), Finding("API-01", Severity.Major, "Three."),
+            Finding("API-02", Severity.Major), .. ids.Skip(2).Select(id => Finding(id, Severity.Minor)),
+        ];
+        return
+        [
+            (41, Review(41, "Small", [.. ids.Select(id => Run(id, id == "API-03" ? RuleOutcome.Finding : RuleOutcome.Checked))], [Finding("API-03", Severity.Minor)])),
+            (42, Review(42, "Wide", [.. ids.Select(id => Run(id, RuleOutcome.Finding, 1))], findings)),
+        ];
+    }
+
+    [Fact]
+    public void Many_rules_give_a_narrow_table_with_the_rules_named()
+    {
+        var reviews = Wide(out var rules);
+
+        var (view, _) = ReviewOverview.Build("app", reviews, rules, null, all: false, Now);
+
+        var table = Assert.Single(view.Tables);
+        Assert.Equal(new[] { "", "PR", "Title", "Author", "Findings", "Rules (API-…)" }, table.Columns);
+        Assert.Equal(new[] { "🟡", "#42", "Wide", "Demo Author", "🟡 4 · ⚪ 8", "🟡 01 ×3, 02 ×1 · ⚪ 8 rules" }, table.Rows[0]);
+        Assert.Equal(new[] { "⚪", "#41", "Small", "Demo Author", "⚪ 1", "⚪ 03 ×1" }, table.Rows[1]);
+        Assert.Equal(2, table.Rows.Count);
+        Assert.StartsWith("Hits: 01 1 / 2 · 02 ᵒ 1 / 2 · 03 2 / 2 · ", table.Note, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Narrow_table_names_four_rules_and_counts_the_rest()
+    {
+        var reviews = Wide(out var rules);
+        var ids = rules.Keys.ToList();
+        reviews[1] = (42, reviews[1].Item2! with { Findings = [.. ids.Select(id => Finding(id, Severity.Critical))], Errors = ["API-01: timeout"] });
+
+        var (view, _) = ReviewOverview.Build("app", reviews, rules, null, all: false, Now);
+
+        Assert.Equal("🔴 01 ×1, 02 ×1, 03 ×1, 04 ×1, +6 more", Assert.Single(view.Tables).Rows[0][5]);
+        Assert.Contains("× Error: #42 Wide – API-01: timeout", view.Notes);
+    }
+
+    [Fact]
+    public void Full_matrix_of_many_rules_is_split_into_blocks_of_eight()
+    {
+        var reviews = Wide(out var rules);
+
+        var (view, _) = ReviewOverview.Build("app", reviews, rules, null, all: true, Now);
 
         Assert.Equal(2, view.Tables.Count);
-        Assert.Equal(12, view.Tables[0].Columns.Count);
+        Assert.Equal(11, view.Tables[0].Columns.Count);
         Assert.DoesNotContain("Findings", view.Tables[0].Columns);
-        Assert.Equal(new[] { "", "PR", "Title", "Author", "R-09", "R-10", "Findings", "USD" }, view.Tables[1].Columns);
-        Assert.Equal("⚪ 10", view.Tables[1].Rows[0][6]);
-        Assert.Equal("1 / 1", view.Tables[1].Rows[1][4]);
+        Assert.Equal("", view.Tables[1].Title);
+        Assert.Equal(new[] { "PR", "Title", "Author", "API-09", "API-10", "Findings", "USD" }, view.Tables[1].Columns);
+        Assert.Equal("🟡 4 · ⚪ 8", view.Tables[1].Rows[0][5]);
+        Assert.Equal("1 / 2", view.Tables[1].Rows[2][3]);
+    }
+
+    [Fact]
+    public void Page_shows_every_rule_as_a_column_and_links_the_pull_request()
+    {
+        var reviews = Wide(out var rules);
+
+        var page = ReviewOverview.Page("app", reviews, rules, null, Now);
+
+        Assert.StartsWith("<!DOCTYPE html>", page, StringComparison.Ordinal);
+        Assert.All(rules.Keys, id => Assert.Contains($"title=\"{id} Rule {id}\"", page, StringComparison.Ordinal));
+        Assert.Contains($"href=\"{Url}/pullrequest/42\"", page, StringComparison.Ordinal);
+        Assert.Contains("id=\"c-api\"", page, StringComparison.Ordinal);
+        Assert.Contains("default-src 'none'", page, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Page_encodes_every_text_of_a_review()
+    {
+        var evil = "<script>alert(1)</script>";
+        var finding = Finding("DEMO-001", Severity.Major, evil) with { RuleTitle = evil, File = evil, Fix = evil, RuleUrl = "javascript:alert(1)" };
+        var review = Review(42, evil, [Run("DEMO-001", RuleOutcome.Finding, 1)], [finding]) with { Author = evil };
+
+        var page = ReviewOverview.Page("app", [(42, review)], Rules, null, Now);
+
+        Assert.DoesNotContain(evil, page, StringComparison.Ordinal);
+        Assert.DoesNotContain("javascript:", page, StringComparison.Ordinal);
+        Assert.Contains("&lt;script&gt;", page, StringComparison.Ordinal);
     }
 
     [Fact]
     public void Pull_request_without_review_is_named()
     {
-        var (view, snapshot) = ReviewOverview.Build("app", [.. Sample(), (47, null)], Statuses, null, all: false, Now);
+        var (view, snapshot) = ReviewOverview.Build("app", [.. Sample(), (47, null)], Rules, null, all: false, Now);
 
         Assert.Contains("Not reviewed: #47", view.Notes);
         Assert.EndsWith("· 1 not reviewed", view.Status, StringComparison.Ordinal);
@@ -136,7 +236,7 @@ public sealed class ReviewOverviewTests
         var review = new ReviewResult(Url, 42, "Old", "refs/heads/f", "s", "b", Url, null, ["DEMO-001", "DEMO-002", "DEMO-003"],
             ["DEMO-002 (no matching files)"], ["DEMO-003: timeout"], [Finding("DEMO-001", Severity.Major)], null);
 
-        var (view, _) = ReviewOverview.Build("app", [(42, review)], Statuses, null, all: true, Now);
+        var (view, _) = ReviewOverview.Build("app", [(42, review)], Rules, null, all: true, Now);
 
         var row = Assert.Single(view.Tables).Rows[0];
         Assert.Equal(new[] { "#42", "Old", "", "🟡 1", "–", "×", "🟡 1", "?" }, row);

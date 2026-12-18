@@ -73,7 +73,7 @@ for what you did not say – first the **category** (or all), then the **status*
 them) – lists the open pull requests into the target branch, says how many model calls it can take at most and asks
 once. Then it reviews one pull request after the other without asking, one line each, and posts nothing.
 
-At the end one table, from the saved reviews and without a model call:
+At the end one table per rule category, from the saved reviews and without a model call:
 
 ```text
 yade review overview --project demo --pr 41,42,43,44,45,46
@@ -81,7 +81,10 @@ yade review overview --project demo --pr 41,42,43,44,45,46
 
 ```text
 Review overview · app · category code · observe + released · 6 pull requests · 3 rules · 0.027 USD · 2026-12-18 15:10
-2 pull requests with findings · 1 clean · 1 no rule applies · 1 error
+
+2 pull requests with findings · 1 clean · 1 no rule applies · 1 error · 1 not reviewed
+
+code · 3 rules · 2 findings in 2 pull requests
 ```
 
 |  | PR | Title | Author | DEMO-001 | DEMO-003 ᵒ | Findings | USD |
@@ -94,12 +97,25 @@ Review overview · app · category code · observe + released · 6 pull requests
 ✓ Clean: #41 Fix login timeout
 – No rule applies: #45 Bump dependencies
 × Error: #44 Refactor parser – DEMO-001: …
+Not reviewed: #43
 ○ Rules without a hit: DEMO-002 0 / 3
 ```
 
+When more than 8 rules of a category have a hit, the table would be too wide for a chat. Then it names the rules
+instead – critical and major ones with their number of findings, minor ones only counted:
+
+|  | PR | Title | Author | Findings | Rules (API-…) |
+|---|---|---|---|---|---|
+| 🟡 | #42 | Add order worker | Demo Author | 🟡 12 · ⚪ 24 | 🟡 001 ×3, 004 ×3, 007 ×3, 018 ×2, +1 more · ⚪ 10 rules |
+
+Below the tables is a link to the **overview page**, the same result in the browser: every rule is a column, a click on
+a number shows the findings, and two switches hide the minor findings or show the full matrix. The page lies on your
+computer next to the saved reviews and loads nothing from the network. If your assistant does not open the link, say
+"open the overview" or run `yade review overview --project demo --open`.
+
 By default only what needs attention: pull requests with findings as rows, rules with a hit as columns, the most
 severe finding of each pull request in front. Clean pull requests, pull requests no rule applies to, errors and rules
-without a hit are one line each. `--all` shows every pull request and every rule.
+without a hit are one line each. `--all` shows every pull request and every rule (in blocks of 8 rules).
 
 `✓` checked, nothing found · `–` no file of the pull request for this rule (no model call) · `🔴` critical, `🟡` major,
 `⚪` minor with the number of findings · `×` not run · `ᵒ` rule in `observe` · **Hits**: pull requests with a finding /

@@ -79,8 +79,17 @@ rules as columns, one symbol per cell (`✓` nothing found, `–` not applicable
 the number of findings, `×` error), a last row with hits per rule (pull requests with a finding / pull requests
 checked), the findings and the cost. Default: only pull requests with findings and rules with a hit, a traffic-light
 column with the most severe finding, and one line each for clean pull requests, pull requests no rule applies to,
-errors, not reviewed pull requests and rules without a hit. `--all`: every pull request and rule. More than 8 rules
-are printed in blocks of 8 columns. `new` marks findings and pull requests that were not in the last overview of the
+errors, not reviewed pull requests and rules without a hit. `--all`: every pull request and rule, in blocks of 8 rule
+columns.
+
+One table per rule category (decision 47). A category with more than 8 rules with a hit gets a narrow table that fits a
+chat: it names the critical and major rules per pull request (`🟡 001 ×3, 004 ×2, +1 more`), counts the minor ones and
+gives the hits per rule in one line. Below the tables is a link to the same overview as an HTML page
+(`<repository>-overview.html` next to the reviews, replaced by every overview): every rule a column, the findings on
+click, switches for minor findings and the full matrix. It loads nothing from the network. `--open` opens it in the
+browser; `yade review overview --project <name> --open` without `--pr` opens the last one.
+
+`new` marks findings and pull requests that were not in the last overview of the
 same selection (`<repository>-overview.json` next to the reviews). Markdown for agents and files, framed in a console.
 The skill `yade-review-batch` runs the open pull requests and ends with this overview (decision 42).
 

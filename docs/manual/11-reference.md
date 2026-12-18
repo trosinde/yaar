@@ -29,7 +29,8 @@
 | `yade gym add-case <root> <rule> --name <n> --expect finding\|clean --file <path> --from <file> [--line <n>]` | add a test case from a local file |
 | `yade review prs --repo <url>` | open pull requests into the target branch |
 | `yade review run <root> --repo <url> --pr <id> [--rule <id> \| [--category <name>] [--status observe\|released] [--set <name>]]` | run the rules (chapter 8) |
-| `yade review overview <root> --repo <url> --pr <id>[,<id>…] [--all]` | matrix of the saved reviews: pull requests × rules, no model call (chapter 8) |
+| `yade review overview <root> --repo <url> --pr <id>[,<id>…] [--all] [--open]` | matrix of the saved reviews: pull requests × rules, one table per category, and the same as an HTML page; no model call (chapter 8) |
+| `yade review overview <root> --repo <url> --open` | open the page of the last overview in the browser |
 | `yade review show --repo <url> --pr <id> [--finding <n>] [--context <lines>]` | findings with code |
 | `yade review apply --repo <url> --pr <id> --finding <n>[,<n>]` | post findings as comments |
 | `yade review false-positive <root> --repo <url> --pr <id> --finding <n>` | wrong finding → good case |
@@ -64,7 +65,7 @@ All under `%LOCALAPPDATA%\yade` unless set otherwise; nothing of it belongs into
 | `keys\` | API key, encrypted for your Windows user | – |
 | `rules\<project>` | working folders of cloned rule repositories | chosen per project |
 | `cache\` | bare clones of code repositories (only changed files are read) | `--cache`, `YADE_CACHE` |
-| `reviews\` | saved review results, last overview per selection | `YADE_REVIEWS` |
+| `reviews\` | saved review results, last overview per selection, overview page | `YADE_REVIEWS` |
 | `gym-runs\` | status of running measurements | `--runs-dir`, `YADE_GYM_RUNS` |
 | `stats\outbox\` | usage notes of reviews, until `yade stats collect` | `--stats`, `YADE_STATS` |
 | `stats\repos\` | small clones of the rule repositories' branch `yade-stats` | `--stats`, `YADE_STATS` |

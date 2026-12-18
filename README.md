@@ -122,11 +122,13 @@ yade review run --project demo --pr 43 --category resources --status observe
 yade review overview --project demo --pr 42,43
 ```
 
-The overview reads the saved reviews (no model call) and shows only what needs attention: pull requests with findings
-as rows, rules with a hit as columns, the most severe finding in front.
+The overview reads the saved reviews (no model call) and shows only what needs attention, one table per rule category:
+pull requests with findings as rows, rules with a hit as columns, the most severe finding in front.
 
 Review overview · app · category resources · observe · 2 pull requests · 1 rule · 0.005 USD · 2026-12-18 15:10<br>
 1 pull request with findings · 1 clean
+
+**resources · 1 rule · 1 finding in 1 pull request**
 
 |  | PR | Title | Author | DEMO-003 ᵒ | Findings | USD |
 |---|---|---|---|---|---|---|
@@ -136,6 +138,10 @@ Review overview · app · category resources · observe · 2 pull requests · 1 
 ```text
 ✓ Clean: #43 Update logging
 ```
+
+With more than 8 rules in a category the table names the rules instead of giving each a column, so it still fits a chat.
+A link below opens the same overview as a page in the browser, with every rule as a column and the findings on click
+(or say "open the overview": `yade review overview --project demo --open`).
 
 `✓` nothing found · `–` no file for the rule · `🔴` critical, `🟡` major, `⚪` minor with the number of findings · `×`
 not run · `ᵒ` rule in observe · **Hits**: pull requests with a finding / pull requests checked. Clean pull requests,

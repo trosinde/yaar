@@ -16,7 +16,7 @@ internal static class ReviewCommand
          "--api-version", "--target-branch", "--context", "--file", "--line", "--stats"];
 
     /// <summary>Options without a value.</summary>
-    private static readonly string[] Flags = ["--all"];
+    private static readonly string[] Flags = ["--all", "--open"];
 
     /// <summary>Runs a review command; returns the exit code, or null for an unknown command. <paramref name="aligned"/>
     /// prints tables framed for a console instead of Markdown.</summary>
@@ -176,10 +176,20 @@ internal static class ReviewCommand
         return result.Errors.Count == 0 ? 0 : 1;
     }
 
-    /// <summary><c>yade review overview &lt;root&gt; --repo &lt;url&gt; --pr &lt;id&gt;[,&lt;id&gt;…] [--all]</c>: matrix of the
-    /// saved reviews, no model call (change add-review-batch-skill).</summary>
+    /// <summary><c>yade review overview &lt;root&gt; --repo &lt;url&gt; --pr &lt;id&gt;[,&lt;id&gt;…] [--all] [--open]</c>: matrix of the
+    /// saved reviews, one table per rule category, no model call, and a link to the same overview as an HTML page
+    /// (changes add-review-batch-skill and change-overview-by-category); <c>--open</c> shows the page in the browser,
+    /// without <c>--pr</c> the page of the last overview.</summary>
     private static int Overview(ReviewService review, string root, Dictionary<string, string> options, TextWriter output, bool aligned)
     {
+        if (options.ContainsKey("--open") && !options.ContainsKey("--pr"))
+        {
+            // Not a new overview: that would replace the snapshot and lose the "new" marks.
+            var last = review.LastPage() ?? throw new InvalidOperationException("no overview yet; run: yade review overview --pr <id>[,<id>]");
+            Open(last, output);
+            return 0;
+        }
+
         var ids = options.GetValueOrDefault("--pr")?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(text => int.TryParse(text.TrimStart('#'), NumberStyles.None, CultureInfo.InvariantCulture, out var n)
                 ? n
@@ -190,28 +200,62 @@ internal static class ReviewCommand
             throw new ArgumentException("--pr expects pull request numbers, e.g. --pr 41,42");
         }
 
-        var view = review.Overview(root, ids, options.ContainsKey("--all"));
+        var overview = review.Overview(root, ids, options.ContainsKey("--all"));
+        var view = overview.View;
         output.WriteLine(view.Header);
         if (!string.IsNullOrEmpty(view.Status))
         {
+            output.WriteLine();
             output.WriteLine(view.Status);
         }
 
         foreach (var table in view.Tables)
         {
             output.WriteLine();
+            if (table.Title.Length > 0)
+            {
+                output.WriteLine(aligned ? table.Title : "### " + table.Title);
+                output.WriteLine();
+            }
+
             TextTable.Write(output, table.Columns, table.Rows, aligned);
+            if (table.Note is not null)
+            {
+                output.WriteLine();
+                output.WriteLine(table.Note);
+            }
         }
 
-        output.WriteLine();
-        foreach (var note in view.Notes)
+        // Markdown joins lines without a blank line between them into one paragraph.
+        foreach (var note in view.Notes.Append(view.Legend))
         {
+            output.WriteLine();
             output.WriteLine(note);
         }
 
-        output.WriteLine(view.Legend);
+        output.WriteLine();
+        if (overview.Page is not { } page)
+        {
+            output.WriteLine("warning: the overview page was not written: " + overview.PageProblem);
+            return 0;
+        }
+
+        output.WriteLine(aligned ? "Overview page: " + page : "[Open the overview in the browser](" + Link(page) + ")");
+        if (options.ContainsKey("--open"))
+        {
+            output.WriteLine();
+            Open(page, output);
+        }
+
         return 0;
     }
+
+    private static void Open(string page, TextWriter output) =>
+        output.WriteLine(ReviewService.OpenPage(page) ? "Opened in the browser: " + page : "The browser could not be started; open this file: " + page);
+
+    /// <summary>The file as a link target; parentheses would end a Markdown link.</summary>
+    private static string Link(string file) =>
+        new Uri(file).AbsoluteUri.Replace("(", "%28", StringComparison.Ordinal).Replace(")", "%29", StringComparison.Ordinal);
 
     /// <summary>Findings of the saved review with the code around each line; the finding line is marked with
     /// <c>&gt;&gt;</c>. Posts nothing.</summary>

@@ -39,7 +39,8 @@ internal static class CommandLine
                 yade review prs --repo <url> [--target-branch <b>]
                 yade review run <root> --repo <url> --pr <id> [--rule <id> | [--category <name>] [--status observe|released]
                                  [--set <name>]] [--models-file <file>]
-                yade review overview <root> --repo <url> --pr <id>[,<id>…] [--all]   (matrix of the saved reviews, no model call)
+                yade review overview <root> --repo <url> --pr <id>[,<id>…] [--all] [--open]   (matrix of the saved reviews per category, no model call; also as HTML page)
+                yade review overview <root> --repo <url> --open   (page of the last overview in the browser)
                 yade review apply --repo <url> --pr <id> --finding <n>[,<n>]
                 yade review false-positive <root> --repo <url> --pr <id> --finding <n>
                 yade review show --repo <url> --pr <id> [--finding <n>[,<n>]] [--context <lines>]
