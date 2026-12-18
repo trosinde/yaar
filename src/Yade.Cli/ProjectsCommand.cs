@@ -1,20 +1,33 @@
 using System.Globalization;
 using Yade.Core;
+using Yade.Core.Cache;
 using Yade.Core.Gym;
+using Yade.Core.Models;
+using Yade.Core.Review;
 
 namespace Yade.Cli;
 
 /// <summary><c>yade projects [add|remove]</c>, <c>yade rules list</c> and the <c>--project</c> shortcut.</summary>
 internal static class ProjectsCommand
 {
-    /// <summary>Runs <c>yade projects …</c>; returns the exit code, or null for an unknown command.</summary>
-    public static int? Run(string[] args, TextWriter output, Func<string, string?> environment)
+    private static readonly string[] Options =
+        ["--projects-file", "--repo", "--branch", "--rules", "--rules-repo", "--rules-branch", "--models-file", "--api-version"];
+
+    /// <summary>Runs <c>yade projects [add|edit|show|sync|remove]</c>; returns the exit code, or null for an unknown command.</summary>
+    public static int? Run(
+        string[] args,
+        TextWriter output,
+        Func<string, string?> environment,
+        TextReader? input = null,
+        HttpMessageHandler? handler = null,
+        IKeyStore? store = null,
+        string? rulesRoot = null)
     {
         var options = new Dictionary<string, string>(StringComparer.Ordinal);
         var positional = new List<string>();
         for (var i = 0; i < args.Length; i++)
         {
-            if (args[i] is "--projects-file" or "--repo" or "--rules" && i + 1 < args.Length)
+            if (Array.IndexOf(Options, args[i]) >= 0 && i + 1 < args.Length)
             {
                 options[args[i]] = args[++i];
             }
@@ -29,6 +42,7 @@ internal static class ProjectsCommand
         }
 
         var file = ProjectSettings.ResolvePath(options.GetValueOrDefault("--projects-file"), environment);
+        var rules = new RuleRepository(new GitRunner());
         try
         {
             switch (positional)
@@ -37,38 +51,174 @@ internal static class ProjectsCommand
                     var projects = ProjectSettings.Load(file);
                     if (projects.Count == 0)
                     {
-                        output.WriteLine($"No projects yet. Add one: yade projects add <name> --repo <url> --rules <folder>  ({file})");
+                        output.WriteLine($"No projects yet. Add one: yade projects add  ({file})");
                     }
 
                     foreach (var project in projects)
                     {
-                        output.WriteLine($"{project.Name}  {project.Rules}  {project.Repository}");
+                        output.WriteLine($"{project.Name}  {project.Repository} ({project.Branch ?? "default branch"})  rules {project.Rules}"
+                            + (project.RulesBranch is null ? "" : $" ({project.RulesBranch})"));
                     }
 
                     return 0;
-                case ["add", var name] when options.TryGetValue("--repo", out var repo) && options.TryGetValue("--rules", out var folder):
-                    _ = Yade.Core.Review.AzureDevOpsRepo.Parse(repo);
-                    var rules = Path.GetFullPath(folder);
-                    if (!Directory.Exists(rules))
+                case ["show", var showName]:
+                    var shown = ProjectSettings.Find(file, showName);
+                    foreach (var line in ProjectDialog.Summary(shown, YadeConfig.Load(shown.Rules, new List<RuleError>()).Gym.Models))
                     {
-                        throw new InvalidOperationException($"rule repository folder not found: {rules}");
+                        output.WriteLine(line);
                     }
 
-                    ProjectSettings.Save(file, new Project(name, repo, rules));
-                    output.WriteLine($"Project '{name}' saved in {file}.");
                     return 0;
-                case ["remove", var name]:
-                    output.WriteLine(ProjectSettings.Remove(file, name) ? $"Project '{name}' removed." : $"No project '{name}'.");
+                case ["add", var name] when options.TryGetValue("--repo", out var repo):
+                    return AddWithoutDialog(file, name, repo, options, rules, rulesRoot ?? DefaultRulesRoot, output, environment, handler);
+                case ["add"] or ["add", _] or ["edit", _]:
+                    return Dialog(file, positional, options, output, input ?? Console.In, environment, handler, store, rules, rulesRoot ?? DefaultRulesRoot);
+                case ["sync", var syncName]:
+                    var synced = ProjectSettings.Find(file, syncName);
+                    var branch = synced.RulesBranch ?? rules.CurrentBranch(synced.Rules)
+                        ?? throw new InvalidOperationException($"{synced.Rules} is not a git repository on a branch");
+                    output.WriteLine($"Rules of '{synced.Name}' ({branch}): {rules.Sync(synced.Rules, branch)}");
+                    return 0;
+                case ["remove", var removeName]:
+                    output.WriteLine(ProjectSettings.Remove(file, removeName) ? $"Project '{removeName}' removed." : $"No project '{removeName}'.");
                     return 0;
                 default:
                     return null;
             }
         }
-        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or IOException or UnauthorizedAccessException
+            or HttpRequestException or TaskCanceledException)
         {
             output.WriteLine("error: " + ex.Message);
             return 1;
         }
+    }
+
+    /// <summary>Default folder for rule repositories cloned by YADE.</summary>
+    public static string DefaultRulesRoot =>
+        Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "yade", "rules");
+
+    private static (HttpClient Client, string SignIn) AzureClient(Func<string, string?> environment, HttpMessageHandler? handler)
+    {
+        var token = environment(AzureDevOpsHost.TokenVariable);
+        var signIn = token is null ? "Windows sign-in" : AzureDevOpsHost.TokenVariable;
+        return handler is null
+            ? (new HttpClient(new HttpClientHandler { UseDefaultCredentials = token is null }), signIn)
+            : (new HttpClient(handler, disposeHandler: false), signIn);
+    }
+
+    private static int Dialog(
+        string file, List<string> positional, Dictionary<string, string> options, TextWriter output, TextReader input,
+        Func<string, string?> environment, HttpMessageHandler? handler, IKeyStore? store, RuleRepository rules, string rulesRoot)
+    {
+        var existing = ProjectSettings.Load(file);
+        var current = positional[0] == "edit" ? ProjectSettings.Find(file, positional[1]) : null;
+        var (client, signIn) = AzureClient(environment, handler);
+        using (client)
+        {
+            var token = environment(AzureDevOpsHost.TokenVariable);
+            var dialog = new ProjectDialog(output, input,
+                url => new AzureDevOpsHost(client, AzureDevOpsRepo.Parse(url), token, options.GetValueOrDefault("--api-version", AzureDevOpsHost.DefaultApiVersion)),
+                signIn, rules, rulesRoot, Directory.GetCurrentDirectory(),
+                () => LoadCatalog(options.GetValueOrDefault("--models-file"), environment, handler, store));
+            try
+            {
+                var (project, gymModels) = dialog.Run(existing, current, positional.Count > 1 && current is null ? positional[1] : null);
+                if (gymModels is not null)
+                {
+                    ProjectDialog.WriteGymModels(project.Rules, gymModels);
+                    output.WriteLine($"  {YadeConfig.FileName} in the rule folder updated (not committed).");
+                }
+
+                if (current is not null && !current.Name.Equals(project.Name, StringComparison.Ordinal))
+                {
+                    ProjectSettings.Remove(file, current.Name);
+                }
+
+                ProjectSettings.Save(file, project);
+                output.WriteLine($"Saved in {file}.");
+                output.WriteLine();
+                output.WriteLine($"Next: yade rules list --project {project.Name}     (which rules need cases, measuring or release)");
+                output.WriteLine($"      yade review prs --project {project.Name}     (open pull requests into {project.Branch ?? "the default branch"})");
+                return 0;
+            }
+            catch (OperationCanceledException)
+            {
+                output.WriteLine();
+                output.WriteLine("Cancelled, nothing saved.");
+                return 1;
+            }
+        }
+    }
+
+    private static ModelCatalog? LoadCatalog(string? modelsFile, Func<string, string?> environment, HttpMessageHandler? handler, IKeyStore? store)
+    {
+        var path = ModelSettings.ResolvePath(modelsFile, environment);
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        var settings = ModelSettings.Load(path);
+        var key = ApiKey.Read(settings.ApiKeyEnvironmentVariable, environment, store);
+        using var http = handler is null ? new HttpClient() : new HttpClient(handler, disposeHandler: false);
+        return ModelCatalog.LoadAsync(settings, http, key).GetAwaiter().GetResult();
+    }
+
+    private static int AddWithoutDialog(
+        string file, string name, string repo, Dictionary<string, string> options, RuleRepository rules, string rulesRoot,
+        TextWriter output, Func<string, string?> environment, HttpMessageHandler? handler)
+    {
+        _ = AzureDevOpsRepo.Parse(repo);
+        var branch = options.GetValueOrDefault("--branch");
+        if (branch is not null)
+        {
+            var (client, _) = AzureClient(environment, handler);
+            using (client)
+            {
+                var host = new AzureDevOpsHost(client, AzureDevOpsRepo.Parse(repo), environment(AzureDevOpsHost.TokenVariable),
+                    options.GetValueOrDefault("--api-version", AzureDevOpsHost.DefaultApiVersion));
+                var (_, branches) = host.BranchesAsync().GetAwaiter().GetResult();
+                if (!branches.Contains(branch, StringComparer.Ordinal))
+                {
+                    throw new InvalidOperationException($"--branch: branch '{branch}' not found in {repo}");
+                }
+            }
+        }
+
+        string folder;
+        string? rulesBranch = options.GetValueOrDefault("--rules-branch");
+        var rulesRepo = options.GetValueOrDefault("--rules-repo");
+        if (rulesRepo is not null)
+        {
+            var (remoteDefault, remote) = rules.RemoteBranches(rulesRepo);
+            rulesBranch ??= remoteDefault ?? "main";
+            if (!remote.Contains(rulesBranch, StringComparer.Ordinal))
+            {
+                throw new InvalidOperationException($"--rules-branch: branch '{rulesBranch}' not found in {rulesRepo}");
+            }
+
+            folder = Path.GetFullPath(options.GetValueOrDefault("--rules") ?? Path.Join(rulesRoot, name));
+            rules.CloneOrReuse(rulesRepo, rulesBranch, folder);
+        }
+        else
+        {
+            folder = Path.GetFullPath(options.GetValueOrDefault("--rules")
+                ?? throw new ArgumentException("--rules <folder> or --rules-repo <url> is required"));
+            if (!Directory.Exists(folder))
+            {
+                throw new InvalidOperationException($"rule repository folder not found: {folder}");
+            }
+
+            if (rulesBranch is not null && !rules.LocalBranches(folder).Contains(rulesBranch, StringComparer.Ordinal))
+            {
+                throw new InvalidOperationException($"--rules-branch: branch '{rulesBranch}' not found in {folder}");
+            }
+        }
+
+        ProjectSettings.Save(file, new Project(name, repo, folder, branch, rulesRepo, rulesBranch));
+        output.WriteLine($"Project '{name}' saved in {file}.");
+        return 0;
     }
 
     /// <summary>Replaces <c>--project &lt;name&gt;</c> by the project's rule folder and repository URL.</summary>
@@ -90,6 +240,12 @@ internal static class ProjectsCommand
             return [.. rest];
         }
 
+        var usesRules = rest[0] is "rules" or "gym" || (rest[0] == "review" && rest[1] is "run" or "false-positive");
+        if (usesRules)
+        {
+            new RuleRepository(new GitRunner()).EnsureBranch(project.Rules, project.RulesBranch);
+        }
+
         switch (rest[0])
         {
             case "rules" or "gym":
@@ -102,6 +258,11 @@ internal static class ProjectsCommand
                 }
 
                 rest.AddRange(["--repo", project.Repository]);
+                if (rest[1] == "prs" && project.Branch is not null)
+                {
+                    rest.AddRange(["--target-branch", project.Branch]);
+                }
+
                 break;
         }
 

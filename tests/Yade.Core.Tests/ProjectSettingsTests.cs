@@ -26,4 +26,22 @@ public class ProjectSettingsTests
 
         Assert.Empty(ProjectSettings.Load(Path.Join(root.Root, "projects.json")));
     }
+
+    [Fact]
+    public void Branches_are_stored_and_old_entries_stay_readable()
+    {
+        using var root = new TempRoot().With("projects.json",
+            """{ "projects": [ { "name": "old", "repository": "https://devops.example.local/tfs/C/Demo/_git/app", "rules": "C:/rules" } ] }""");
+        var file = Path.Join(root.Root, "projects.json");
+
+        var old = Assert.Single(ProjectSettings.Load(file));
+        Assert.Null(old.Branch);
+        Assert.Null(old.RulesBranch);
+
+        var project = new Project("new", "https://devops.example.local/tfs/C/Demo/_git/app", "C:/rules/new", "main",
+            "https://devops.example.local/tfs/C/Demo/_git/rules", "develop");
+        ProjectSettings.Save(file, project);
+
+        Assert.Equal(project, ProjectSettings.Find(file, "new"));
+    }
 }

@@ -3,7 +3,9 @@
 Review an open pull request with the rules of a project, go through the findings, post the approved ones.
 
 ```text
-yade projects [add <name> --repo <url> --rules <folder> | remove <name>]
+yade projects [show <name> | sync <name> | remove <name>]
+yade projects add | edit <name>          (guided)
+yade projects add <name> --repo <url> [--branch <b>] (--rules <folder> | --rules-repo <url> [--rules <folder>]) [--rules-branch <b>]
 yade rules list <root>
 yade review prs --repo <url>
 yade review run <root> --repo <url> --pr <id> [--rule <id> | --set <name>] [--models-file <file>] [--cache <dir>]
@@ -19,8 +21,23 @@ yade review false-positive <root> --repo <url> --pr <id> --finding <n>
 the user's own file and never part of a repository.
 
 ```json
-{ "projects": [ { "name": "demo", "repository": "https://devops.example.local/tfs/DefaultCollection/Demo/_git/app", "rules": "C:\\rules\\demo" } ] }
+{ "projects": [ { "name": "demo", "repository": "https://devops.example.local/tfs/DefaultCollection/Demo/_git/app", "branch": "main",
+                  "rules": "C:\\rules\\demo", "rulesRepository": "https://devops.example.local/tfs/DefaultCollection/Demo/_git/rules", "rulesBranch": "main" } ] }
 ```
+
+`yade projects add` asks step by step, checks every answer and saves only after the summary:
+
+1. **Source code**: Azure DevOps repository URL (access is checked at once) and the **target branch**; only pull
+   requests into it are reviewed. No local clone is needed; the repository cache fetches pull requests.
+2. **Rule repository**: a git URL (cloned into a working folder, default `%LOCALAPPDATA%\yade\rules\<name>`) or a
+   local folder, and the **rule branch** whose rules apply. The rules are validated and counted.
+3. **Gym models**: keep `gym.models` of `yade.json` or choose by number from the model list (needs `yade setup`).
+4. **Summary**, then save.
+
+`yade projects edit <name>` asks the same with the stored values as defaults. Every command with `--project` stops when
+the rule folder is not on the rule branch (it never switches branches); `yade projects sync <name>` fetches the rule
+repository and fast-forwards the rule branch. `yade review prs --project` lists only pull requests into the target
+branch.
 
 `yade rules list` shows per rule: status, level, severity, bad and good cases, last measurement, next step.
 

@@ -30,8 +30,10 @@ internal sealed class FakeAzureDevOps(string cloneUrl, string sourceCommit, stri
         Requests.Add((request.Method, request.RequestUri!.PathAndQuery, body, request.Headers.Authorization?.ToString()));
         var path = request.RequestUri.AbsolutePath;
         var json = path.EndsWith("/threads", StringComparison.Ordinal) ? """{"id":1}"""
+            : path.EndsWith("/refs", StringComparison.Ordinal) ? """{"value":[{"name":"refs/heads/develop"},{"name":"refs/heads/main"}]}"""
             : path.EndsWith("/pullrequests", StringComparison.OrdinalIgnoreCase) ? "{\"value\":[" + PullRequest + "]}"
-            : PullRequest;
+            : path.Contains("/pullrequests/", StringComparison.OrdinalIgnoreCase) ? PullRequest
+            : """{"defaultBranch":"refs/heads/main"}""";
         return new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
     }
 }
@@ -74,7 +76,7 @@ public sealed class AzureDevOpsTests : IDisposable
     {
         var host = new AzureDevOpsHost(_http, AzureDevOpsRepo.Parse(Url), "pat-123");
 
-        var prs = await host.ListActiveAsync(TestContext.Current.CancellationToken);
+        var prs = await host.ListActiveAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         var pr = Assert.Single(prs);
         Assert.Equal(42, pr.Id);
@@ -100,5 +102,27 @@ public sealed class AzureDevOpsTests : IDisposable
         Assert.Equal("/src/A.cs", body["threadContext"]!["filePath"]!.GetValue<string>());
         Assert.Equal(11, body["threadContext"]!["rightFileStart"]!["line"]!.GetValue<int>());
         Assert.Equal("text", body["comments"]![0]!["content"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task Branches_and_default_branch_are_read()
+    {
+        var host = new AzureDevOpsHost(_http, AzureDevOpsRepo.Parse(Url), null);
+
+        var (defaultBranch, branches) = await host.BranchesAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal("main", defaultBranch);
+        Assert.Equal(new[] { "develop", "main" }, branches);
+        Assert.Equal("/tfs/DefaultCollection/Demo%20Project/_apis/git/repositories/app?api-version=7.0", _fake.Requests[0].Path);
+    }
+
+    [Fact]
+    public async Task Pull_requests_are_filtered_by_target_branch()
+    {
+        var host = new AzureDevOpsHost(_http, AzureDevOpsRepo.Parse(Url), null);
+
+        await host.ListActiveAsync("main", TestContext.Current.CancellationToken);
+
+        Assert.Contains("searchCriteria.targetRefName=refs%2Fheads%2Fmain", Assert.Single(_fake.Requests).Path, StringComparison.Ordinal);
     }
 }

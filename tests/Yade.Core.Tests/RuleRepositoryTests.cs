@@ -1,0 +1,106 @@
+using Yade.Core.Cache;
+
+namespace Yade.Core.Tests;
+
+public sealed class RuleRepositoryTests : IDisposable
+{
+    private readonly TempRoot _temp = new();
+    private readonly GitRunner _git = new();
+    private readonly RuleRepository _rules;
+    private readonly string _source;
+
+    public RuleRepositoryTests()
+    {
+        _rules = new RuleRepository(_git);
+        _source = Path.Join(_temp.Root, "source");
+        Directory.CreateDirectory(_source);
+        _git.Check(_source, "init", "--quiet", "-b", "main");
+        _git.Check(_source, "config", "user.name", "YADE Test");
+        _git.Check(_source, "config", "user.email", "test@example.local");
+        _git.Check(_source, "config", "commit.gpgsign", "false");
+        Commit("rules v1");
+        _git.Check(_source, "branch", "develop");
+    }
+
+    public void Dispose() => _temp.Dispose();
+
+    private string Url => new Uri(_source).AbsoluteUri;
+
+    private void Commit(string text)
+    {
+        File.WriteAllText(Path.Join(_source, "README.md"), text);
+        _git.Check(_source, "add", "--all");
+        _git.Check(_source, "commit", "--quiet", "-m", text);
+    }
+
+    [Fact]
+    public void Remote_branches_and_default_branch_are_listed()
+    {
+        var (defaultBranch, branches) = _rules.RemoteBranches(Url);
+
+        Assert.Equal("main", defaultBranch);
+        Assert.Equal(new[] { "develop", "main" }, branches);
+    }
+
+    [Fact]
+    public void Missing_remote_is_reported()
+    {
+        var error = Assert.Throws<InvalidOperationException>(() => _rules.RemoteBranches(new Uri(Path.Join(_temp.Root, "nothing")).AbsoluteUri));
+
+        Assert.StartsWith("no access to the rule repository", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Clone_on_a_branch_then_reuse()
+    {
+        var folder = Path.Join(_temp.Root, "work");
+
+        Assert.Equal("cloned", _rules.CloneOrReuse(Url, "develop", folder));
+        Assert.Equal("develop", _rules.CurrentBranch(folder));
+        Assert.Equal("reused", _rules.CloneOrReuse(Url, "main", folder));
+        Assert.Equal("main", _rules.CurrentBranch(folder));
+    }
+
+    [Fact]
+    public void Folder_of_another_repository_is_refused()
+    {
+        var folder = Path.Join(_temp.Root, "other");
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Join(folder, "x.txt"), "x");
+
+        Assert.Throws<InvalidOperationException>(() => _rules.CloneOrReuse(Url, "main", folder));
+    }
+
+    [Fact]
+    public void Wrong_branch_stops_with_the_checkout_hint()
+    {
+        var folder = Path.Join(_temp.Root, "work");
+        _rules.CloneOrReuse(Url, "develop", folder);
+
+        var error = Assert.Throws<InvalidOperationException>(() => _rules.EnsureBranch(folder, "main"));
+
+        Assert.Equal("rule folder is on 'develop', project expects 'main': git checkout main", error.Message);
+        _rules.EnsureBranch(folder, "develop");
+        _rules.EnsureBranch(Path.Join(_temp.Root, "not-git"), "main");
+    }
+
+    [Fact]
+    public void Sync_fast_forwards_and_refuses_when_diverged()
+    {
+        var folder = Path.Join(_temp.Root, "work");
+        _rules.CloneOrReuse(Url, "main", folder);
+        _git.Check(folder, "config", "user.name", "YADE Test");
+        _git.Check(folder, "config", "user.email", "test@example.local");
+        _git.Check(folder, "config", "commit.gpgsign", "false");
+        Commit("rules v2");
+
+        Assert.StartsWith("updated ", _rules.Sync(folder, "main"), StringComparison.Ordinal);
+        Assert.StartsWith("up to date", _rules.Sync(folder, "main"), StringComparison.Ordinal);
+
+        File.WriteAllText(Path.Join(folder, "local.txt"), "local");
+        _git.Check(folder, "add", "--all");
+        _git.Check(folder, "commit", "--quiet", "-m", "local");
+        Commit("rules v3");
+        Assert.Throws<InvalidOperationException>(() => _rules.Sync(folder, "main"));
+    }
+}

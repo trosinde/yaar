@@ -17,7 +17,8 @@ Nothing in this pass writes to a remote repository except step 9, and only for t
 5. Azure DevOps: on the company network the Windows sign-in is used; otherwise set `YADE_AZDO_TOKEN`.
 6. Rule repository: copy `demo` (in the zip) to e.g. `C:\yade-try\rules`, then `git init`, `git add -A`, `git commit -m start`
    inside it (the release step commits there). In `yade.json` set `gym.models` to two or three model ids from step 2.
-7. Project: `yade projects add try --repo <url of an Azure DevOps repository> --rules C:\yade-try\rules`
+7. Project: `yade projects add` and answer: name `try`, the repository URL, the target branch, Enter for a local
+   rule folder, `C:\yade-try\rules`, rule branch, Enter to save.
 
 ## 1. Models
 

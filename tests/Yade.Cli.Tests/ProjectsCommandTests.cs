@@ -27,12 +27,12 @@ public sealed class ProjectsCommandTests : IDisposable
     [Fact]
     public void Add_list_and_remove()
     {
-        Assert.StartsWith("No projects yet.", Run().Output, StringComparison.Ordinal);
+        Assert.StartsWith("No projects yet. Add one: yade projects add", Run().Output, StringComparison.Ordinal);
 
         var (code, _) = Run("add", "demo", "--repo", "https://devops.example.local/tfs/C/Demo/_git/app", "--rules", Path.Join(_temp, "rules"));
 
         Assert.Equal(0, code);
-        Assert.Equal($"demo  {Path.Join(_temp, "rules")}  https://devops.example.local/tfs/C/Demo/_git/app", Run().Output);
+        Assert.Equal($"demo  https://devops.example.local/tfs/C/Demo/_git/app (default branch)  rules {Path.Join(_temp, "rules")}", Run().Output);
         Assert.Equal("Project 'demo' removed.", Run("remove", "demo").Output);
     }
 

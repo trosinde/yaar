@@ -10,7 +10,10 @@ internal static class CommandLine
     public const string Usage = """
         Usage:  yade setup [--skills-dir <dir>] [--no-path]   (skills for OpenCode / Copilot CLI, settings, first project)
                 yade --version
-                yade projects [add <name> --repo <url> --rules <folder> | remove <name>]
+                yade projects [show <name> | sync <name> | remove <name>]
+                yade projects add | edit <name>    (guided: code, target branch, rules, rule branch, gym models)
+                yade projects add <name> --repo <url> [--branch <b>] (--rules <folder> | --rules-repo <url> [--rules <folder>])
+                                 [--rules-branch <b>]
                 yade rules validate <root>
                 yade rules list <root>
                 yade cache checkout <url> <ref> <commit> [--cache <dir>]
@@ -25,7 +28,7 @@ internal static class CommandLine
                                  [--severity critical|major|minor] [--no-commit]
                 yade gym add-case <root> <rule-id> --name <name> --expect finding|clean --file <path in case>
                                  --from <local file> [--line <n>]
-                yade review prs --repo <url>
+                yade review prs --repo <url> [--target-branch <b>]
                 yade review run <root> --repo <url> --pr <id> [--rule <id> | --set <name>] [--models-file <file>]
                 yade review apply --repo <url> --pr <id> --finding <n>[,<n>]
                 yade review false-positive <root> --repo <url> --pr <id> --finding <n>
@@ -64,7 +67,8 @@ internal static class CommandLine
         ["setup", .. var setupArgs] => SetupCommand.Run(setupArgs, output, Console.In, Environment.GetEnvironmentVariable) ?? PrintUsage(output),
         ["rules", "validate", var root] => ValidateRules(root, output),
         ["rules", "list", var listRoot] => ProjectsCommand.ListRules(listRoot, output),
-        ["projects", .. var projectArgs] => ProjectsCommand.Run(projectArgs, output, Environment.GetEnvironmentVariable) ?? PrintUsage(output),
+        ["projects", .. var projectArgs] => ProjectsCommand.Run(projectArgs, output, Environment.GetEnvironmentVariable, Console.In,
+            store: ProtectedKeyStore.IsSupported ? new ProtectedKeyStore() : null) ?? PrintUsage(output),
         ["review", .. var reviewArgs] => ReviewCommand.Run(
             reviewArgs, output, Environment.GetEnvironmentVariable,
             store: ProtectedKeyStore.IsSupported ? new ProtectedKeyStore() : null) ?? PrintUsage(output),

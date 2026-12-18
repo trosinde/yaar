@@ -29,8 +29,10 @@ internal sealed class FakeAzureDevOps(string cloneUrl, string sourceCommit, stri
         Requests.Add((request.Method, request.RequestUri!.PathAndQuery, body, request.Headers.Authorization?.ToString()));
         var path = request.RequestUri.AbsolutePath;
         var json = path.EndsWith("/threads", StringComparison.Ordinal) ? """{"id":1}"""
+            : path.EndsWith("/refs", StringComparison.Ordinal) ? """{"value":[{"name":"refs/heads/develop"},{"name":"refs/heads/main"}]}"""
             : path.EndsWith("/pullrequests", StringComparison.OrdinalIgnoreCase) ? "{\"value\":[" + PullRequest + "]}"
-            : PullRequest;
+            : path.Contains("/pullrequests/", StringComparison.OrdinalIgnoreCase) ? PullRequest
+            : """{"defaultBranch":"refs/heads/main"}""";
         return new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
     }
 }
