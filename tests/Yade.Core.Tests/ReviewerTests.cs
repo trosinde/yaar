@@ -77,6 +77,18 @@ public sealed class ReviewerTests : IDisposable
     }
 
     [Fact]
+    public async Task Pull_request_without_merge_commits_stops()
+    {
+        var rules = Core.Review.Reviewer.Select(RuleLoader.Load(Repo.Demo()).Rules, "DEMO-001", null);
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => CreateReviewer().ReviewAsync(
+            "https://devops.example.local/tfs/C/Demo/_git/app", Pr with { TargetCommit = "" }, rules, AnyModel, null,
+            cancellationToken: TestContext.Current.CancellationToken));
+
+        Assert.StartsWith("pull request 42 has no merge commits from Azure DevOps yet", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Rule_without_matching_files_is_skipped()
     {
         var rules = RuleLoader.Load(Repo.Demo()).Rules.Where(r => r.Id == "DEMO-001")

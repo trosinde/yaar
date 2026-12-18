@@ -56,6 +56,12 @@ public sealed class Reviewer(ModelGateway gateway, RepoCache cache, GitRunner gi
         ArgumentNullException.ThrowIfNull(model);
         var models = rules.ToDictionary(r => r.Id, r => model(r.Model), StringComparer.Ordinal);
 
+        if (pr.SourceCommit.Length == 0 || pr.TargetCommit.Length == 0)
+        {
+            throw new InvalidOperationException(string.Create(CultureInfo.InvariantCulture,
+                $"pull request {pr.Id} has no merge commits from Azure DevOps yet (merge not computed or in conflict); open it in the web UI and try again"));
+        }
+
         cache.EnsureCommit(pr.CloneUrl, pr.TargetRef, pr.TargetCommit);
         using var lease = cache.Checkout(pr.CloneUrl, pr.SourceRef, pr.SourceCommit);
         var baseCommit = git.Check(cache.ClonePath(pr.CloneUrl), "merge-base", pr.TargetCommit, pr.SourceCommit);

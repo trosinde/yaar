@@ -44,6 +44,9 @@ public sealed record AzureDevOpsRepo(Uri CollectionUrl, string Project, string R
     internal Uri Api(string relative) => new(CollectionUrl,
         Uri.EscapeDataString(Project) + "/_apis/git/repositories/" + Uri.EscapeDataString(Repository) + "/" + relative);
 
+    /// <summary>Git URL of the repository, built from collection, project and repository.</summary>
+    public string GitUrl => CollectionUrl + Uri.EscapeDataString(Project) + "/_git/" + Uri.EscapeDataString(Repository);
+
     internal Uri RepositoryApi(string query) => new(CollectionUrl,
         Uri.EscapeDataString(Project) + "/_apis/git/repositories/" + Uri.EscapeDataString(Repository) + "?" + query);
 }
@@ -61,7 +64,7 @@ public sealed class AzureDevOpsHost(HttpClient http, AzureDevOpsRepo repo, strin
         var filter = targetBranch is null ? "" : "&searchCriteria.targetRefName=" + Uri.EscapeDataString(BranchRef(targetBranch));
         var json = await SendAsync(HttpMethod.Get, "pullrequests?searchCriteria.status=active" + filter + "&api-version=" + apiVersion, null, cancellationToken)
             .ConfigureAwait(false);
-        return json["value"]?.AsArray().Select(p => Parse(p!)).OrderByDescending(p => p.Created).ToList()
+        return json["value"]?.AsArray().OfType<JsonNode>().Select(Parse).OrderByDescending(p => p.Created).ToList()
             ?? throw new InvalidOperationException("Azure DevOps answered an unexpected pull request list");
     }
 
@@ -154,24 +157,33 @@ public sealed class AzureDevOpsHost(HttpClient http, AzureDevOpsRepo repo, strin
         }
     }
 
-    private static PullRequestInfo Parse(JsonNode pr)
+    /// <summary>Only id, source and target branch are required; merge commits may be missing while Azure DevOps has
+    /// not computed the merge, and the clone URL falls back to the configured repository.</summary>
+    private PullRequestInfo Parse(JsonNode pr)
     {
-        try
-        {
-            return new PullRequestInfo(
-                pr["pullRequestId"]!.GetValue<int>(),
-                pr["title"]?.GetValue<string>() ?? "",
-                pr["createdBy"]?["displayName"]?.GetValue<string>() ?? "",
-                pr["sourceRefName"]!.GetValue<string>(),
-                pr["targetRefName"]!.GetValue<string>(),
-                pr["lastMergeSourceCommit"]!["commitId"]!.GetValue<string>(),
-                pr["lastMergeTargetCommit"]!["commitId"]!.GetValue<string>(),
-                DateTimeOffset.Parse(pr["creationDate"]?.GetValue<string>() ?? "2000-01-01T00:00:00Z", CultureInfo.InvariantCulture),
-                pr["repository"]!["remoteUrl"]!.GetValue<string>());
-        }
-        catch (Exception ex) when (ex is NullReferenceException or InvalidOperationException or FormatException)
-        {
-            throw new InvalidOperationException("Azure DevOps answered an unexpected pull request", ex);
-        }
+        var id = Value(pr["pullRequestId"]) is { } raw && int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n)
+            ? n
+            : throw new InvalidOperationException("Azure DevOps answered a pull request without pullRequestId");
+        string Required(string field) => Value(pr[field])
+            ?? throw new InvalidOperationException(string.Create(CultureInfo.InvariantCulture, $"Azure DevOps answered pull request {id} without {field}"));
+
+        var created = DateTimeOffset.TryParse(Value(pr["creationDate"]), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var c)
+            ? c
+            : DateTimeOffset.UnixEpoch;
+        return new PullRequestInfo(
+            id,
+            Value(pr["title"]) ?? "",
+            Value(pr["createdBy"]?["displayName"]) ?? "",
+            Required("sourceRefName"),
+            Required("targetRefName"),
+            Value(pr["lastMergeSourceCommit"]?["commitId"]) ?? "",
+            Value(pr["lastMergeTargetCommit"]?["commitId"]) ?? "",
+            created,
+            Value(pr["repository"]?["remoteUrl"]) ?? repo.GitUrl);
     }
+
+    private static string? Value(JsonNode? node) =>
+        node is JsonValue value && value.TryGetValue<string>(out var text) ? text
+        : node is JsonValue number && number.TryGetValue<long>(out var l) ? l.ToString(CultureInfo.InvariantCulture)
+        : null;
 }

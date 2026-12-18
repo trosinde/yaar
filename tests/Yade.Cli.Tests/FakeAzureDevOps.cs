@@ -10,6 +10,9 @@ internal sealed class FakeAzureDevOps(string cloneUrl, string sourceCommit, stri
 
     public string SourceCommit { get; set; } = sourceCommit;
 
+    /// <summary>The pull request list answers 500, as when one pull request cannot be served.</summary>
+    public bool PullRequestListFails { get; set; }
+
     public string PullRequest => new JsonObject
     {
         ["pullRequestId"] = 42,
@@ -28,6 +31,11 @@ internal sealed class FakeAzureDevOps(string cloneUrl, string sourceCommit, stri
         var body = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
         Requests.Add((request.Method, request.RequestUri!.PathAndQuery, body, request.Headers.Authorization?.ToString()));
         var path = request.RequestUri.AbsolutePath;
+        if (PullRequestListFails && path.EndsWith("/pullrequests", StringComparison.OrdinalIgnoreCase))
+        {
+            return new HttpResponseMessage(System.Net.HttpStatusCode.InternalServerError) { Content = new StringContent("broken list") };
+        }
+
         var json = path.EndsWith("/threads", StringComparison.Ordinal) ? """{"id":1}"""
             : path.EndsWith("/refs", StringComparison.Ordinal) ? """{"value":[{"name":"refs/heads/develop"},{"name":"refs/heads/main"}]}"""
             : path.EndsWith("/pullrequests", StringComparison.OrdinalIgnoreCase) ? "{\"value\":[" + PullRequest + "]}"
