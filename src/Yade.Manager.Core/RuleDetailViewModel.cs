@@ -47,7 +47,7 @@ public sealed class RuleDetailViewModel : BusyViewModel
         MeasureCommand = new RelayCommand(() => _navigator.Measure([RuleId]), () => _detail is { Cases.Count: > 0, Rule.Enabled: true });
         ReleaseCommand = new RelayCommand(() => OpenRelease(), () => NextStatus is not null);
         DemoteCommand = new AsyncCommand(DemoteAsync, () => _detail?.Rule.Status == RuleStatus.Released);
-        ImproveCommand = new RelayCommand(() => Message = OpenCodeLauncher.Open(_context, _project, AssistantService.ImprovePrompt(RuleId, _project.Name)));
+        ImproveCommand = new AsyncCommand(async () => Message = await OpenCodeLauncher.OpenAsync(_context, _project, AssistantService.ImprovePrompt(RuleId, _project.Name)).ConfigureAwait(true));
         ExamplesCommand = new AsyncCommand(WriteExamplesAsync);
         WikiCommand = new AsyncCommand(WriteWikiAsync);
         foreach (var command in new[] { DemoteCommand, ExamplesCommand, WikiCommand })
@@ -143,7 +143,7 @@ public sealed class RuleDetailViewModel : BusyViewModel
 
     public AsyncCommand DemoteCommand { get; }
 
-    public RelayCommand ImproveCommand { get; }
+    public AsyncCommand ImproveCommand { get; }
 
     public AsyncCommand ExamplesCommand { get; }
 

@@ -42,6 +42,49 @@ public sealed class ReviewWorkflowTests : IDisposable
     }
 
     [Fact]
+    public void Run_reports_steps_per_pull_request()
+    {
+        using var workflow = Workflow();
+        var pr = Assert.Single(workflow.PullRequests()).PullRequest;
+        var steps = new Steps(null);
+
+        workflow.Run([pr], ReviewFixture.DemoRule, skipUnchanged: false, "0.0.0-test", cancel: TestContext.Current.CancellationToken, steps: steps);
+
+        Assert.Equal(new[] { "#42 · reading the pull request …", "#42 · fetching the repository …", "#42 · 1 of 1 rules" }, steps.All);
+    }
+
+    [Fact]
+    public void Stop_during_a_pull_request_saves_nothing()
+    {
+        using var workflow = Workflow();
+        var pr = Assert.Single(workflow.PullRequests()).PullRequest;
+        using var cancel = new CancellationTokenSource();
+        var steps = new Steps(text =>
+        {
+            if (text.Contains("fetching", StringComparison.Ordinal))
+            {
+                cancel.Cancel();
+            }
+        });
+
+        Assert.ThrowsAny<OperationCanceledException>(() =>
+            workflow.Run([pr], ReviewFixture.DemoRule, skipUnchanged: false, "0.0.0-test", cancel: cancel.Token, steps: steps));
+
+        Assert.Null(workflow.SavedReview(42));
+    }
+
+    private sealed class Steps(Action<string>? seen) : IProgress<string>
+    {
+        public List<string> All { get; } = [];
+
+        public void Report(string value)
+        {
+            All.Add(value);
+            seen?.Invoke(value);
+        }
+    }
+
+    [Fact]
     public void Wrong_finding_becomes_a_good_case_and_missed_problem_a_bad_case()
     {
         using var workflow = Workflow();

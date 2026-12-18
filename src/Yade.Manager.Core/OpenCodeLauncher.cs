@@ -6,12 +6,16 @@ namespace Yade.Manager.Core;
 /// OpenCode in the project's rule folder and puts the prompt for the skill on the clipboard.</summary>
 public static class OpenCodeLauncher
 {
-    /// <summary>Opens OpenCode for <paramref name="prompt"/>; returns the message for the user.</summary>
-    public static string Open(ManagerContext context, Project project, string prompt)
+    /// <summary>Opens OpenCode for <paramref name="prompt"/>; returns the message for the user. OpenCode is looked for on
+    /// the thread pool (installed programs, <c>PATH</c>); clipboard and start run on the caller's thread (design D4 of
+    /// add-manager-progress).</summary>
+    public static async Task<string> OpenAsync(ManagerContext context, Project project, string prompt)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(project);
-        var start = context.Assistant.StartIn(project.Rules);
+        var assistant = context.Assistant;
+        var folder = project.Rules;
+        var start = await Task.Run(() => assistant.StartIn(folder)).ConfigureAwait(true);
         if (!start.Possible)
         {
             context.Log.Warning("opencode", "OpenCode not found; prompt not sent: " + prompt);

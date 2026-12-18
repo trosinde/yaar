@@ -62,14 +62,14 @@ public sealed class Updater : Core.IUpdateSource
     }
 
     /// <summary>Downloads the pending update, then swaps the files and restarts the manager in the tray.</summary>
-    public async Task ApplyAsync(CancellationToken cancel)
+    public async Task ApplyAsync(IProgress<int>? progress, CancellationToken cancel)
     {
         if (_manager is null || _pending is null)
         {
             return;
         }
 
-        await _manager.DownloadUpdatesAsync(_pending, cancelToken: cancel).ConfigureAwait(false);
+        await _manager.DownloadUpdatesAsync(_pending, progress: p => progress?.Report(p), cancelToken: cancel).ConfigureAwait(false);
         _manager.ApplyUpdatesAndRestart(_pending.TargetFullRelease, ["--tray"]);
     }
 

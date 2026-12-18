@@ -243,10 +243,19 @@ public sealed class SetupAssistantViewModel : ObservableObject
         Models.Clear();
         CheckSummary = null;
         var file = _context.ModelsFile;
-        Action<string, string>? showCode = signIn
-            ? (page, code) => _context.Dispatcher.Post(() => SignInCode = $"Open {page} and enter {code}")
-            : null;
-        var outcome = await _context.Jobs.Run("Model check", (_, _) => _context.Setup.RunModelCheck(file, showCode));
+        var dispatcher = _context.Dispatcher;
+        var outcome = await _context.Jobs.Run("Model check", (step, _) =>
+        {
+            step.Report("checking the models …");
+            Action<string, string>? showCode = signIn
+                ? (page, code) =>
+                {
+                    step.Report("waiting for the sign-in …");
+                    dispatcher.Post(() => SignInCode = $"Open {page} and enter {code}");
+                }
+                : null;
+            return _context.Setup.RunModelCheck(file, showCode);
+        });
         SignInCode = null;
         _needsSignIn = outcome.NeedsCopilotSignIn;
         SignInCommand.Refresh();

@@ -121,9 +121,42 @@
       </StackPanel>
 
       <StackPanel DockPanel.Dock="Bottom" Margin="4,8,0,0">
-        <TextBlock Style="{StaticResource Subtle}" FontSize="12" Visibility="{Binding RunningJobs, Converter={StaticResource Visible}}">
-          <Run Text="{Binding RunningJobs, Mode=OneWay}" /><Run Text=" running" />
-        </TextBlock>
+        <!-- Jobs list (change add-manager-progress): name, start, current step, error, Stop, Clear done. -->
+        <Button x:Name="JobsButton" Style="{StaticResource Link}" HorizontalAlignment="Left" Margin="-4,0,0,2" FontSize="12"
+                Content="{Binding JobsText}" Command="{Binding ToggleJobsCommand}" AutomationProperties.Name="Jobs"
+                Visibility="{Binding JobsText, Converter={StaticResource Visible}}" />
+        <Popup IsOpen="{Binding JobsOpen, Mode=OneWay}" StaysOpen="True" PlacementTarget="{Binding ElementName=JobsButton}"
+               Placement="Top" AllowsTransparency="True">
+          <Border Width="440" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource CardBorderBrush}"
+                  BorderThickness="1" CornerRadius="8" Padding="12">
+            <StackPanel>
+              <DockPanel Margin="0,0,0,6">
+                <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Close" Command="{Binding ToggleJobsCommand}" />
+                <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Clear done" Command="{Binding ClearDoneJobsCommand}" Margin="0,0,8,0" />
+                <TextBlock Style="{StaticResource Label}" Text="Jobs" VerticalAlignment="Center" />
+              </DockPanel>
+              <ItemsControl ItemsSource="{Binding Jobs.Jobs}" MaxHeight="360" AutomationProperties.Name="Jobs list">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="{x:Type vm:Job}">
+                    <DockPanel Margin="0,4,0,4">
+                      <Button DockPanel.Dock="Right" Content="Stop" Command="{Binding StopCommand}" Margin="8,0,0,0" VerticalAlignment="Top"
+                              Visibility="{Binding CanStop, Converter={StaticResource Visible}}" />
+                      <StackPanel>
+                        <TextBlock TextWrapping="Wrap">
+                          <Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" /><Run Text=" · " /><Run Text="{Binding StartedText, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Status, Mode=OneWay}" />
+                        </TextBlock>
+                        <TextBlock Style="{StaticResource Subtle}" FontSize="12" Text="{Binding Step}" TextWrapping="Wrap"
+                                   Visibility="{Binding Step, Converter={StaticResource Visible}}" />
+                        <TextBlock Foreground="{DynamicResource RedFgBrush}" FontSize="12" Text="{Binding Error}" TextWrapping="Wrap"
+                                   Visibility="{Binding Error, Converter={StaticResource Visible}}" />
+                      </StackPanel>
+                    </DockPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+        </Popup>
         <TextBlock FontSize="12" AutomationProperties.Name="Version and updates">
           <Hyperlink Command="{Binding Updates.UpdateCommand}" Foreground="{DynamicResource AccentBrush}"><Run Text="{Binding Updates.Footer, Mode=OneWay}" /></Hyperlink>
         </TextBlock>

@@ -16,8 +16,8 @@ public interface IUpdateSource
     /// <summary>The newer version on the feed, or null.</summary>
     Task<string?> CheckAsync(bool prerelease, CancellationToken cancel);
 
-    /// <summary>Downloads the update, then installs it and restarts the manager.</summary>
-    Task ApplyAsync(CancellationToken cancel);
+    /// <summary>Downloads the update (progress in percent), then installs it and restarts the manager.</summary>
+    Task ApplyAsync(IProgress<int>? progress, CancellationToken cancel);
 }
 
 /// <summary>"About and updates" and the footer of the navigation (requirements "Updates" and "Update schedule and
@@ -32,13 +32,15 @@ public sealed class UpdateViewModel : ObservableObject
     private readonly IShell _shell;
     private readonly Func<int> _busy;
     private readonly DiagnosticLog? _log;
+    private readonly JobRegistry? _jobs;
     private string? _available;
     private bool _failed;
     private bool _checking;
     private bool _prerelease;
 
     /// <param name="busy">Running manager jobs plus running <c>yade.exe</c> processes of the installation.</param>
-    public UpdateViewModel(IUpdateSource source, IShell shell, Func<int> busy, bool prerelease = false, DiagnosticLog? log = null)
+    /// <param name="jobs">When given, the download and install run as a job with the percentage as its step.</param>
+    public UpdateViewModel(IUpdateSource source, IShell shell, Func<int> busy, bool prerelease = false, DiagnosticLog? log = null, JobRegistry? jobs = null)
     {
         ArgumentNullException.ThrowIfNull(source);
         _source = source;
@@ -46,6 +48,7 @@ public sealed class UpdateViewModel : ObservableObject
         _busy = busy;
         _prerelease = prerelease;
         _log = log;
+        _jobs = jobs;
         OpenLogsCommand = new RelayCommand(() => _shell.OpenUrl(_log!.Folder), () => _log is not null);
         CheckCommand = new AsyncCommand(() => CheckAsync(CancellationToken.None), () => _source.IsInstalled && !_checking);
         UpdateCommand = new AsyncCommand(() => UpdateAsync(CancellationToken.None), () => _available is not null);
@@ -160,7 +163,21 @@ public sealed class UpdateViewModel : ObservableObject
         _log?.Info("update", $"installing {version} (installed {_source.CurrentVersion})");
         try
         {
-            await _source.ApplyAsync(cancel);
+            if (_jobs is null)
+            {
+                await _source.ApplyAsync(null, cancel);
+            }
+            else
+            {
+                var source = _source;
+                await _jobs.Run("Update to " + version, (step, token) =>
+                {
+                    step.Report("downloading …");
+                    using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancel, token);
+                    source.ApplyAsync(new Percent(step), linked.Token).GetAwaiter().GetResult();
+                    return true;
+                });
+            }
         }
         catch (Exception ex)
         {
@@ -178,5 +195,12 @@ public sealed class UpdateViewModel : ObservableObject
             _failed = failed;
             OnPropertyChanged(nameof(Footer));
         }
+    }
+
+    /// <summary>"downloading 45 %", then "installing …" at 100 %.</summary>
+    private sealed class Percent(IProgress<string> step) : IProgress<int>
+    {
+        public void Report(int value) =>
+            step.Report(value >= 100 ? "installing …" : string.Create(CultureInfo.InvariantCulture, $"downloading {value} %"));
     }
 }

@@ -253,8 +253,9 @@ internal sealed class FakeUpdates(string current, bool installed) : IUpdateSourc
         return Fail ? throw new HttpRequestException("offline") : Task.FromResult(Next);
     }
 
-    public Task ApplyAsync(CancellationToken cancel)
+    public Task ApplyAsync(IProgress<int>? progress, CancellationToken cancel)
     {
+        progress?.Report(100);
         Applied++;
         return Task.CompletedTask;
     }

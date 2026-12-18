@@ -272,6 +272,7 @@ public sealed class RunReviewViewModel : BusyViewModel
 {
     public const string AllCategories = "All categories";
 
+    private string? _step;
     private readonly ManagerContext _context;
     private readonly ReviewSession _session;
     private readonly IReviewNavigator _navigator;
@@ -478,23 +479,54 @@ public sealed class RunReviewViewModel : BusyViewModel
         CancelCommand.Refresh();
         var dispatcher = _context.Dispatcher;
         _context.Log.Info("review", $"run: {targets.Count} pull requests · {filter.Category ?? "all categories"} · {filter.Status} · skip unchanged {skip}");
-        var lines = await _context.Jobs.Run("Review " + string.Join(", ", targets.Select(p => "#" + p.Id.ToString(CultureInfo.InvariantCulture))), (_, token) =>
+        IReadOnlyList<ReviewRunLine> lines;
+        try
         {
-            using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, cancel.Token);
-            return _session.Workflow.Run(targets, ReviewSession.Selection(filter), skip, AppVersion,
-                line =>
+            lines = await _context.Jobs.Run("Review " + string.Join(", ", targets.Select(p => "#" + p.Id.ToString(CultureInfo.InvariantCulture))), (step, token) =>
+            {
+                using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, cancel.Token);
+                var steps = new StepSink(text =>
                 {
-                    _context.Log.Info("review", $"#{line.PullRequest}: {line.Result}");
-                    dispatcher.Post(() => Lines.Add(line));
-                }, linked.Token);
-        });
+                    step.Report(text);
+                    dispatcher.Post(() => Step = text);
+                });
+                return _session.Workflow.Run(targets, ReviewSession.Selection(filter), skip, AppVersion,
+                    line =>
+                    {
+                        _context.Log.Info("review", $"#{line.PullRequest}: {line.Result}");
+                        dispatcher.Post(() => Lines.Add(line));
+                    }, linked.Token, steps);
+            }, canStop: true);
+        }
+        catch (OperationCanceledException)
+        {
+            _stop = null;
+            Step = null;
+            Result = string.Create(CultureInfo.InvariantCulture,
+                $"Stopped. {Lines.Count(l => !l.Skipped)} reviewed before the stop; the pull request under review was not saved. Nothing was posted.");
+            return;
+        }
+
         _stop = null;
+        Step = null;
         Result = string.Create(CultureInfo.InvariantCulture,
             $"{lines.Count(l => !l.Skipped)} reviewed, {lines.Count(l => l.Skipped)} skipped, {lines.Count(l => l.Failed)} with errors. Nothing was posted.");
     }
 
     private static string AppVersion =>
         typeof(RunReviewViewModel).Assembly.GetName().Version?.ToString() ?? "0.0.0";
+
+    /// <summary>"#12 · 3 of 9 rules" while a run is going (requirement "Steps of long jobs").</summary>
+    public string? Step
+    {
+        get => _step;
+        private set => Set(ref _step, value);
+    }
+
+    private sealed class StepSink(Action<string> report) : IProgress<string>
+    {
+        public void Report(string value) => report(value);
+    }
 }
 
 /// <summary>"Review › Last run" (requirement "Last run").</summary>

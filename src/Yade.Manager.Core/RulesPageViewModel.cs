@@ -72,7 +72,7 @@ public sealed class RulesPageViewModel : BusyViewModel
         _project = project;
         _navigator = navigator;
         OpenCommand = new RelayCommand(r => _navigator.OpenRule(((RuleRowViewModel)r!).Row.Id), r => r is RuleRowViewModel);
-        ActionCommand = new RelayCommand(r => Act((RuleRowViewModel)r!), r => r is RuleRowViewModel { HasAction: true });
+        ActionCommand = new AsyncCommand(r => ActAsync((RuleRowViewModel)r!), r => r is RuleRowViewModel { HasAction: true });
         SyncCommand = new AsyncCommand(SyncAsync, () => _project.RulesBranch is not null);
         ValidateCommand = new AsyncCommand(ValidateAsync);
         DocsCommand = new AsyncCommand(DocsAsync);
@@ -170,7 +170,7 @@ public sealed class RulesPageViewModel : BusyViewModel
 
     public RelayCommand OpenCommand { get; }
 
-    public RelayCommand ActionCommand { get; }
+    public AsyncCommand ActionCommand { get; }
 
     public AsyncCommand SyncCommand { get; }
 
@@ -296,15 +296,15 @@ public sealed class RulesPageViewModel : BusyViewModel
         State = string.Join(" · ", parts);
     }
 
-    private void Act(RuleRowViewModel row)
+    private async Task ActAsync(RuleRowViewModel row)
     {
         switch (row.Row.Action)
         {
             case RuleAction.AddCases:
-                Message = OpenCodeLauncher.Open(_context, _project, AssistantService.AddCasesPrompt(row.Row.Id, _project.Name));
+                Message = await OpenCodeLauncher.OpenAsync(_context, _project, AssistantService.AddCasesPrompt(row.Row.Id, _project.Name)).ConfigureAwait(true);
                 break;
             case RuleAction.Improve:
-                Message = OpenCodeLauncher.Open(_context, _project, AssistantService.ImprovePrompt(row.Row.Id, _project.Name));
+                Message = await OpenCodeLauncher.OpenAsync(_context, _project, AssistantService.ImprovePrompt(row.Row.Id, _project.Name)).ConfigureAwait(true);
                 break;
             case RuleAction.Measure:
                 _navigator.Measure([row.Row.Id]);
