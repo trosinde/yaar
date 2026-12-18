@@ -62,6 +62,13 @@ Textaufbau: `# <title>`, `## Objective`, `## Instructions`, `## Pass when`, `## 
 | Read Tools | Datei lesen, im Repo suchen, draw.io-Diagramm aus PNG lesen; sonst keine Tools |
 | Repo Cache | ein Klon pro Repo und Rechner, `git fetch` inkrementell, Worktree pro Commit, Aufräumen |
 
+## 3a. Schichten
+
+Kern (`Yade.Core`) ist rein fachlich. Darüber liegt die Anwendungsschicht (`Yade.Application`): Abläufe für Review, Gym,
+Projekte, Modelle, Statistik, Cache und Setup, inklusive Verdrahtung von Modellzugang (Endpunkt, Copilot), Git, Cache
+und Einstellungen. Clients – Konsole, Tray, optional Web – binden nur die Anwendungsschicht ein und machen
+ausschliesslich Bedienung und Anzeige. Ein neuer Client baut keine Ablauflogik nach (Entscheidung 43).
+
 ## 4. Review
 
 - Prüft nur den Diff gegen den Zielbranch; `applies_to` entscheidet, ob eine Regel läuft.

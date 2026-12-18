@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Reflection;
-using System.Text.Json.Nodes;
-using Yade.Core;
+using Yade.Application;
 using Yade.Core.Models;
 
 namespace Yade.Cli;
@@ -13,8 +12,7 @@ internal static class SetupCommand
     private static readonly string[] Options = ["--skills-dir", "--models-file", "--projects-file", "--skills-source"];
 
     /// <summary>Folder both OpenCode and Copilot CLI read personal skills from.</summary>
-    public static string DefaultSkillsFolder =>
-        Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".agents", "skills");
+    public static string DefaultSkillsFolder => SetupService.DefaultSkillsFolder;
 
     /// <summary>Runs <c>yade setup</c>; returns the exit code, or null for unknown options.</summary>
     public static int? Run(
@@ -39,20 +37,22 @@ internal static class SetupCommand
             }
         }
 
+        var yade = new YadeEnvironment(environment, store, handler);
+        var setup = new SetupService(yade);
         try
         {
             output.WriteLine($"YADE {Version} setup");
             Heading(output, "1/5  Skills");
             InstallSkills(options.GetValueOrDefault("--skills-source") ?? Path.Join(AppContext.BaseDirectory, "skills"),
                 options.GetValueOrDefault("--skills-dir") ?? DefaultSkillsFolder, output);
-            var modelsFile = ModelSettings.ResolvePath(options.GetValueOrDefault("--models-file"), environment);
-            var keyVariable = File.Exists(modelsFile) ? ModelSettings.Load(modelsFile).ApiKeyEnvironmentVariable : ModelSettings.DefaultKeyVariable;
+            var modelsFile = yade.ModelSettingsPath(options.GetValueOrDefault("--models-file"));
+            var keyVariable = SetupService.KeyVariable(modelsFile);
             Heading(output, "2/5  Model source");
             var endpoint = ModelSource(modelsFile, output, input);
             Heading(output, "3/5  API key and endpoint");
             if (endpoint)
             {
-                ApiKeyStep(keyVariable, output, input, environment, store);
+                ApiKeyStep(setup, keyVariable, output, input);
                 ModelSettingsFile(modelsFile, output, input);
             }
             else
@@ -61,12 +61,11 @@ internal static class SetupCommand
             }
 
             Heading(output, "4/5  Model check");
-            CheckModels(modelsFile, output, input, environment, handler, store);
+            CheckModels(setup, modelsFile, output, input);
             Heading(output, "5/5  Project and PATH");
-            var added = FirstProject(ProjectSettings.ResolvePath(options.GetValueOrDefault("--projects-file"), environment), modelsFile,
-                output, input, environment, handler, store);
-            RuleFolders(ProjectSettings.ResolvePath(options.GetValueOrDefault("--projects-file"), environment), modelsFile,
-                added, output, input, environment, handler, store);
+            var projectsFile = new ProjectService(yade).ProjectsFile(options.GetValueOrDefault("--projects-file"));
+            var added = FirstProject(projectsFile, modelsFile, output, input, environment, handler, store);
+            RuleFolders(projectsFile, modelsFile, added, output, input, environment, handler, store);
             if (addToPath)
             {
                 AddToPath(output, input);
@@ -111,36 +110,15 @@ internal static class SetupCommand
         return $"yade {Version}{(Commit is { } c ? "+" + c : "")} (built {built}, {path ?? "unknown path"})";
     }
 
-    internal static void InstallSkills(string source, string target, TextWriter output)
-    {
-        if (!Directory.Exists(source))
-        {
-            throw new InvalidOperationException($"skills not found next to yade: {source}");
-        }
-
-        foreach (var skill in Directory.EnumerateDirectories(source).Where(d => File.Exists(Path.Join(d, "SKILL.md"))).Order(StringComparer.Ordinal))
-        {
-            var folder = Path.Join(target, Path.GetFileName(skill));
-            Directory.CreateDirectory(folder);
-            File.Copy(Path.Join(skill, "SKILL.md"), Path.Join(folder, "SKILL.md"), overwrite: true);
-            output.WriteLine($"  {Path.GetFileName(skill),-12} -> {folder}");
-        }
-
-        foreach (var retired in RetiredSkills.Select(name => Path.Join(target, name)).Where(Directory.Exists))
-        {
-            Directory.Delete(retired, recursive: true);
-            output.WriteLine($"  {Path.GetFileName(retired),-12} removed (renamed)");
-        }
-    }
-
-    /// <summary>Skills of earlier versions that were renamed; setup removes them so agents do not see both.</summary>
-    private static readonly string[] RetiredSkills = ["yade-develop"];
+    internal static void InstallSkills(string source, string target, TextWriter output) =>
+        SetupService.InstallSkills(source, target, skill => output.WriteLine(skill.Removed
+            ? $"  {skill.Name,-12} removed (renamed)"
+            : $"  {skill.Name,-12} -> {skill.Folder}"));
 
     private static void ModelSettingsFile(string file, TextWriter output, TextReader input)
     {
-        var exists = File.Exists(file);
-        var current = exists ? ModelSettings.Load(file).BaseUrl?.AbsoluteUri.TrimEnd('/') : null;
-        exists = current is not null;
+        var current = SetupService.CurrentEndpoint(file);
+        var exists = current is not null;
         output.Write(exists
             ? $"Model endpoint URL (host is enough), empty keeps {current}: "
             : "Model endpoint URL in the OpenAI format (host is enough, e.g. https://llm.example.local), empty to skip: ");
@@ -152,29 +130,16 @@ internal static class SetupCommand
             return;
         }
 
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https") || uri.UserInfo.Length > 0)
-        {
-            throw new ArgumentException("model endpoint: expected an http or https URL without credentials");
-        }
-
-        // Reconfiguring keeps prices and the key variable of the existing file.
-        var json = File.Exists(file) ? JsonNode.Parse(File.ReadAllText(file), documentOptions: new() { AllowTrailingCommas = true, CommentHandling = System.Text.Json.JsonCommentHandling.Skip })!.AsObject() : new JsonObject
-        {
-            ["apiKeyEnv"] = ModelSettings.DefaultKeyVariable,
-            ["prices"] = new JsonObject(),
-        };
-        json["baseUrl"] = ModelSettings.Normalize(uri);
-        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
-        File.WriteAllText(file, json.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
-        output.WriteLine($"Model settings written: {file} (endpoint {ModelSettings.Normalize(uri)}). Add prices per model there.");
+        var endpoint = SetupService.SetEndpoint(file, url);
+        output.WriteLine($"Model settings written: {file} (endpoint {endpoint}). Add prices per model there.");
     }
 
     /// <summary>Asks where the models come from: the API key endpoint, the user's GitHub Copilot license, or both
     /// (change add-copilot-provider). Enter keeps the current choice; returns true when the endpoint is used.</summary>
     internal static bool ModelSource(string file, TextWriter output, TextReader input)
     {
-        var settings = File.Exists(file) ? ModelSettings.Load(file) : null;
-        var current = settings is null ? 1 : settings.Copilot ? settings.Endpoint ? 3 : 2 : 1;
+        var source = SetupService.CurrentModelSource(file);
+        var current = source.Choice;
         output.WriteLine("  1  API key and model endpoint (OpenAI format)");
         output.WriteLine("  2  GitHub Copilot (your own license; YADE signs you in with a code in the browser)");
         output.WriteLine("  3  both; the endpoint first, Copilot only when an endpoint call fails");
@@ -186,32 +151,11 @@ internal static class SetupCommand
             output.WriteLine($"  Not accepted: {answer}; keeping {current}.");
         }
 
-        var copilot = choice is 2 or 3;
-        if (settings is not null || copilot)
-        {
-            var json = File.Exists(file)
-                ? JsonNode.Parse(File.ReadAllText(file), documentOptions: new() { AllowTrailingCommas = true, CommentHandling = System.Text.Json.JsonCommentHandling.Skip })!.AsObject()
-                : new JsonObject { ["apiKeyEnv"] = ModelSettings.DefaultKeyVariable, ["prices"] = new JsonObject() };
-            json["copilot"] = new JsonObject { ["enabled"] = copilot };
-            // Copilot only switches the endpoint off but keeps its URL, so choosing 1 or 3 later needs no URL again
-            // (change fix-setup-keeps-endpoint).
-            if (choice == 2 && json.ContainsKey("baseUrl"))
-            {
-                json["endpoint"] = new JsonObject { ["enabled"] = false };
-            }
-            else
-            {
-                json.Remove("endpoint");
-            }
-
-            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
-            File.WriteAllText(file, json.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
-        }
-
+        SetupService.SetModelSource(file, choice);
         output.WriteLine(choice switch
         {
             1 => "  Model source: endpoint.",
-            2 when settings?.BaseUrl is { } kept => $"  Model source: GitHub Copilot. The endpoint {kept.AbsoluteUri.TrimEnd('/')} stays in the settings, switched off; choose 3 to use it again.",
+            2 when source.Endpoint is { } kept => $"  Model source: GitHub Copilot. The endpoint {kept.AbsoluteUri.TrimEnd('/')} stays in the settings, switched off; choose 3 to use it again.",
             2 => "  Model source: GitHub Copilot.",
             _ => "  Model source: endpoint and GitHub Copilot.",
         });
@@ -219,18 +163,16 @@ internal static class SetupCommand
     }
 
     /// <summary>Asks for the API key (first step); with a key already present, an empty answer keeps it.</summary>
-    private static void ApiKeyStep(string variable, TextWriter output, TextReader input, Func<string, string?> environment, IKeyStore? store)
+    private static void ApiKeyStep(SetupService setup, string variable, TextWriter output, TextReader input)
     {
-        var target = ProtectedKeyStore.Target(variable);
-        var fromEnvironment = !string.IsNullOrWhiteSpace(environment(variable));
-        var stored = !string.IsNullOrWhiteSpace(store?.Read(target));
-        if (store is null)
+        var state = setup.KeyState(variable);
+        if (!state.StoreAvailable)
         {
-            output.WriteLine(fromEnvironment ? $"API key: from environment variable {variable}" : $"API key: set the environment variable {variable}.");
+            output.WriteLine(state.FromEnvironment ? $"API key: from environment variable {variable}" : $"API key: set the environment variable {variable}.");
             return;
         }
 
-        output.Write(stored || fromEnvironment
+        output.Write(state.Stored || state.FromEnvironment
             ? "API key for the model endpoint (stored encrypted), empty keeps the current key: "
             : "API key for the model endpoint (stored encrypted), empty to skip: ");
         var secret = input.ReadLine()?.Trim();
@@ -240,24 +182,22 @@ internal static class SetupCommand
             return;
         }
 
-        store.Write(target, secret);
+        setup.StoreKey(variable, secret);
         output.WriteLine("  Key stored.");
     }
 
     /// <summary>Lists the models of the endpoint and probes each one with a tiny request.</summary>
-    private static void CheckModels(
-        string file, TextWriter output, TextReader input, Func<string, string?> environment, HttpMessageHandler? handler, IKeyStore? store)
+    private static void CheckModels(SetupService setup, string file, TextWriter output, TextReader input)
     {
-        if (!File.Exists(file))
+        if (SetupService.LoadSettings(file) is not { } settings)
         {
             return;
         }
 
-        var settings = ModelSettings.Load(file);
         string key;
         try
         {
-            key = ModelAccess.ReadKey(settings, environment, store);
+            key = setup.ReadKey(settings);
         }
         catch (InvalidOperationException)
         {
@@ -265,48 +205,41 @@ internal static class SetupCommand
             return;
         }
 
-        using var http = handler is null ? new HttpClient { Timeout = TimeSpan.FromSeconds(60) } : new HttpClient(handler, disposeHandler: false);
         try
         {
             if (settings.Copilot)
             {
-                CopilotSignIn(settings, http, key, output, input, environment);
+                CopilotSignIn(setup, settings, key, output, input);
             }
 
-            using var access = new ModelAccess(settings, http, key, environment);
-            var all = access.Catalog();
-            var gateway = access.Gateway();
-            var endpointModels = all.Models.Where(m => !m.Id.StartsWith(Yade.Copilot.CopilotBackend.ModelPrefix, StringComparison.Ordinal)).ToList();
+            using var access = setup.OpenForCheck(settings, key);
+            var check = SetupService.CheckModels(access);
             if (settings.Endpoint)
             {
-                output.WriteLine($"  Endpoint: {settings.RequireBaseUrl().AbsoluteUri.TrimEnd('/')}  ({endpointModels.Count} models listed)");
+                output.WriteLine($"  Endpoint: {settings.RequireBaseUrl().AbsoluteUri.TrimEnd('/')}  ({check.EndpointModels} models listed)");
             }
 
             if (settings.Copilot)
             {
-                output.WriteLine($"  GitHub Copilot: {all.Models.Count - endpointModels.Count} models (not probed; each call counts against your Copilot plan)");
+                output.WriteLine($"  GitHub Copilot: {check.CopilotModels} models (not probed; each call counts against your Copilot plan)");
             }
 
-            if (endpointModels.Count == 0)
+            if (check.EndpointModels == 0)
             {
                 return;
             }
 
             output.WriteLine();
-            var checks = endpointModels.Select(m => (Model: m, Task: TimedProbe(gateway, m))).ToList();
-            var width = Math.Max(5, endpointModels.Max(m => m.Id.Length));
+            var width = Math.Max(5, check.Probes.Max(p => p.Model.Id.Length));
             output.WriteLine($"  {"Model".PadRight(width)}  Status  Time");
-            var available = 0;
-            foreach (var (model, task) in checks)
+            foreach (var probe in check.Probes)
             {
-                var (problem, seconds) = task.GetAwaiter().GetResult();
-                available += problem is null ? 1 : 0;
-                output.WriteLine(string.Create(System.Globalization.CultureInfo.InvariantCulture,
-                    $"  {model.Id.PadRight(width)}  {(problem is null ? "OK  " : "FAIL")}    {seconds,4:0.0}s{(problem is null ? "" : "  " + problem)}"));
+                output.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                    $"  {probe.Model.Id.PadRight(width)}  {(probe.Problem is null ? "OK  " : "FAIL")}    {probe.Seconds,4:0.0}s{(probe.Problem is null ? "" : "  " + probe.Problem)}"));
             }
 
             output.WriteLine();
-            output.WriteLine($"  {available} of {endpointModels.Count} models available.");
+            output.WriteLine($"  {check.Probes.Count(p => p.Problem is null)} of {check.EndpointModels} models available.");
         }
         catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or TaskCanceledException)
         {
@@ -318,10 +251,9 @@ internal static class SetupCommand
     }
 
     /// <summary>Offers the GitHub sign-in for Copilot when nobody is signed in (change add-copilot-sign-in).</summary>
-    private static void CopilotSignIn(
-        ModelSettings settings, HttpClient http, string key, TextWriter output, TextReader input, Func<string, string?> environment)
+    private static void CopilotSignIn(SetupService setup, ModelSettings settings, string key, TextWriter output, TextReader input)
     {
-        using var access = new ModelAccess(settings, http, key, environment);
+        using var access = setup.OpenForCheck(settings, key);
         if (!access.CopilotNeedsSignIn())
         {
             return;
@@ -336,7 +268,7 @@ internal static class SetupCommand
             return;
         }
 
-        output.WriteLine($"  Signed in to GitHub Copilot as {access.SignInCopilot(output)}.");
+        output.WriteLine($"  Signed in to GitHub Copilot as {access.SignInCopilot((page, code) => ModelsCommand.ShowCode(page, code, output))}.");
     }
 
     internal static (string What, string Hint) Explain(Exception ex, Uri url)
@@ -363,7 +295,7 @@ internal static class SetupCommand
 
         if (ex.Message.StartsWith("GitHub Copilot models not available", StringComparison.Ordinal))
         {
-            return (ex.InnerException?.Message.Contains(Yade.Copilot.CopilotBackend.NotSignedIn, StringComparison.Ordinal) == true
+            return (ex.InnerException?.Message.Contains(ModelService.CopilotNotSignedIn, StringComparison.Ordinal) == true
                     ? "You are not signed in to GitHub Copilot on this computer."
                     : ex.Message,
                 "Sign in: yade models copilot login (a code in the browser), or set YADE_COPILOT_TOKEN; then run 'yade setup' again.");
@@ -382,19 +314,12 @@ internal static class SetupCommand
         return (ex.Message, "Check the URL, the key and the network.");
     }
 
-    private static async Task<(string? Problem, double Seconds)> TimedProbe(ModelGateway gateway, ModelInfo model)
-    {
-        var watch = System.Diagnostics.Stopwatch.StartNew();
-        var problem = await gateway.ProbeAsync(model).ConfigureAwait(false);
-        return (problem, watch.Elapsed.TotalSeconds);
-    }
-
     /// <summary>Adds the first project with the dialogue; returns its name, or null when none was added.</summary>
     private static string? FirstProject(
         string file, string modelsFile, TextWriter output, TextReader input, Func<string, string?> environment,
         HttpMessageHandler? handler, IKeyStore? store)
     {
-        if (ProjectSettings.Load(file).Count > 0)
+        if (ProjectService.List(file).Count > 0)
         {
             output.WriteLine($"Projects: {file} (kept; yade projects lists them)");
             return null;
@@ -420,7 +345,7 @@ internal static class SetupCommand
     {
         ModelCatalog? catalog = null;
         var loaded = false;
-        foreach (var project in ProjectSettings.Load(file).Where(p => p.Name != added))
+        foreach (var project in ProjectService.List(file).Where(p => p.Name != added))
         {
             ModelSelection.AskDefaultModel("Project " + project.Name, project.Rules, () =>
             {
@@ -442,9 +367,8 @@ internal static class SetupCommand
             return;
         }
 
-        var folder = AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar);
-        var path = Environment.GetEnvironmentVariable("PATH", EnvironmentVariableTarget.User) ?? "";
-        if (path.Split(';').Any(p => p.TrimEnd(Path.DirectorySeparatorChar).Equals(folder, StringComparison.OrdinalIgnoreCase)))
+        var folder = SetupService.ProgramFolder;
+        if (SetupService.UserPathContains(folder))
         {
             output.WriteLine($"PATH already contains {folder}");
             return;
@@ -453,7 +377,7 @@ internal static class SetupCommand
         output.Write($"Add {folder} to your PATH so the skills can run yade? [y/N] ");
         if (input.ReadLine()?.Trim().ToUpperInvariant() is "Y" or "YES")
         {
-            Environment.SetEnvironmentVariable("PATH", path.Length == 0 ? folder : path.TrimEnd(';') + ";" + folder, EnvironmentVariableTarget.User);
+            SetupService.AddToUserPath(folder);
             output.WriteLine("PATH updated; open a new terminal.");
         }
         else

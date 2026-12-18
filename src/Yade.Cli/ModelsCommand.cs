@@ -1,4 +1,5 @@
 using System.Globalization;
+using Yade.Application;
 using Yade.Core.Models;
 
 namespace Yade.Cli;
@@ -10,34 +11,21 @@ internal static class ModelsCommand
     /// <c>copilot/…</c> next to the endpoint's (change add-copilot-provider). Changes only that key of the file.</summary>
     private static int SwitchCopilot(string file, bool on, TextWriter output)
     {
-        if (!File.Exists(file))
+        if (!ModelService.SetCopilot(file, on))
         {
             output.WriteLine($"error: settings file not found: {file}; run yade setup first");
             return 1;
         }
 
-        var json = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(file), documentOptions: new System.Text.Json.JsonDocumentOptions
-        {
-            AllowTrailingCommas = true,
-            CommentHandling = System.Text.Json.JsonCommentHandling.Skip,
-        })?.AsObject() ?? throw new InvalidOperationException($"{file}: expected an object");
-        json["copilot"] = new System.Text.Json.Nodes.JsonObject { ["enabled"] = on };
-        if (!on)
-        {
-            // Without Copilot the endpoint is the only source again (change fix-setup-keeps-endpoint).
-            json.Remove("endpoint");
-        }
-
-        File.WriteAllText(file, json.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
         output.WriteLine(on
-            ? $"GitHub Copilot models on ({file}). They appear as copilot/<id> in yade models list; sign in with: yade models copilot login (or set {Yade.Copilot.CopilotBackend.TokenVariable})."
+            ? $"GitHub Copilot models on ({file}). They appear as copilot/<id> in yade models list; sign in with: yade models copilot login (or set {ModelService.CopilotTokenVariable})."
             : $"GitHub Copilot models off ({file}).");
         return 0;
     }
 
     /// <summary><c>yade models copilot login</c>: GitHub sign-in for Copilot with a code in the browser (change
     /// add-copilot-sign-in); switches Copilot on when it is off.</summary>
-    private static int CopilotLogin(string file, TextWriter output, Func<string, string?> environment, HttpMessageHandler? handler, IKeyStore? store)
+    private static int CopilotLogin(ModelService models, string file, TextWriter output)
     {
         if (!File.Exists(file))
         {
@@ -45,34 +33,17 @@ internal static class ModelsCommand
             return 1;
         }
 
-        var settings = ModelSettings.Load(file);
-        if (!settings.Copilot)
+        if (!ModelService.CopilotEnabled(file))
         {
             SwitchCopilot(file, on: true, output);
-            settings = ModelSettings.Load(file);
         }
 
-        using var http = handler is null ? new HttpClient() : new HttpClient(handler, disposeHandler: false);
         try
         {
-            string key;
-            try
-            {
-                key = ModelAccess.ReadKey(settings, environment, store);
-            }
-            catch (InvalidOperationException)
-            {
-                key = "";
-            }
-
-            using var access = new ModelAccess(settings, http, key, environment);
-            if (!access.CopilotNeedsSignIn())
-            {
-                output.WriteLine("Already signed in to GitHub Copilot on this computer.");
-                return 0;
-            }
-
-            output.WriteLine($"Signed in to GitHub Copilot as {access.SignInCopilot(output)}. Check the models: yade models list");
+            var account = models.SignInCopilot(file, (page, code) => ShowCode(page, code, output));
+            output.WriteLine(account is null
+                ? "Already signed in to GitHub Copilot on this computer."
+                : $"Signed in to GitHub Copilot as {account}. Check the models: yade models list");
             return 0;
         }
         catch (InvalidOperationException ex)
@@ -80,6 +51,16 @@ internal static class ModelsCommand
             output.WriteLine("error: " + ex.Message);
             return 1;
         }
+    }
+
+    /// <summary>Shows the page and code of the GitHub sign-in and opens the page.</summary>
+    internal static void ShowCode(string page, string code, TextWriter output)
+    {
+        output.WriteLine(code.Length == 0
+            ? $"  Open {page} and sign in to GitHub."
+            : $"  Open {page} and enter the code {code}");
+        output.WriteLine("  Waiting until you confirmed it in the browser ...");
+        ModelAccess.OpenBrowser(page);
     }
 
     /// <summary>Runs a models command; returns the exit code, or null for an unknown command.</summary>
@@ -114,14 +95,15 @@ internal static class ModelsCommand
             }
         }
 
+        var models = new ModelService(new YadeEnvironment(environment, store, handler));
         if (positional is ["copilot", "on" or "off"])
         {
-            return SwitchCopilot(ModelSettings.ResolvePath(file, environment), positional[1] == "on", output);
+            return SwitchCopilot(models.SettingsPath(file), positional[1] == "on", output);
         }
 
         if (positional is ["copilot", "login"])
         {
-            return CopilotLogin(ModelSettings.ResolvePath(file, environment), output, environment, handler, store);
+            return CopilotLogin(models, models.SettingsPath(file), output);
         }
 
         if (positional is not (["list"] or ["select"] or ["key", "set"] or ["key", "clear"]))
@@ -131,10 +113,10 @@ internal static class ModelsCommand
 
         try
         {
-            var settings = ModelSettings.Load(ModelSettings.ResolvePath(file, environment));
+            var variable = models.KeyVariable(file);
             if (positional[0] == "key")
             {
-                return Key(positional[1], settings.ApiKeyEnvironmentVariable, output, store, input);
+                return Key(models, positional[1], variable, output, input);
             }
 
             if (positional[0] == "select")
@@ -142,10 +124,7 @@ internal static class ModelsCommand
                 return Select(options, file, output, environment, handler, store, input ?? Console.In);
             }
 
-            var key = ModelAccess.ReadKey(settings, environment, store);
-            using var http = handler is null ? new HttpClient() : new HttpClient(handler, disposeHandler: false);
-            using var access = new ModelAccess(settings, http, key, environment);
-            var catalog = access.Catalog();
+            var catalog = models.Catalog(file);
             foreach (var model in catalog.Models)
             {
                 output.WriteLine(string.Join("  ",
@@ -175,7 +154,8 @@ internal static class ModelsCommand
             return 1;
         }
 
-        var project = Yade.Core.ProjectSettings.Find(Yade.Core.ProjectSettings.ResolvePath(options.GetValueOrDefault("--projects-file"), environment), name);
+        var projects = new ProjectService(new YadeEnvironment(environment, store, handler));
+        var project = ProjectService.Find(projects.ProjectsFile(options.GetValueOrDefault("--projects-file")), name);
         output.WriteLine($"Models for the gym of project '{name}' ({project.Rules})");
         if (ModelSelection.LoadCatalog(output, environment, handler, store, modelsFile) is not { } catalog)
         {
@@ -186,18 +166,17 @@ internal static class ModelsCommand
         return 0;
     }
 
-    private static int Key(string action, string variable, TextWriter output, IKeyStore? store, TextReader? input)
+    private static int Key(ModelService models, string action, string variable, TextWriter output, TextReader? input)
     {
-        if (store is null)
+        if (!models.HasKeyStore)
         {
             output.WriteLine("error: the credential store is only available on Windows");
             return 1;
         }
 
-        var target = ProtectedKeyStore.Target(variable);
         if (action == "clear")
         {
-            output.WriteLine(store.Delete(target) ? "Key removed." : "No key was stored.");
+            output.WriteLine(models.ClearKey(variable) ? "Key removed." : "No key was stored.");
             return 0;
         }
 
@@ -208,7 +187,7 @@ internal static class ModelsCommand
             return 1;
         }
 
-        store.Write(target, secret);
+        models.StoreKey(variable, secret);
         output.WriteLine("Key stored.");
         return 0;
     }

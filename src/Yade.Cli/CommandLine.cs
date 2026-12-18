@@ -1,4 +1,5 @@
 using System.Globalization;
+using Yade.Application;
 using Yade.Core;
 using Yade.Core.Models;
 
@@ -77,24 +78,27 @@ internal static class CommandLine
         ["--version"] => PrintVersion(output),
         ["setup", .. var setupArgs] => SetupCommand.Run(
             setupArgs, output, Console.In, Environment.GetEnvironmentVariable,
-            store: ProtectedKeyStore.IsSupported ? new ProtectedKeyStore() : null) ?? PrintUsage(output),
+            store: Store) ?? PrintUsage(output),
         ["rules", "validate", var root] => ValidateRules(root, output),
         ["rules", "list", var listRoot, .. var listFlags] => ProjectsCommand.ListRules(listRoot, output, listFlags, aligned: !Console.IsOutputRedirected),
         ["projects", .. var projectArgs] => ProjectsCommand.Run(projectArgs, output, Environment.GetEnvironmentVariable, Console.In,
-            store: ProtectedKeyStore.IsSupported ? new ProtectedKeyStore() : null) ?? PrintUsage(output),
+            store: Store) ?? PrintUsage(output),
         ["review", .. var reviewArgs] => ReviewCommand.Run(
             reviewArgs, output, Environment.GetEnvironmentVariable,
-            store: ProtectedKeyStore.IsSupported ? new ProtectedKeyStore() : null, aligned: !Console.IsOutputRedirected) ?? PrintUsage(output),
+            store: Store, aligned: !Console.IsOutputRedirected) ?? PrintUsage(output),
         ["cache", .. var rest] => CacheCommand.Run(rest, output, Environment.GetEnvironmentVariable) ?? PrintUsage(output),
         ["stats", .. var rest] => StatsCommand.Run(rest, output, Environment.GetEnvironmentVariable) ?? PrintUsage(output),
         ["models", .. var rest] => ModelsCommand.Run(
             rest, output, Environment.GetEnvironmentVariable,
-            store: ProtectedKeyStore.IsSupported ? new ProtectedKeyStore() : null) ?? PrintUsage(output),
+            store: Store) ?? PrintUsage(output),
         ["gym", .. var rest] => GymCommand.Run(
             rest, output, Environment.GetEnvironmentVariable,
-            store: ProtectedKeyStore.IsSupported ? new ProtectedKeyStore() : null) ?? PrintUsage(output),
+            store: Store) ?? PrintUsage(output),
         _ => PrintUsage(output),
     };
+
+    /// <summary>The user's credential store (Windows), from the application layer.</summary>
+    private static IKeyStore? Store => YadeEnvironment.ForCurrentUser().KeyStore;
 
     /// <summary>Lists every valid rule (<c>id  status  level  severity  model</c>), then every error.
     /// Exit code 0 without errors, 1 otherwise.</summary>

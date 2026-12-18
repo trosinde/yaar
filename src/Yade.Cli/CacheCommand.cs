@@ -1,5 +1,5 @@
 using System.Globalization;
-using Yade.Core.Cache;
+using Yade.Application;
 
 namespace Yade.Cli;
 
@@ -29,15 +29,15 @@ internal static class CacheCommand
             }
         }
 
-        var layout = new CacheLayout(CacheLayout.ResolveRoot(options.GetValueOrDefault("--cache"), environment));
-        var git = new GitRunner();
+        var cache = new CacheService(new YadeEnvironment(environment));
+        var folder = options.GetValueOrDefault("--cache");
         try
         {
             return positional switch
             {
-                ["checkout", var url, var gitRef, var commit] => Checkout(new RepoCache(layout, git), url, gitRef, commit, output),
-                ["list"] => ListRepos(layout, new CacheMaintenance(layout, git), output),
-                ["prune"] => PruneCache(new CacheMaintenance(layout, git), options, output),
+                ["checkout", var url, var gitRef, var commit] => Checkout(cache.Checkout(folder, url, gitRef, commit), output),
+                ["list"] => ListRepos(cache.List(folder), output),
+                ["prune"] => PruneCache(cache, folder, options, output),
                 _ => null,
             };
         }
@@ -48,23 +48,21 @@ internal static class CacheCommand
         }
     }
 
-    private static int Checkout(RepoCache cache, string url, string gitRef, string commit, TextWriter output)
+    private static int Checkout(string workingCopy, TextWriter output)
     {
-        using var lease = cache.Checkout(url, gitRef, commit);
-        output.WriteLine(lease.WorkingCopy);
+        output.WriteLine(workingCopy);
         return 0;
     }
 
-    private static int ListRepos(CacheLayout layout, CacheMaintenance maintenance, TextWriter output)
+    private static int ListRepos(CacheListing listing, TextWriter output)
     {
-        var repos = maintenance.List();
-        if (repos.Count == 0)
+        if (listing.Repositories.Count == 0)
         {
-            output.WriteLine("cache is empty: " + layout.Root);
+            output.WriteLine("cache is empty: " + listing.Root);
             return 0;
         }
 
-        foreach (var repo in repos)
+        foreach (var repo in listing.Repositories)
         {
             output.WriteLine(string.Create(CultureInfo.InvariantCulture,
                 $"{repo.Key}  {Megabytes(repo.Bytes)}  {repo.Worktrees}  {repo.LastUsedUtc:yyyy-MM-dd}"));
@@ -73,7 +71,7 @@ internal static class CacheCommand
         return 0;
     }
 
-    private static int PruneCache(CacheMaintenance maintenance, Dictionary<string, string> options, TextWriter output)
+    private static int PruneCache(CacheService cache, string? folder, Dictionary<string, string> options, TextWriter output)
     {
         var days = 7.0;
         var gigabytes = 10.0;
@@ -84,7 +82,7 @@ internal static class CacheCommand
             return 2;
         }
 
-        var result = maintenance.Prune(TimeSpan.FromDays(days), (long)(gigabytes * 1024 * 1024 * 1024));
+        var result = cache.Prune(folder, TimeSpan.FromDays(days), (long)(gigabytes * 1024 * 1024 * 1024));
         foreach (var removed in result.Removed)
         {
             output.WriteLine("removed " + removed);

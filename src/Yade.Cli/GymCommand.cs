@@ -1,6 +1,6 @@
 using System.Globalization;
+using Yade.Application;
 using Yade.Core;
-using Yade.Core.Cache;
 using Yade.Core.Gym;
 using Yade.Core.Models;
 
@@ -45,22 +45,23 @@ internal static class GymCommand
             }
         }
 
+        var gym = new GymService(new YadeEnvironment(environment, store, handler));
         try
         {
             switch (positional)
             {
                 case ["classify", var classifyRoot, var classifyRule]:
-                    return Classify(classifyRoot, classifyRule, options, output, environment, handler, store);
+                    return Classify(gym, classifyRoot, classifyRule, options, output);
                 case ["release", var releaseRoot, var releaseRule]:
-                    return Release(releaseRoot, releaseRule, options, output);
+                    return Release(gym, releaseRoot, releaseRule, options, output);
                 case ["add-case", var caseRoot, var caseRule]:
                     return AddCaseCommand(caseRoot, caseRule, options, output);
                 case ["show", var showRoot, var showRule]:
-                    return Show(showRoot, showRule, options, output, environment);
+                    return Show(gym, showRoot, showRule, options, output);
                 case ["status"]:
-                    return Status(null, options, output, environment);
+                    return Status(gym, null, options, output);
                 case ["status", var statusRoot]:
-                    return Status(statusRoot, options, output, environment);
+                    return Status(gym, statusRoot, options, output);
             }
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or IOException or UnauthorizedAccessException
@@ -85,7 +86,7 @@ internal static class GymCommand
 
         try
         {
-            return Measure(root, ruleId, options, runs, parallel, output, environment, handler, store);
+            return Measure(gym, root, ruleId, options, runs, parallel, output);
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or IOException or UnauthorizedAccessException
             or HttpRequestException or TaskCanceledException or PlatformNotSupportedException or System.ComponentModel.Win32Exception)
@@ -96,166 +97,77 @@ internal static class GymCommand
     }
 
     private static int Measure(
+        GymService gym,
         string root,
         string ruleId,
         Dictionary<string, string> options,
         int runs,
         int parallel,
-        TextWriter output,
-        Func<string, string?> environment,
-        HttpMessageHandler? handler,
-        IKeyStore? store)
+        TextWriter output)
     {
-        if (!Directory.Exists(root))
-        {
-            output.WriteLine($"error: folder not found: {root}");
-            return 1;
-        }
-
-        var rules = RuleLoader.Load(root);
-        var rule = rules.Rules.FirstOrDefault(r => r.Id == ruleId);
-        if (rule is null)
-        {
-            foreach (var error in rules.Errors)
-            {
-                output.WriteLine(error.ToString());
-            }
-
-            output.WriteLine($"error: rule '{ruleId}' not found or invalid");
-            return 1;
-        }
-
-        var expected = ExpectedFindings.Load(root);
-        if (expected.Errors.Count > 0)
-        {
-            foreach (var error in expected.Errors)
-            {
-                output.WriteLine(error.ToString());
-            }
-
-            return 1;
-        }
-
-        var cases = expected.For(ruleId);
-        if (ExpectedFindings.CheckMinimum(ruleId, cases, rules.Config.Gym) is { } minimum)
-        {
-            output.WriteLine("error: " + minimum);
-            return 1;
-        }
-
-        var settings = ModelSettings.Load(ModelSettings.ResolvePath(options.GetValueOrDefault("--models-file"), environment));
-        var key = ModelAccess.ReadKey(settings, environment, store);
-        using var http = handler is null ? new HttpClient() : new HttpClient(handler, disposeHandler: false);
-        using var access = new ModelAccess(settings, http, key, environment);
-        var catalog = access.Catalog();
+        TryNumber(options, "--max-measurements", GymRuns.DefaultMaxActive, out var maxActive);
+        var all = options.ContainsKey("--all");
         var requested = options.TryGetValue("--models", out var list)
             ? list.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             : null;
-        // Ids of another provider resolve to the same model here; measure each model once (decision 33).
-        var models = GymMeasure.SelectModels(rule, rules.Config.Gym, requested).Select(catalog.Require).DistinctBy(m => m.Id).ToList();
-
-        var runsStore = new GymRuns(GymRuns.ResolveFolder(options.GetValueOrDefault("--runs-dir"), environment));
-        TryNumber(options, "--max-measurements", GymRuns.DefaultMaxActive, out var maxActive);
-        var active = runsStore.List().Where(r => r.IsActive).ToList();
-        var full = Path.GetFullPath(root);
-        if (active.FirstOrDefault(r => r.Rule == ruleId && r.Root == full) is { } same)
+        var prepared = gym.Prepare(new GymMeasureRequest(root, ruleId, requested, runs, parallel, maxActive, all,
+            options.GetValueOrDefault("--models-file"), options.GetValueOrDefault("--cache"), options.GetValueOrDefault("--runs-dir")));
+        foreach (var problem in prepared.Problems)
         {
-            output.WriteLine(string.Create(CultureInfo.InvariantCulture,
-                $"error: {ruleId} is already being measured since {same.Started.ToLocalTime():HH:mm} ({same.Done}/{same.Total} calls); see yade gym status"));
+            output.WriteLine(problem);
+        }
+
+        if (prepared.Error is not null)
+        {
+            output.WriteLine("error: " + prepared.Error);
+        }
+
+        if (prepared.Measurement is not { } measurement)
+        {
             return 1;
         }
 
-        if (active.Count >= maxActive)
+        using (measurement)
         {
+            var total = measurement.Total;
             output.WriteLine(string.Create(CultureInfo.InvariantCulture,
-                $"error: {active.Count} measurements are running ({string.Join(", ", active.Select(r => r.Rule))}); at most {maxActive} at once. Wait for one to finish (yade gym status) or set --max-measurements."));
-            return 1;
-        }
-
-        var total = cases.Count * models.Count * runs;
-        var all = options.ContainsKey("--all");
-        output.WriteLine(string.Create(CultureInfo.InvariantCulture,
-            $"Measuring {rule.Id}: {models.Count} models × {cases.Count} cases × {runs} runs = {(all ? "" : "up to ")}{total} calls, up to {parallel} at once"));
-        if (!all)
-        {
-            output.WriteLine("Cheapest model first; the next only if it fails, a model stops once it cannot pass (--all measures everything).");
-        }
-        var started = DateTimeOffset.UtcNow;
-        var done = 0;
-        var gate = new object();
-        void Save(string state, string? proposal = null)
-        {
-            try
+                $"Measuring {measurement.Rule.Id}: {measurement.Models.Count} models × {measurement.Cases.Count} cases × {runs} runs = {(all ? "" : "up to ")}{total} calls, up to {parallel} at once"));
+            if (!all)
             {
-                runsStore.Write(new GymRunStatus(ruleId, full, Environment.ProcessId, started, DateTimeOffset.UtcNow, done, total, state, proposal));
+                output.WriteLine("Cheapest model first; the next only if it fails, a model stops once it cannot pass (--all measures everything).");
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                // the status file is a convenience; the measurement goes on
-            }
-        }
 
-        void Progress(GymRunDone run)
-        {
-            lock (gate)
+            var result = gym.Run(measurement, new Reporter<GymEvent>(e =>
             {
-                done++;
-                var elapsed = DateTimeOffset.UtcNow - started;
-                var left = done >= total ? "" : " · " + Left(TimeSpan.FromTicks(elapsed.Ticks / done * (total - done)));
-                var outcome = run.Unavailable ? "not run (" + run.Error + ")" : run.Error is null ? (run.Hit ? "hit" : "miss") : "miss (" + run.Error + ")";
-                output.WriteLine(string.Create(CultureInfo.InvariantCulture,
-                    $"[{done.ToString(CultureInfo.InvariantCulture).PadLeft(total.ToString(CultureInfo.InvariantCulture).Length)}/{total}] {run.Model} · {run.Case} · run {run.Run}/{run.Runs} · {outcome} · {run.Duration.TotalSeconds:0.0} s{left}"));
-                output.Flush();
-                Save(GymRuns.Running);
-            }
-        }
-
-        void Preparing(TestCase testCase)
-        {
-            if (!testCase.IsDryRun)
-            {
-                lock (gate)
+                switch (e)
                 {
-                    output.WriteLine($"Pull request case '{testCase.Name}': reading the changed files from the cache ...");
-                    output.Flush();
+                    case GymRunFinished finished:
+                        var run = finished.Run;
+                        var left = finished.Left is { } time ? " · " + Left(time) : "";
+                        var outcome = run.Unavailable ? "not run (" + run.Error + ")" : run.Error is null ? (run.Hit ? "hit" : "miss") : "miss (" + run.Error + ")";
+                        output.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                            $"[{finished.Done.ToString(CultureInfo.InvariantCulture).PadLeft(finished.Total.ToString(CultureInfo.InvariantCulture).Length)}/{finished.Total}] {run.Model} · {run.Case} · run {run.Run}/{run.Runs} · {outcome} · {run.Duration.TotalSeconds:0.0} s{left}"));
+                        break;
+                    case GymCasePreparing preparing:
+                        output.WriteLine($"Pull request case '{preparing.Case.Name}': reading the changed files from the cache ...");
+                        break;
+                    case GymCacheMessage message:
+                        output.WriteLine("  " + message.Message);
+                        break;
                 }
-            }
-        }
 
-        Save(GymRuns.Running);
-        MeasureResult result;
-        try
-        {
-            var git = new GitRunner();
-            var cache = new RepoCache(new CacheLayout(CacheLayout.ResolveRoot(options.GetValueOrDefault("--cache"), environment)), git)
+                output.Flush();
+            }));
+
+            output.WriteLine();
+            foreach (var line in GymReport.Render(result))
             {
-                Log = message =>
-                {
-                    lock (gate)
-                    {
-                        output.WriteLine("  " + message);
-                        output.Flush();
-                    }
-                },
-            };
-            var measure = new GymMeasure(access.Gateway(), cache, git);
-            result = measure.MeasureAsync(rule, cases, models, runs, parallel, progress: Progress, preparing: Preparing, ladder: !all, stopEarly: !all).GetAwaiter().GetResult();
-        }
-        catch
-        {
-            Save(GymRuns.Failed);
-            throw;
-        }
+                output.WriteLine(line);
+            }
 
-        Save(GymRuns.Finished, result.Proposal?.Model.Id ?? "none");
-        output.WriteLine();
-        foreach (var line in GymReport.Render(result))
-        {
-            output.WriteLine(line);
+            output.WriteLine("Result: " + GymService.SaveResult(measurement, result));
+            return result.Proposal is null ? 1 : 0;
         }
-
-        output.WriteLine("Result: " + GymReport.WriteResult(root, result));
-        return result.Proposal is null ? 1 : 0;
     }
 
     private static string Left(TimeSpan left) => left.TotalSeconds < 60
@@ -264,21 +176,21 @@ internal static class GymCommand
 
     /// <summary><c>yade gym show &lt;root&gt; &lt;rule-id&gt; [--list]</c>: the last measurement as one table (boxes per case,
     /// percent, gate 1, cost, time) from its result file; <c>--list</c> lists every measurement of the rule.</summary>
-    private static int Show(string root, string ruleId, Dictionary<string, string> options, TextWriter output, Func<string, string?> environment)
+    private static int Show(GymService gym, string root, string ruleId, Dictionary<string, string> options, TextWriter output)
     {
-        var files = GymReport.ResultFiles(root, ruleId);
+        var shown = gym.Show(root, ruleId, options.ContainsKey("--list"), options.GetValueOrDefault("--models-file"));
+        var files = shown.Files;
         if (files.Count == 0)
         {
             output.WriteLine($"No measurement of {ruleId} yet; run yade gym measure first.");
             return 1;
         }
 
-        var title = RuleLoader.Load(root).Rules.FirstOrDefault(r => r.Id == ruleId)?.Title;
-        if (options.ContainsKey("--list"))
+        if (shown.Table is not { } table)
         {
-            for (var i = 0; i < files.Count; i++)
+            for (var i = 0; i < shown.History.Count; i++)
             {
-                var stored = GymResults.Read(Path.Join(root, files[i]), files[i]);
+                var stored = shown.History[i];
                 output.WriteLine(string.Create(CultureInfo.InvariantCulture,
                     $"{i + 1,2}  {stored.Started.ToLocalTime():yyyy-MM-dd HH:mm}  proposal {stored.Proposal ?? "none"}  {string.Join("  ", stored.Models.Select(m => $"{m.Id} {Percent(m)} %"))}"));
             }
@@ -286,14 +198,6 @@ internal static class GymCommand
             return 0;
         }
 
-        IReadOnlyDictionary<string, ModelPrice>? prices = null;
-        var settingsFile = ModelSettings.ResolvePath(options.GetValueOrDefault("--models-file"), environment);
-        if (File.Exists(settingsFile))
-        {
-            prices = ModelSettings.Load(settingsFile).Prices;
-        }
-
-        var table = GymReport.ReadTable(root, files[0], title, prices);
         foreach (var line in table.Above)
         {
             output.WriteLine(line);
@@ -321,11 +225,9 @@ internal static class GymCommand
     }
 
     /// <summary><c>yade gym status [root]</c>: running measurements and those of the last day, one row each.</summary>
-    private static int Status(string? root, Dictionary<string, string> options, TextWriter output, Func<string, string?> environment)
+    private static int Status(GymService gym, string? root, Dictionary<string, string> options, TextWriter output)
     {
-        var store = new GymRuns(GymRuns.ResolveFolder(options.GetValueOrDefault("--runs-dir"), environment));
-        var full = root is null ? null : Path.GetFullPath(root);
-        var runs = store.List().Where(r => full is null || r.Root == full).ToList();
+        var runs = gym.Status(root, options.GetValueOrDefault("--runs-dir"));
         if (runs.Count == 0)
         {
             output.WriteLine("No measurement running or finished in the last day.");
@@ -355,27 +257,9 @@ internal static class GymCommand
         return 0;
     }
 
-    private static int Classify(
-        string root,
-        string ruleId,
-        Dictionary<string, string> options,
-        TextWriter output,
-        Func<string, string?> environment,
-        HttpMessageHandler? handler,
-        IKeyStore? store)
+    private static int Classify(GymService gym, string root, string ruleId, Dictionary<string, string> options, TextWriter output)
     {
-        var rules = RuleLoader.Load(root);
-        var rule = rules.Rules.FirstOrDefault(r => r.Id == ruleId)
-            ?? throw new InvalidOperationException($"rule '{ruleId}' not found or invalid");
-        var settings = ModelSettings.Load(ModelSettings.ResolvePath(options.GetValueOrDefault("--models-file"), environment));
-        var key = ModelAccess.ReadKey(settings, environment, store);
-        using var http = handler is null ? new HttpClient() : new HttpClient(handler, disposeHandler: false);
-        using var access = new ModelAccess(settings, http, key, environment);
-        var catalog = access.Catalog();
-        var model = catalog.Require(options.GetValueOrDefault("--model") ?? rule.Model);
-        var proposal = new GymClassify(access.Gateway())
-            .ClassifyAsync(rule, rules.Config, rules.Rules, model).GetAwaiter().GetResult();
-
+        var (rule, proposal) = gym.Classify(root, ruleId, options.GetValueOrDefault("--model"), options.GetValueOrDefault("--models-file"));
         output.WriteLine($"{rule.Id} {rule.Title}");
         output.WriteLine($"Proposal: {proposal.Level} {GymClassify.Name(proposal.Severity)} (now: {rule.Level} {GymClassify.Name(rule.Severity)})");
         output.WriteLine("Reason: " + proposal.Reason);
@@ -385,7 +269,7 @@ internal static class GymCommand
         return 0;
     }
 
-    private static int Release(string root, string ruleId, Dictionary<string, string> options, TextWriter output)
+    private static int Release(GymService gym, string root, string ruleId, Dictionary<string, string> options, TextWriter output)
     {
         var status = options.GetValueOrDefault("--status", "observe") switch
         {
@@ -402,7 +286,7 @@ internal static class GymCommand
             var other => throw new ArgumentException($"--severity: unknown value '{other}' (expected critical, major, minor)"),
         };
 
-        var outcome = new GymRelease(new GitRunner()).Release(root, ruleId, status, options.GetValueOrDefault("--model"),
+        var outcome = gym.Release(root, ruleId, status, options.GetValueOrDefault("--model"),
             options.GetValueOrDefault("--level"), severity, commit: !options.ContainsKey("--no-commit"));
         output.WriteLine(outcome.Message);
         output.WriteLine(outcome.Committed
@@ -430,7 +314,8 @@ internal static class GymCommand
         }
 
         var name = Required("--name");
-        AddCase.Add(root, ruleId, name, expect, Required("--file"), File.ReadAllText(Required("--from")), line);
+        var file = Required("--file");
+        GymService.AddTestCase(root, ruleId, name, expect, file, Required("--from"), line);
         output.WriteLine($"Added case '{name}' to {ruleId} in {ExpectedFindings.RelativePath}.");
         return 0;
     }
