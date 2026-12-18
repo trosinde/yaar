@@ -39,6 +39,8 @@ internal static class CommandLine
                 yade review false-positive <root> --repo <url> --pr <id> --finding <n>
                 yade review show --repo <url> --pr <id> [--finding <n>[,<n>]] [--context <lines>]
                 yade review missed <root> --repo <url> --pr <id> --rule <id> --file <path> [--line <n>]
+                yade stats collect [<root>]   (usage records of reviews into the rule repository's branch yade-stats)
+                yade stats show <root> [--since <yyyy-MM-dd>] [--json]   (per rule: applicable, findings, tokens, cost)
 
         --project <name> replaces <root> and --repo with the project's rule folder and repository
         (yade projects; file projects.json in the local application data folder, or YADE_PROJECTS).
@@ -82,6 +84,7 @@ internal static class CommandLine
             reviewArgs, output, Environment.GetEnvironmentVariable,
             store: ProtectedKeyStore.IsSupported ? new ProtectedKeyStore() : null) ?? PrintUsage(output),
         ["cache", .. var rest] => CacheCommand.Run(rest, output, Environment.GetEnvironmentVariable) ?? PrintUsage(output),
+        ["stats", .. var rest] => StatsCommand.Run(rest, output, Environment.GetEnvironmentVariable) ?? PrintUsage(output),
         ["models", .. var rest] => ModelsCommand.Run(
             rest, output, Environment.GetEnvironmentVariable,
             store: ProtectedKeyStore.IsSupported ? new ProtectedKeyStore() : null) ?? PrintUsage(output),

@@ -251,7 +251,7 @@ internal static class ProjectsCommand
             return [.. rest];
         }
 
-        var usesRules = rest[0] is "rules" or "gym" || (rest[0] == "review" && rest[1] is "run" or "false-positive" or "missed");
+        var usesRules = rest[0] is "rules" or "gym" or "stats" || (rest[0] == "review" && rest[1] is "run" or "false-positive" or "missed");
         if (usesRules)
         {
             new RuleRepository(new GitRunner()).EnsureBranch(project.Rules, project.RulesBranch);
@@ -259,7 +259,7 @@ internal static class ProjectsCommand
 
         switch (rest[0])
         {
-            case "rules" or "gym":
+            case "rules" or "gym" or "stats":
                 rest.Insert(2, project.Rules);
                 break;
             case "review":

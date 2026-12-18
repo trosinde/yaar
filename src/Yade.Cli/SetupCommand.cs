@@ -94,6 +94,9 @@ internal static class SetupCommand
 
     public static string Version => Informational.Split('+')[0];
 
+    /// <summary>Version with the short commit, e.g. <c>0.0.0-dev+3b37958</c>.</summary>
+    public static string FullVersion => Commit is { } c ? Version + "+" + c : Version;
+
     /// <summary>Short commit the build came from (the SDK appends it to the informational version), or null.</summary>
     public static string? Commit => Informational.Split('+') is [_, var sha, ..] && sha.Length > 0 ? sha[..Math.Min(7, sha.Length)] : null;
 
@@ -174,7 +177,7 @@ internal static class SetupCommand
         var current = settings is null ? 1 : settings.Copilot ? settings.Endpoint ? 3 : 2 : 1;
         output.WriteLine("  1  API key and model endpoint (OpenAI format)");
         output.WriteLine("  2  GitHub Copilot (your own license; YADE signs you in with a code in the browser)");
-        output.WriteLine("  3  both; Copilot is used for models both offer");
+        output.WriteLine("  3  both; the endpoint first, Copilot only when an endpoint call fails");
         output.Write($"Model source, Enter keeps {current}: ");
         var answer = input.ReadLine()?.Trim();
         var choice = answer is "1" or "2" or "3" ? answer[0] - '0' : current;

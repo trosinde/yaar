@@ -70,6 +70,14 @@ back with 3 or 1 without entering its URL again. Afterwards `yade models copilot
 
 Rules keep the id they were released with. When that provider is not set up, the same model of the other provider is
 used, matched by name: the part after the last `/`, lower case, `.` and `_` as `-`. So `copilot/claude-sonnet-5.5`
-(trained locally) runs as `azure_ai/claude-sonnet-5-5` in the pipeline and the other way round. With both providers
-on, Copilot is used. Models whose names differ in more than that do not match; the error lists the available ids.
+(trained locally) runs as `azure_ai/claude-sonnet-5-5` in the pipeline and the other way round. Models whose names
+differ in more than that do not match; the error lists the available ids.
+
+### Both providers on: the endpoint first, Copilot as the fallback
+
+With both on (decision 38), a rule runs on the endpoint whenever the endpoint offers its model, even when the rule was
+released with `copilot/<id>`. Only when that call fails – an error status of the endpoint (for example its budget is
+used up), no network or a time-out – the same model is asked once through GitHub Copilot. A wrong or invalid answer
+is the model's answer and is not retried elsewhere. Models only Copilot offers run on Copilot. Costs of calls
+answered by Copilot show as `unknown` unless `models.json` has a price for `copilot/<id>`.
 

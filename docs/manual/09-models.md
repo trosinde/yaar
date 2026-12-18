@@ -29,8 +29,11 @@ yade models list
 
 A rule keeps the model it was released with. If that source is not set up on a computer, YADE uses the **same model
 from the other source**: `copilot/claude-sonnet-5.5` and `azure_ai/claude-sonnet-5-5` count as the same model. So
-you can measure with your Copilot license and the pipeline runs the rule through the endpoint. With both sources on,
-Copilot is used.
+you can measure with your Copilot license and the pipeline runs the rule through the endpoint.
+
+With **both** sources on, the endpoint is used first. Only when an endpoint call fails – for example its budget is
+used up, the network is gone or it times out – YADE asks the same model through your Copilot license. A wrong answer
+of the model is not retried elsewhere.
 
 Two ids are the same model when the part after the last `/` is equal, ignoring upper/lower case and `.`/`_`/`-`.
 

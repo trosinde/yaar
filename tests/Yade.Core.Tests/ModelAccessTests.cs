@@ -307,6 +307,28 @@ public sealed class ModelAccessTests : IDisposable
     }
 
     [Fact]
+    public async Task Failing_endpoint_falls_back_to_the_same_copilot_model()
+    {
+        var backend = new FakeBackend();
+        var endpoint = new FakeEndpoint((422, "budget exceeded"), (200, Answer("no json")));
+        var gateway = new ModelGateway(Settings, Client(endpoint), Key)
+        {
+            Backend = backend,
+            FallbackFor = m => m.Id == "model-a" ? new ModelInfo("copilot/model-c", null, null, null) : null,
+        };
+
+        var answer = await gateway.RunAsync(ModelA, "s", "u", cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Equal(new[] { "copilot/model-c" }, backend.Calls);
+        Assert.Equal("copilot/model-c", answer.FallbackModel);
+        Assert.StartsWith("model endpoint answered 422", answer.FallbackReason, StringComparison.Ordinal);
+
+        // A wrong answer of the endpoint is the model's answer, not a failure of the endpoint: no fallback.
+        await Assert.ThrowsAsync<InvalidOperationException>(() => gateway.RunAsync(ModelA, "s", "u", cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Single(backend.Calls);
+    }
+
+    [Fact]
     public async Task Catalog_with_backend_models_keeps_the_endpoint_models()
     {
         var catalog = await ModelCatalog.LoadAsync(Settings, Client(new FakeEndpoint((200, """{"data":[{"id":"model-a"}]}"""))), Key, TestContext.Current.CancellationToken);
@@ -341,9 +363,16 @@ public sealed class ModelAccessTests : IDisposable
     public async Task Same_model_of_another_provider_is_found_by_name()
     {
         var endpoint = await ModelCatalog.LoadAsync(Settings, Client(new FakeEndpoint((200, """{"data":[{"id":"azure_ai/claude-sonnet-5-5"},{"id":"model-a"}]}"""))), Key, TestContext.Current.CancellationToken);
-        var both = endpoint.With([new ModelInfo("copilot/claude-sonnet-5.5", null, null, null)], "copilot/");
+        var both = endpoint.With([new ModelInfo("copilot/claude-sonnet-5.5", null, null, null), new ModelInfo("copilot/gpt-only", null, null, null)], "copilot/");
 
-        Assert.Equal("copilot/claude-sonnet-5.5", both.Require("azure_ai/claude-sonnet-5-5").Id);
+        // Decision 38: the endpoint first, Copilot only as the fallback and for models the endpoint lacks.
+        Assert.Equal("azure_ai/claude-sonnet-5-5", both.Require("azure_ai/claude-sonnet-5-5").Id);
+        Assert.Equal("azure_ai/claude-sonnet-5-5", both.Require("copilot/claude-sonnet-5.5").Id);
+        Assert.Equal("copilot/gpt-only", both.Require("gpt-only").Id);
+        Assert.Equal("copilot/claude-sonnet-5.5", both.Fallback(both.Require("azure_ai/claude-sonnet-5-5"))?.Id);
+        Assert.Null(both.Fallback(both.Require("copilot/gpt-only")));
+        Assert.Null(both.Fallback(both.Require("model-a")));
+        Assert.Null(endpoint.Fallback(endpoint.Require("azure_ai/claude-sonnet-5-5")));
         Assert.Equal("azure_ai/claude-sonnet-5-5", endpoint.Require("copilot/claude-sonnet-5.5").Id);
         Assert.Equal("azure_ai/claude-sonnet-5-5", endpoint.Require("azure_ai/claude-sonnet-5-5").Id);
         Assert.Equal("claude-sonnet-5-5", ModelCatalog.Name("copilot/Claude_Sonnet-5.5"));

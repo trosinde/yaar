@@ -16,10 +16,11 @@ public sealed record ReviewFinding(
 /// <summary>Result of reviewing one pull request; saved so findings can be applied one by one.</summary>
 /// <param name="BaseCommit">Merge base of target and source; the change is <c>git diff BaseCommit SourceCommit</c>.</param>
 /// <param name="RulesCommit">Commit of the rule repository, when it is a git work tree.</param>
+/// <param name="Runs">One entry per rule (change add-rule-usage-stats); null in reviews saved before.</param>
 public sealed record ReviewResult(
     string RepositoryUrl, int PullRequest, string Title, string SourceRef, string SourceCommit, string BaseCommit, string CloneUrl,
     string? RulesCommit, IReadOnlyList<string> Rules, IReadOnlyList<string> Skipped, IReadOnlyList<string> Errors,
-    IReadOnlyList<ReviewFinding> Findings, decimal? CostUsd);
+    IReadOnlyList<ReviewFinding> Findings, decimal? CostUsd, IReadOnlyList<RuleRun>? Runs = null);
 
 /// <summary>Reviews a pull request against rules: one call per rule with the gym's prompt (change add-local-review).</summary>
 public sealed class Reviewer(ModelGateway gateway, RepoCache cache, GitRunner git)
@@ -73,6 +74,7 @@ public sealed class Reviewer(ModelGateway gateway, RepoCache cache, GitRunner gi
         var skipped = new List<string>();
         var errors = new List<string>();
         var raw = new List<(Rule Rule, Finding Finding)>();
+        var runs = new List<RuleRun>();
         decimal? cost = 0m;
         using var gate = new SemaphoreSlim(parallel);
         var calls = new List<Task>();
@@ -82,6 +84,11 @@ public sealed class Reviewer(ModelGateway gateway, RepoCache cache, GitRunner gi
             if (files.Count == 0)
             {
                 skipped.Add(rule.Id + " (no matching files)");
+                lock (raw)
+                {
+                    runs.Add(new RuleRun(rule.Id, RuleOutcome.NotApplicable, 0, null, 0, 0, 0m));
+                }
+
                 continue;
             }
 
@@ -100,7 +107,8 @@ public sealed class Reviewer(ModelGateway gateway, RepoCache cache, GitRunner gi
                 f.Finding.File is null ? null : CaseInput.Normalize(f.Finding.File), f.Finding.Line, f.Finding.Message, f.Finding.Fix))
             .ToList();
         return new ReviewResult(repositoryUrl, pr.Id, pr.Title, pr.SourceRef, pr.SourceCommit, baseCommit, pr.CloneUrl, rulesCommit,
-            rules.Select(r => r.Id).ToList(), skipped, errors, findings, cost);
+            rules.Select(r => r.Id).ToList(), skipped, errors, findings, cost,
+            runs.OrderBy(r => r.RuleId, StringComparer.Ordinal).ToList());
 
         async Task RunAsync(Rule rule, string diff)
         {
@@ -114,6 +122,8 @@ public sealed class Reviewer(ModelGateway gateway, RepoCache cache, GitRunner gi
                 {
                     raw.AddRange(parsed.Select(f => (rule, f)));
                     cost = cost is null || answer.CostUsd is null ? null : cost + answer.CostUsd;
+                    runs.Add(new RuleRun(rule.Id, parsed.Count > 0 ? RuleOutcome.Finding : RuleOutcome.Checked, parsed.Count,
+                        models[rule.Id].Id, answer.InputTokens, answer.OutputTokens, answer.CostUsd));
                 }
             }
             catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or TaskCanceledException
@@ -122,6 +132,7 @@ public sealed class Reviewer(ModelGateway gateway, RepoCache cache, GitRunner gi
                 lock (raw)
                 {
                     errors.Add($"{rule.Id}: {ex.Message}");
+                    runs.Add(new RuleRun(rule.Id, RuleOutcome.Error, 0, models[rule.Id].Id, 0, 0, null));
                 }
             }
             finally
