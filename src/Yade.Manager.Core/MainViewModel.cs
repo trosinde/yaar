@@ -27,6 +27,14 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
         _context = context;
         Updates = updates;
         Picker = new ProjectPickerViewModel(context);
+        Automation = new AutomationController(context, () => [.. Picker.Projects], ShowFindings);
+        Automation.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(AutomationController.Paused))
+            {
+                RefreshStatus();
+            }
+        };
         Search = new SearchViewModel(Picker, OpenHit);
         _groups = Enum.GetValues<Area>().ToDictionary(a => a, a => (IReadOnlyList<NavGroupViewModel>)BuildGroups(a));
         ShowAreaCommand = new RelayCommand(a => ShowArea(a is Area area ? area : Enum.Parse<Area>((string)a!)));
@@ -74,6 +82,9 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
     public UpdateViewModel Updates { get; }
 
     public JobRegistry Jobs => _context.Jobs;
+
+    /// <summary>Scheduled run, polling, statistics, pause (change add-manager-automation).</summary>
+    public AutomationController Automation { get; }
 
     public int RunningJobs => _context.Jobs.Running;
 
@@ -233,11 +244,23 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
 
     public void RefreshStatus()
     {
-        Status = ManagerStatus.Compute(SetupService.CurrentModelSource(_context.ModelsFile), Picker.Projects.Count);
+        var status = ManagerStatus.Compute(SetupService.CurrentModelSource(_context.ModelsFile), Picker.Projects.Count);
+        Status = status.State == ManagerState.Running && Automation.Paused ? new ManagerStatus(ManagerState.Stopped, "Automation paused · " + status.Text) : status;
         StatusChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private SettingsViewModel SettingsPage() => _settings ??= new SettingsViewModel(_context, Picker, Updates);
+    private SettingsViewModel SettingsPage() => _settings ??= new SettingsViewModel(_context, Picker, Updates, Automation);
+
+    /// <summary>Click on a notification: the project of the run, then the queue of its pull requests.</summary>
+    public void ShowFindings(string project, IReadOnlyList<int> pullRequests)
+    {
+        if (Picker.Projects.FirstOrDefault(p => p.Name == project) is { } chosen && !chosen.Equals(Picker.Current))
+        {
+            Picker.Current = chosen;
+        }
+
+        OpenQueue(pullRequests);
+    }
 
     private void OpenHit(SearchHit hit)
     {

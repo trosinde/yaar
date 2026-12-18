@@ -110,11 +110,14 @@ internal sealed class ReviewFixture : IDisposable
 
         public string SourceCommit { get; set; } = sourceCommit;
 
-        private string PullRequest => new JsonObject
+        /// <summary>Also list pull request 43 (same commits, author "Other Author").</summary>
+        public bool Second { get; set; }
+
+        private string PullRequest(int id) => new JsonObject
         {
-            ["pullRequestId"] = 42,
-            ["title"] = "Add order worker",
-            ["createdBy"] = new JsonObject { ["displayName"] = "Demo Author" },
+            ["pullRequestId"] = id,
+            ["title"] = id == 42 ? "Add order worker" : "Add second worker",
+            ["createdBy"] = new JsonObject { ["displayName"] = id == 42 ? "Demo Author" : "Other Author" },
             ["sourceRefName"] = "refs/heads/feature",
             ["targetRefName"] = "refs/heads/main",
             ["lastMergeSourceCommit"] = new JsonObject { ["commitId"] = SourceCommit },
@@ -132,8 +135,8 @@ internal sealed class ReviewFixture : IDisposable
 
             var path = request.RequestUri!.AbsolutePath;
             var json = path.EndsWith("/threads", StringComparison.Ordinal) ? """{"id":1}"""
-                : path.EndsWith("/pullrequests", StringComparison.OrdinalIgnoreCase) ? "{\"value\":[" + PullRequest + "]}"
-                : path.Contains("/pullrequests/", StringComparison.OrdinalIgnoreCase) ? PullRequest
+                : path.EndsWith("/pullrequests", StringComparison.OrdinalIgnoreCase) ? "{\"value\":[" + PullRequest(42) + (Second ? "," + PullRequest(43) : "") + "]}"
+                : path.Contains("/pullrequests/", StringComparison.OrdinalIgnoreCase) ? PullRequest(path.EndsWith("/43", StringComparison.Ordinal) ? 43 : 42)
                 : """{"defaultBranch":"refs/heads/main"}""";
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") });
         }
@@ -153,7 +156,7 @@ internal sealed class ReviewFixture : IDisposable
 
             if (request.Method == HttpMethod.Get)
             {
-                var list = JsonSerializer.Serialize(new { data = new[] { new { id = "model-a" }, new { id = "model-b" }, new { id = "gpt-4.1-mini" } } });
+                var list = JsonSerializer.Serialize(new { data = new[] { new { id = "model-a" }, new { id = "model-b" }, new { id = "gpt-4.1-mini" }, new { id = "gpt-4.1" } } });
                 return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(list) };
             }
 

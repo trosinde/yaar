@@ -7,6 +7,8 @@ public enum TrayCommand
 {
     Open,
     ToggleAutostart,
+    RunAutomation,
+    TogglePause,
     Exit,
 }
 
@@ -68,4 +70,8 @@ public partial class TrayMenuWindow : Window
     private void OnAutostart(object sender, RoutedEventArgs e) => Choose(TrayCommand.ToggleAutostart);
 
     private void OnExit(object sender, RoutedEventArgs e) => Choose(TrayCommand.Exit);
+
+    private void OnRunAutomation(object sender, RoutedEventArgs e) => Choose(TrayCommand.RunAutomation);
+
+    private void OnPause(object sender, RoutedEventArgs e) => Choose(TrayCommand.TogglePause);
 }

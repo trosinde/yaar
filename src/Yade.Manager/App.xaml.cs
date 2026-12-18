@@ -20,6 +20,7 @@ public partial class App : System.Windows.Application
     private TrayMenuWindow? _menu;
     private MainWindow? _main;
     private DispatcherTimer? _updateTimer;
+    private DispatcherTimer? _automationTimer;
     private DiagnosticLog _log = DiagnosticLog.ForCurrentUser("manager");
 
     internal MainViewModel? ViewModel { get; private set; }
@@ -29,10 +30,12 @@ public partial class App : System.Windows.Application
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        var scheduled = e.Args.Contains("--run-scheduled");
         _instance = SingleInstance.TryAcquire();
         if (_instance is null)
         {
-            SingleInstance.SignalShow();
+            // A running manager takes over: it opens its window or runs the scheduled automation.
+            SingleInstance.Signal(scheduled ? SingleInstance.RunScheduledMessage : SingleInstance.ShowMessage);
             Shutdown(0);
             return;
         }
@@ -69,15 +72,38 @@ public partial class App : System.Windows.Application
 
         var context = new ManagerContext(environment, new WindowsShell(), new WpfDispatcher(Dispatcher), log: _log);
         var updates = new UpdateViewModel(updater, context.Shell, () => context.Jobs.Running + RunningYade(), log: _log, jobs: context.Jobs);
-        ViewModel = new MainViewModel(context, updates);
+        var main = new MainViewModel(context, updates);
+        ViewModel = main;
         var exe = Environment.ProcessPath ?? Path.Join(AppContext.BaseDirectory, "YadeManager.exe");
         Tray = new TrayViewModel(ViewModel, new RegistryAutostart(exe));
-        _instance.Listen(() => Dispatcher.BeginInvoke(ShowMain));
+        _instance.Listen(message => Dispatcher.BeginInvoke(() =>
+        {
+            if (message == SingleInstance.RunScheduledMessage)
+            {
+                _ = main.Automation.RunAsync("scheduled");
+            }
+            else
+            {
+                ShowMain();
+            }
+        }));
         CreateTray();
+        context.Notifier = new TrayNotifier(_tray!, Dispatcher);
+        context.ScheduledTasks = new WindowsScheduledTasks(exe);
 
-        if (!e.Args.Contains("--tray"))
+        if (!e.Args.Contains("--tray") && !scheduled)
         {
             ShowMain();
+        }
+
+        // Polling and the daily statistics (change add-manager-automation, design D4).
+        _automationTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
+        _automationTimer.Tick += (_, _) => main.Automation.Tick(DateTimeOffset.Now);
+        _automationTimer.Start();
+        if (scheduled)
+        {
+            _log.Info("automation", "started by the task scheduler");
+            _ = main.Automation.RunAsync("scheduled");
         }
 
         await CheckForUpdatesAsync();
@@ -194,6 +220,13 @@ public partial class App : System.Windows.Application
                 Tray!.Autostart = !Tray.Autostart;
                 _log.Info("tray", "start with Windows " + (Tray.Autostart ? "on" : "off"));
                 break;
+            case TrayCommand.RunAutomation:
+                _ = Tray!.RunNow();
+                break;
+            case TrayCommand.TogglePause:
+                Tray!.TogglePause();
+                Tray.Refresh();
+                break;
             case TrayCommand.Exit:
                 ExitApp();
                 break;
@@ -209,6 +242,7 @@ public partial class App : System.Windows.Application
 
         _log.Info("stop", "exit from the tray menu");
         _updateTimer?.Stop();
+        _automationTimer?.Stop();
         _main?.CloseForExit();
         _menu?.Close();
         _tray?.Dispose();

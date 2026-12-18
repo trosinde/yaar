@@ -71,6 +71,86 @@
         </DataGrid>
       </StackPanel>
 
+      <!-- Automation and posting (change add-manager-automation) -->
+      <ScrollViewer DataContext="{Binding Automation}" VerticalScrollBarVisibility="Auto"
+                    Visibility="{Binding DataContext.Section, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource EqualsTo}, ConverterParameter='Automation and posting'}">
+        <StackPanel>
+          <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+            <StackPanel>
+              <TextBlock Style="{StaticResource Label}" Text="Scheduled run" Margin="0,0,0,6" />
+              <StackPanel Orientation="Horizontal">
+                <CheckBox IsChecked="{Binding Scheduled}" VerticalAlignment="Center" Content="Review all open pull requests on weekdays at" />
+                <TextBox Text="{Binding Times, UpdateSourceTrigger=PropertyChanged}" Width="120" Margin="8,0,0,0" AutomationProperties.Name="Times" />
+              </StackPanel>
+              <TextBlock Style="{StaticResource Subtle}" FontSize="12" Text="Windows task scheduler: also when YADE is closed." Margin="0,2,0,8" />
+              <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                <TextBlock Text="Rules:" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <ComboBox ItemsSource="{x:Static vm:AutomationSettingsViewModel.RuleOptions}" SelectedItem="{Binding Rules}" Width="170" AutomationProperties.Name="Rules" />
+                <TextBlock Text="Budget per run (USD):" VerticalAlignment="Center" Margin="16,0,8,0" />
+                <TextBox Text="{Binding Budget, UpdateSourceTrigger=PropertyChanged}" Width="80" AutomationProperties.Name="Budget per run" />
+              </StackPanel>
+              <CheckBox IsChecked="{Binding SkipUnchanged}" Content="Skip pull requests without a new commit" Margin="0,4,0,0" />
+              <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                <CheckBox IsChecked="{Binding Polling}" VerticalAlignment="Center" Content="Look for new pull requests every" />
+                <TextBox Text="{Binding PollMinutes, UpdateSourceTrigger=PropertyChanged}" Width="56" Margin="8,0,8,0" AutomationProperties.Name="Minutes" />
+                <TextBlock Text="minutes and review them (while the manager runs)" VerticalAlignment="Center" />
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                <CheckBox IsChecked="{Binding CollectStats}" VerticalAlignment="Center" Content="Collect usage statistics into the rule repository daily at" />
+                <TextBox Text="{Binding StatsTime, UpdateSourceTrigger=PropertyChanged}" Width="70" Margin="8,0,0,0" AutomationProperties.Name="Statistics time" />
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                <Button Style="{StaticResource Primary}" Content="Save" Command="{Binding SaveCommand}" />
+                <Button Content="{Binding PauseLabel}" Command="{Binding PauseCommand}" Margin="8,0,0,0" />
+                <Button Content="Run automation now" Command="{Binding RunNowCommand}" Margin="8,0,0,0" />
+              </StackPanel>
+              <TextBlock Text="{Binding LastRun}" Style="{StaticResource Subtle}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0" />
+            </StackPanel>
+          </Border>
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <DockPanel Margin="0,0,0,6">
+                <TextBlock Style="{StaticResource Label}" Text="Posting per author" VerticalAlignment="Center" />
+                <TextBlock Style="{StaticResource Subtle}" FontSize="12" Text="  only on this computer, comments go out under your name" VerticalAlignment="Center" />
+              </DockPanel>
+              <ItemsControl ItemsSource="{Binding Authors}" AutomationProperties.Name="Posting per author">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="{x:Type vm:PostingRowViewModel}">
+                    <DockPanel Margin="0,3,0,3">
+                      <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Remove"
+                              Command="{Binding DataContext.RemoveAuthorCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"
+                              Visibility="{Binding IsDefault, Converter={StaticResource Visible}, ConverterParameter=invert}" />
+                      <TextBlock DockPanel.Dock="Right" Text="{Binding LastPosted}" Style="{StaticResource Subtle}" FontSize="12" Width="150" VerticalAlignment="Center" />
+                      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="0,0,12,0">
+                        <RadioButton Content="Allow" IsChecked="{Binding IsAllow}" GroupName="{Binding Author}" Margin="0,0,10,0" />
+                        <RadioButton Content="Ask" IsChecked="{Binding IsAsk}" GroupName="{Binding Author}" Margin="0,0,10,0" />
+                        <RadioButton Content="Block" IsChecked="{Binding IsBlock}" GroupName="{Binding Author}" />
+                      </StackPanel>
+                      <TextBlock Text="{Binding Author}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    </DockPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                <TextBox Text="{Binding NewAuthor, UpdateSourceTrigger=PropertyChanged}" Width="220" AutomationProperties.Name="Author as shown in Azure DevOps" />
+                <Button Content="Add author" Command="{Binding AddAuthorCommand}" Margin="8,0,0,0" />
+              </StackPanel>
+              <TextBlock Style="{StaticResource Subtle}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"
+                         Text="Allow posts released findings by itself after each run. Findings of observe rules are always Ask, whatever you set. Which rules are released is shared in the rule repository; this list is yours alone." />
+              <TextBlock Text="{Binding Message}" Margin="0,6,0,0" Visibility="{Binding Message, Converter={StaticResource Visible}}" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+
+      <!-- Notifications -->
+      <StackPanel DataContext="{Binding Notifications}"
+                  Visibility="{Binding DataContext.Section, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource EqualsTo}, ConverterParameter=Notifications}">
+        <CheckBox IsChecked="{Binding NotifySevere}" Content="After an automatic run with new critical or major findings" />
+        <CheckBox IsChecked="{Binding NotifyWaiting}" Content="After an automatic run that left findings for you" Margin="0,6,0,0" />
+        <TextBlock Style="{StaticResource Subtle}" FontSize="12" Text="A click on the notification opens the findings of that run." Margin="0,8,0,0" />
+      </StackPanel>
+
       <!-- Repository cache -->
       <StackPanel DataContext="{Binding Cache}"
                   Visibility="{Binding DataContext.Section, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource EqualsTo}, ConverterParameter='Repository cache'}">

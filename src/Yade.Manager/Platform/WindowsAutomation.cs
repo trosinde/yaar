@@ -1,0 +1,68 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Windows.Threading;
+using Yade.Manager.Core;
+using Yade.Manager.Tray;
+
+namespace Yade.Manager.Platform;
+
+/// <summary>The scheduled run in the Windows task scheduler (change add-manager-automation, design D3): one task per
+/// time, Monday to Friday, for the current user, through <c>schtasks.exe</c> (no admin rights needed).</summary>
+public sealed class WindowsScheduledTasks(string managerExe) : IScheduledTasks
+{
+    public const string Prefix = "YADE scheduled review";
+
+    public void Replace(IReadOnlyList<TimeOnly> times)
+    {
+        ArgumentNullException.ThrowIfNull(times);
+        Remove();
+        foreach (var time in times)
+        {
+            var at = time.ToString("HH:mm", CultureInfo.InvariantCulture);
+            Run("/Create", "/F", "/SC", "WEEKLY", "/D", "MON,TUE,WED,THU,FRI", "/ST", at,
+                "/TN", Prefix + " " + at.Replace(':', '-'), "/TR", $"\"{managerExe}\" --run-scheduled");
+        }
+    }
+
+    public void Remove()
+    {
+        foreach (var line in Run("/Query", "/FO", "CSV", "/NH").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var name = line.Split(',')[0].Trim('"');
+            if (name.TrimStart('\\').StartsWith(Prefix, StringComparison.OrdinalIgnoreCase))
+            {
+                Run("/Delete", "/F", "/TN", name);
+            }
+        }
+    }
+
+    private static string Run(params string[] arguments)
+    {
+        var start = new ProcessStartInfo("schtasks.exe")
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        };
+        foreach (var argument in arguments)
+        {
+            start.ArgumentList.Add(argument);
+        }
+
+        using var process = Process.Start(start) ?? throw new InvalidOperationException("schtasks.exe did not start");
+        var output = process.StandardOutput.ReadToEnd();
+        var error = process.StandardError.ReadToEnd();
+        process.WaitForExit();
+        return process.ExitCode == 0
+            ? output
+            : throw new InvalidOperationException($"schtasks {arguments[0]} failed: {error.Trim()}");
+    }
+}
+
+/// <summary>Tray notifications through the balloon of the tray icon; a click runs the action on the UI thread.</summary>
+public sealed class TrayNotifier(TrayIcon tray, Dispatcher dispatcher) : INotifier
+{
+    public void Notify(string title, string text, Action? open) =>
+        dispatcher.BeginInvoke(() => tray.ShowBalloon(title, text, open));
+}
