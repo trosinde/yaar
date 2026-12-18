@@ -38,6 +38,8 @@ public class GymResultsTests
         GymTestData.CopyDemo(root.Root);
         GymReport.WriteResult(root.Root, GymTestData.Result(root.Root, 5, started: DateTimeOffset.UtcNow.AddHours(-1)));
         var result = GymResults.Latest(root.Root, "DEMO-001");
+        // File.Copy keeps the source's time on Windows: set the rule's change time explicitly.
+        File.SetLastWriteTimeUtc(Path.Join(root.Root, "rules", "code", "no-silent-catch.md"), DateTime.UtcNow);
 
         var error = Assert.Throws<InvalidOperationException>(() =>
             GymResults.EnsureCurrent(root.Root, result, "rules/code/no-silent-catch.md", new GitRunner()));

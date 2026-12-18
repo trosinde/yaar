@@ -11,7 +11,7 @@ namespace Yade.Cli;
 internal static class ReviewCommand
 {
     private static readonly string[] Options =
-        ["--repo", "--pr", "--rule", "--set", "--finding", "--models-file", "--cache", "--reviews", "--parallel", "--api-version"];
+        ["--repo", "--pr", "--rule", "--set", "--finding", "--models-file", "--cache", "--reviews", "--parallel", "--api-version", "--target-branch"];
 
     /// <summary>Runs a review command; returns the exit code, or null for an unknown command.</summary>
     public static int? Run(
@@ -54,7 +54,7 @@ internal static class ReviewCommand
             var reviews = ReviewStore.ResolveFolder(options.GetValueOrDefault("--reviews"), environment);
             return positional[0] switch
             {
-                "prs" => ListPullRequests(host, output),
+                "prs" => ListPullRequests(host, options.GetValueOrDefault("--target-branch"), output),
                 "run" => Review(positional[1], repo, host, options, reviews, output, environment, handler, store),
                 "apply" => Apply(repo, host, options, reviews, output),
                 _ => FalsePositive(positional[1], repo, host, options, reviews, output),
@@ -68,12 +68,12 @@ internal static class ReviewCommand
         }
     }
 
-    private static int ListPullRequests(AzureDevOpsHost host, TextWriter output)
+    private static int ListPullRequests(AzureDevOpsHost host, string? targetBranch, TextWriter output)
     {
-        var prs = host.ListActiveAsync().GetAwaiter().GetResult();
+        var prs = host.ListActiveAsync(targetBranch).GetAwaiter().GetResult();
         if (prs.Count == 0)
         {
-            output.WriteLine("No open pull requests.");
+            output.WriteLine(targetBranch is null ? "No open pull requests." : $"No open pull requests into {targetBranch}.");
             return 0;
         }
 

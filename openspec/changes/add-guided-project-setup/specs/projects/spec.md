@@ -45,5 +45,5 @@ not on the rule branch.
 `yade projects add` with all values as options SHALL check them and save without asking.
 
 #### Scenario: Script
-- **WHEN** name, repository, branch, rule folder and rule branch are given as options
+- **WHEN** name, repository, rule folder or rule repository, and optionally branch and rule branch are given as options
 - **THEN** the project is saved without a question

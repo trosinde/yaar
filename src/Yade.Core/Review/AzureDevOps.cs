@@ -43,6 +43,9 @@ public sealed record AzureDevOpsRepo(Uri CollectionUrl, string Project, string R
 
     internal Uri Api(string relative) => new(CollectionUrl,
         Uri.EscapeDataString(Project) + "/_apis/git/repositories/" + Uri.EscapeDataString(Repository) + "/" + relative);
+
+    internal Uri RepositoryApi(string query) => new(CollectionUrl,
+        Uri.EscapeDataString(Project) + "/_apis/git/repositories/" + Uri.EscapeDataString(Repository) + "?" + query);
 }
 
 /// <summary>Pull requests of an Azure DevOps (Server) repository through its REST API. Signs in with a personal
@@ -52,13 +55,37 @@ public sealed class AzureDevOpsHost(HttpClient http, AzureDevOpsRepo repo, strin
     public const string DefaultApiVersion = "7.0";
     public const string TokenVariable = "YADE_AZDO_TOKEN";
 
-    public async Task<IReadOnlyList<PullRequestInfo>> ListActiveAsync(CancellationToken cancellationToken = default)
+    /// <summary>Active pull requests, only those into <paramref name="targetBranch"/> when it is given.</summary>
+    public async Task<IReadOnlyList<PullRequestInfo>> ListActiveAsync(string? targetBranch = null, CancellationToken cancellationToken = default)
     {
-        var json = await SendAsync(HttpMethod.Get, "pullrequests?searchCriteria.status=active&api-version=" + apiVersion, null, cancellationToken)
+        var filter = targetBranch is null ? "" : "&searchCriteria.targetRefName=" + Uri.EscapeDataString(BranchRef(targetBranch));
+        var json = await SendAsync(HttpMethod.Get, "pullrequests?searchCriteria.status=active" + filter + "&api-version=" + apiVersion, null, cancellationToken)
             .ConfigureAwait(false);
         return json["value"]?.AsArray().Select(p => Parse(p!)).OrderByDescending(p => p.Created).ToList()
             ?? throw new InvalidOperationException("Azure DevOps answered an unexpected pull request list");
     }
+
+    /// <summary>Default branch (without <c>refs/heads/</c>) and all branches of the repository.</summary>
+    public async Task<(string? DefaultBranch, IReadOnlyList<string> Branches)> BranchesAsync(CancellationToken cancellationToken = default)
+    {
+        var info = await SendAsync(HttpMethod.Get, repo.RepositoryApi("api-version=" + apiVersion), null, cancellationToken).ConfigureAwait(false);
+        var refs = await SendAsync(HttpMethod.Get, "refs?filter=heads/&api-version=" + apiVersion, null, cancellationToken).ConfigureAwait(false);
+        var branches = refs["value"]?.AsArray()
+            .Select(r => r?["name"]?.GetValue<string>())
+            .OfType<string>()
+            .Select(ShortName)
+            .Order(StringComparer.Ordinal)
+            .ToList() ?? [];
+        var defaultBranch = info["defaultBranch"]?.GetValue<string>() is { } d ? ShortName(d) : null;
+        return (defaultBranch, branches);
+    }
+
+    /// <summary><c>main</c> to <c>refs/heads/main</c>.</summary>
+    public static string BranchRef(string branch) =>
+        branch.StartsWith("refs/", StringComparison.Ordinal) ? branch : "refs/heads/" + branch;
+
+    private static string ShortName(string gitRef) =>
+        gitRef.StartsWith("refs/heads/", StringComparison.Ordinal) ? gitRef["refs/heads/".Length..] : gitRef;
 
     public async Task<PullRequestInfo> GetAsync(int id, CancellationToken cancellationToken = default)
     {
@@ -92,9 +119,12 @@ public sealed class AzureDevOpsHost(HttpClient http, AzureDevOpsRepo repo, strin
             .ConfigureAwait(false);
     }
 
-    private async Task<JsonNode> SendAsync(HttpMethod method, string relative, JsonNode? body, CancellationToken cancellationToken)
+    private Task<JsonNode> SendAsync(HttpMethod method, string relative, JsonNode? body, CancellationToken cancellationToken) =>
+        SendAsync(method, repo.Api(relative), body, cancellationToken);
+
+    private async Task<JsonNode> SendAsync(HttpMethod method, Uri uri, JsonNode? body, CancellationToken cancellationToken)
     {
-        using var request = new HttpRequestMessage(method, repo.Api(relative));
+        using var request = new HttpRequestMessage(method, uri);
         if (token is not null)
         {
             request.Headers.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes(":" + token)));

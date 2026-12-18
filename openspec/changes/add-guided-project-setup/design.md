@@ -83,7 +83,7 @@ folder's current branch.
 ## D5 Without dialogue
 
 `yade projects add <name> --repo <url> --branch <b> (--rules-repo <url> | --rules <folder>) [--rules-branch <b>]`
-does the same checks and saves without asking; a missing value is an error with the option to add. Used by tests,
+does the same checks and saves without asking. Without `--branch` the repository's default branch applies. Used by tests,
 scripts and later the tray.
 
 ## D6 Tests

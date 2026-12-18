@@ -10,8 +10,9 @@ finding. Never posts on its own.
 
 ## Steps
 
-1. **Project.** `yade projects` lists the projects. If there is none, help the user add one:
-   `yade projects add <name> --repo <azure devops repository url> --rules <rule folder>`.
+1. **Project.** `yade projects` lists the projects. If there is none, the user runs `yade projects add` in a terminal
+   (a guided dialogue: code repository and target branch, rule repository and rule branch, gym models). If a command
+   says the rule folder is on another branch, tell the user to switch it; never switch it yourself.
 2. **Rules.** `yade rules list --project <name>`: which rules are active (observe, released) and which still need
    cases, measuring or release. For rules that are not ready, offer the gym skill (`yade-gym`).
 3. **Pull requests.** `yade review prs --project <name>`. Show the list; ask which pull request.
