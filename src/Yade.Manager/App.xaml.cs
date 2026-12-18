@@ -202,6 +202,11 @@ public partial class App : System.Windows.Application
 
     internal void ExitApp()
     {
+        if (ViewModel is { } vm && !vm.ConfirmExit())
+        {
+            return;
+        }
+
         _log.Info("stop", "exit from the tray menu");
         _updateTimer?.Stop();
         _main?.CloseForExit();

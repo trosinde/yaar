@@ -92,6 +92,7 @@
       <!-- Assistant -->
       <StackPanel DataContext="{Binding Assistant}"
                   Visibility="{Binding DataContext.Section, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource EqualsTo}, ConverterParameter=Assistant}">
+        <views:BusyBar />
         <TextBlock Text="{Binding OpenCodeText}" FontWeight="SemiBold" />
         <TextBlock Text="{Binding SkillsText}" Style="{StaticResource Subtle}" Margin="0,4,0,0" />
         <StackPanel Orientation="Horizontal" Margin="0,10,0,0">

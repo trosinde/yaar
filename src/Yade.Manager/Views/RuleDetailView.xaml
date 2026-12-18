@@ -1,0 +1,101 @@
+<UserControl x:Class="Yade.Manager.Views.RuleDetailView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Yade.Manager.Core;assembly=Yade.Manager.Core"
+             xmlns:views="clr-namespace:Yade.Manager.Views">
+  <StackPanel>
+    <Button Style="{StaticResource Link}" Content="← Rules" Command="{Binding BackCommand}" HorizontalAlignment="Left" Margin="-4,0,0,6" />
+    <views:BusyBar />
+    <TextBlock Text="{Binding LoadProblem}" Foreground="{DynamicResource RedFgBrush}" Visibility="{Binding LoadProblem, Converter={StaticResource Visible}}" />
+    <TextBlock Style="{StaticResource PageTitle}"><Run Text="{Binding RuleId, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding Title, Mode=OneWay}" /></TextBlock>
+    <TextBlock Style="{StaticResource Subtle}" Text="{Binding Facts}" Margin="0,2,0,10" />
+    <WrapPanel Margin="0,0,0,10">
+      <Button Content="{Binding Source={x:Static vm:RuleDetailViewModel.TryOnPullRequest}}" IsEnabled="False" Margin="0,0,8,4" />
+      <Button Content="Measure" Command="{Binding MeasureCommand}" Margin="0,0,8,4" />
+      <Button Content="Improve in OpenCode" Command="{Binding ImproveCommand}" Margin="0,0,8,4" />
+      <Button Style="{StaticResource Primary}" Content="{Binding ReleaseLabel}" Command="{Binding ReleaseCommand}" Margin="0,0,8,4" />
+      <Button Content="Demote to observe" Command="{Binding DemoteCommand}" Margin="0,0,8,4" />
+    </WrapPanel>
+    <ItemsControl ItemsSource="{Binding Ladder}" Margin="0,0,0,12" AutomationProperties.Name="Status ladder">
+      <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate DataType="{x:Type vm:LadderStep}">
+          <Border CornerRadius="10" Padding="10,3" Margin="0,0,6,0">
+            <Border.Style>
+              <Style TargetType="Border">
+                <Setter Property="Background" Value="{DynamicResource GreyBgBrush}" />
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding Reached}" Value="True"><Setter Property="Background" Value="{DynamicResource GreenBgBrush}" /></DataTrigger>
+                  <DataTrigger Binding="{Binding Current}" Value="True"><Setter Property="Background" Value="{DynamicResource InfoBgBrush}" /></DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </Border.Style>
+            <TextBlock Text="{Binding Name}" FontSize="12" />
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <TextBlock Text="{Binding Message}" Style="{StaticResource Subtle}" Margin="0,0,0,10" Visibility="{Binding Message, Converter={StaticResource Visible}}" />
+    <views:ReleaseView DataContext="{Binding Release}" Visibility="{Binding Converter={StaticResource Visible}}" />
+
+    <TabControl SelectedValue="{Binding Tab, Mode=TwoWay}" SelectedValuePath="Header" MinHeight="320">
+      <TabItem Header="Overview">
+        <ItemsControl ItemsSource="{Binding Sections}" Margin="8">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="{x:Type vm:RuleSection}">
+              <StackPanel Margin="0,0,0,10">
+                <TextBlock Text="{Binding Heading}" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding Text}" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </TabItem>
+      <TabItem Header="Rule text">
+        <TextBox Style="{StaticResource Mono}" Text="{Binding Text, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" Margin="8" />
+      </TabItem>
+      <TabItem Header="Test cases">
+        <DataGrid ItemsSource="{Binding Cases}" Margin="8">
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="Kind" Binding="{Binding Kind}" Width="60" />
+            <DataGridTextColumn Header="Case" Binding="{Binding Name}" Width="*" />
+            <DataGridTextColumn Header="Source" Binding="{Binding Source}" Width="2*" />
+          </DataGrid.Columns>
+        </DataGrid>
+      </TabItem>
+      <TabItem Header="Measurements">
+        <StackPanel Margin="8">
+          <TextBox Style="{StaticResource Mono}" Text="{Binding LastMeasurement, Mode=OneWay}" IsReadOnly="True"
+                   Visibility="{Binding LastMeasurement, Converter={StaticResource Visible}}" Margin="0,0,0,10" />
+          <DataGrid ItemsSource="{Binding Measurements}" MaxHeight="260">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="When" Binding="{Binding When}" Width="130" />
+              <DataGridTextColumn Header="Result" Binding="{Binding Proposal}" Width="150" />
+              <DataGridTextColumn Header="Models" Binding="{Binding Models}" Width="*" />
+              <DataGridTextColumn Header="File" Binding="{Binding File}" Width="2*" />
+            </DataGrid.Columns>
+          </DataGrid>
+        </StackPanel>
+      </TabItem>
+      <TabItem Header="Examples and wiki">
+        <StackPanel Margin="8">
+          <TextBlock Text="Examples come from the synthetic bad and good case with code; released rules need both. Wiki pages are generated into the rule repository and published as a code wiki." />
+          <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+            <Button Content="Write examples" Command="{Binding ExamplesCommand}" />
+            <Button Content="Generate wiki pages" Command="{Binding WikiCommand}" Margin="8,0,0,0" />
+          </StackPanel>
+        </StackPanel>
+      </TabItem>
+      <TabItem Header="History">
+        <DataGrid ItemsSource="{Binding History}" Margin="8">
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="Date" Binding="{Binding Date}" Width="100" />
+            <DataGridTextColumn Header="Commit" Binding="{Binding Commit}" Width="80" />
+            <DataGridTextColumn Header="Author" Binding="{Binding Author}" Width="140" />
+            <DataGridTextColumn Header="Change" Binding="{Binding Subject}" Width="*" />
+          </DataGrid.Columns>
+        </DataGrid>
+      </TabItem>
+    </TabControl>
+  </StackPanel>
+</UserControl>

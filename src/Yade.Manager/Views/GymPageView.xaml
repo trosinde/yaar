@@ -1,0 +1,109 @@
+<UserControl x:Class="Yade.Manager.Views.GymPageView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Yade.Manager.Core;assembly=Yade.Manager.Core"
+             xmlns:views="clr-namespace:Yade.Manager.Views" x:Name="Root">
+  <DockPanel>
+    <StackPanel DockPanel.Dock="Top">
+      <TextBlock Style="{StaticResource PageTitle}" Text="Gym" />
+      <TextBlock Style="{StaticResource Lead}" Margin="0,2,0,10"
+                 Text="Does a rule find what it should, only that, reliably – and with which model is it cheapest?" />
+      <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+        <Button Style="{StaticResource Primary}" Content="Measure untested" Command="{Binding MeasureUntestedCommand}" />
+        <TextBlock Style="{StaticResource Subtle}" Text="{Binding GymModels}" Margin="12,0,0,0" VerticalAlignment="Center" />
+      </StackPanel>
+      <views:BusyBar />
+      <TextBlock Text="{Binding Message}" Style="{StaticResource Subtle}" Margin="0,0,0,10" Visibility="{Binding Message, Converter={StaticResource Visible}}" />
+    </StackPanel>
+
+    <StackPanel DockPanel.Dock="Left" Width="260" Margin="0,0,20,0">
+      <TextBlock Style="{StaticResource Label}" Text="Measurements in this window" Margin="0,0,0,4" />
+      <ItemsControl ItemsSource="{Binding Measurements}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate DataType="{x:Type vm:MeasurementViewModel}">
+            <Button Style="{StaticResource Link}" HorizontalAlignment="Left" Margin="-4,0,0,2"
+                    Command="{Binding DataContext.ShowCommand, ElementName=Root}" CommandParameter="{Binding}">
+              <TextBlock><Run Text="{Binding RuleId, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding State, Mode=OneWay}" /></TextBlock>
+            </Button>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <TextBlock Style="{StaticResource Label}" Text="Running and last day" Margin="0,14,0,4" />
+      <ItemsControl ItemsSource="{Binding Recent}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate DataType="{x:Type vm:MeasurementLine}">
+            <TextBlock Margin="0,0,0,4"><Run Text="{Binding Rule, Mode=OneWay}" FontWeight="SemiBold" /><Run Text=" · " /><Run Text="{Binding State, Mode=OneWay}" /><LineBreak /><Run Text="{Binding Detail, Mode=OneWay}" Foreground="{DynamicResource SubtleTextBrush}" /></TextBlock>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+
+    <Border Style="{StaticResource Card}" DataContext="{Binding Current}" Visibility="{Binding Converter={StaticResource Visible}}" VerticalAlignment="Top">
+      <StackPanel>
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Content="Stop" Command="{Binding StopCommand}" />
+          <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding Title}" />
+        </DockPanel>
+        <TextBlock Style="{StaticResource Subtle}" Text="{Binding Plan}" Margin="0,2,0,4" />
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+          <ProgressBar IsIndeterminate="{Binding IsRunning}" Width="120" Height="4" VerticalAlignment="Center"
+                       Visibility="{Binding IsRunning, Converter={StaticResource Visible}}" Margin="0,0,10,0" />
+          <TextBlock Text="{Binding Progress}" />
+        </StackPanel>
+
+        <!-- Header: model, one column per case, status, result. -->
+        <StackPanel Orientation="Horizontal">
+          <TextBlock Text="Model" Width="140" Style="{StaticResource Label}" />
+          <ItemsControl ItemsSource="{Binding Cases}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate><TextBlock Text="{Binding}" Width="130" Style="{StaticResource Label}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" /></DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Text="Gate 1" Width="160" Style="{StaticResource Label}" />
+          <TextBlock Text="Result" Style="{StaticResource Label}" />
+        </StackPanel>
+        <ItemsControl ItemsSource="{Binding Models}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="{x:Type vm:ModelRowViewModel}">
+              <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                <TextBlock Text="{Binding Model}" Width="140" FontWeight="SemiBold" />
+                <ItemsControl ItemsSource="{Binding Cells}">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type vm:CaseCell}">
+                      <TextBlock Text="{Binding Boxes}" Width="130" FontFamily="{StaticResource MonoFont}" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="{Binding Status}" Width="160" />
+                <TextBlock Text="{Binding Result}" Style="{StaticResource Subtle}" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Style="{StaticResource Subtle}" FontSize="12" Margin="0,8,0,0"
+                   Text="■ did what it should   □ did not, or not yet   × not run (network, time-out) – counts neither way · Gate 1: every bad case found in at least 4 of 5 runs" />
+
+        <ItemsControl ItemsSource="{Binding Log}" Margin="0,10,0,0">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate><TextBlock Text="{Binding}" FontFamily="{StaticResource MonoFont}" FontSize="12" Foreground="{DynamicResource SubtleTextBrush}" TextWrapping="NoWrap" /></DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <Border Background="{DynamicResource InfoBgBrush}" CornerRadius="8" Padding="12,8" Margin="0,12,0,0"
+                Visibility="{Binding Ending, Converter={StaticResource Visible}}">
+          <StackPanel>
+            <TextBlock Text="{Binding Ending}" FontWeight="SemiBold" />
+            <WrapPanel Margin="0,8,0,0">
+              <Button Style="{StaticResource Primary}" Content="Release as observe" Command="{Binding ReleaseCommand}" Margin="0,0,8,0" />
+              <Button Content="Improve in OpenCode" Command="{Binding ImproveCommand}" Margin="0,0,8,0" />
+              <Button Content="Measure again" Command="{Binding AgainCommand}" />
+            </WrapPanel>
+            <TextBlock Text="{Binding Message}" Style="{StaticResource Subtle}" Margin="0,8,0,0" Visibility="{Binding Message, Converter={StaticResource Visible}}" />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </Border>
+  </DockPanel>
+</UserControl>

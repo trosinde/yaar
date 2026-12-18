@@ -1,0 +1,141 @@
+using System.Globalization;
+using System.Net;
+using System.Text.Json;
+using Yade.Core;
+using Yade.Core.Gym;
+
+namespace Yade.Application.Tests;
+
+/// <summary>What the training pages of the manager need from the application layer (change add-manager-train).</summary>
+public sealed class ManagerTrainTests : IDisposable
+{
+    private readonly string _temp = Path.Join(Path.GetTempPath(), "yade-tests", Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+
+    public ManagerTrainTests() => Directory.CreateDirectory(_temp);
+
+    public void Dispose()
+    {
+        foreach (var file in Directory.EnumerateFiles(_temp, "*", SearchOption.AllDirectories))
+        {
+            File.SetAttributes(file, FileAttributes.Normal);
+        }
+
+        Directory.Delete(_temp, recursive: true);
+    }
+
+    private static string Demo() => Path.Join(RepositoryRoot(), "demo");
+
+    private static string RepositoryRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Join(dir.FullName, "Yade.slnx")))
+        {
+            dir = dir.Parent;
+        }
+
+        return dir?.FullName ?? throw new InvalidOperationException("Yade.slnx not found above the test output.");
+    }
+
+    private static Rule Rule(RuleStatus status, bool enabled = true) => new(
+        "DEMO-900", "Synthetic", "code", "rules/code/synthetic.md", enabled, "L2", Severity.Major, status, "model-a",
+        [], [], [], [], new Dictionary<string, string>());
+
+    [Theory]
+    [InlineData(RuleStatus.Draft, true, 0, 1, false, false, RuleAction.AddCases)]
+    [InlineData(RuleStatus.Draft, true, 1, 0, false, false, RuleAction.AddCases)]
+    [InlineData(RuleStatus.Draft, true, 1, 1, false, false, RuleAction.Measure)]
+    [InlineData(RuleStatus.Draft, true, 1, 1, true, false, RuleAction.Improve)]
+    [InlineData(RuleStatus.Draft, true, 1, 1, true, true, RuleAction.ReleaseObserve)]
+    [InlineData(RuleStatus.Draft, false, 1, 1, true, true, RuleAction.None)]
+    [InlineData(RuleStatus.Observe, true, 1, 1, true, true, RuleAction.ReleaseReleased)]
+    [InlineData(RuleStatus.Released, true, 1, 1, true, true, RuleAction.None)]
+    [InlineData(RuleStatus.Deprecated, false, 1, 1, true, true, RuleAction.None)]
+    public void Next_action_follows_status_cases_and_measurement(
+        RuleStatus status, bool enabled, int bad, int good, bool measured, bool passed, RuleAction expected)
+    {
+        Assert.Equal(expected, ProjectService.ActionOf(Rule(status, enabled), bad, good, measured, passed));
+    }
+
+    [Fact]
+    public void Overview_of_the_demo_carries_the_actions()
+    {
+        var rows = ProjectService.Overview(Demo(), activeOnly: false).Rows.ToDictionary(r => r.Id);
+
+        Assert.Equal(RuleAction.Measure, rows["DEMO-001"].Action);
+        Assert.Equal(RuleAction.AddCases, rows["DEMO-002"].Action);
+        Assert.Equal(RuleAction.ReleaseReleased, rows["DEMO-003"].Action);
+        Assert.Equal(RuleAction.None, rows["DEMO-004"].Action);
+        Assert.Equal(RuleAction.None, rows["DEMO-005"].Action);
+    }
+
+    [Fact]
+    public void Untested_rules_come_with_their_most_calls()
+    {
+        var loaded = RuleLoader.Load(Demo());
+        var models = GymMeasure.SelectModels(loaded.Rules.Single(r => r.Id == "DEMO-001"), loaded.Config.Gym, null).Count;
+
+        var untested = Assert.Single(TrainService.Untested(Demo()));
+
+        Assert.Equal("DEMO-001", untested.RuleId);
+        Assert.Equal(3 * models * GymMeasure.DefaultRuns, untested.Calls);
+    }
+
+    [Fact]
+    public void Detail_has_text_cases_row_and_levels()
+    {
+        var detail = TrainService.Detail(Demo(), "DEMO-001");
+
+        Assert.Equal("No silent catch", detail.Rule.Title);
+        Assert.Contains("id: DEMO-001", detail.Text, StringComparison.Ordinal);
+        Assert.Equal(3, detail.Cases.Count);
+        Assert.Equal(RuleAction.Measure, detail.Row.Action);
+        Assert.NotEmpty(detail.Levels);
+        Assert.Throws<InvalidOperationException>(() => TrainService.Detail(Demo(), "DEMO-999"));
+    }
+
+    [Fact]
+    public void Opencode_starts_by_link_by_program_or_not_at_all()
+    {
+        var folder = Path.Join(_temp, "my rules");
+        var bin = Directory.CreateDirectory(Path.Join(_temp, "bin")).FullName;
+        File.WriteAllText(Path.Join(bin, "opencode.cmd"), "rem synthetic");
+
+        var desktop = new AssistantService(() => ["OpenCode 1.2.3"], _ => null, _temp).StartIn(folder);
+        var terminal = new AssistantService(() => [], name => name == "PATH" ? bin : null, _temp).StartIn(folder);
+        var none = new AssistantService(() => [], _ => null, _temp).StartIn(folder);
+
+        Assert.Equal("opencode://open-project?directory=" + Uri.EscapeDataString(folder), desktop.Url);
+        Assert.Equal(Path.Join(bin, "opencode.cmd"), terminal.Program);
+        Assert.False(none.Possible);
+        Assert.Equal("Use the skill yade-gym-improve for rule DEMO-005 in project demo.", AssistantService.ImprovePrompt("DEMO-005", "demo"));
+    }
+
+    [Fact]
+    public void A_cancelled_measurement_stops_and_is_marked_failed()
+    {
+        var runs = Path.Join(_temp, "runs");
+        var models = Path.Join(_temp, "models.json");
+        SetupService.SetEndpoint(models, "https://llm.example.local");
+        var variables = new Dictionary<string, string?> { ["YADE_API_KEY"] = "synthetic-test-key" };
+        var gym = new GymService(new YadeEnvironment(variables.GetValueOrDefault, null, new ModelList()));
+        var prepared = gym.Prepare(new GymMeasureRequest(Demo(), "DEMO-001", ModelsFile: models, RunsFolder: runs));
+        using var measurement = prepared.Measurement ?? throw new InvalidOperationException(prepared.Error);
+        using var cancel = new CancellationTokenSource();
+        cancel.Cancel();
+
+        Assert.ThrowsAny<OperationCanceledException>(() => gym.Run(measurement, null, cancel.Token));
+
+        Assert.Equal("failed", Assert.Single(gym.Status(null, runs)).State);
+    }
+
+    /// <summary>Lists three models; any chat call fails the test because nothing may be asked after a cancel.</summary>
+    private sealed class ModelList : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Assert.Equal(HttpMethod.Get, request.Method);
+            var list = JsonSerializer.Serialize(new { data = new[] { new { id = "model-a" }, new { id = "model-b" }, new { id = "gpt-4.1-mini" } } });
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(list) });
+        }
+    }
+}

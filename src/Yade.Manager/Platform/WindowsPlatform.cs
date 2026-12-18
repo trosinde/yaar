@@ -52,6 +52,18 @@ public sealed class WindowsShell : IShell
 
     public void CopyText(string text) => Clipboard.SetText(text);
 
+    /// <summary>A console program (OpenCode) in its own window: shell execute opens a new console.</summary>
+    public void Start(string program, IReadOnlyList<string> arguments, string workingDirectory)
+    {
+        var start = new ProcessStartInfo(program) { UseShellExecute = true, WorkingDirectory = workingDirectory };
+        foreach (var argument in arguments)
+        {
+            start.ArgumentList.Add(argument);
+        }
+
+        Process.Start(start)?.Dispose();
+    }
+
     public bool Confirm(string question) =>
         (System.Windows.Application.Current.MainWindow is { IsVisible: true } owner
             ? MessageBox.Show(owner, question, "YADE", MessageBoxButton.YesNo, MessageBoxImage.Question)

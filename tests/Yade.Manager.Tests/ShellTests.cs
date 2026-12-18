@@ -43,11 +43,11 @@ public sealed class ShellTests : IDisposable
         _manager.WithModels().WithProject("app");
         var main = Main();
 
-        main.Navigate("gym");
+        main.Navigate("prs");
 
         var page = Assert.IsType<PlannedPageViewModel>(main.Page);
-        Assert.Equal("Gym", page.Title);
-        Assert.Equal("Comes with Train (phase 3)", page.PhaseText);
+        Assert.Equal("Open pull requests", page.Title);
+        Assert.Equal("Comes with Review (phase 3)", page.PhaseText);
         Assert.Single(main.Groups.SelectMany(g => g.Items), i => i.IsSelected);
     }
 
@@ -92,12 +92,13 @@ public sealed class ShellTests : IDisposable
     }
 
     [Fact]
-    public void Picker_names_a_wrong_rule_branch_and_copies_the_command_without_switching()
+    public async Task Picker_names_a_wrong_rule_branch_and_copies_the_command_without_switching()
     {
         var folder = _manager.GitFolder("feature");
         _manager.WithModels().WithProject("app", folder, rulesBranch: "main");
 
         var picker = Main().Picker;
+        await picker.Loading;
 
         Assert.Equal("Rule folder is on 'feature', project expects 'main': git checkout main", picker.BranchProblem);
         picker.CopyCommand.Execute(null);
@@ -106,20 +107,23 @@ public sealed class ShellTests : IDisposable
     }
 
     [Fact]
-    public void Picker_shows_no_problem_on_the_right_branch()
+    public async Task Picker_shows_no_problem_on_the_right_branch()
     {
         var folder = _manager.GitFolder("main");
         _manager.WithModels().WithProject("app", folder, rulesBranch: "main");
+        var picker = Main().Picker;
+        await picker.Loading;
 
-        Assert.Null(Main().Picker.BranchProblem);
+        Assert.Null(picker.BranchProblem);
     }
 
     [Fact]
-    public void Search_finds_rules_by_id_and_title_words_and_projects_by_name()
+    public async Task Search_finds_rules_by_id_and_title_words_and_projects_by_name()
     {
         _manager.WithModels().WithProject("app").WithProject("web");
         var main = Main();
         main.Picker.Current = main.Picker.Projects.Single(p => p.Name == "app");
+        await main.Search.Loading;
 
         main.Search.Query = "demo-001";
         Assert.Equal("Rule", Assert.Single(main.Search.Hits).Kind);
@@ -132,16 +136,19 @@ public sealed class ShellTests : IDisposable
     }
 
     [Fact]
-    public void Search_opens_a_rule_on_the_rules_page_and_a_project_in_the_picker()
+    public async Task Search_opens_a_rule_on_the_rules_page_and_a_project_in_the_picker()
     {
         _manager.WithModels().WithProject("app").WithProject("web");
         var main = Main();
         main.Picker.Current = main.Picker.Projects.Single(p => p.Name == "app");
+        await main.Search.Loading;
 
         main.Search.Query = "DEMO-001";
         main.Search.OpenCommand.Execute(null);
-        var page = Assert.IsType<PlannedPageViewModel>(main.Page);
-        Assert.Equal("DEMO-001", page.Rule?.Id);
+        var page = Assert.IsType<RuleDetailViewModel>(main.Page);
+        await page.Loading;
+        Assert.Equal("DEMO-001", page.RuleId);
+        Assert.Equal("No silent catch", page.Title);
         Assert.Equal("rules", main.PageKey);
         Assert.Equal("", main.Search.Query);
 

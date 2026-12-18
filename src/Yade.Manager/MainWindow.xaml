@@ -12,6 +12,9 @@
     <DataTemplate DataType="{x:Type vm:PlannedPageViewModel}"><views:PlannedPageView /></DataTemplate>
     <DataTemplate DataType="{x:Type vm:SettingsViewModel}"><views:SettingsView /></DataTemplate>
     <DataTemplate DataType="{x:Type vm:SetupAssistantViewModel}"><views:SetupAssistantView /></DataTemplate>
+    <DataTemplate DataType="{x:Type vm:RulesPageViewModel}"><views:RulesPageView /></DataTemplate>
+    <DataTemplate DataType="{x:Type vm:RuleDetailViewModel}"><views:RuleDetailView /></DataTemplate>
+    <DataTemplate DataType="{x:Type vm:GymPageViewModel}"><views:GymPageView /></DataTemplate>
     <Style x:Key="AreaButton" TargetType="Button">
       <Setter Property="Cursor" Value="Hand" />
       <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
@@ -92,6 +95,8 @@
         <ComboBox ItemsSource="{Binding Picker.Projects}" SelectedItem="{Binding Picker.Current, Mode=TwoWay}" DisplayMemberPath="Name"
                   AutomationProperties.Name="Project" />
         <TextBlock Style="{StaticResource Subtle}" Text="{Binding Picker.Details}" Margin="4,4,0,0" FontSize="12" />
+        <TextBlock Style="{StaticResource Subtle}" Text="{Binding Picker.BusyText}" Margin="4,2,0,0" FontSize="12"
+                   Visibility="{Binding Picker.IsBusy, Converter={StaticResource Visible}}" />
         <Border Background="{DynamicResource YellowBgBrush}" CornerRadius="6" Padding="8,6" Margin="0,6,0,0"
                 Visibility="{Binding Picker.BranchProblem, Converter={StaticResource Visible}}">
           <StackPanel>
@@ -143,9 +148,14 @@
 
     <Border Grid.Column="1" Background="{DynamicResource ContentBgBrush}" BorderBrush="{DynamicResource CardBorderBrush}"
             BorderThickness="1,1,0,0" CornerRadius="8,0,0,0" Padding="28,20,28,0">
-      <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <ContentControl Content="{Binding Page}" Margin="0,0,0,24" />
-      </ScrollViewer>
+      <DockPanel>
+        <!-- Running jobs: a thin bar over every page, so long work is always visible and the window stays usable. -->
+        <ProgressBar DockPanel.Dock="Top" IsIndeterminate="True" Height="3" Margin="0,-12,0,9" BorderThickness="0"
+                     Visibility="{Binding RunningJobs, Converter={StaticResource Visible}}" AutomationProperties.Name="Jobs running" />
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <ContentControl Content="{Binding Page}" Margin="0,0,0,24" />
+        </ScrollViewer>
+      </DockPanel>
     </Border>
 
     <!-- Search (Ctrl+K): over the whole window, Enter opens the first hit, Escape closes. -->

@@ -10,22 +10,22 @@ public sealed record SearchHit(string Kind, string Title, string Detail, RuleRow
 
 /// <summary>Ctrl+K (requirement "Search"): rules of the current project by id or a word of the title, and projects by
 /// name. Enter opens the first hit.</summary>
-public sealed class SearchViewModel : ObservableObject
+public sealed class SearchViewModel : BusyViewModel
 {
     private const int MaxHits = 12;
     private readonly ProjectPickerViewModel _picker;
     private readonly Action<SearchHit> _open;
     private string _query = "";
-    private IReadOnlyList<RuleRow>? _rules;
-    private string? _rulesOf;
+    private IReadOnlyList<RuleRow> _rules = [];
 
     public SearchViewModel(ProjectPickerViewModel picker, Action<SearchHit> open)
     {
         ArgumentNullException.ThrowIfNull(picker);
         _picker = picker;
         _open = open;
-        _picker.CurrentChanged += (_, _) => _rules = null;
+        _picker.CurrentChanged += (_, _) => LoadRules();
         OpenCommand = new RelayCommand(hit => Open(hit as SearchHit ?? (Hits.Count > 0 ? Hits[0] : null)));
+        LoadRules();
     }
 
     public string Query
@@ -73,28 +73,33 @@ public sealed class SearchViewModel : ObservableObject
         }
     }
 
-    private IReadOnlyList<RuleRow> Rules()
+    private IReadOnlyList<RuleRow> Rules() => _rules;
+
+    /// <summary>Reads the rules of the current project in the background; the hits follow when they are there.</summary>
+    private void LoadRules()
     {
         var project = _picker.Current;
         if (project is null || !Directory.Exists(project.Rules))
         {
-            return [];
+            _rules = [];
+            return;
         }
 
-        if (_rules is null || _rulesOf != project.Rules)
+        Loading = LoadLatest("Reading rules …", () =>
         {
-            _rulesOf = project.Rules;
             try
             {
-                _rules = ProjectService.Overview(project.Rules, activeOnly: false).Rows;
+                return ProjectService.Overview(project.Rules, activeOnly: false).Rows;
             }
             catch (Exception ex) when (ex is InvalidOperationException or IOException or ArgumentException)
             {
-                _rules = [];
+                return (IReadOnlyList<RuleRow>)[];
             }
-        }
-
-        return _rules;
+        }, rows =>
+        {
+            _rules = rows;
+            Refresh();
+        });
     }
 
     private static bool Matches(string[] words, params string[] fields) =>

@@ -13,6 +13,9 @@ public interface IShell
     void CopyText(string text);
 
     bool Confirm(string question);
+
+    /// <summary>Starts a console program in its own window (OpenCode in a terminal).</summary>
+    void Start(string program, IReadOnlyList<string> arguments, string workingDirectory);
 }
 
 /// <summary>State of the window kept for the next start (design D7): last project and last page per area. Only the
@@ -58,6 +61,8 @@ public sealed class ManagerContext
         Models = new ModelService(environment);
         Setup = new SetupService(environment);
         Cache = new CacheService(environment);
+        Gym = new GymService(environment);
+        Train = new TrainService(environment);
         Assistant = assistant ?? AssistantService.ForCurrentUser();
         Log = log ?? new DiagnosticLog(DiagnosticLog.ResolveFolder(environment.Variables), "manager");
         Jobs = new JobRegistry(dispatcher, Log);
@@ -80,6 +85,10 @@ public sealed class ManagerContext
     public SetupService Setup { get; }
 
     public CacheService Cache { get; }
+
+    public GymService Gym { get; }
+
+    public TrainService Train { get; }
 
     public AssistantService Assistant { get; }
 

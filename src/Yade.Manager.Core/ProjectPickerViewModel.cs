@@ -8,7 +8,7 @@ namespace Yade.Manager.Core;
 /// <summary>The project picker of the navigation (requirement "Project picker"): projects of <c>projects.json</c>,
 /// the current one kept in <c>manager.json</c>, and the branch check of its rule folder. The manager never switches the
 /// branch itself.</summary>
-public sealed class ProjectPickerViewModel : ObservableObject
+public sealed class ProjectPickerViewModel : BusyViewModel
 {
     private readonly ManagerContext _context;
     private Project? _current;
@@ -104,28 +104,37 @@ public sealed class ProjectPickerViewModel : ObservableObject
         Current = chosen;
     }
 
+    /// <summary>Checks the branch of the rule folder in the background (git), so the window stays responsive.</summary>
     private void CheckBranch()
     {
-        var before = _branchProblem;
-        string? problem = null;
-        _branchCommand = null;
-        if (_current is { RulesBranch: { } expected } && Directory.Exists(_current.Rules))
+        var project = _current;
+        if (project is not { RulesBranch: { } expected } || !Directory.Exists(project.Rules))
         {
-            var info = _context.Projects.LocalRulesFolder(_current.Rules);
+            _branchCommand = null;
+            BranchProblem = null;
+            CopyCommand.Refresh();
+            return;
+        }
+
+        Loading = LoadLatest("Checking the rule branch …", () => _context.Projects.LocalRulesFolder(project.Rules), info =>
+        {
+            var before = _branchProblem;
+            string? problem = null;
+            _branchCommand = null;
             if (info.IsGitWorkTree && info.CurrentBranch is { } actual && actual != expected)
             {
                 _branchCommand = "git checkout " + expected;
                 problem = $"Rule folder is on '{actual}', project expects '{expected}': {_branchCommand}";
             }
-        }
 
-        BranchProblem = problem;
-        if (problem is not null && problem != before)
-        {
-            _context.Log.Warning("projects", $"{_current!.Name}: {problem}");
-        }
+            BranchProblem = problem;
+            if (problem is not null && problem != before)
+            {
+                _context.Log.Warning("projects", $"{project.Name}: {problem}");
+            }
 
-        CopyCommand.Refresh();
+            CopyCommand.Refresh();
+        });
     }
 
     private static string RepositoryName(string url)

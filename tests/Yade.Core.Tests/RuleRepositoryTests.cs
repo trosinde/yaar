@@ -103,4 +103,69 @@ public sealed class RuleRepositoryTests : IDisposable
         Commit("rules v3");
         Assert.Throws<InvalidOperationException>(() => _rules.Sync(folder, "main"));
     }
+
+    private string CloneOnDevelop(string name)
+    {
+        var folder = Path.Join(_temp.Root, name);
+        _rules.CloneOrReuse(Url, "develop", folder);
+        _git.Check(folder, "config", "user.name", "YADE Test");
+        _git.Check(folder, "config", "user.email", "test@example.local");
+        _git.Check(folder, "config", "commit.gpgsign", "false");
+        return folder;
+    }
+
+    private void CommitIn(string folder, string file, string text)
+    {
+        File.WriteAllText(Path.Join(folder, file), text);
+        _git.Check(folder, "add", "--all");
+        _git.Check(folder, "commit", "--quiet", "-m", text);
+    }
+
+    [Fact]
+    public void State_counts_local_and_server_commits()
+    {
+        var mine = CloneOnDevelop("mine");
+        var other = CloneOnDevelop("other");
+        CommitIn(other, "b.md", "from other");
+        _rules.Push(other, "develop");
+        CommitIn(mine, "a.md", "from me");
+
+        var before = _rules.State(mine, "develop", fetch: false)!;
+        var after = _rules.State(mine, "develop", fetch: true)!;
+
+        Assert.Equal(("develop", 1, 0), (before.Branch, before.Ahead, before.Behind));
+        Assert.Equal((1, 1), (after.Ahead, after.Behind));
+        Assert.False(after.Dirty);
+        Assert.Null(after.FetchProblem);
+        Assert.Null(_rules.State(_temp.Root, "develop", fetch: false));
+    }
+
+    [Fact]
+    public void Push_is_a_fast_forward_only()
+    {
+        var mine = CloneOnDevelop("mine");
+        var other = CloneOnDevelop("other");
+        CommitIn(other, "b.md", "from other");
+        Assert.StartsWith("pushed ", _rules.Push(other, "develop"), StringComparison.Ordinal);
+        CommitIn(mine, "a.md", "from me");
+
+        var error = Assert.Throws<InvalidOperationException>(() => _rules.Push(mine, "develop"));
+
+        Assert.StartsWith("push of 'develop' refused", error.Message, StringComparison.Ordinal);
+        Assert.Equal("from other", _git.Check(_source, "log", "-1", "--format=%s", "develop"));
+    }
+
+    [Fact]
+    public void History_lists_the_commits_of_one_file()
+    {
+        var mine = CloneOnDevelop("mine");
+        CommitIn(mine, "rule.md", "first");
+        CommitIn(mine, "other.md", "unrelated");
+        CommitIn(mine, "rule.md", "second");
+
+        var history = _rules.History(mine, "rule.md", 10);
+
+        Assert.Equal(new[] { "second", "first" }, history.Select(c => c.Subject));
+        Assert.Equal("YADE Test", history[0].Author);
+    }
 }
