@@ -10,6 +10,7 @@ Every error starts with `error:` and says what to do. The most common ones:
 | `environment variable YADE_API_KEY is not set and no key is stored; run 'yade models key set'` | no API key on this computer | `yade models key set`, or `yade setup` |
 | `no model endpoint configured (only GitHub Copilot); run yade setup to add one` | a command needs the endpoint, but only Copilot is set up | `yade setup`, model source `3` |
 | `GitHub Copilot models not available (…); sign in with the Copilot CLI or set YADE_COPILOT_TOKEN, or switch it off: yade models copilot off` | not signed in to Copilot, or no license | `copilot login`, then try again |
+| `You are not signed in to GitHub Copilot on this computer.` (setup) | model source 2 or 3, but no Copilot sign-in | install the GitHub Copilot CLI, run `copilot login`, then `yade setup` again |
 | Model check: `FAIL 401` | the key is wrong or has no access to this model | ask for a new key or access; `yade models key set` |
 | Model check: `FAIL 429` | token limit or too many requests | wait, or switch to Copilot: `yade setup`, source `2` or `3` |
 | Access check of the repository fails with 401 | Windows sign-in is not accepted by the server | set a personal access token in `YADE_AZDO_TOKEN` (chapter 2) |
