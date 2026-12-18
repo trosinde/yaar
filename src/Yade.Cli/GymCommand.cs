@@ -13,7 +13,7 @@ internal static class GymCommand
         ["--models", "--runs", "--parallel", "--models-file", "--cache", "--status", "--model", "--level", "--severity",
          "--name", "--expect", "--file", "--from", "--line", "--runs-dir", "--max-measurements"];
 
-    private static readonly string[] Flags = ["--no-commit", "--list"];
+    private static readonly string[] Flags = ["--no-commit", "--list", "--all"];
 
     /// <summary>Runs a gym command; returns the exit code, or null for an unknown command.</summary>
     public static int? Run(
@@ -173,8 +173,13 @@ internal static class GymCommand
         }
 
         var total = cases.Count * models.Count * runs;
+        var all = options.ContainsKey("--all");
         output.WriteLine(string.Create(CultureInfo.InvariantCulture,
-            $"Measuring {rule.Id}: {models.Count} models × {cases.Count} cases × {runs} runs = {total} calls, up to {parallel} at once"));
+            $"Measuring {rule.Id}: {models.Count} models × {cases.Count} cases × {runs} runs = {(all ? "" : "up to ")}{total} calls, up to {parallel} at once"));
+        if (!all)
+        {
+            output.WriteLine("Cheapest model first; the next only if it fails, a model stops once it cannot pass (--all measures everything).");
+        }
         var started = DateTimeOffset.UtcNow;
         var done = 0;
         var gate = new object();
@@ -234,7 +239,7 @@ internal static class GymCommand
                 },
             };
             var measure = new GymMeasure(access.Gateway(), cache, git);
-            result = measure.MeasureAsync(rule, cases, models, runs, parallel, progress: Progress, preparing: Preparing).GetAwaiter().GetResult();
+            result = measure.MeasureAsync(rule, cases, models, runs, parallel, progress: Progress, preparing: Preparing, ladder: !all, stopEarly: !all).GetAwaiter().GetResult();
         }
         catch
         {
