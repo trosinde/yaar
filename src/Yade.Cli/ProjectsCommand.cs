@@ -269,37 +269,64 @@ internal static class ProjectsCommand
         return [.. rest];
     }
 
-    /// <summary><c>yade rules list &lt;root&gt;</c>: every rule with status, cases and the last measurement.</summary>
-    public static int ListRules(string root, TextWriter output)
+    /// <summary><c>yade rules list &lt;root&gt; [--active] [--table]</c>: every rule with status, cases, the last
+    /// measurement and the next step; <c>--active</c> only observe and released, <c>--table</c> as a Markdown table.</summary>
+    public static int ListRules(string root, TextWriter output, IReadOnlyList<string>? flags = null)
     {
+        flags ??= [];
+        if (flags.FirstOrDefault(f => f is not ("--active" or "--table")) is { } unknown)
+        {
+            output.WriteLine($"error: unknown option {unknown}; expected --active or --table");
+            return 2;
+        }
+
+        var activeOnly = flags.Contains("--active");
+        var table = flags.Contains("--table");
         var loaded = RuleLoader.Load(root);
         var expected = ExpectedFindings.Load(root);
-        foreach (var rule in loaded.Rules.OrderBy(r => r.Id, StringComparer.Ordinal))
-        {
-            var cases = expected.For(rule.Id);
-            var bad = cases.Count(c => c.Expect == Expectation.Finding);
-            var good = cases.Count - bad;
-            string measured;
-            try
-            {
-                var result = GymResults.Latest(root, rule.Id);
-                measured = string.Create(CultureInfo.InvariantCulture, $"measured {result.Started:yyyy-MM-dd}, proposal {result.Proposal ?? "none"}");
-            }
-            catch (InvalidOperationException)
-            {
-                measured = "not measured";
-            }
+        var rows = loaded.Rules
+            .Where(r => !activeOnly || (r.Enabled && r.Status is RuleStatus.Observe or RuleStatus.Released))
+            .OrderBy(r => r.Category, StringComparer.Ordinal).ThenBy(r => r.Id, StringComparer.Ordinal)
+            .Select(r => RuleRow.Of(root, r, expected.For(r.Id)))
+            .ToList();
 
-            var next = rule.Status switch
+        if (table)
+        {
+            var number = 0;
+            foreach (var group in rows.GroupBy(r => r.Category, StringComparer.Ordinal))
             {
-                RuleStatus.Draft when !rule.Enabled => "disabled",
-                RuleStatus.Draft => bad == 0 || good == 0 ? "next: add cases" : "next: measure",
-                RuleStatus.Observe => "next: release when it held up",
-                RuleStatus.Released => "active",
-                _ => "retired",
-            };
-            output.WriteLine(string.Create(CultureInfo.InvariantCulture,
-                $"{rule.Id}  {Name(rule.Status)}  {rule.Level}  {GymClassify.Name(rule.Severity)}  cases {bad} bad / {good} good  {measured}  {next}  {rule.Title}"));
+                output.WriteLine($"### {group.Key}");
+                output.WriteLine();
+                output.WriteLine("| # | Rule | Title | Status | In review | Severity | Cases bad / good | Last measurement | Next |");
+                output.WriteLine("|---|---|---|---|---|---|---|---|---|");
+                foreach (var row in group)
+                {
+                    number++;
+                    var measurement = row.Measured is null ? "-" : $"{row.Measured}: {row.Quality ?? "no model"}" + (row.Model is null ? "" : $", proposal {row.Model}");
+                    output.WriteLine(string.Join(" | ", new[]
+                    {
+                        "", number.ToString(CultureInfo.InvariantCulture), row.Id, Cell(row.Title), row.Status, row.InReview ? "yes" : "no",
+                        row.Severity, string.Create(CultureInfo.InvariantCulture, $"{row.Bad} / {row.Good}"), Cell(measurement), row.Next, "",
+                    }).Trim());
+                }
+
+                output.WriteLine();
+            }
+        }
+        else
+        {
+            foreach (var row in rows)
+            {
+                var measured = row.Measured is null ? "not measured" : $"measured {row.Measured}, proposal {row.Model ?? "none"}";
+                var next = row.Next is "active" or "disabled" or "retired" ? row.Next : "next: " + row.Next;
+                output.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                    $"{row.Id}  {row.Status}  {row.Level}  {row.Severity}  cases {row.Bad} bad / {row.Good} good  {measured}  {next}  {row.Title}"));
+            }
+        }
+
+        if (rows.Count == 0)
+        {
+            output.WriteLine(activeOnly ? "No active rules (observe or released)." : "No rules.");
         }
 
         foreach (var error in loaded.Errors.Concat(expected.Errors))
@@ -308,6 +335,56 @@ internal static class ProjectsCommand
         }
 
         return loaded.IsValid && expected.Errors.Count == 0 ? 0 : 1;
+    }
+
+    private static string Cell(string text) => text.Replace("|", "\\|", StringComparison.Ordinal).ReplaceLineEndings(" ");
+
+    /// <summary>One line of <c>yade rules list</c>. Quality: of the proposed model (or the best one), how many bad cases
+    /// were hit in enough runs and how many good cases stayed without finding.</summary>
+    private sealed record RuleRow(
+        string Id, string Title, string Category, string Status, bool InReview, string Level, string Severity, int Bad, int Good,
+        string? Measured, string? Model, string? Quality, string Next)
+    {
+        public static RuleRow Of(string root, Rule rule, IReadOnlyList<TestCase> cases)
+        {
+            var bad = cases.Count(c => c.Expect == Expectation.Finding);
+            var good = cases.Count - bad;
+            string? measured = null, model = null, quality = null;
+            try
+            {
+                var result = GymResults.Latest(root, rule.Id);
+                measured = result.Started.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                model = result.Proposal;
+                var shown = result.Models.FirstOrDefault(m => m.Id == result.Proposal)
+                    ?? result.Models.OrderByDescending(m => Passed(m, result.RequiredHits)).FirstOrDefault();
+                if (shown is not null)
+                {
+                    var badCases = shown.Cases.Where(c => c.Expect == Expectation.Finding).ToList();
+                    var goodCases = shown.Cases.Where(c => c.Expect == Expectation.Clean).ToList();
+                    quality = string.Create(CultureInfo.InvariantCulture,
+                        $"bad {badCases.Count(c => c.Hits >= result.RequiredHits)}/{badCases.Count}, good {goodCases.Count(c => c.Hits == 0)}/{goodCases.Count}"
+                        + (result.Proposal is null ? $" (best: {shown.Id})" : ""));
+                }
+            }
+            catch (InvalidOperationException)
+            {
+            }
+
+            var next = rule.Status switch
+            {
+                RuleStatus.Draft when !rule.Enabled => "disabled",
+                RuleStatus.Draft => bad == 0 || good == 0 ? "add cases" : "measure",
+                RuleStatus.Observe => "release when it held up",
+                RuleStatus.Released => "active",
+                _ => "retired",
+            };
+            var inReview = rule.Enabled && rule.Status is RuleStatus.Observe or RuleStatus.Released;
+            return new RuleRow(rule.Id, rule.Title, rule.Category, Name(rule.Status), inReview, string.Create(CultureInfo.InvariantCulture, $"{rule.Level}"), GymClassify.Name(rule.Severity),
+                bad, good, measured, model, quality, next);
+        }
+
+        private static int Passed(StoredModel model, int requiredHits) =>
+            model.Cases.Count(c => c.Expect == Expectation.Finding ? c.Hits >= requiredHits : c.Hits == 0);
     }
 
     private static string Name(RuleStatus status) => status switch

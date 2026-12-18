@@ -15,7 +15,7 @@ internal static class CommandLine
                 yade projects add <name> --repo <url> [--branch <b>] (--rules <folder> | --rules-repo <url> [--rules <folder>])
                                  [--rules-branch <b>]
                 yade rules validate <root>
-                yade rules list <root>
+                yade rules list <root> [--active] [--table]
                 yade cache checkout <url> <ref> <commit> [--cache <dir>]
                 yade cache list [--cache <dir>]
                 yade cache prune [--older-than <days>] [--max-size <GB>] [--cache <dir>]
@@ -69,7 +69,7 @@ internal static class CommandLine
             setupArgs, output, Console.In, Environment.GetEnvironmentVariable,
             store: ProtectedKeyStore.IsSupported ? new ProtectedKeyStore() : null) ?? PrintUsage(output),
         ["rules", "validate", var root] => ValidateRules(root, output),
-        ["rules", "list", var listRoot] => ProjectsCommand.ListRules(listRoot, output),
+        ["rules", "list", var listRoot, .. var listFlags] => ProjectsCommand.ListRules(listRoot, output, listFlags),
         ["projects", .. var projectArgs] => ProjectsCommand.Run(projectArgs, output, Environment.GetEnvironmentVariable, Console.In,
             store: ProtectedKeyStore.IsSupported ? new ProtectedKeyStore() : null) ?? PrintUsage(output),
         ["review", .. var reviewArgs] => ReviewCommand.Run(
