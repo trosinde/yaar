@@ -28,10 +28,22 @@ together with `--rule`. An unknown category or status SHALL be refused with the 
 
 ### Requirement: Result matrix
 `yade review overview --pr <id>[,<id>…]` SHALL read the saved reviews of these pull requests without a model call and
-print one row per pull request and one column per rule with `✓` (checked, nothing found), `–` (not applicable), the
-most severe symbol (`🔴` critical, `🟡` major, `⚪` minor) with the number of findings, or `×` (not run), the columns
-`Findings` and `USD`, and a last row with hits per rule (pull requests with a finding / pull requests where it
-applied). Observe rules SHALL be marked `ᵒ`. A pull request without a saved review SHALL be named as "not reviewed".
+print a matrix with one row per pull request and one column per rule, the columns `Findings` and `USD`, and a last row
+with the hits per rule.
+
+#### Scenario: Cell symbols
+- **WHEN** a rule found nothing, did not apply, found problems or could not run in a pull request
+- **THEN** its cell shows `✓`, `–`, the most severe symbol (`🔴` critical, `🟡` major, `⚪` minor) with the number of
+  findings, or `×`
+
+#### Scenario: Hits and observe rules
+- **WHEN** the overview is printed
+- **THEN** the last row shows per rule the pull requests with a finding / the pull requests checked, and observe rules
+  are marked `ᵒ` in their column title
+
+#### Scenario: Not reviewed
+- **WHEN** a pull request asked for has no saved review
+- **THEN** it is named as "not reviewed"
 
 #### Scenario: Default shows only what needs attention
 - **WHEN** the user runs `yade review overview` without `--all`
