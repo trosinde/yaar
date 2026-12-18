@@ -35,5 +35,8 @@
 - [ ] 6.5 `yade setup` from the installation: skills reported as installed, no PATH question. Verify: `SetupCommandTests` case with the program folder already on the PATH (existing behaviour of the zip unchanged).
 - [ ] 6.6 Update path. Verify (owner): install prerelease N, publish N+1, update through the footer while a `yade review` runs in a terminal (the manager waits), afterwards manager in the tray, `yade --version` shows N+1, skills refreshed.
 
-## 7. Docs
-- [ ] 7.1 Decisions 48 (manager = WPF window and tray on `Yade.Application`, replaces 20; one installer for manager, command line and skills, zip for pipelines, shared data folder) and 49 (areas Work and Reporting, click targets of the design), roadmap 11a–11e, concept section 6, manual chapters "Installation and setup" (setup for workstations, zip for pipelines) and "The manager" (first start, settings), README. Verify: review in the pull request; manual PDF builds in CI.
+## 7. Diagnostic log
+- [ ] 7.1 `DiagnosticLog` in `Yade.Application` (daily files, 30 days, masking, never throws), used by manager jobs, setup assistant, projects, settings, updates, unhandled errors, installer hooks and every `yade` command (`TailWriter` keeps the last output lines). "Open log folder" in About. Verify: `DiagnosticLogTests` (format, masking, retention, unwritable folder) and `UpdaterStateTests` (log folder command).
+
+## 8. Docs
+- [ ] 8.1 Decisions 48 (manager = WPF window and tray on `Yade.Application`, replaces 20; one installer for manager, command line and skills, zip for pipelines, shared data folder) and 49 (areas Work and Reporting, click targets of the design), roadmap 11a–11e, concept section 6, manual chapters "Installation and setup" (setup for workstations, zip for pipelines) and "The manager" (first start, settings), README. Verify: review in the pull request; manual PDF builds in CI.

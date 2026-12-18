@@ -124,3 +124,32 @@ the product name with the status, one line per project, "Open manager", "Start w
 #### Scenario: Open a project from the menu
 - **WHEN** the user clicks the line of a project
 - **THEN** the manager opens with that project chosen
+
+### Requirement: Diagnostic log
+The manager, the installer hooks and the command line SHALL write one text file per day, `yade-<yyyy-MM-dd>.log` in
+`%LOCALAPPDATA%\yade\logs` (or `YADE_LOGS`), kept 30 days. Each line SHALL carry time, level, component (`manager`,
+`cli`, `install`) with process id, source and message; errors SHALL add the full exception with stack trace. Keys,
+tokens, passwords and credentials in URLs SHALL be masked; a failure to write SHALL never stop the work.
+
+#### Scenario: Secret in a message
+- **WHEN** a message contains `api_key=<value>` or `Bearer <token>`
+- **THEN** the log shows `api_key=***` or `Bearer ***`
+
+#### Scenario: Log folder not writable
+- **WHEN** the log folder cannot be created
+- **THEN** the work goes on without a log line and without an error
+
+### Requirement: What the diagnostic log records
+The log SHALL record every manager job with duration and result, failed checks of the setup assistant, project
+changes, update checks and installs, unhandled errors, the installer steps, and each `yade` command with duration and
+exit code plus the last lines of output when it fails. "Settings › About and updates" SHALL show the folder and "Open
+log folder".
+
+#### Scenario: Failed job
+- **WHEN** a manager job fails
+- **THEN** the log of the day holds an ERROR line with the job name and duration followed by the exception and stack
+  trace
+
+#### Scenario: Failed command
+- **WHEN** `yade review` ends with exit code 1
+- **THEN** the log holds the command, the exit code, the duration and the last lines of its output

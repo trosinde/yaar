@@ -23,7 +23,7 @@ public sealed class MainViewModel : ObservableObject
         Updates = updates;
         Picker = new ProjectPickerViewModel(context);
         Search = new SearchViewModel(Picker, OpenHit);
-        _groups = Enum.GetValues<Area>().ToDictionary(a => a, a => (IReadOnlyList<NavGroupViewModel>)Groups(a));
+        _groups = Enum.GetValues<Area>().ToDictionary(a => a, a => (IReadOnlyList<NavGroupViewModel>)BuildGroups(a));
         ShowAreaCommand = new RelayCommand(a => ShowArea(a is Area area ? area : Enum.Parse<Area>((string)a!)));
         NavigateCommand = new RelayCommand(k => Navigate((string)k!));
         OpenSearchCommand = new RelayCommand(() => SearchOpen = true);
@@ -199,7 +199,7 @@ public sealed class MainViewModel : ObservableObject
     }
 
     /// <summary>Consecutive entries with the same group heading form one group, in the order of the map.</summary>
-    private static List<NavGroupViewModel> Groups(Area area)
+    private static List<NavGroupViewModel> BuildGroups(Area area)
     {
         var groups = new List<NavGroupViewModel>();
         string? title = null;
