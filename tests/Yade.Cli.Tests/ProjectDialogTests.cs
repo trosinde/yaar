@@ -61,6 +61,18 @@ public sealed class ProjectDialogTests : IDisposable
     private static string Lines(params string[] answers) => string.Join('\n', answers) + "\n";
 
     [Fact]
+    public void Repository_is_accepted_when_pull_requests_fail()
+    {
+        _azure.PullRequestListFails = true;
+
+        var (code, output) = Run(Lines("orders", Repo, "", RulesUrl, "", "", ""), "add");
+
+        Assert.Equal(0, code);
+        Assert.Contains("ok (Windows sign-in), default branch main; open pull requests not readable: Azure DevOps answered 500: broken list", output, StringComparison.Ordinal);
+        Assert.Equal("main", ProjectSettings.Find(ProjectsFile, "orders").Branch);
+    }
+
+    [Fact]
     public void Complete_dialogue_with_rule_repository_by_url()
     {
         var (code, output) = Run(Lines("orders", Repo, "", RulesUrl, "", "", ""), "add");

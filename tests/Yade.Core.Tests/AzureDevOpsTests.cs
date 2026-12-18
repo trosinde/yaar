@@ -11,7 +11,10 @@ internal sealed class FakeAzureDevOps(string cloneUrl, string sourceCommit, stri
 
     public string SourceCommit { get; set; } = sourceCommit;
 
-    public string PullRequest => new JsonObject
+    /// <summary>Fields left out of the pull request, as a real server may do.</summary>
+    public IReadOnlyList<string> Without { get; set; } = [];
+
+    public string PullRequest => Shaped(new JsonObject
     {
         ["pullRequestId"] = 42,
         ["title"] = "Add order worker",
@@ -22,7 +25,17 @@ internal sealed class FakeAzureDevOps(string cloneUrl, string sourceCommit, stri
         ["lastMergeTargetCommit"] = new JsonObject { ["commitId"] = targetCommit },
         ["creationDate"] = "2026-12-17T08:00:00Z",
         ["repository"] = new JsonObject { ["remoteUrl"] = cloneUrl },
-    }.ToJsonString();
+    });
+
+    private string Shaped(JsonObject pr)
+    {
+        foreach (var field in Without)
+        {
+            pr.Remove(field);
+        }
+
+        return pr.ToJsonString();
+    }
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
@@ -86,6 +99,31 @@ public sealed class AzureDevOpsTests : IDisposable
         var request = Assert.Single(_fake.Requests);
         Assert.Equal("/tfs/DefaultCollection/Demo%20Project/_apis/git/repositories/app/pullrequests?searchCriteria.status=active&api-version=7.0", request.Path);
         Assert.Equal("Basic " + Convert.ToBase64String(Encoding.UTF8.GetBytes(":pat-123")), request.Authorization);
+    }
+
+    [Fact]
+    public async Task Pull_request_without_merge_commits_is_listed()
+    {
+        _fake.Without = ["lastMergeSourceCommit", "lastMergeTargetCommit", "repository", "creationDate"];
+        var host = new AzureDevOpsHost(_http, AzureDevOpsRepo.Parse(Url), "pat-123");
+
+        var pr = Assert.Single(await host.ListActiveAsync(cancellationToken: TestContext.Current.CancellationToken));
+
+        Assert.Equal(42, pr.Id);
+        Assert.Equal("", pr.SourceCommit);
+        Assert.Equal("", pr.TargetCommit);
+        Assert.Equal("https://devops.example.local/tfs/DefaultCollection/Demo%20Project/_git/app", pr.CloneUrl);
+    }
+
+    [Fact]
+    public async Task Missing_target_branch_is_named()
+    {
+        _fake.Without = ["targetRefName"];
+        var host = new AzureDevOpsHost(_http, AzureDevOpsRepo.Parse(Url), "pat-123");
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => host.ListActiveAsync(cancellationToken: TestContext.Current.CancellationToken));
+
+        Assert.Equal("Azure DevOps answered pull request 42 without targetRefName", error.Message);
     }
 
     [Fact]

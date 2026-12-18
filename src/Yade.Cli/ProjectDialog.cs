@@ -45,9 +45,17 @@ internal sealed class ProjectDialog(
                 var azure = host(url);
                 output.Write("  Checking access ... ");
                 (defaultBranch, branches) = azure.BranchesAsync().GetAwaiter().GetResult();
-                var open = azure.ListActiveAsync().GetAwaiter().GetResult().Count;
-                output.WriteLine(string.Create(CultureInfo.InvariantCulture,
-                    $"ok ({signIn}), default branch {defaultBranch ?? "none"}, {open} open pull requests"));
+                string pulls;
+                try
+                {
+                    pulls = string.Create(CultureInfo.InvariantCulture, $", {azure.ListActiveAsync().GetAwaiter().GetResult().Count} open pull requests");
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or TaskCanceledException)
+                {
+                    pulls = "; open pull requests not readable: " + ex.Message;
+                }
+
+                output.WriteLine($"ok ({signIn}), default branch {defaultBranch ?? "none"}{pulls}");
                 return null;
             }
             catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or HttpRequestException or TaskCanceledException)
