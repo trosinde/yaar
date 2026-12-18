@@ -186,6 +186,30 @@ public sealed class SetupCommandTests : IDisposable
     }
 
     [Fact]
+    public void Setup_shows_a_set_default_model_and_can_change_it()
+    {
+        var rules = Path.Join(_temp, "rules-set");
+        Directory.CreateDirectory(rules);
+        File.WriteAllText(Path.Join(rules, "yade.json"), """{ "defaultModel": "model-a" }""");
+        ProjectSettings.Save(Path.Join(_temp, "projects.json"), new Project("demo", "https://devops.example.local/tfs/DefaultCollection/Demo/_git/app", rules));
+        using var output = new StringWriter(CultureInfo.InvariantCulture);
+        using var input = new StringReader("secret-key\nhttps://llm.example.local\n2\n");
+        using var endpoint = new Endpoint();
+
+        var code = SetupCommand.Run(
+            ["--skills-dir", Path.Join(_temp, "skills"), "--models-file", Path.Join(_temp, "models.json"),
+             "--projects-file", Path.Join(_temp, "projects.json"), "--no-path"],
+            output, input, _ => null, endpoint, new MemoryKeys());
+
+        Assert.Equal(0, code);
+        var text = output.ToString();
+        Assert.Contains("Project demo: default model for rules without their own model: model-a", text, StringComparison.Ordinal);
+        Assert.Contains("* 1  model-a", text, StringComparison.Ordinal);
+        Assert.Contains("Enter keeps model-a", text, StringComparison.Ordinal);
+        Assert.Contains("\"defaultModel\": \"model-b\"", File.ReadAllText(Path.Join(rules, "yade.json")), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Failures_are_explained_in_plain_words()
     {
         var url = new Uri("https://llm.example.local/v1/");

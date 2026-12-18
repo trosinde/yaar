@@ -54,10 +54,10 @@ internal static class SetupCommand
             Heading(output, "4/5  Model check");
             CheckModels(modelsFile, output, environment, handler, store);
             Heading(output, "5/5  Project and PATH");
-            FirstProject(ProjectSettings.ResolvePath(options.GetValueOrDefault("--projects-file"), environment), modelsFile,
+            var added = FirstProject(ProjectSettings.ResolvePath(options.GetValueOrDefault("--projects-file"), environment), modelsFile,
                 output, input, environment, handler, store);
             RuleFolders(ProjectSettings.ResolvePath(options.GetValueOrDefault("--projects-file"), environment), modelsFile,
-                output, input, environment, handler, store);
+                added, output, input, environment, handler, store);
             if (addToPath)
             {
                 AddToPath(output, input);
@@ -267,14 +267,15 @@ internal static class SetupCommand
         return (problem, watch.Elapsed.TotalSeconds);
     }
 
-    private static void FirstProject(
+    /// <summary>Adds the first project with the dialogue; returns its name, or null when none was added.</summary>
+    private static string? FirstProject(
         string file, string modelsFile, TextWriter output, TextReader input, Func<string, string?> environment,
         HttpMessageHandler? handler, IKeyStore? store)
     {
         if (ProjectSettings.Load(file).Count > 0)
         {
             output.WriteLine($"Projects: {file} (kept; yade projects lists them)");
-            return;
+            return null;
         }
 
         output.Write("First project name, empty to skip: ");
@@ -283,21 +284,23 @@ internal static class SetupCommand
         {
             output.WriteLine();
             output.WriteLine("Project skipped; add one later with: yade projects add (it asks for the rest)");
-            return;
+            return null;
         }
 
         ProjectsCommand.Run(["add", name, "--projects-file", file, "--models-file", modelsFile], output, environment, input, handler, store);
+        return name;
     }
 
+    /// <summary>Default model of every project's rule folder; the project added in this run was asked in its dialogue.</summary>
     private static void RuleFolders(
-        string file, string modelsFile, TextWriter output, TextReader input, Func<string, string?> environment,
+        string file, string modelsFile, string? added, TextWriter output, TextReader input, Func<string, string?> environment,
         HttpMessageHandler? handler, IKeyStore? store)
     {
         ModelCatalog? catalog = null;
         var loaded = false;
-        foreach (var project in ProjectSettings.Load(file))
+        foreach (var project in ProjectSettings.Load(file).Where(p => p.Name != added))
         {
-            ModelSelection.EnsureDefaultModel(project.Rules, () =>
+            ModelSelection.AskDefaultModel("Project " + project.Name, project.Rules, () =>
             {
                 if (!loaded)
                 {

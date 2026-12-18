@@ -33,10 +33,13 @@ the user's own file and never part of a repository.
    requests into it are reviewed. No local clone is needed; the repository cache fetches pull requests.
 2. **Rule repository**: a git URL (cloned into a working folder, default `%LOCALAPPDATA%\yade\rules\<name>`) or a
    local folder, and the **rule branch** whose rules apply. The rules are validated and counted.
-3. **Gym models**: keep `gym.models` of `yade.json` or choose by number from the model list (needs `yade setup`).
+3. **Models** (needs `yade setup`): the gym models (`gym.models` of `yade.json`) and the **default model**
+   (`defaultModel`, used by rules without their own `model`), each shown with the current value; Enter keeps it,
+   a number from the model list changes it. Rules without model cannot be loaded while no default is set.
 4. **Summary**, then save.
 
-`yade projects edit <name>` asks the same with the stored values as defaults. Every command with `--project` stops when
+`yade projects edit <name>` asks the same with the stored values as defaults. `yade setup` shows the default model
+of every project and lets you keep or change it. Every command with `--project` stops when
 the rule folder is not on the rule branch (it never switches branches); `yade projects sync <name>` fetches the rule
 repository and fast-forwards the rule branch. `yade review prs --project` lists only pull requests into the target
 branch.
