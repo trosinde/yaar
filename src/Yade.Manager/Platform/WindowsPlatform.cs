@@ -42,7 +42,7 @@ public sealed class WindowsShell : IShell
 {
     public void OpenUrl(string url)
     {
-        if (!url.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+        if (!url.StartsWith("http", StringComparison.OrdinalIgnoreCase) && !File.Exists(url))
         {
             Directory.CreateDirectory(url);
         }

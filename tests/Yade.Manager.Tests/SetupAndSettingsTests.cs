@@ -193,6 +193,18 @@ public sealed class SetupAndSettingsTests : IDisposable
     }
 
     [Fact]
+    public void Prices_open_the_settings_file_once_it_exists()
+    {
+        var prices = new PricesSettingsViewModel(_manager.Context());
+        Assert.False(prices.OpenFileCommand.CanExecute(null));
+
+        _manager.WithModels();
+        prices.OpenFileCommand.Execute(null);
+
+        Assert.Equal(new[] { _manager.Variables["YADE_MODELS"] }, _manager.Shell.Opened);
+    }
+
+    [Fact]
     public void Settings_offer_the_six_sections()
     {
         Assert.Equal(

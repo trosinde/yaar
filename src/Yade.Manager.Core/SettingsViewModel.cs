@@ -294,9 +294,13 @@ public sealed class PricesSettingsViewModel : ObservableObject
         _context = context;
         LoadCommand = new AsyncCommand(LoadAsync);
         LoadCommand.Failed += (_, ex) => Message = ex.Message;
+        OpenFileCommand = new RelayCommand(() => _context.Shell.OpenUrl(_context.ModelsFile), () => File.Exists(_context.ModelsFile));
     }
 
     public ObservableCollection<PriceRow> Models { get; } = [];
+
+    /// <summary>"Open settings file": prices are edited in <c>models.json</c>.</summary>
+    public RelayCommand OpenFileCommand { get; }
 
     public string? Message
     {

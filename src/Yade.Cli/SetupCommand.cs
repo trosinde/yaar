@@ -326,8 +326,15 @@ internal static class SetupCommand
             return;
         }
 
-        var folder = SetupService.ProgramFolder;
-        if (SetupService.UserPathContains(folder))
+        AddToPath(output, input, SetupService.ProgramFolder, SetupService.UserPathContains, SetupService.AddToUserPath);
+    }
+
+    /// <summary>Offers the PATH entry unless the folder is already there. The setup of the manager adds its program
+    /// folder, which is also the folder of <c>yade.exe</c>, so <c>yade setup</c> run from the installation asks
+    /// nothing (change add-manager-shell, task 6.5).</summary>
+    internal static void AddToPath(TextWriter output, TextReader input, string folder, Func<string, bool> contains, Action<string> add)
+    {
+        if (contains(folder))
         {
             output.WriteLine($"PATH already contains {folder}");
             return;
@@ -336,7 +343,7 @@ internal static class SetupCommand
         output.Write($"Add {folder} to your PATH so the skills can run yade? [y/N] ");
         if (input.ReadLine()?.Trim().ToUpperInvariant() is "Y" or "YES")
         {
-            SetupService.AddToUserPath(folder);
+            add(folder);
             output.WriteLine("PATH updated; open a new terminal.");
         }
         else

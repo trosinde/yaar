@@ -57,7 +57,10 @@
       <!-- Models and prices -->
       <StackPanel DataContext="{Binding Prices}"
                   Visibility="{Binding DataContext.Section, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource EqualsTo}, ConverterParameter='Models and prices'}">
-        <Button Content="List models" Command="{Binding LoadCommand}" HorizontalAlignment="Left" />
+        <StackPanel Orientation="Horizontal">
+          <Button Content="List models" Command="{Binding LoadCommand}" />
+          <Button Content="Open settings file" Margin="8,0,0,0" Command="{Binding OpenFileCommand}" />
+        </StackPanel>
         <TextBlock Text="{Binding Message}" Style="{StaticResource Subtle}" Margin="0,8,0,8" />
         <DataGrid ItemsSource="{Binding Models}" MaxHeight="440">
           <DataGrid.Columns>

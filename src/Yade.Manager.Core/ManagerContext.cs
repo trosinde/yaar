@@ -7,7 +7,7 @@ namespace Yade.Manager.Core;
 /// <summary>What the window does that a view model cannot: open a page in the browser, copy text, ask yes or no.</summary>
 public interface IShell
 {
-    /// <summary>Opens a web page in the browser or a folder in Explorer.</summary>
+    /// <summary>Opens a web page in the browser, a folder in Explorer or a file in its program.</summary>
     void OpenUrl(string url);
 
     void CopyText(string text);
