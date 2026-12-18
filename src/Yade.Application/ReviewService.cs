@@ -33,6 +33,10 @@ public enum UsageRecording
 /// <summary>A saved review: its file and the usage record's fate; <paramref name="UsageProblem"/> when it failed.</summary>
 public sealed record ReviewSaved(string File, UsageRecording Usage, string? UsageProblem);
 
+/// <summary>An overview: what the client prints, and the file of the same overview as an HTML page (null with
+/// <paramref name="PageProblem"/> when it could not be written).</summary>
+public sealed record OverviewResult(OverviewView View, string? Page, string? PageProblem);
+
 /// <summary>One line of code shown with a finding.</summary>
 public sealed record ExcerptLine(int Number, string Text, bool Marked);
 
@@ -146,20 +150,58 @@ public sealed class ReviewService : IDisposable
         }
     }
 
-    /// <summary>Matrix of the saved reviews of the pull requests, no model call (change add-review-batch-skill). Keeps a
-    /// snapshot so the next overview shows what is new.</summary>
-    public OverviewView Overview(string root, IReadOnlyList<int> pullRequests, bool all)
+    /// <summary>Matrix of the saved reviews of the pull requests, one table per rule category, no model call (changes
+    /// add-review-batch-skill and change-overview-by-category), and the same overview as an HTML page next to the saved
+    /// reviews. Keeps a snapshot so the next overview shows what is new.</summary>
+    public OverviewResult Overview(string root, IReadOnlyList<int> pullRequests, bool all)
     {
         ArgumentNullException.ThrowIfNull(pullRequests);
         var saved = pullRequests.Select(id => (PullRequest: id,
             Review: File.Exists(ReviewStore.PathOf(Reviews, _repository, id)) ? ReviewStore.Load(Reviews, _repository, id) : null)).ToList();
-        var statuses = RuleLoader.Load(root).Rules.ToDictionary(r => r.Id, r => r.Status, StringComparer.Ordinal);
+        var rules = RuleLoader.Load(root).Rules.ToDictionary(r => r.Id, r => new OverviewRule(r.Title, r.Category, r.Status), StringComparer.Ordinal);
         var selection = string.Join(" | ", saved.Select(s => s.Review?.Selection).OfType<string>().Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal));
         var previous = OverviewStore.Load(Reviews, _repository, selection);
-        var (view, snapshot) = ReviewOverview.Build(AzureDevOpsRepo.Parse(_repository).Repository, saved, statuses, previous,
-            all, DateTimeOffset.Now);
+        var name = AzureDevOpsRepo.Parse(_repository).Repository;
+        var now = DateTimeOffset.Now;
+        var (view, snapshot) = ReviewOverview.Build(name, saved, rules, previous, all, now);
+        string? page = null;
+        string? problem = null;
+        try
+        {
+            page = OverviewStore.SavePage(Reviews, _repository, ReviewOverview.Page(name, saved, rules, previous, now));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The tables are the result; the page is the comfortable view of it.
+            problem = ex.Message;
+        }
+
         OverviewStore.Save(Reviews, _repository, selection, snapshot);
-        return view;
+        return new OverviewResult(view, page, problem);
+    }
+
+    /// <summary>Page of the last overview of this repository, or null when there is none.</summary>
+    public string? LastPage() =>
+        Path.GetFullPath(OverviewStore.PagePathOf(Reviews, _repository)) is var file && File.Exists(file) ? file : null;
+
+    /// <summary>Opens the page of an overview in the default browser; false when this computer cannot (no Windows, no
+    /// program for HTML files), then the client shows the file.</summary>
+    public static bool OpenPage(string page)
+    {
+        if (!OperatingSystem.IsWindows() || !File.Exists(page) || !page.EndsWith(".html", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        try
+        {
+            using var browser = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(page) { UseShellExecute = true });
+            return true;
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            return false;
+        }
     }
 
     /// <summary>The saved review of the pull request; throws when there is none.</summary>
