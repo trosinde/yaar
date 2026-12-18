@@ -157,13 +157,16 @@ public static class GymReport
             $"evaluation/results/{result.Rule.Id}/{result.Started.UtcDateTime:yyyyMMdd-HHmmss}.json");
         var file = Path.Join(root, relative);
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-        File.WriteAllText(file, JsonSerializer.Serialize(ToJson(result), JsonOptions));
+        var ruleFile = Path.Join(root, result.Rule.RelativePath);
+        var fingerprint = File.Exists(ruleFile) ? GymResults.RuleFingerprint(File.ReadAllText(ruleFile)) : null;
+        File.WriteAllText(file, JsonSerializer.Serialize(ToJson(result, fingerprint), JsonOptions));
         return relative;
     }
 
-    internal static object ToJson(MeasureResult result) => new
+    internal static object ToJson(MeasureResult result, string? ruleFingerprint = null) => new
     {
         rule = result.Rule.Id,
+        ruleFingerprint,
         started = result.Started.UtcDateTime.ToString("O", CultureInfo.InvariantCulture),
         runs = result.Runs,
         requiredHits = GymMeasure.RequiredHits(result.Runs),

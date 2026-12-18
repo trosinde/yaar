@@ -118,7 +118,11 @@ yade gym add-case <root> <rule-id> --name <name> --expect finding|clean --file <
   case. The model is `--model` or the result's proposal. It writes `status` (default `observe`), `model`, and, if given,
   `level` and `severity` into the rule file, changes nothing else, and commits rule file and result file in the rule
   repository (`Release DEMO-001 as observe with model-b (gate 1 5/5, gate 2 0 false positives)`). It refuses when a gate
-  fails, the measurement is older than the rule or the cases, or other changes are staged. It never pushes.
+  fails, the measurement is older than the rule text or the cases, or other changes are staged. It never pushes.
+  Changing only status, model, level or severity (for example the release itself) does not make a measurement old, so
+  `observe` → `released` needs no new measurement.
+- **Back to observe**: `--status observe` on a `released` rule always works, without measurement and gates; it only
+  sets the status (and level or severity, if given) and commits `Demote <id> to observe`.
 - **add-case** appends a dry-run case, e.g. a false positive from a review as a new good case.
 
 The skill `skills/yade-gym/SKILL.md` walks through measure, improve, classify and release in OpenCode or Copilot CLI;
