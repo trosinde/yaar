@@ -12,8 +12,8 @@
 - **THEN** the first line starts with `DEMO-001  draft  L2  major  cases 1 bad / 2 good  not measured  next: measure`
 
 ### Requirement: Readable in a console
-`yade rules list` SHALL print aligned columns without Markdown pipes when it writes to a console.
+`yade rules list` SHALL print a framed table with aligned columns when it writes to a console.
 
 #### Scenario: Console
 - **WHEN** `yade rules list demo` runs in a console
-- **THEN** each category has its name, a header line, a dashed line and rows whose columns line up
+- **THEN** each category has its name and a table framed by `+---+` lines whose rows all have the same length

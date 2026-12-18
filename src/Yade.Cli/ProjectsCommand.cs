@@ -307,13 +307,17 @@ internal static class ProjectsCommand
             {
                 if (aligned)
                 {
+                    var border = "+" + string.Concat(widths.Select(w => new string('-', w + 2) + "+"));
                     output.WriteLine(group.Key);
-                    output.WriteLine(string.Join("  ", header.Select((h, c) => h.PadRight(widths[c]))).TrimEnd());
-                    output.WriteLine(string.Join("  ", widths.Select(w => new string('-', w))));
+                    output.WriteLine(border);
+                    output.WriteLine("| " + string.Join(" | ", header.Select((h, c) => h.PadRight(widths[c]))) + " |");
+                    output.WriteLine(border);
                     foreach (var (_, row) in group)
                     {
-                        output.WriteLine(string.Join("  ", row.Select((cell, c) => Clip(cell, c).PadRight(widths[c]))).TrimEnd());
+                        output.WriteLine("| " + string.Join(" | ", row.Select((cell, c) => Clip(cell, c).PadRight(widths[c]))) + " |");
                     }
+
+                    output.WriteLine(border);
                 }
                 else
                 {
