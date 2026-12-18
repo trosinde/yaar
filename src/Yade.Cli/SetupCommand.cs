@@ -56,6 +56,8 @@ internal static class SetupCommand
             Heading(output, "5/5  Project and PATH");
             FirstProject(ProjectSettings.ResolvePath(options.GetValueOrDefault("--projects-file"), environment), modelsFile,
                 output, input, environment, handler, store);
+            RuleFolders(ProjectSettings.ResolvePath(options.GetValueOrDefault("--projects-file"), environment), modelsFile,
+                output, input, environment, handler, store);
             if (addToPath)
             {
                 AddToPath(output, input);
@@ -285,6 +287,27 @@ internal static class SetupCommand
         }
 
         ProjectsCommand.Run(["add", name, "--projects-file", file, "--models-file", modelsFile], output, environment, input, handler, store);
+    }
+
+    private static void RuleFolders(
+        string file, string modelsFile, TextWriter output, TextReader input, Func<string, string?> environment,
+        HttpMessageHandler? handler, IKeyStore? store)
+    {
+        ModelCatalog? catalog = null;
+        var loaded = false;
+        foreach (var project in ProjectSettings.Load(file))
+        {
+            ModelSelection.EnsureDefaultModel(project.Rules, () =>
+            {
+                if (!loaded)
+                {
+                    catalog = ModelSelection.LoadCatalog(output, environment, handler, store, modelsFile);
+                    loaded = true;
+                }
+
+                return catalog;
+            }, output, input);
+        }
     }
 
     private static void AddToPath(TextWriter output, TextReader input)

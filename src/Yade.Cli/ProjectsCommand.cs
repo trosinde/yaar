@@ -135,6 +135,8 @@ internal static class ProjectsCommand
                     ProjectSettings.Remove(file, current.Name);
                 }
 
+                ModelSelection.EnsureDefaultModel(project.Rules,
+                    () => ModelSelection.LoadCatalog(output, environment, handler, store, options.GetValueOrDefault("--models-file")), output, input);
                 ProjectSettings.Save(file, project);
                 output.WriteLine($"Saved in {file}.");
                 output.WriteLine();

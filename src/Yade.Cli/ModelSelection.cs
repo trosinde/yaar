@@ -91,11 +91,7 @@ internal static class ModelSelection
     public static void Write(string rulesFolder, IReadOnlyList<string> models)
     {
         ArgumentNullException.ThrowIfNull(models);
-        var file = Path.Join(rulesFolder, YadeConfig.FileName);
-        var json = File.Exists(file)
-            ? JsonNode.Parse(File.ReadAllText(file), documentOptions: new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip }) as JsonObject
-                ?? throw new InvalidOperationException($"{file}: expected an object")
-            : new JsonObject();
+        var json = ReadJson(rulesFolder);
         if (json["gym"] is not JsonObject gym)
         {
             gym = new JsonObject();
@@ -109,8 +105,69 @@ internal static class ModelSelection
         }
 
         gym["models"] = array;
-        File.WriteAllText(file, json.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
+        WriteJson(rulesFolder, json);
     }
+
+    /// <summary>Rules without their own <c>model</c> are rejected unless <c>yade.json</c> has <c>defaultModel</c>.
+    /// When that is the case, asks for one model and writes it; returns true when it was written.</summary>
+    public static bool EnsureDefaultModel(string rulesFolder, Func<ModelCatalog?> catalog, TextWriter output, TextReader input)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        if (!Directory.Exists(rulesFolder) || YadeConfig.Load(rulesFolder, new List<RuleError>()).DefaultModel is not null
+            || !RuleLoader.Load(rulesFolder).Errors.Any(e => e.ToString().Contains("has no defaultModel", StringComparison.Ordinal)))
+        {
+            return false;
+        }
+
+        output.WriteLine($"  Rules in {rulesFolder} have no model, so none can be loaded. Choose the model they use by default (defaultModel in {YadeConfig.FileName}).");
+        var models = catalog();
+        if (models is null || models.Models.Count == 0)
+        {
+            output.WriteLine("  Model list not available; run 'yade setup' again when the endpoint is reachable.");
+            return false;
+        }
+
+        var width = models.Models.Max(m => m.Id.Length);
+        for (var i = 0; i < models.Models.Count; i++)
+        {
+            output.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                $"    {i + 1,2}  {models.Models[i].Id.PadRight(width)}  {models.Models[i].Price?.ToString() ?? "no price"}"));
+        }
+
+        while (true)
+        {
+            output.Write("  Number of the default model, empty to skip: ");
+            var answer = (input.ReadLine() ?? throw new OperationCanceledException()).Trim();
+            if (answer.Length == 0)
+            {
+                output.WriteLine("  Skipped; the rules stay unusable until defaultModel is set (yade setup asks again).");
+                return false;
+            }
+
+            if (int.TryParse(answer, NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n >= 1 && n <= models.Models.Count)
+            {
+                var json = ReadJson(rulesFolder);
+                json["defaultModel"] = models.Models[n - 1].Id;
+                WriteJson(rulesFolder, json);
+                output.WriteLine($"  defaultModel in {Path.Join(rulesFolder, YadeConfig.FileName)}: {models.Models[n - 1].Id} (not committed)");
+                return true;
+            }
+
+            output.WriteLine($"  Not accepted: use a number from 1 to {models.Models.Count}.");
+        }
+    }
+
+    private static JsonObject ReadJson(string rulesFolder)
+    {
+        var file = Path.Join(rulesFolder, YadeConfig.FileName);
+        return File.Exists(file)
+            ? JsonNode.Parse(File.ReadAllText(file), documentOptions: new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip }) as JsonObject
+                ?? throw new InvalidOperationException($"{file}: expected an object")
+            : new JsonObject();
+    }
+
+    private static void WriteJson(string rulesFolder, JsonObject json) =>
+        File.WriteAllText(Path.Join(rulesFolder, YadeConfig.FileName), json.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
 
     /// <summary><c>yade models select</c>: choose and write at once. Returns false when nothing was written.</summary>
     public static bool Run(string rulesFolder, ModelCatalog catalog, TextWriter output, TextReader input)
