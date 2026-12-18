@@ -30,6 +30,10 @@ The tests (xUnit v3) use fakes for Azure DevOps and the model endpoint and local
 network, no key and no Copilot sign-in. `Directory.Build.props` turns on the .NET analyzers (`latest-recommended`)
 and code style; every warning breaks the build – the same settings as the owner's MCP servers.
 
+`Directory.Build.targets` appends the commit (`git rev-parse HEAD`) to the version, so `yade --version` shows e.g.
+`yade 0.0.0-dev+3b37958 (built ..., path)` for a local build and `yade 0.1.0+3b37958` for a release. Without git the
+build still works, the version then has no commit.
+
 ## Build the manual
 
 ```powershell

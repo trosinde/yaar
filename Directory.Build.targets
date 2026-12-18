@@ -1,0 +1,35 @@
+<Project>
+  <!-- Commit in the version (change fix-version-commit): the version command shows the commit of every build, local and
+       release. The .NET SDK appends it only when its Source Link git reader works, which silently failed on the
+       owner's computer, so the commit comes from the git command line instead. -->
+  <PropertyGroup>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+
+  <Target Name="YadeCommitInVersion"
+          DependsOnTargets="GetAssemblyVersion"
+          BeforeTargets="GetAssemblyAttributes"
+          Condition="'$(GenerateAssemblyInfo)' != 'false' and !$(InformationalVersion.Contains('+'))">
+    <!-- safe.directory: a checkout owned by another user must not lose the commit; -c is protected configuration. -->
+    <Exec Command="git -c safe.directory=* rev-parse HEAD"
+          WorkingDirectory="$(MSBuildProjectDirectory)"
+          ConsoleToMSBuild="true"
+          IgnoreExitCode="true"
+          IgnoreStandardErrorWarningFormat="true"
+          StandardOutputImportance="low"
+          StandardErrorImportance="low"
+          EchoOff="true"
+          ContinueOnError="true">
+      <Output TaskParameter="ConsoleOutput" PropertyName="_YadeGitCommit" />
+      <Output TaskParameter="ExitCode" PropertyName="_YadeGitExitCode" />
+    </Exec>
+
+    <PropertyGroup Condition="'$(_YadeGitExitCode)' == '0' and '$(_YadeGitCommit)' != ''">
+      <_YadeGitCommit>$(_YadeGitCommit.Trim())</_YadeGitCommit>
+      <InformationalVersion Condition="!$(InformationalVersion.Contains('+'))">$(InformationalVersion)+$(_YadeGitCommit)</InformationalVersion>
+    </PropertyGroup>
+
+    <Warning Condition="'$(_YadeGitExitCode)' != '0' and '$(GITHUB_ACTIONS)' == 'true'"
+             Text="git rev-parse HEAD failed; the version has no commit." />
+  </Target>
+</Project>
