@@ -119,11 +119,11 @@ public sealed class AutomationTests : IDisposable
         page.Budget = "abc";
         page.SaveCommand.Execute(null);
         Assert.StartsWith("budget:", page.Message, StringComparison.Ordinal);
+        page.Budget = "1.20";
         page.Parallel = "20";
         page.SaveCommand.Execute(null);
         Assert.Equal("model calls at the same time: 1 to 16", page.Message);
         page.Parallel = "2";
-        page.Budget = "1.20";
         page.Scheduled = true;
         page.Times = "07:10";
         page.SaveCommand.Execute(null);
