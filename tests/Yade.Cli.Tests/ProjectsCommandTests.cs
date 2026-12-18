@@ -107,6 +107,23 @@ public sealed class ProjectsCommandTests : IDisposable
     }
 
     [Fact]
+    public void Rules_list_on_a_console_has_aligned_columns()
+    {
+        using var output = new StringWriter(CultureInfo.InvariantCulture);
+
+        Assert.Equal(0, ProjectsCommand.ListRules(Path.Join(FindRoot(), "demo"), output, aligned: true));
+
+        var lines = output.ToString().Split('\n').Select(l => l.TrimEnd('\r')).ToList();
+        Assert.Equal("code", lines[0]);
+        Assert.StartsWith("#  Rule      Title", lines[1], StringComparison.Ordinal);
+        Assert.StartsWith("-  --------  -", lines[2], StringComparison.Ordinal);
+        Assert.StartsWith("1  DEMO-001  ", lines[3], StringComparison.Ordinal);
+        Assert.DoesNotContain(lines, l => l.Contains('|', StringComparison.Ordinal));
+        var status = lines[1].IndexOf("Status", StringComparison.Ordinal);
+        Assert.Equal("draft", lines[3][status..].Split(' ')[0]);
+    }
+
+    [Fact]
     public void Rules_list_rejects_unknown_option()
     {
         using var output = new StringWriter(CultureInfo.InvariantCulture);

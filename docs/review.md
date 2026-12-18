@@ -42,7 +42,7 @@ repository and fast-forwards the rule branch. `yade review prs --project` lists 
 branch.
 
 `yade rules list` shows per rule: status, level, severity, bad and good cases, last measurement, next step.
-By default it prints one Markdown table per category (`--plain`: one line per rule) with numbered rows and the column "In review" (yes for enabled rules
+By default it prints one table per category, with aligned columns in a console and as Markdown when the output goes to an agent or a file (`--plain`: one line per rule), with numbered rows and the column "In review" (yes for enabled rules
 in observe or released); "Last measurement" gives the date and, for the proposed model, how many bad cases were hit
 and how many good cases stayed clean. `--active` shows only the rules that run in a review.
 

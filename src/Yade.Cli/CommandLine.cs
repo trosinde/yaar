@@ -71,7 +71,7 @@ internal static class CommandLine
             setupArgs, output, Console.In, Environment.GetEnvironmentVariable,
             store: ProtectedKeyStore.IsSupported ? new ProtectedKeyStore() : null) ?? PrintUsage(output),
         ["rules", "validate", var root] => ValidateRules(root, output),
-        ["rules", "list", var listRoot, .. var listFlags] => ProjectsCommand.ListRules(listRoot, output, listFlags),
+        ["rules", "list", var listRoot, .. var listFlags] => ProjectsCommand.ListRules(listRoot, output, listFlags, aligned: !Console.IsOutputRedirected),
         ["projects", .. var projectArgs] => ProjectsCommand.Run(projectArgs, output, Environment.GetEnvironmentVariable, Console.In,
             store: ProtectedKeyStore.IsSupported ? new ProtectedKeyStore() : null) ?? PrintUsage(output),
         ["review", .. var reviewArgs] => ReviewCommand.Run(

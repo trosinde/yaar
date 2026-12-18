@@ -12,7 +12,8 @@ Runs the `yade` command line and shows its output. Never write your own summary 
 1. **Project.** If the user names no project, run `yade projects` and ask which one.
 2. **Table.** Run `yade rules list --project <name>`. Add `--active` only when the user asks for active rules
    (the ones that run in a review).
-3. **Show it unchanged.** Print the output exactly as the command printed it: one table per category, numbered rows.
+3. **Show it unchanged.** Print the output exactly as the command printed it, as Markdown and not inside a code block,
+   so it renders as a table: one table per category, numbered rows.
    Do not summarize, regroup, shorten or add columns. Below it, one line at most, for example "3 of 7 rules in review".
 4. **Pick.** Ask whether the user wants to do something with one rule; they answer with the number or the id from the
    table. Then continue with `yade-gym` (measure, improve, release) or `yade-review` (apply it to a pull request).

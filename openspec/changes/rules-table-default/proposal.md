@@ -6,6 +6,8 @@ of add-rules-table only appeared with `--table`. The table is the overview; it s
 
 ## What Changes
 - `yade rules list` prints the tables per category by default.
+- In a console the table has aligned columns (Markdown pipes are unreadable there); when the output is redirected,
+  as for an agent, it is Markdown, which OpenCode renders as a table.
 - `--plain` gives the former one line per rule. `--table` is still accepted and changes nothing.
 - Skills, `docs/review.md` and `docs/try-it.md` call `yade rules list` without `--table`.
 

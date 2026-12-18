@@ -271,8 +271,9 @@ internal static class ProjectsCommand
 
     /// <summary><c>yade rules list &lt;root&gt; [--active] [--plain]</c>: every rule with status, cases, the last
     /// measurement and the next step as Markdown tables per category; <c>--active</c> only observe and released,
-    /// <c>--plain</c> one line per rule. <c>--table</c> is still accepted and changes nothing.</summary>
-    public static int ListRules(string root, TextWriter output, IReadOnlyList<string>? flags = null)
+    /// <c>--plain</c> one line per rule. <c>--table</c> is still accepted and changes nothing. <paramref name="aligned"/>
+    /// prints padded columns instead of Markdown, for a person at a console (Markdown is for agents, which render it).</summary>
+    public static int ListRules(string root, TextWriter output, IReadOnlyList<string>? flags = null, bool aligned = false)
     {
         flags ??= [];
         if (flags.FirstOrDefault(f => f is not ("--active" or "--table" or "--plain")) is { } unknown)
@@ -293,22 +294,37 @@ internal static class ProjectsCommand
 
         if (table)
         {
-            var number = 0;
-            foreach (var group in rows.GroupBy(r => r.Category, StringComparer.Ordinal))
+            string[] header = ["#", "Rule", "Title", "Status", "In review", "Severity", "Cases bad / good", "Last measurement", "Next"];
+            var cells = rows.Select((row, i) => new[]
             {
-                output.WriteLine($"### {group.Key}");
-                output.WriteLine();
-                output.WriteLine("| # | Rule | Title | Status | In review | Severity | Cases bad / good | Last measurement | Next |");
-                output.WriteLine("|---|---|---|---|---|---|---|---|---|");
-                foreach (var row in group)
+                (i + 1).ToString(CultureInfo.InvariantCulture), row.Id, row.Title, row.Status, row.InReview ? "yes" : "no", row.Severity,
+                string.Create(CultureInfo.InvariantCulture, $"{row.Bad} / {row.Good}"),
+                row.Measured is null ? "-" : $"{row.Measured}: {row.Quality ?? "no model"}" + (row.Model is null ? "" : $", proposal {row.Model}"),
+                row.Next,
+            }).ToList();
+            var widths = header.Select((h, c) => cells.Select(r => Clip(r[c], c).Length).Prepend(h.Length).Max()).ToArray();
+            foreach (var group in rows.Select((row, i) => (row.Category, Cells: cells[i])).GroupBy(x => x.Category, StringComparer.Ordinal))
+            {
+                if (aligned)
                 {
-                    number++;
-                    var measurement = row.Measured is null ? "-" : $"{row.Measured}: {row.Quality ?? "no model"}" + (row.Model is null ? "" : $", proposal {row.Model}");
-                    output.WriteLine(string.Join(" | ", new[]
+                    output.WriteLine(group.Key);
+                    output.WriteLine(string.Join("  ", header.Select((h, c) => h.PadRight(widths[c]))).TrimEnd());
+                    output.WriteLine(string.Join("  ", widths.Select(w => new string('-', w))));
+                    foreach (var (_, row) in group)
                     {
-                        "", number.ToString(CultureInfo.InvariantCulture), row.Id, Cell(row.Title), row.Status, row.InReview ? "yes" : "no",
-                        row.Severity, string.Create(CultureInfo.InvariantCulture, $"{row.Bad} / {row.Good}"), Cell(measurement), row.Next, "",
-                    }).Trim());
+                        output.WriteLine(string.Join("  ", row.Select((cell, c) => Clip(cell, c).PadRight(widths[c]))).TrimEnd());
+                    }
+                }
+                else
+                {
+                    output.WriteLine($"### {group.Key}");
+                    output.WriteLine();
+                    output.WriteLine("| " + string.Join(" | ", header) + " |");
+                    output.WriteLine("|" + string.Concat(header.Select(_ => "---|")));
+                    foreach (var (_, row) in group)
+                    {
+                        output.WriteLine("| " + string.Join(" | ", row.Select(Cell)) + " |");
+                    }
                 }
 
                 output.WriteLine();
@@ -337,6 +353,9 @@ internal static class ProjectsCommand
 
         return loaded.IsValid && expected.Errors.Count == 0 ? 0 : 1;
     }
+
+    /// <summary>Long titles are shortened in the console table only.</summary>
+    private static string Clip(string text, int column) => column == 2 && text.Length > 48 ? text[..47] + "…" : text;
 
     private static string Cell(string text) => text.Replace("|", "\\|", StringComparison.Ordinal).ReplaceLineEndings(" ");
 
