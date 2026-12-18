@@ -16,7 +16,13 @@ public sealed record GitResult(int ExitCode, string Output, string Error)
 public sealed class GitRunner(Action<IReadOnlyList<string>>? onCommand = null)
 {
     /// <summary>Runs <c>git [-C directory] args</c> and returns exit code and output.</summary>
-    public GitResult Run(string? directory, params string[] args)
+    public GitResult Run(string? directory, params string[] args) => Execute(directory, args, trim: true);
+
+    /// <summary>Like <see cref="Run"/> but keeps the output exactly, e.g. file contents whose leading or trailing lines
+    /// matter for line numbers.</summary>
+    public GitResult RunUntrimmed(string? directory, params string[] args) => Execute(directory, args, trim: false);
+
+    private GitResult Execute(string? directory, string[] args, bool trim)
     {
         ArgumentNullException.ThrowIfNull(args);
         onCommand?.Invoke(args);
@@ -66,7 +72,7 @@ public sealed class GitRunner(Action<IReadOnlyList<string>>? onCommand = null)
             var error = process.StandardError.ReadToEndAsync();
             var output = process.StandardOutput.ReadToEnd();
             process.WaitForExit();
-            return new GitResult(process.ExitCode, output.Trim(), error.GetAwaiter().GetResult().Trim());
+            return new GitResult(process.ExitCode, trim ? output.Trim() : output, error.GetAwaiter().GetResult().Trim());
         }
     }
 

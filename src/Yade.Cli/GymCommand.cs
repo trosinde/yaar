@@ -209,7 +209,7 @@ internal static class GymCommand
             {
                 lock (gate)
                 {
-                    output.WriteLine($"Fetching the pull request of case '{testCase.Name}' into the cache ...");
+                    output.WriteLine($"Pull request case '{testCase.Name}': reading the changed files from the cache ...");
                     output.Flush();
                 }
             }
@@ -220,7 +220,17 @@ internal static class GymCommand
         try
         {
             var git = new GitRunner();
-            var cache = new RepoCache(new CacheLayout(CacheLayout.ResolveRoot(options.GetValueOrDefault("--cache"), environment)), git);
+            var cache = new RepoCache(new CacheLayout(CacheLayout.ResolveRoot(options.GetValueOrDefault("--cache"), environment)), git)
+            {
+                Log = message =>
+                {
+                    lock (gate)
+                    {
+                        output.WriteLine("  " + message);
+                        output.Flush();
+                    }
+                },
+            };
             var measure = new GymMeasure(new ModelGateway(settings, http, key), cache, git);
             result = measure.MeasureAsync(rule, cases, models, runs, parallel, progress: Progress, preparing: Preparing).GetAwaiter().GetResult();
         }
