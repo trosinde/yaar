@@ -11,6 +11,8 @@ yade review prs --repo <url>
 yade review run <root> --repo <url> --pr <id> [--rule <id> | --set <name>] [--models-file <file>] [--cache <dir>]
 yade review apply --repo <url> --pr <id> --finding <n>[,<n>]
 yade review false-positive <root> --repo <url> --pr <id> --finding <n>
+yade review show --repo <url> --pr <id> [--finding <n>[,<n>]] [--context <lines>]
+yade review missed <root> --repo <url> --pr <id> --rule <id> --file <path> [--line <n>]
 ```
 
 `--project <name>` replaces `<root>` and `--repo` with the project's rule folder and repository.
@@ -72,3 +74,12 @@ pull request got new commits since the review. `false-positive` adds the locatio
 (`expect: clean`, pull request reference, no code copied) to `evaluation/expected-findings.md`; measure the rule again.
 
 The skill `skills/yade-review/SKILL.md` guides through these steps in OpenCode or Copilot CLI.
+
+## Rule development on a pull request
+
+Try a rule of any status on a real pull request without posting: `yade review run --rule <id>` (a run with only draft
+rules says "nothing is posted"), then `yade review show` prints each finding with the code around it, the finding line
+marked `>>` (`--context` lines before and after, default 3). A wrong finding becomes a good case with
+`yade review false-positive`; a problem the rule missed becomes a bad case with `yade review missed`. Improve the rule
+text, run again, then measure and release in the gym. The skill `yade-develop` walks through this and never posts.
+
