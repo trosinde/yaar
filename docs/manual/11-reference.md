@@ -43,6 +43,7 @@ Exit codes: `0` success, `1` error or gate failed, `2` wrong usage (the usage is
 | `yade-improve` | "try DEMO-001 on pull request 42" |
 | `yade-gym` | "measure DEMO-001", "release DEMO-001" |
 | `yade-gym-results` | "show the gym results of DEMO-001" |
+| `yade-gym-batch` | "work through the untested rules of demo" |
 | `yade-review` | "review pull request 42 in demo" |
 
 ## Files and folders
