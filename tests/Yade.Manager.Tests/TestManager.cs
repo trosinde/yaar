@@ -105,7 +105,7 @@ internal sealed class TestManager : IDisposable
     /// can hold a file for a moment on Windows, so the delete tries again for a few seconds.</summary>
     public void Dispose()
     {
-        for (var attempt = 0; ; attempt++)
+        for (var attempt = 0; Directory.Exists(Root); attempt++)
         {
             try
             {
