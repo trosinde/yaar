@@ -25,7 +25,7 @@ public sealed class SearchViewModel : ObservableObject
         _picker = picker;
         _open = open;
         _picker.CurrentChanged += (_, _) => _rules = null;
-        OpenCommand = new RelayCommand(hit => Open(hit as SearchHit ?? Hits.FirstOrDefault()));
+        OpenCommand = new RelayCommand(hit => Open(hit as SearchHit ?? (Hits.Count > 0 ? Hits[0] : null)));
     }
 
     public string Query

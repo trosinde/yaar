@@ -135,15 +135,20 @@ Du  › Ja.
 Gym › 11 Treffer, einzeln zur Bestätigung … 7 bestätigt. Als draft angelegt. Messen?
 ```
 
-## 6. Tray (finale Ausbaustufe)
+## 6. YADE Manager (Fat Client mit Tray)
 
-.NET wie die MCP-Server des Owners. Erst wenn Schritte 1–4 sich bewährt haben.
+.NET-WPF-Fenster mit Tray-Icon wie die MCP-Server des Owners, auf `Yade.Application` (Entscheidungen 43, 48–50).
+UI-Design: Artefakt „YADE Fat Client – durchgängiges UI-Design“.
+- Zwei Bereiche: **Arbeiten** (To do, Review, Trainieren, Einstellungen) für die häufigen Fälle Review und Training,
+  **Reporting** (Qualitätsbericht, Regelwirkung, Review-Abdeckung) getrennt und per Einzelklick erreichbar.
+- Ein Setup (Velopack) für Manager, `yade.exe` und Skills; das Zip bleibt für Pipelines. Gemeinsamer Datenordner
+  `%LOCALAPPDATA%\yade`. OpenCode wird nicht mitinstalliert, der Manager erkennt es und verlinkt den Download.
+- Diagnose-Log für Manager, Installer und Kommandozeile, eine Datei pro Tag, 30 Tage, Geheimnisse maskiert.
+- Phasen: Shell und Setup (11a), Review (11b), Training (11c), Automatisierung mit geplantem Lauf, Polling und
+  Allow/Ask/Block pro Benutzer (11d), Reporting (11e).
 - Verbindungen: API-Key und Repo-Token im Windows-Anmeldeinformationsspeicher, nur maskiert angezeigt.
-- Geplanten Lauf in der Windows-Aufgabenplanung anlegen; Status und Benachrichtigung bei neuen Befunden.
-- Ansicht offene PRs mit Autor:in und Drilldown auf Befunde (Apply, False Positive, An Gym melden). Neue PRs per
-  Polling mit einstellbarem Intervall; Service Hook (Webhook) des Azure DevOps Servers höchstens später.
-- Freigabe pro Benutzer: Allow (automatisch kommentieren), Ask (vorlegen), Block (nie); lokal beim Tray-Benutzer.
-  Kommentare laufen unter dem Benutzer des Trays. Regeln auf `observe` kommentieren nie automatisch.
+- Freigabe pro Benutzer: Allow (automatisch kommentieren), Ask (vorlegen), Block (nie); lokal beim Benutzer des
+  Managers. Regeln auf `observe` kommentieren nie automatisch.
 
 ## 7. Umsetzungsreihenfolge
 
@@ -152,7 +157,7 @@ Fertig (Stand 17.12.2026): Regelformat, Spike Modellschnittstelle, Modellzugang,
 1. Gym: Messen, dann Freigabe, dann Regelfindung
 2. Lokaler Review (dann Qualitätsbericht und geplanter Lauf)
 3. Pipeline-Anbindung
-4. Tray
+4. YADE Manager (Phasen 11a–11e)
 
 Details und Stand je Change: `docs/plan/roadmap.md`.
 

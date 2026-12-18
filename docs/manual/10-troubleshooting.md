@@ -61,5 +61,10 @@ The assistant answers in its own words, says it does not know `yade`, or reports
 
 ## Still stuck?
 
+Look into the diagnostic log of the day, `%LOCALAPPDATA%\yade\logs\yade-<yyyy-MM-dd>.log` (in the manager: Settings ›
+About and updates › "Open log folder"). Every `yade` command and every job of the manager is there with its duration
+and result; a failure shows the last lines of output or the full error. Keys and tokens are masked.
+
 Run the command yourself in a terminal (the assistant shows which one it ran) to see the full message, and open an
-issue with the message and `yade --version` – without project data, keys or URLs of your company.
+issue with the message, the relevant lines of the log and `yade --version` – without project data, keys or URLs of your
+company.

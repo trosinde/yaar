@@ -94,7 +94,7 @@ public sealed class ProjectPickerViewModel : ObservableObject
             Projects.Add(project);
         }
 
-        var chosen = list.FirstOrDefault(p => p.Name == keep) ?? list.FirstOrDefault();
+        var chosen = list.FirstOrDefault(p => p.Name == keep) ?? (list.Count > 0 ? list[0] : null);
         if (chosen is not null && chosen.Equals(_current))
         {
             CheckBranch();

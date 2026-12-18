@@ -69,6 +69,8 @@ All under `%LOCALAPPDATA%\yade` unless set otherwise; nothing of it belongs into
 | `gym-runs\` | status of running measurements | `--runs-dir`, `YADE_GYM_RUNS` |
 | `stats\outbox\` | usage notes of reviews, until `yade stats collect` | `--stats`, `YADE_STATS` |
 | `stats\repos\` | small clones of the rule repositories' branch `yade-stats` | `--stats`, `YADE_STATS` |
+| `logs\yade-<yyyy-MM-dd>.log` | diagnostic log of manager, installer and command line, kept 30 days | `YADE_LOGS` |
+| `manager.json` | last project and last page per area of the manager | – |
 
 In the **rule repository**:
 
@@ -87,7 +89,7 @@ In the **rule repository**:
 | `YADE_API_KEY` | API key (name changeable in `models.json`, `apiKeyEnv`) |
 | `YADE_COPILOT_TOKEN` | GitHub token for Copilot instead of the stored sign-in |
 | `YADE_AZDO_TOKEN` | personal access token for Azure DevOps instead of the Windows sign-in |
-| `YADE_PROJECTS`, `YADE_MODELS`, `YADE_CACHE`, `YADE_REVIEWS`, `YADE_GYM_RUNS`, `YADE_STATS` | other places for the files above |
+| `YADE_PROJECTS`, `YADE_MODELS`, `YADE_CACHE`, `YADE_REVIEWS`, `YADE_GYM_RUNS`, `YADE_STATS`, `YADE_LOGS` | other places for the files above |
 
 ## Further technical documents
 
