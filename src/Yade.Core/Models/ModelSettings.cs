@@ -96,13 +96,11 @@ public sealed record ModelSettings(Uri BaseUrl, string ApiKeyEnvironmentVariable
     {
         ArgumentNullException.ThrowIfNull(url);
         var path = url.AbsolutePath.TrimEnd('/');
-        foreach (var suffix in new[] { "/v1/messages", "/v1/chat/completions", "/chat/completions", "/anthropic", "/models" })
+        string[] suffixes = ["/v1/messages", "/v1/chat/completions", "/chat/completions", "/anthropic", "/models"];
+        if (suffixes.FirstOrDefault(s => path.EndsWith(s, StringComparison.OrdinalIgnoreCase)) is { } suffix)
         {
-            if (path.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
-            {
-                path = path[..^suffix.Length] + (suffix.StartsWith("/v1", StringComparison.Ordinal) || suffix == "/anthropic" ? "/v1" : "");
-                break;
-            }
+            var replacement = suffix.StartsWith("/v1", StringComparison.Ordinal) || suffix == "/anthropic" ? "/v1" : "";
+            path = string.Concat(path.AsSpan(0, path.Length - suffix.Length), replacement);
         }
 
         if (path.Length == 0)

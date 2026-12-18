@@ -85,23 +85,18 @@ public sealed class SetupCommandTests : IDisposable
     {
         public List<string> Urls { get; } = [];
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Urls.Add(request.RequestUri!.AbsoluteUri);
             var path = request.RequestUri.AbsolutePath;
-            if (path.EndsWith("/models", StringComparison.Ordinal))
+            var body = request.Content is null ? "" : await request.Content.ReadAsStringAsync(cancellationToken);
+            var failing = !path.EndsWith("/models", StringComparison.Ordinal) && body.Contains("model-b", StringComparison.Ordinal);
+            return new HttpResponseMessage(failing ? System.Net.HttpStatusCode.NotFound : System.Net.HttpStatusCode.OK)
             {
-                return Json("""{"data":[{"id":"model-a"},{"id":"model-b"}]}""");
-            }
-
-            var body = request.Content!.ReadAsStringAsync(cancellationToken).GetAwaiter().GetResult();
-            return body.Contains("model-b", StringComparison.Ordinal)
-                ? Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.NotFound) { Content = new StringContent("no access") })
-                : Json("""{"choices":[]}""");
+                Content = new StringContent(failing ? "no access"
+                    : path.EndsWith("/models", StringComparison.Ordinal) ? """{"data":[{"id":"model-a"},{"id":"model-b"}]}""" : """{"choices":[]}"""),
+            };
         }
-
-        private static Task<HttpResponseMessage> Json(string body) =>
-            Task.FromResult(new HttpResponseMessage { Content = new StringContent(body) });
     }
 
     [Fact]
