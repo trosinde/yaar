@@ -4,6 +4,7 @@ using Yade.Core.Cache;
 using Yade.Core.Gym;
 using Yade.Core.Models;
 using Yade.Core.Review;
+using Yade.Core.Stats;
 
 namespace Yade.Cli;
 
@@ -11,7 +12,7 @@ namespace Yade.Cli;
 internal static class ReviewCommand
 {
     private static readonly string[] Options =
-        ["--repo", "--pr", "--rule", "--set", "--finding", "--models-file", "--cache", "--reviews", "--parallel", "--api-version", "--target-branch", "--context", "--file", "--line"];
+        ["--repo", "--pr", "--rule", "--set", "--finding", "--models-file", "--cache", "--reviews", "--parallel", "--api-version", "--target-branch", "--context", "--file", "--line", "--stats"];
 
     /// <summary>Runs a review command; returns the exit code, or null for an unknown command.</summary>
     public static int? Run(
@@ -142,6 +143,19 @@ internal static class ReviewCommand
         }
 
         var file = ReviewStore.Save(reviews, result);
+        // Single-rule runs (rule development and improvement) would distort the usage statistics.
+        if (!options.ContainsKey("--rule"))
+        {
+            if (loaded.Config.Stats.Enabled)
+            {
+                RecordUsage(root, result, git, UsageOutbox.ResolveFolder(options.GetValueOrDefault("--stats"), environment), output, environment);
+            }
+            else
+            {
+                output.WriteLine("Usage statistics: switched off in yade.json.");
+            }
+        }
+
         var cost = result.CostUsd is { } c ? c.ToString("0.000", CultureInfo.InvariantCulture) + " USD" : "cost unknown";
         output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{result.Findings.Count} findings · {cost} · saved {file}"));
         if (rules.All(r => r.Status == RuleStatus.Draft))
@@ -156,6 +170,31 @@ internal static class ReviewCommand
         }
 
         return result.Errors.Count == 0 ? 0 : 1;
+    }
+
+    /// <summary>Writes the usage record of the review into the local outbox (change add-rule-usage-stats, design D2).
+    /// Never fails the review: a problem becomes a warning.</summary>
+    private static void RecordUsage(
+        string root, ReviewResult result, GitRunner git, string folder, TextWriter output, Func<string, string?> environment)
+    {
+        var remote = git.Run(root, "remote", "get-url", "origin");
+        if (!remote.Succeeded || remote.Output.Length == 0)
+        {
+            output.WriteLine("Usage statistics: not recorded, the rule folder has no remote 'origin' to collect them into.");
+            return;
+        }
+
+        try
+        {
+            var record = UsageRecord.From(result, remote.Output, pipeline: !string.IsNullOrEmpty(environment("TF_BUILD")),
+                SetupCommand.FullVersion, DateTimeOffset.UtcNow);
+            new UsageOutbox(folder).Write(record);
+            output.WriteLine("Usage statistics: recorded; collect with: yade stats collect");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            output.WriteLine($"warning: usage statistics not recorded ({folder}): {ex.Message}");
+        }
     }
 
     /// <summary>Findings of the saved review with the code around each line; the finding line is marked with

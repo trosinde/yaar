@@ -31,6 +31,8 @@
 | `yade review apply --repo <url> --pr <id> --finding <n>[,<n>]` | post findings as comments |
 | `yade review false-positive <root> --repo <url> --pr <id> --finding <n>` | wrong finding → good case |
 | `yade review missed <root> --repo <url> --pr <id> --rule <id> --file <path> [--line <n>]` | missed problem → bad case |
+| `yade stats collect [--project <name>]` | move the usage notes of reviews into branch `yade-stats` of the rule repository |
+| `yade stats show <root> [--since <yyyy-MM-dd>] [--json]` | per rule: reviews, applicable, findings, tokens, cost, marks (chapter 8) |
 | `yade cache list` / `prune [--older-than <days>] [--max-size <GB>]` | local repository cache |
 
 Exit codes: `0` success, `1` error or gate failed, `2` wrong usage (the usage is printed).
@@ -58,6 +60,8 @@ All under `%LOCALAPPDATA%\yade` unless set otherwise; nothing of it belongs into
 | `cache\` | bare clones of code repositories (only changed files are read) | `--cache`, `YADE_CACHE` |
 | `reviews\` | saved review results | `YADE_REVIEWS` |
 | `gym-runs\` | status of running measurements | `--runs-dir`, `YADE_GYM_RUNS` |
+| `stats\outbox\` | usage notes of reviews, until `yade stats collect` | `--stats`, `YADE_STATS` |
+| `stats\repos\` | small clones of the rule repositories' branch `yade-stats` | `--stats`, `YADE_STATS` |
 
 In the **rule repository**:
 
@@ -66,7 +70,8 @@ In the **rule repository**:
 | `rules/<category>/<name>.md` | the rules ([rules.md](../rules.md)) |
 | `evaluation/expected-findings.md` | test cases ([gym.md](../gym.md)) |
 | `evaluation/results/<rule>/<time>.json` | gym results, committed with the release |
-| `yade.json` | gym models, default model, levels, severities |
+| `yade.json` | gym models, default model, levels, severities, `stats` |
+| branch `yade-stats`: `records/<yyyy>/<MM>/<time>-<id>.json` | usage notes of reviews, one file per review |
 
 ## Environment variables
 
@@ -75,7 +80,7 @@ In the **rule repository**:
 | `YADE_API_KEY` | API key (name changeable in `models.json`, `apiKeyEnv`) |
 | `YADE_COPILOT_TOKEN` | GitHub token for Copilot instead of the stored sign-in |
 | `YADE_AZDO_TOKEN` | personal access token for Azure DevOps instead of the Windows sign-in |
-| `YADE_PROJECTS`, `YADE_MODELS`, `YADE_CACHE`, `YADE_REVIEWS`, `YADE_GYM_RUNS` | other places for the files above |
+| `YADE_PROJECTS`, `YADE_MODELS`, `YADE_CACHE`, `YADE_REVIEWS`, `YADE_GYM_RUNS`, `YADE_STATS` | other places for the files above |
 
 ## Further technical documents
 

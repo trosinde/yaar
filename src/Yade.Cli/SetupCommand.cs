@@ -94,6 +94,9 @@ internal static class SetupCommand
 
     public static string Version => Informational.Split('+')[0];
 
+    /// <summary>Version with the short commit, e.g. <c>0.0.0-dev+3b37958</c>.</summary>
+    public static string FullVersion => Commit is { } c ? Version + "+" + c : Version;
+
     /// <summary>Short commit the build came from (the SDK appends it to the informational version), or null.</summary>
     public static string? Commit => Informational.Split('+') is [_, var sha, ..] && sha.Length > 0 ? sha[..Math.Min(7, sha.Length)] : null;
 
