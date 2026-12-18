@@ -11,7 +11,7 @@ internal static class GymCommand
 {
     private static readonly string[] Options =
         ["--models", "--runs", "--parallel", "--models-file", "--cache", "--status", "--model", "--level", "--severity",
-         "--name", "--expect", "--file", "--from", "--line"];
+         "--name", "--expect", "--file", "--from", "--line", "--runs-dir", "--max-measurements"];
 
     private static readonly string[] Flags = ["--no-commit"];
 
@@ -55,6 +55,10 @@ internal static class GymCommand
                     return Release(releaseRoot, releaseRule, options, output);
                 case ["add-case", var caseRoot, var caseRule]:
                     return AddCaseCommand(caseRoot, caseRule, options, output);
+                case ["status"]:
+                    return Status(null, options, output, environment);
+                case ["status", var statusRoot]:
+                    return Status(statusRoot, options, output, environment);
             }
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or IOException or UnauthorizedAccessException
@@ -70,9 +74,10 @@ internal static class GymCommand
         }
 
         if (!TryNumber(options, "--runs", GymMeasure.DefaultRuns, out var runs)
-            || !TryNumber(options, "--parallel", GymMeasure.DefaultParallel, out var parallel))
+            || !TryNumber(options, "--parallel", GymMeasure.DefaultParallel, out var parallel)
+            || !TryNumber(options, "--max-measurements", GymRuns.DefaultMaxActive, out _))
         {
-            output.WriteLine("error: --runs and --parallel expect a whole number of at least 1");
+            output.WriteLine("error: --runs, --parallel and --max-measurements expect a whole number of at least 1");
             return 2;
         }
 
@@ -145,11 +150,86 @@ internal static class GymCommand
             : null;
         var models = GymMeasure.SelectModels(rule, rules.Config.Gym, requested).Select(catalog.Require).ToList();
 
-        var git = new GitRunner();
-        var cache = new RepoCache(new CacheLayout(CacheLayout.ResolveRoot(options.GetValueOrDefault("--cache"), environment)), git);
-        var measure = new GymMeasure(new ModelGateway(settings, http, key), cache, git);
-        var result = measure.MeasureAsync(rule, cases, models, runs, parallel).GetAwaiter().GetResult();
+        var runsStore = new GymRuns(GymRuns.ResolveFolder(options.GetValueOrDefault("--runs-dir"), environment));
+        TryNumber(options, "--max-measurements", GymRuns.DefaultMaxActive, out var maxActive);
+        var active = runsStore.List().Where(r => r.IsActive).ToList();
+        var full = Path.GetFullPath(root);
+        if (active.FirstOrDefault(r => r.Rule == ruleId && r.Root == full) is { } same)
+        {
+            output.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                $"error: {ruleId} is already being measured since {same.Started.ToLocalTime():HH:mm} ({same.Done}/{same.Total} calls); see yade gym status"));
+            return 1;
+        }
 
+        if (active.Count >= maxActive)
+        {
+            output.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                $"error: {active.Count} measurements are running ({string.Join(", ", active.Select(r => r.Rule))}); at most {maxActive} at once. Wait for one to finish (yade gym status) or set --max-measurements."));
+            return 1;
+        }
+
+        var total = cases.Count * models.Count * runs;
+        output.WriteLine(string.Create(CultureInfo.InvariantCulture,
+            $"Measuring {rule.Id}: {models.Count} models × {cases.Count} cases × {runs} runs = {total} calls, up to {parallel} at once"));
+        var started = DateTimeOffset.UtcNow;
+        var done = 0;
+        var gate = new object();
+        void Save(string state, string? proposal = null)
+        {
+            try
+            {
+                runsStore.Write(new GymRunStatus(ruleId, full, Environment.ProcessId, started, DateTimeOffset.UtcNow, done, total, state, proposal));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // the status file is a convenience; the measurement goes on
+            }
+        }
+
+        void Progress(GymRunDone run)
+        {
+            lock (gate)
+            {
+                done++;
+                var elapsed = DateTimeOffset.UtcNow - started;
+                var left = done >= total ? "" : " · " + Left(TimeSpan.FromTicks(elapsed.Ticks / done * (total - done)));
+                var outcome = run.Error is null ? (run.Hit ? "hit" : "miss") : "miss (" + run.Error + ")";
+                output.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                    $"[{done.ToString(CultureInfo.InvariantCulture).PadLeft(total.ToString(CultureInfo.InvariantCulture).Length)}/{total}] {run.Model} · {run.Case} · run {run.Run}/{run.Runs} · {outcome} · {run.Duration.TotalSeconds:0.0} s{left}"));
+                output.Flush();
+                Save(GymRuns.Running);
+            }
+        }
+
+        void Preparing(TestCase testCase)
+        {
+            if (!testCase.IsDryRun)
+            {
+                lock (gate)
+                {
+                    output.WriteLine($"Fetching the pull request of case '{testCase.Name}' into the cache ...");
+                    output.Flush();
+                }
+            }
+        }
+
+        Save(GymRuns.Running);
+        MeasureResult result;
+        try
+        {
+            var git = new GitRunner();
+            var cache = new RepoCache(new CacheLayout(CacheLayout.ResolveRoot(options.GetValueOrDefault("--cache"), environment)), git);
+            var measure = new GymMeasure(new ModelGateway(settings, http, key), cache, git);
+            result = measure.MeasureAsync(rule, cases, models, runs, parallel, progress: Progress, preparing: Preparing).GetAwaiter().GetResult();
+        }
+        catch
+        {
+            Save(GymRuns.Failed);
+            throw;
+        }
+
+        Save(GymRuns.Finished, result.Proposal?.Model.Id ?? "none");
+        output.WriteLine();
         foreach (var line in GymReport.Render(result))
         {
             output.WriteLine(line);
@@ -157,6 +237,45 @@ internal static class GymCommand
 
         output.WriteLine("Result: " + GymReport.WriteResult(root, result));
         return result.Proposal is null ? 1 : 0;
+    }
+
+    private static string Left(TimeSpan left) => left.TotalSeconds < 60
+        ? string.Create(CultureInfo.InvariantCulture, $"about {Math.Max(1, (int)Math.Round(left.TotalSeconds))} s left")
+        : string.Create(CultureInfo.InvariantCulture, $"about {(int)Math.Ceiling(left.TotalMinutes)} min left");
+
+    /// <summary><c>yade gym status [root]</c>: running measurements and those of the last day, one row each.</summary>
+    private static int Status(string? root, Dictionary<string, string> options, TextWriter output, Func<string, string?> environment)
+    {
+        var store = new GymRuns(GymRuns.ResolveFolder(options.GetValueOrDefault("--runs-dir"), environment));
+        var full = root is null ? null : Path.GetFullPath(root);
+        var runs = store.List().Where(r => full is null || r.Root == full).ToList();
+        if (runs.Count == 0)
+        {
+            output.WriteLine("No measurement running or finished in the last day.");
+            return 0;
+        }
+
+        string[] header = ["Rule", "Progress", "Started", "Left", "State", "Proposal", "Rule folder"];
+        var rows = runs.Select(r => new[]
+        {
+            r.Rule,
+            string.Create(CultureInfo.InvariantCulture, $"{r.Done}/{r.Total} ({(r.Total == 0 ? 0 : 100 * r.Done / r.Total)}%)"),
+            r.Started.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
+            r.IsActive && r.Remaining is { } left ? Left(left) : "-",
+            r.Shown,
+            r.Proposal ?? "-",
+            r.Root,
+        }).ToList();
+        output.WriteLine("| " + string.Join(" | ", header) + " |");
+        output.WriteLine("|" + string.Concat(header.Select(_ => "---|")));
+        foreach (var row in rows)
+        {
+            output.WriteLine("| " + string.Join(" | ", row) + " |");
+        }
+
+        var running = runs.Count(r => r.IsActive);
+        output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{running} running, at most {GymRuns.DefaultMaxActive} at once."));
+        return 0;
     }
 
     private static int Classify(
