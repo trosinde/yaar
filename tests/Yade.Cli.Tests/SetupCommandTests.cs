@@ -43,12 +43,26 @@ public sealed class SetupCommandTests : IDisposable
         Assert.True(File.Exists(Path.Join(_temp, "skills", "yade-gym", "SKILL.md")));
         Assert.True(File.Exists(Path.Join(_temp, "skills", "yade-review", "SKILL.md")));
         Assert.True(File.Exists(Path.Join(_temp, "skills", "yade-rules", "SKILL.md")));
-        Assert.True(File.Exists(Path.Join(_temp, "skills", "yade-develop", "SKILL.md")));
+        Assert.True(File.Exists(Path.Join(_temp, "skills", "yade-improve", "SKILL.md")));
         Assert.True(File.Exists(Path.Join(_temp, "skills", "yade-gym-results", "SKILL.md")));
         Assert.Contains("\"baseUrl\": \"https://llm.example.local/v1\"", File.ReadAllText(Path.Join(_temp, "models.json")), StringComparison.Ordinal);
         Assert.Contains("\"name\": \"demo\"", File.ReadAllText(Path.Join(_temp, "projects.json")), StringComparison.Ordinal);
         Assert.Contains("\"branch\": \"main\"", File.ReadAllText(Path.Join(_temp, "projects.json")), StringComparison.Ordinal);
         Assert.Contains("Done.", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Renamed_skill_is_removed()
+    {
+        Directory.CreateDirectory(Path.Join(_temp, "skills", "yade-develop"));
+        File.WriteAllText(Path.Join(_temp, "skills", "yade-develop", "SKILL.md"), "old");
+
+        var (code, output) = Run("\n\n");
+
+        Assert.Equal(0, code);
+        Assert.False(Directory.Exists(Path.Join(_temp, "skills", "yade-develop")));
+        Assert.True(File.Exists(Path.Join(_temp, "skills", "yade-improve", "SKILL.md")));
+        Assert.Contains("yade-develop", output, StringComparison.Ordinal);
     }
 
     [Fact]

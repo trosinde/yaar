@@ -38,7 +38,7 @@ recorded here (`<base>` = the internal gateway host, key from the environment).
 ## Not covered
 
 - Rate limits and error format on 429/5xx.
-- Image input (needed for draw.io PNG in `add-gym-discover`).
+- Image input (needed for draw.io PNG in `add-rule-development`).
 - Streaming.
 - Prompt caching behavior and its price effect.
 

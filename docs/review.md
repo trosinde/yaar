@@ -78,11 +78,11 @@ pull request got new commits since the review. `false-positive` adds the locatio
 
 The skill `skills/yade-review/SKILL.md` guides through these steps in OpenCode or Copilot CLI.
 
-## Rule development on a pull request
+## Rule improvement on a pull request
 
-Try a rule of any status on a real pull request without posting: `yade review run --rule <id>` (a run with only draft
+Try an existing rule of any status on a real pull request without posting: `yade review run --rule <id>` (a run with only draft
 rules says "nothing is posted"), then `yade review show` prints each finding with the code around it, the finding line
 marked `>>` (`--context` lines before and after, default 3). A wrong finding becomes a good case with
 `yade review false-positive`; a problem the rule missed becomes a bad case with `yade review missed`. Improve the rule
-text, run again, then measure and release in the gym. The skill `yade-develop` walks through this and never posts.
+text, run again, then measure and release in the gym. The skill `yade-improve` walks through this and never posts.
 

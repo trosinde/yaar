@@ -1,9 +1,9 @@
 ---
-name: yade-develop
-description: Develop a YADE rule on a real pull request without posting anything. Use when the user wants to try, develop or tune a rule on a pull request ("try DEMO-001 on PR 1234", "develop the rule on this pull request", "why did the rule flag this?").
+name: yade-improve
+description: Improve an existing YADE rule on a real pull request without posting anything. Use when the user wants to try, improve or tune a rule that exists (draft included) on a pull request ("try DEMO-001 on PR 1234", "improve the rule on this pull request", "why did the rule flag this?"). Not for writing a new rule.
 ---
 
-# YADE rule development
+# YADE rule improvement
 
 Runs the `yade` command line. In this skill nothing is ever posted to the pull request: never run `yade review apply`.
 Posting belongs to the review skill (`yade-review`) after the rule is released.
