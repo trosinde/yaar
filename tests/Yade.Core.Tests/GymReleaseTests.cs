@@ -43,6 +43,54 @@ public sealed class GymReleaseTests : IDisposable
     }
 
     [Fact]
+    public void Release_as_observe_then_released_needs_no_new_measurement()
+    {
+        GymReport.WriteResult(_root.Root, GymTestData.Result(_root.Root, 5, model: "model-b"));
+        var release = new GymRelease(_git);
+        release.Release(_root.Root, "DEMO-001", RuleStatus.Observe, null, null, null, commit: true);
+
+        var outcome = release.Release(_root.Root, "DEMO-001", RuleStatus.Released, null, null, null, commit: true);
+
+        Assert.StartsWith("Release DEMO-001 as released", outcome.Message, StringComparison.Ordinal);
+        Assert.Contains("status: released\n", RuleFile, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Released_rule_can_always_go_back_to_observe()
+    {
+        GymReport.WriteResult(_root.Root, GymTestData.Result(_root.Root, 5, model: "model-b"));
+        var release = new GymRelease(_git);
+        release.Release(_root.Root, "DEMO-001", RuleStatus.Released, null, null, null, commit: true);
+        File.AppendAllText(Path.Join(_root.Root, "rules", "code", "no-silent-catch.md"), "\nEdited after the release.\n");
+        _git.Check(_root.Root, "commit", "--quiet", "-am", "Edit rule text");
+
+        var outcome = release.Release(_root.Root, "DEMO-001", RuleStatus.Observe, null, null, null, commit: true);
+
+        Assert.Equal("Demote DEMO-001 to observe", outcome.Message);
+        Assert.Contains("status: observe\n", RuleFile, StringComparison.Ordinal);
+        Assert.Contains("model: model-b\n", RuleFile, StringComparison.Ordinal);
+        Assert.Equal("rules/code/no-silent-catch.md", _git.Check(_root.Root, "show", "--name-only", "--format=", "HEAD"));
+        Assert.Empty(_git.Check(_root.Root, "status", "--porcelain"));
+    }
+
+    [Fact]
+    public void Old_result_without_fingerprint_ignores_release_commits()
+    {
+        var relative = GymReport.WriteResult(_root.Root, GymTestData.Result(_root.Root, 5, model: "model-b", started: DateTimeOffset.UtcNow.AddSeconds(2)));
+        var resultFile = Path.Join(_root.Root, relative);
+        File.WriteAllText(resultFile, File.ReadAllText(resultFile).Replace("\"ruleFingerprint\"", "\"oldField\"", StringComparison.Ordinal));
+        _git.Check(_root.Root, "add", "--all");
+        _git.Check(_root.Root, "commit", "--quiet", "-m", "Older measurement");
+        var file = Path.Join(_root.Root, "rules", "code", "no-silent-catch.md");
+        File.WriteAllText(file, RuleFileWriter.SetFields(File.ReadAllText(file), [("status", "observe"), ("model", "model-b")]));
+        _git.Check(_root.Root, "commit", "--quiet", "-am", "Release DEMO-001 as observe with model-b (gate 1 5/5, gate 2 0 false positives)");
+
+        var outcome = new GymRelease(_git).Release(_root.Root, "DEMO-001", RuleStatus.Released, null, null, null, commit: true);
+
+        Assert.StartsWith("Release DEMO-001 as released", outcome.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Gate_failure_changes_nothing()
     {
         GymReport.WriteResult(_root.Root, GymTestData.Result(_root.Root, 3));

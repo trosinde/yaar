@@ -12,8 +12,9 @@ public sealed record StoredModel(string Id, IReadOnlyList<StoredCase> Cases);
 
 /// <summary>A result file of <c>yade gym measure</c>, read back for the release (design D1).</summary>
 /// <param name="RelativePath">Path below the rule root with forward slashes.</param>
+/// <param name="RuleFingerprint">Hash of the rule file without the release fields at measuring time; null in older files.</param>
 public sealed record StoredResult(string RelativePath, string RuleId, DateTimeOffset Started, int Runs, int RequiredHits,
-    string? Proposal, IReadOnlyList<StoredModel> Models);
+    string? Proposal, IReadOnlyList<StoredModel> Models, string? RuleFingerprint = null);
 
 /// <summary>Reads result files and checks gate 1 and gate 2 (design D1, D2).</summary>
 public static class GymResults
@@ -55,7 +56,8 @@ public static class GymResults
                 json.GetProperty("runs").GetInt32(),
                 json.GetProperty("requiredHits").GetInt32(),
                 json.TryGetProperty("proposal", out var p) && p.ValueKind == JsonValueKind.String ? p.GetString() : null,
-                models);
+                models,
+                json.TryGetProperty("ruleFingerprint", out var f) && f.ValueKind == JsonValueKind.String ? f.GetString() : null);
         }
         catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
         {
@@ -63,14 +65,38 @@ public static class GymResults
         }
     }
 
-    /// <summary>Throws <c>measurement is older than the rule; measure again</c> when the rule file or the test cases
-    /// changed after the measurement. In a git work tree without local changes the commit times count, else file times.</summary>
+    /// <summary>Front matter fields a release writes; changing them does not make a measurement stale.</summary>
+    public static readonly IReadOnlyList<string> ReleaseFields = ["status", "model", "level", "severity"];
+
+    /// <summary>Commit subjects of release and demotion commits; they change only release fields.</summary>
+    public static readonly IReadOnlyList<string> ReleaseCommitPrefixes = ["Release ", "Demote "];
+
+    /// <summary>SHA-256 of the rule file without the front matter lines of <see cref="ReleaseFields"/> and with
+    /// unified line endings: a release does not change it, every edit of the rule text does.</summary>
+    public static string RuleFingerprint(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        var lines = text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n').ToList();
+        var end = lines.Count > 0 && lines[0].TrimEnd() == "---" ? lines.FindIndex(1, l => l.TrimEnd() == "---") : -1;
+        var kept = lines.Where((line, i) => !(i > 0 && i < end
+            && ReleaseFields.Any(f => line.StartsWith(f, StringComparison.Ordinal) && line[f.Length..].TrimStart().StartsWith(':'))));
+        return Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(string.Join('\n', kept))));
+    }
+
+    /// <summary>Throws <c>measurement is older than …; measure again</c> when the rule text or the test cases changed
+    /// after the measurement. Release fields (status, model, level, severity) never count. The rule file is compared by
+    /// fingerprint when the result has one; else, like the test cases, by time: in a git work tree without local changes
+    /// the newest commit that is not a release or demotion commit, otherwise the file time.</summary>
     public static void EnsureCurrent(string root, StoredResult result, string ruleRelativePath, GitRunner git)
     {
         ArgumentNullException.ThrowIfNull(result);
         ArgumentNullException.ThrowIfNull(git);
-        var stale = new[] { ruleRelativePath, ExpectedFindings.RelativePath }
-            .FirstOrDefault(relative => Changed(root, relative, git) is { } changed && changed > result.Started);
+        var ruleFile = Path.Join(root, ruleRelativePath);
+        var ruleStale = result.RuleFingerprint is { } fingerprint
+            ? File.Exists(ruleFile) && RuleFingerprint(File.ReadAllText(ruleFile)) != fingerprint
+            : Changed(root, ruleRelativePath, git) is { } changed && changed > result.Started;
+        var casesStale = Changed(root, ExpectedFindings.RelativePath, git) is { } cases && cases > result.Started;
+        var stale = ruleStale ? ruleRelativePath : casesStale ? ExpectedFindings.RelativePath : null;
         if (stale is not null)
         {
             throw new InvalidOperationException($"measurement is older than {stale}; measure again");
@@ -88,10 +114,24 @@ public static class GymResults
         var status = git.Run(root, "status", "--porcelain", "--", relative);
         if (status.Succeeded && status.Output.Length == 0)
         {
-            var log = git.Run(root, "log", "-1", "--format=%cI", "--", relative);
-            if (log.Succeeded && DateTimeOffset.TryParse(log.Output, CultureInfo.InvariantCulture, DateTimeStyles.None, out var committed))
+            var log = git.Run(root, "log", "--format=%cI%x09%s", "--", relative);
+            if (log.Succeeded && log.Output.Length > 0)
             {
-                return committed;
+                foreach (var entry in log.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+                {
+                    var parts = entry.Split('\t', 2);
+                    if (parts.Length == 2 && ReleaseCommitPrefixes.Any(prefix => parts[1].StartsWith(prefix, StringComparison.Ordinal)))
+                    {
+                        continue;
+                    }
+
+                    if (DateTimeOffset.TryParse(parts[0], CultureInfo.InvariantCulture, DateTimeStyles.None, out var committed))
+                    {
+                        return committed;
+                    }
+                }
+
+                return null;
             }
         }
 

@@ -38,13 +38,38 @@ public class GymResultsTests
         GymTestData.CopyDemo(root.Root);
         GymReport.WriteResult(root.Root, GymTestData.Result(root.Root, 5, started: DateTimeOffset.UtcNow.AddHours(-1)));
         var result = GymResults.Latest(root.Root, "DEMO-001");
-        // File.Copy keeps the source's time on Windows: set the rule's change time explicitly.
-        File.SetLastWriteTimeUtc(Path.Join(root.Root, "rules", "code", "no-silent-catch.md"), DateTime.UtcNow);
+        File.AppendAllText(Path.Join(root.Root, "rules", "code", "no-silent-catch.md"), "\nOne more sentence.\n");
 
         var error = Assert.Throws<InvalidOperationException>(() =>
             GymResults.EnsureCurrent(root.Root, result, "rules/code/no-silent-catch.md", new GitRunner()));
 
         Assert.Equal("measurement is older than rules/code/no-silent-catch.md; measure again", error.Message);
+    }
+
+    [Fact]
+    public void Changing_only_release_fields_keeps_the_measurement_current()
+    {
+        using var root = new TempRoot();
+        GymTestData.CopyDemo(root.Root);
+        GymReport.WriteResult(root.Root, GymTestData.Result(root.Root, 5, started: DateTimeOffset.UtcNow.AddHours(-1)));
+        var result = GymResults.Latest(root.Root, "DEMO-001");
+        var file = Path.Join(root.Root, "rules", "code", "no-silent-catch.md");
+        File.WriteAllText(file, RuleFileWriter.SetFields(File.ReadAllText(file),
+            [("status", "released"), ("model", "model-b"), ("level", "L3"), ("severity", "critical")]));
+
+        GymResults.EnsureCurrent(root.Root, result, "rules/code/no-silent-catch.md", new GitRunner());
+    }
+
+    [Fact]
+    public void Fingerprint_ignores_release_fields_and_line_endings_only()
+    {
+        const string Text = "---\nid: A-1\nstatus: draft\nmodel: m\n---\n\n# A\n\nText.\n";
+
+        var released = Text.Replace("status: draft", "status: released", StringComparison.Ordinal).Replace("model: m", "model: n", StringComparison.Ordinal);
+
+        Assert.Equal(GymResults.RuleFingerprint(Text), GymResults.RuleFingerprint(released));
+        Assert.Equal(GymResults.RuleFingerprint(Text), GymResults.RuleFingerprint(Text.Replace("\n", "\r\n", StringComparison.Ordinal)));
+        Assert.NotEqual(GymResults.RuleFingerprint(Text), GymResults.RuleFingerprint(Text.Replace("Text.", "Other.", StringComparison.Ordinal)));
     }
 
     [Fact]

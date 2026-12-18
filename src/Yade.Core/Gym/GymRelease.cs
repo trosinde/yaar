@@ -69,6 +69,11 @@ public sealed class GymRelease(GitRunner git)
                 $"unknown level '{level}'; configured: {string.Join(", ", rules.Config.Levels.Select(l => l.Id))}");
         }
 
+        if (rule.Status == RuleStatus.Released && status == RuleStatus.Observe)
+        {
+            return Demote(root, rule, level, severity, commit);
+        }
+
         var result = GymResults.Latest(root, ruleId);
         GymResults.EnsureCurrent(root, result, rule.RelativePath, git);
         var stored = GymResults.CheckGates(result, model);
@@ -118,8 +123,47 @@ public sealed class GymRelease(GitRunner git)
         return new ReleaseOutcome(rule.RelativePath, result.RelativePath, stored.Id, inGit, message);
     }
 
+    /// <summary>Back from released to observe: always allowed, without measurement and gates, because it takes the rule
+    /// out of the pipeline and out of automatic comments. Only status (and level or severity, if given) change.</summary>
+    private ReleaseOutcome Demote(string root, Rule rule, string? level, Severity? severity, bool commit)
+    {
+        var inGit = commit && git.Run(root, "rev-parse", "--is-inside-work-tree").Output == "true";
+        if (commit && !inGit)
+        {
+            throw new InvalidOperationException($"{root} is not a git work tree; use --no-commit");
+        }
+
+        if (inGit && git.Check(root, "diff", "--cached", "--name-only").Length > 0)
+        {
+            throw new InvalidOperationException("other changes are staged; commit or unstage them first");
+        }
+
+        var file = Path.Join(root, rule.RelativePath);
+        var fields = new List<(string, string)> { ("status", "observe") };
+        if (level is not null)
+        {
+            fields.Add(("level", level));
+        }
+
+        if (severity is { } s)
+        {
+            fields.Add(("severity", GymClassify.Name(s)));
+        }
+
+        File.WriteAllText(file, RuleFileWriter.SetFields(File.ReadAllText(file), fields));
+        var message = $"Demote {rule.Id} to observe";
+        if (inGit)
+        {
+            git.Check(root, "add", "--", rule.RelativePath);
+            git.Check(root, "commit", "--quiet", "-m", message);
+        }
+
+        return new ReleaseOutcome(rule.RelativePath, "", rule.Model, inGit, message);
+    }
+
     private static string Name(RuleStatus status) => status == RuleStatus.Released ? "released" : "observe";
 }
+
 
 /// <summary>Adds a dry-run case to <c>evaluation/expected-findings.md</c> (design D6).</summary>
 public static class AddCase
