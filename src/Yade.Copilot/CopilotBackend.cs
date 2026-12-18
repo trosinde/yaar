@@ -12,7 +12,8 @@ public sealed class CopilotBackend : IModelBackend, IAsyncDisposable
 {
     public const string ModelPrefix = "copilot/";
 
-    /// <summary>Optional GitHub token; without it the user signed in to Copilot CLI is used.</summary>
+    /// <summary>Optional GitHub token; without it the sign-in stored on this computer is used (yade models copilot
+    /// login or the Copilot CLI).</summary>
     public const string TokenVariable = "YADE_COPILOT_TOKEN";
 
     private static readonly TimeSpan CallTimeout = TimeSpan.FromMinutes(5);
@@ -46,6 +47,65 @@ public sealed class CopilotBackend : IModelBackend, IAsyncDisposable
             await StartAsync(cancellationToken).ConfigureAwait(false);
             var models = await _client.ListModelsAsync(cancellationToken).ConfigureAwait(false);
             return [.. models.Select(m => new ModelInfo(ModelPrefix + m.Id, null, null, _prices.GetValueOrDefault(ModelPrefix + m.Id)))];
+        }
+        catch (RemoteRpcException ex)
+        {
+            throw Plain(ex);
+        }
+    }
+
+    /// <summary>Whether a GitHub user is signed in for Copilot on this computer (stored sign-in or token).</summary>
+    public async Task<bool> IsSignedInAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await StartAsync(cancellationToken).ConfigureAwait(false);
+            var status = await _client.GetAuthStatusAsync(cancellationToken).ConfigureAwait(false);
+            return status.IsAuthenticated;
+        }
+        catch (RemoteRpcException ex)
+        {
+            throw Plain(ex);
+        }
+    }
+
+    /// <summary>Signs in to GitHub with the device flow of the Copilot runtime (change add-copilot-sign-in):
+    /// <paramref name="showCode"/> gets the page and the one-time code, the call returns once the user confirmed it in
+    /// the browser. The runtime stores the sign-in for this computer; a new <see cref="CopilotBackend"/> uses it.
+    /// Returns the account's name.</summary>
+    public async Task<string> SignInAsync(Action<string, string> showCode, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(showCode);
+        try
+        {
+            await StartAsync(cancellationToken).ConfigureAwait(false);
+            var authenticate = _client.Rpc.Account.Authenticate;
+            var flow = await authenticate.BeginAsync(
+                new AccountAuthenticateBeginRequestGitHub { Method = AuthenticateMethod.DeviceCode }, cancellationToken).ConfigureAwait(false);
+            for (var step = 0; step < 5; step++)
+            {
+                switch (await authenticate.AdvanceAsync(flow.FlowId, cancellationToken: cancellationToken).ConfigureAwait(false))
+                {
+                    case AccountAuthenticateStepDeviceCode code:
+                        showCode(code.VerificationUri, code.UserCode);
+                        break;
+                    case AccountAuthenticateStepOpenUrl open:
+                        showCode(open.Url, "");
+                        break;
+                    case AccountAuthenticateStepCompleted done:
+                        return done.Account.Label ?? done.Account.AccountId;
+                    case AccountAuthenticateStepFailed failed:
+                        throw new ModelUnavailableException("GitHub Copilot sign-in failed: " + failed.Message, transient: false);
+                    case AccountAuthenticateStepPlaintextConsentRequired:
+                        await authenticate.CancelAsync(flow.FlowId, cancellationToken).ConfigureAwait(false);
+                        throw new ModelUnavailableException(
+                            $"GitHub Copilot sign-in: this computer has no secure store for the sign-in; set {TokenVariable} instead", transient: false);
+                    case var other:
+                        throw new ModelUnavailableException($"GitHub Copilot sign-in: unexpected step '{other.Kind}'", transient: false);
+                }
+            }
+
+            throw new ModelUnavailableException("GitHub Copilot sign-in did not complete", transient: false);
         }
         catch (RemoteRpcException ex)
         {

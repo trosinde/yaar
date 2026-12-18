@@ -15,6 +15,7 @@ Choose in `yade setup` (step "2/5 Model source"): 1 endpoint, 2 Copilot, 3 both.
 ```text
 yade models copilot on
 yade models copilot off
+yade models copilot login     sign in with a code in the browser (once per computer)
 ```
 
 See all models you can use:

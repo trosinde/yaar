@@ -56,6 +56,19 @@ public sealed class ModelsCommandTests : IDisposable
     }
 
     [Fact]
+    public void Copilot_login_needs_the_settings_file()
+    {
+        using var output = new StringWriter(System.Globalization.CultureInfo.InvariantCulture);
+
+        var code = ModelsCommand.Run(["copilot", "login", "--models", Path.Join(Path.GetTempPath(), "yade-tests", Guid.NewGuid().ToString("N"), "models.json")],
+            output, _ => null);
+
+        Assert.Equal(1, code);
+        Assert.Contains("run yade setup first", output.ToString(), StringComparison.Ordinal);
+        Assert.Contains("yade models copilot login", CommandLine.Usage, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Copilot_on_and_off_changes_only_that_setting()
     {
         var file = Settings();

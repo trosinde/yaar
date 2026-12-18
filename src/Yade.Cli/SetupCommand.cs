@@ -61,7 +61,7 @@ internal static class SetupCommand
             }
 
             Heading(output, "4/5  Model check");
-            CheckModels(modelsFile, output, environment, handler, store);
+            CheckModels(modelsFile, output, input, environment, handler, store);
             Heading(output, "5/5  Project and PATH");
             var added = FirstProject(ProjectSettings.ResolvePath(options.GetValueOrDefault("--projects-file"), environment), modelsFile,
                 output, input, environment, handler, store);
@@ -173,7 +173,7 @@ internal static class SetupCommand
         var settings = File.Exists(file) ? ModelSettings.Load(file) : null;
         var current = settings is null ? 1 : settings.Copilot ? settings.Endpoint ? 3 : 2 : 1;
         output.WriteLine("  1  API key and model endpoint (OpenAI format)");
-        output.WriteLine("  2  GitHub Copilot (your own license; sign in with the Copilot CLI or set YADE_COPILOT_TOKEN)");
+        output.WriteLine("  2  GitHub Copilot (your own license; YADE signs you in with a code in the browser)");
         output.WriteLine("  3  both; Copilot is used for models both offer");
         output.Write($"Model source, Enter keeps {current}: ");
         var answer = input.ReadLine()?.Trim();
@@ -236,7 +236,7 @@ internal static class SetupCommand
 
     /// <summary>Lists the models of the endpoint and probes each one with a tiny request.</summary>
     private static void CheckModels(
-        string file, TextWriter output, Func<string, string?> environment, HttpMessageHandler? handler, IKeyStore? store)
+        string file, TextWriter output, TextReader input, Func<string, string?> environment, HttpMessageHandler? handler, IKeyStore? store)
     {
         if (!File.Exists(file))
         {
@@ -258,6 +258,11 @@ internal static class SetupCommand
         using var http = handler is null ? new HttpClient { Timeout = TimeSpan.FromSeconds(60) } : new HttpClient(handler, disposeHandler: false);
         try
         {
+            if (settings.Copilot)
+            {
+                CopilotSignIn(settings, http, key, output, input, environment);
+            }
+
             using var access = new ModelAccess(settings, http, key, environment);
             var all = access.Catalog();
             var gateway = access.Gateway();
@@ -302,6 +307,28 @@ internal static class SetupCommand
         }
     }
 
+    /// <summary>Offers the GitHub sign-in for Copilot when nobody is signed in (change add-copilot-sign-in).</summary>
+    private static void CopilotSignIn(
+        ModelSettings settings, HttpClient http, string key, TextWriter output, TextReader input, Func<string, string?> environment)
+    {
+        using var access = new ModelAccess(settings, http, key, environment);
+        if (!access.CopilotNeedsSignIn())
+        {
+            return;
+        }
+
+        output.Write("  You are not signed in to GitHub Copilot on this computer. Sign in now with a code in the browser? [Y/n] ");
+        var answer = input.ReadLine()?.Trim();
+        if (answer is null || answer.StartsWith('n') || answer.StartsWith('N'))
+        {
+            output.WriteLine();
+            output.WriteLine("  Not signed in. Later: yade models copilot login");
+            return;
+        }
+
+        output.WriteLine($"  Signed in to GitHub Copilot as {access.SignInCopilot(output)}.");
+    }
+
     internal static (string What, string Hint) Explain(Exception ex, Uri url)
     {
         var host = url.Host;
@@ -329,7 +356,7 @@ internal static class SetupCommand
             return (ex.InnerException?.Message.Contains(Yade.Copilot.CopilotBackend.NotSignedIn, StringComparison.Ordinal) == true
                     ? "You are not signed in to GitHub Copilot on this computer."
                     : ex.Message,
-                "Sign in once: install the GitHub Copilot CLI and run 'copilot login' (or set YADE_COPILOT_TOKEN), then run 'yade setup' again.");
+                "Sign in: yade models copilot login (a code in the browser), or set YADE_COPILOT_TOKEN; then run 'yade setup' again.");
         }
 
         if (ex.Message.StartsWith("model endpoint answered 401", StringComparison.Ordinal) || ex.Message.StartsWith("model endpoint answered 403", StringComparison.Ordinal))

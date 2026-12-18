@@ -21,5 +21,6 @@ Git itself signs in through its credential helper (Git Credential Manager), as f
 
 - **API key endpoint**: you get the key from whoever runs the endpoint. `yade setup` stores it encrypted for your
   Windows user.
-- **GitHub Copilot**: sign in once with the GitHub Copilot CLI: `copilot login`. YADE uses that sign-in.
+- **GitHub Copilot**: `yade setup` signs you in once with a code in the browser (or later `yade models copilot login`).
+  A sign-in of the GitHub Copilot CLI works too.
   Alternatively a GitHub token in `YADE_COPILOT_TOKEN`.

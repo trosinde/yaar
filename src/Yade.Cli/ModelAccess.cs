@@ -26,12 +26,48 @@ internal sealed class ModelAccess(ModelSettings settings, HttpClient http, strin
         catch (Exception ex) when (ex is InvalidOperationException or IOException or TimeoutException or OperationCanceledException)
         {
             throw new InvalidOperationException(
-                $"GitHub Copilot models not available ({ex.Message}); sign in with 'copilot login' (GitHub Copilot CLI) or set {CopilotBackend.TokenVariable}, or switch it off: yade models copilot off",
+                $"GitHub Copilot models not available ({ex.Message}); sign in with 'yade models copilot login' or set {CopilotBackend.TokenVariable}, or switch it off: yade models copilot off",
                 ex);
         }
     }
 
     public ModelGateway Gateway() => new(settings, http, key) { Backend = _copilot };
+
+    /// <summary>True when GitHub Copilot is switched on and nobody is signed in for it on this computer.</summary>
+    public bool CopilotNeedsSignIn() => _copilot is not null && !_copilot.IsSignedInAsync().GetAwaiter().GetResult();
+
+    /// <summary>Signs in to GitHub Copilot with a one-time code in the browser (change add-copilot-sign-in); the page is
+    /// opened when possible. Returns the account's name. Create a new <see cref="ModelAccess"/> afterwards.</summary>
+    public string SignInCopilot(TextWriter output)
+    {
+        ArgumentNullException.ThrowIfNull(output);
+        var copilot = _copilot ?? throw new InvalidOperationException("GitHub Copilot is off; switch it on: yade models copilot on");
+        return copilot.SignInAsync((page, code) =>
+        {
+            output.WriteLine(code.Length == 0
+                ? $"  Open {page} and sign in to GitHub."
+                : $"  Open {page} and enter the code {code}");
+            output.WriteLine("  Waiting until you confirmed it in the browser ...");
+            OpenBrowser(page);
+        }).GetAwaiter().GetResult();
+    }
+
+    private static void OpenBrowser(string page)
+    {
+        if (!OperatingSystem.IsWindows() || !Uri.TryCreate(page, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
+        {
+            return;
+        }
+
+        try
+        {
+            using var browser = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            // The page is printed above; the user opens it.
+        }
+    }
 
     /// <summary>The endpoint's API key; empty when only GitHub Copilot is configured.</summary>
     public static string ReadKey(ModelSettings settings, Func<string, string?> environment, IKeyStore? store)
