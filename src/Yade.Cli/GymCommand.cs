@@ -398,7 +398,7 @@ internal static class GymCommand
             options.GetValueOrDefault("--level"), severity, commit: !options.ContainsKey("--no-commit"));
         output.WriteLine(outcome.Message);
         output.WriteLine(outcome.Committed
-            ? $"Committed {outcome.RuleFile} and {outcome.ResultFile} (not pushed)."
+            ? outcome.ResultFile.Length == 0 ? $"Committed {outcome.RuleFile} (not pushed)." : $"Committed {outcome.RuleFile} and {outcome.ResultFile} (not pushed)."
             : $"Changed {outcome.RuleFile}; not committed.");
         return 0;
     }
