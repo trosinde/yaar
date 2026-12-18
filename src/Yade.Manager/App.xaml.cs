@@ -11,6 +11,8 @@ namespace Yade.Manager;
 
 /// <summary>The tray app: one instance per user, keeps running in the tray when the window is closed, checks for
 /// updates at start and every six hours. Start, stop, errors and updates go to the diagnostic log.</summary>
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001",
+    Justification = "Tray icon and single instance are disposed in ExitApp and OnExit; the application object lives as long as the process.")]
 public partial class App : System.Windows.Application
 {
     private SingleInstance? _instance;
