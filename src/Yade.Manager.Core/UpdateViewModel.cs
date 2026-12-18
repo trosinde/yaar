@@ -1,3 +1,4 @@
+using System.Globalization;
 using Yade.Application;
 using Yade.Manager.Core.Mvvm;
 
@@ -96,7 +97,7 @@ public sealed class UpdateViewModel : ObservableObject
 
     /// <summary>The question while work is running.</summary>
     public static string BusyQuestion(int running) =>
-        $"{running} runs in progress – update when they are done?";
+        string.Create(CultureInfo.InvariantCulture, $"{running} runs in progress – update when they are done?");
 
     /// <summary>Looks for a new version; a portable build never does.</summary>
     public async Task CheckAsync(CancellationToken cancel)
@@ -144,11 +145,11 @@ public sealed class UpdateViewModel : ObservableObject
         {
             if (!_shell.Confirm(BusyQuestion(running)))
             {
-                _log?.Info("update", $"update postponed, {running} runs in progress");
+                _log?.Info("update", string.Create(CultureInfo.InvariantCulture, $"update postponed, {running} runs in progress"));
                 return false;
             }
 
-            _log?.Info("update", $"update waits for {running} runs");
+            _log?.Info("update", string.Create(CultureInfo.InvariantCulture, $"update waits for {running} runs"));
 
             while (_busy() > 0)
             {

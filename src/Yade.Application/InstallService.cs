@@ -76,7 +76,7 @@ public sealed class InstallService(Func<string?> readUserPath, Action<string> wr
         return removed;
     }
 
-    private IEnumerable<string> Entries() =>
+    private string[] Entries() =>
         (readUserPath() ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
     private static bool Same(string entry, string folder) =>

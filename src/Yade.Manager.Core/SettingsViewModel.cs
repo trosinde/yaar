@@ -234,7 +234,7 @@ public sealed class ModelSourceSettingsViewModel : ObservableObject
             }
 
             SetupService.SetModelSource(File, _source);
-            _context.Log.Info("settings", $"model source {_source}, endpoint {(_endpoint.Length > 0 ? _endpoint : "none")}");
+            _context.Log.Info("settings", string.Create(CultureInfo.InvariantCulture, $"model source {_source}, endpoint {(_endpoint.Length > 0 ? _endpoint : "none")}"));
             Message = "Saved.";
         }
         catch (ArgumentException ex)
