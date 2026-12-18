@@ -329,13 +329,18 @@ public static class ReviewOverview
             var block = blocks[b];
             string[] light = all ? [] : [""];
             string[] columns = [.. light, "PR", "Title", "Author", .. block.Select(id => id + Mark(rules, id)), .. last ? new[] { "Findings", "USD" } : []];
-            var cells = rows.Select(row => (string[])
-            [
-                .. all ? Array.Empty<string>() : [Symbol(row.Findings.Min(f => f.Severity))],
-                "#" + Id(row.Id), (row.Review?.Title ?? "") + (row.IsNew ? " (new)" : ""), row.Review?.Author ?? "",
-                .. block.Select(id => Text(row.Cells[id])),
-                .. last ? new[] { Findings(row), row.Review is null ? "" : Usd(row.CostUsd) } : [],
-            ]).ToList();
+            var cells = new List<string[]>();
+            foreach (var row in rows)
+            {
+                cells.Add(
+                [
+                    .. all ? Array.Empty<string>() : [Symbol(row.Findings.Min(f => f.Severity))],
+                    "#" + Id(row.Id), (row.Review?.Title ?? "") + (row.IsNew ? " (new)" : ""), row.Review?.Author ?? "",
+                    .. block.Select(id => Text(row.Cells[id])),
+                    .. last ? new[] { Findings(row), row.Review is null ? "" : Usd(row.CostUsd) } : [],
+                ]);
+            }
+
             cells.Add([.. light, "Hits", "", "", .. block.Select(id => Hit(category.Rows, id)), .. last ? Totals(category.Rows) : []]);
             tables.Add(new OverviewTable(b == 0 ? Title(category) : "", columns, cells));
         }
