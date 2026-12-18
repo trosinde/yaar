@@ -51,7 +51,7 @@ public class GymResultsTests
     {
         using var root = new TempRoot();
         GymTestData.CopyDemo(root.Root);
-        GymReport.WriteResult(root.Root, GymTestData.Result(root.Root, 5, started: DateTimeOffset.UtcNow.AddHours(-1)));
+        GymReport.WriteResult(root.Root, GymTestData.Result(root.Root, 5));
         var result = GymResults.Latest(root.Root, "DEMO-001");
         var file = Path.Join(root.Root, "rules", "code", "no-silent-catch.md");
         File.WriteAllText(file, RuleFileWriter.SetFields(File.ReadAllText(file),
