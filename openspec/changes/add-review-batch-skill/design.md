@@ -2,13 +2,13 @@
 
 Visual design (variants A and B): https://claude.ai/artifact/SVnneM9tF5DUC4hnBfsPdL
 
-**Open: the owner picks A or B as the default.** A = full matrix as below. B = compact (proposal): status line
+**Default is B (compact), A with `--all`** (owner decision, decision 41). B = compact: status line
 ("3 PRs with findings · 1 clean · 1 no rule applies · 1 error"), a traffic-light column with the most severe finding
 per pull request, only pull requests with findings as rows, only rules with a hit as columns, `new` marks for findings
 and pull requests that were not in the last overview; clean pull requests, pull requests no rule applies to, errors and
 rules without a hit collapse into one line each below the table. `--all` prints A.
 
-## Result matrix (`yade review overview`)
+## Full matrix A (`yade review overview --all`)
 
 One row per pull request, one column per rule, one symbol per cell. Example: project demo, category `code`, status
 observe + released, four open pull requests.

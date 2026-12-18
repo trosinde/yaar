@@ -29,12 +29,14 @@ posting is `yade-review`, finding by finding, after the user's approval. For one
    line per pull request: `[2/4] #42 Add order worker · 3 findings · 0.006 USD` (or `· error: <error line>`). Do not
    show the findings here. If an error concerns everything (network, sign-in, token, model source, settings) or two
    pull requests in a row fail, stop the batch and go to step 5 with what is done.
-5. **Result.** `yade review overview --project <name> --pr <id>,<id>,…` and show its output exactly as printed,
-   as Markdown and not in a code block, so the matrix renders. Never replace it with your own summary or add a list of
-   findings. Then one line: "Details: say 'show #42', 'show #42 DEMO-003' or 'go through #42'."
+5. **Result.** `yade review overview --project <name> --pr <id>,<id>,…` (only what needs attention; add `--all`
+   when the user asks for the full matrix) and show its output exactly as printed, as Markdown and not in a code
+   block, so the matrix renders. Never replace it with your own summary or add a list of
+   findings. Then one line: "Details: say 'show #42', 'show #42 DEMO-003', 'go through #42' or 'full matrix'."
 6. **Details only on request.**
    - "show #<id>" → `yade review show --project <name> --pr <id>`
    - "show #<id> <rule>" → `yade review show --project <name> --pr <id> --finding <n>` for the findings of that rule
+   - "full matrix" → the same `overview` with `--all`
    - "go through #<id>" → continue with `yade-review` at its step 5 (post / wrong / skip, finding by finding)
 
 ## Rules

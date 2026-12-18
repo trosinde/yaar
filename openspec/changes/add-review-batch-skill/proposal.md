@@ -13,8 +13,9 @@ overwrites the saved review of that pull request (`<repo>-pr<id>.json`), so `app
   2. `--status <observe|released>`: only rules with that status. Default stays observe and released (decision 21).
   Both combine with each other and with `--set`; neither is allowed together with `--rule`.
 - **New command `yade review overview --project <name> --pr <id>[,<id>…]`**: reads the saved reviews (no model call)
-  and prints one matrix – one row per pull request, one column per rule, one symbol per cell – plus a total row per
-  rule. Markdown when the output goes to an agent or a file, a framed table in a console (like `yade rules list`).
+  and prints a matrix of pull requests (rows) and rules (columns). Default: only what needs attention – pull requests
+  with findings and rules with a hit, a traffic light per pull request, the rest in one line each. `--all`: the full
+  matrix with every pull request and rule. Markdown when the output goes to an agent or a file, a framed table in a console (like `yade rules list`).
 - **New skill `yade-review-batch`** (shipped with yade, installed by `yade setup`): asks for category and status,
   takes the open pull requests into the project's target branch (`yade review prs`), asks once for the whole batch with
   the most model calls it can take, runs `yade review run` per pull request without asking and without posting, then

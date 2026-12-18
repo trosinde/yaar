@@ -29,6 +29,21 @@ most severe symbol (`🔴` critical, `🟡` major, `⚪` minor) with the number 
 `Findings` and `USD`, and a last row with hits per rule (pull requests with a finding / pull requests where it
 applied). Observe rules SHALL be marked `ᵒ`. A pull request without a saved review SHALL be named as "not reviewed".
 
+#### Scenario: Default shows only what needs attention
+- **WHEN** the user runs `yade review overview` without `--all`
+- **THEN** it prints a status line (pull requests with findings, clean, no rule applies, errors), a table with only the
+  pull requests that have findings and only the rules with a hit, a first column with the most severe finding per pull
+  request, and below it one line each for clean pull requests, pull requests no rule applies to, errors and rules
+  without a hit
+
+#### Scenario: Full matrix
+- **WHEN** the user adds `--all`
+- **THEN** every pull request is a row and every rule a column
+
+#### Scenario: New since the last overview
+- **WHEN** a finding or a pull request was not in the previous overview of the same project and filters
+- **THEN** it is marked `new`
+
 #### Scenario: Matrix
 - **WHEN** pull request 42 has one critical finding of DEMO-003 and two major findings of DEMO-004
 - **THEN** its row shows `✓`, `🔴 1`, `🟡 2` and `🔴 1 · 🟡 2`
