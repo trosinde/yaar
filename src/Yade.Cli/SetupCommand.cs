@@ -324,6 +324,14 @@ internal static class SetupCommand
             };
         }
 
+        if (ex.Message.StartsWith("GitHub Copilot models not available", StringComparison.Ordinal))
+        {
+            return (ex.InnerException?.Message.Contains(Yade.Copilot.CopilotBackend.NotSignedIn, StringComparison.Ordinal) == true
+                    ? "You are not signed in to GitHub Copilot on this computer."
+                    : ex.Message,
+                "Sign in once: install the GitHub Copilot CLI and run 'copilot login' (or set YADE_COPILOT_TOKEN), then run 'yade setup' again.");
+        }
+
         if (ex.Message.StartsWith("model endpoint answered 401", StringComparison.Ordinal) || ex.Message.StartsWith("model endpoint answered 403", StringComparison.Ordinal))
         {
             return ($"The endpoint rejected the API key ({ex.Message["model endpoint answered ".Length..][..3]}).", "Enter a valid key: run 'yade setup' and type the key at step 2.");

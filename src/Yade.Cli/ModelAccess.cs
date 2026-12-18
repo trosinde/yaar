@@ -26,7 +26,7 @@ internal sealed class ModelAccess(ModelSettings settings, HttpClient http, strin
         catch (Exception ex) when (ex is InvalidOperationException or IOException or TimeoutException or OperationCanceledException)
         {
             throw new InvalidOperationException(
-                $"GitHub Copilot models not available ({ex.Message}); sign in with the Copilot CLI or set {CopilotBackend.TokenVariable}, or switch it off: yade models copilot off",
+                $"GitHub Copilot models not available ({ex.Message}); sign in with 'copilot login' (GitHub Copilot CLI) or set {CopilotBackend.TokenVariable}, or switch it off: yade models copilot off",
                 ex);
         }
     }
