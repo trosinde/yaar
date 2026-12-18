@@ -11,8 +11,10 @@ namespace Yade.Manager.Core;
 public sealed record AutomationSettings(
     bool Scheduled = false, string Times = "07:10, 13:10", bool ReleasedOnly = false, decimal? Budget = 0.50m,
     bool SkipUnchanged = true, bool CollectStats = true, string StatsTime = "18:00",
-    bool Polling = false, int PollMinutes = 15, bool Paused = false, bool NotifySevere = true, bool NotifyWaiting = false)
+    bool Polling = false, int PollMinutes = 15, bool Paused = false, bool NotifySevere = true, bool NotifyWaiting = false, int Parallel = 4)
 {
+    public const int MaxParallel = 16;
+
     /// <summary>The times of <paramref name="text"/> ("07:10, 13:10"), sorted, without doubles.</summary>
     public static IReadOnlyList<TimeOnly> ParseTimes(string text)
     {
@@ -120,6 +122,11 @@ public sealed class AutomationController : ObservableObject
             throw new ArgumentException("look for new pull requests at least every minute", nameof(settings));
         }
 
+        if (settings.Parallel is < 1 or > AutomationSettings.MaxParallel)
+        {
+            throw new ArgumentException("model calls at the same time: 1 to 16", nameof(settings));
+        }
+
         if (settings.Scheduled && times.Count == 0)
         {
             throw new ArgumentException("give at least one time for the scheduled run", nameof(settings));
@@ -207,7 +214,7 @@ public sealed class AutomationController : ObservableObject
         var settings = Settings;
         var projects = _projects();
         var options = new AutomationOptions(settings.ReleasedOnly ? RuleStatus.Released : null, settings.Budget, settings.SkipUnchanged,
-            typeof(AutomationController).Assembly.GetName().Version?.ToString() ?? "0.0.0");
+            typeof(AutomationController).Assembly.GetName().Version?.ToString() ?? "0.0.0", settings.Parallel);
         var automation = _context.Automation;
         var posting = _context.PostingFile;
         var log = _context.Log;

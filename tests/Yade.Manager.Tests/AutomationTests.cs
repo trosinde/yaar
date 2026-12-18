@@ -119,12 +119,18 @@ public sealed class AutomationTests : IDisposable
         page.Budget = "abc";
         page.SaveCommand.Execute(null);
         Assert.StartsWith("budget:", page.Message, StringComparison.Ordinal);
+        page.Parallel = "20";
+        page.SaveCommand.Execute(null);
+        Assert.Equal("model calls at the same time: 1 to 16", page.Message);
+        page.Parallel = "2";
         page.Budget = "1.20";
         page.Scheduled = true;
         page.Times = "07:10";
         page.SaveCommand.Execute(null);
         Assert.Equal("Saved. Scheduled run on weekdays at 07:10.", page.Message);
-        Assert.Equal(1.20m, main.Automation.Settings.Budget);
+        Assert.Equal((1.20m, 2), (main.Automation.Settings.Budget, main.Automation.Settings.Parallel));
+        main.OpenToDo();
+        Assert.Equal(2, main.Session().Workflow.Parallel);
 
         settings.Notifications.NotifyWaiting = true;
         Assert.True(main.Automation.Settings.NotifyWaiting);

@@ -91,6 +91,12 @@
               </StackPanel>
               <CheckBox IsChecked="{Binding SkipUnchanged}" Content="Skip pull requests without a new commit" Margin="0,4,0,0" />
               <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                <TextBlock Text="Model calls at the same time (1–16):" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <TextBox Text="{Binding Parallel, UpdateSourceTrigger=PropertyChanged}" Width="48" AutomationProperties.Name="Model calls at the same time" />
+                <TextBlock Style="{StaticResource Subtle}" FontSize="12" VerticalAlignment="Center" Margin="8,0,0,0"
+                           Text="rules of one pull request and calls of a measurement; pull requests run one after the other" />
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                 <CheckBox IsChecked="{Binding Polling}" VerticalAlignment="Center" Content="Look for new pull requests every" />
                 <TextBox Text="{Binding PollMinutes, UpdateSourceTrigger=PropertyChanged}" Width="56" Margin="8,0,8,0" AutomationProperties.Name="Minutes" />
                 <TextBlock Text="minutes and review them (while the manager runs)" VerticalAlignment="Center" />

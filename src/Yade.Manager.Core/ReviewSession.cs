@@ -37,7 +37,9 @@ public sealed class ReviewSession(ManagerContext context, Project project) : IDi
         {
             lock (_gate)
             {
-                return _workflow ??= new ReviewWorkflow(context.Environment, Project);
+                _workflow ??= new ReviewWorkflow(context.Environment, Project);
+                _workflow.Parallel = (context.Settings.Automation ?? new()).Parallel;
+                return _workflow;
             }
         }
     }
