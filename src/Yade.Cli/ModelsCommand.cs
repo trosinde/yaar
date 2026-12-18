@@ -6,6 +6,29 @@ namespace Yade.Cli;
 /// <summary><c>yade models list</c> (spec <c>model-access</c>).</summary>
 internal static class ModelsCommand
 {
+    /// <summary><c>yade models copilot on|off</c>: offers the models of the user's GitHub Copilot license as
+    /// <c>copilot/…</c> next to the endpoint's (change add-copilot-provider). Changes only that key of the file.</summary>
+    private static int SwitchCopilot(string file, bool on, TextWriter output)
+    {
+        if (!File.Exists(file))
+        {
+            output.WriteLine($"error: settings file not found: {file}; run yade setup first");
+            return 1;
+        }
+
+        var json = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(file), documentOptions: new System.Text.Json.JsonDocumentOptions
+        {
+            AllowTrailingCommas = true,
+            CommentHandling = System.Text.Json.JsonCommentHandling.Skip,
+        })?.AsObject() ?? throw new InvalidOperationException($"{file}: expected an object");
+        json["copilot"] = new System.Text.Json.Nodes.JsonObject { ["enabled"] = on };
+        File.WriteAllText(file, json.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+        output.WriteLine(on
+            ? $"GitHub Copilot models on ({file}). They appear as copilot/<id> in yade models list; uses the user signed in to the Copilot CLI, or {Yade.Copilot.CopilotBackend.TokenVariable}."
+            : $"GitHub Copilot models off ({file}).");
+        return 0;
+    }
+
     /// <summary>Runs a models command; returns the exit code, or null for an unknown command.</summary>
     public static int? Run(
         string[] args,
@@ -38,6 +61,11 @@ internal static class ModelsCommand
             }
         }
 
+        if (positional is ["copilot", "on" or "off"])
+        {
+            return SwitchCopilot(ModelSettings.ResolvePath(file, environment), positional[1] == "on", output);
+        }
+
         if (positional is not (["list"] or ["select"] or ["key", "set"] or ["key", "clear"]))
         {
             return null;
@@ -56,9 +84,10 @@ internal static class ModelsCommand
                 return Select(options, file, output, environment, handler, store, input ?? Console.In);
             }
 
-            var key = ApiKey.Read(settings.ApiKeyEnvironmentVariable, environment, store);
+            var key = ModelAccess.ReadKey(settings, environment, store);
             using var http = handler is null ? new HttpClient() : new HttpClient(handler, disposeHandler: false);
-            var catalog = ModelCatalog.LoadAsync(settings, http, key).GetAwaiter().GetResult();
+            using var access = new ModelAccess(settings, http, key, environment);
+            var catalog = access.Catalog();
             foreach (var model in catalog.Models)
             {
                 output.WriteLine(string.Join("  ",

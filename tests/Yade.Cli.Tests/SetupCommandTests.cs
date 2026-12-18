@@ -1,5 +1,6 @@
 using System.Globalization;
 using Yade.Core;
+using Yade.Core.Models;
 
 namespace Yade.Cli.Tests;
 
@@ -14,7 +15,8 @@ public sealed class SetupCommandTests : IDisposable
     private (int? Code, string Output) Run(string answers)
     {
         using var output = new StringWriter(CultureInfo.InvariantCulture);
-        using var input = new StringReader(answers);
+        // Enter for the model source question (keeps the endpoint), then the answers of the test.
+        using var input = new StringReader("\n" + answers);
         using var models = new GymFakeEndpoint(["model-a"], (_, _, _) => (200, GymFakeEndpoint.NoFindings));
         using var azure = new FakeAzureDevOps("file:///code", new string('a', 40), new string('b', 40));
         using var handler = new RoutingHandler(models, azure);
@@ -49,6 +51,35 @@ public sealed class SetupCommandTests : IDisposable
         Assert.Contains("\"name\": \"demo\"", File.ReadAllText(Path.Join(_temp, "projects.json")), StringComparison.Ordinal);
         Assert.Contains("\"branch\": \"main\"", File.ReadAllText(Path.Join(_temp, "projects.json")), StringComparison.Ordinal);
         Assert.Contains("Done.", output, StringComparison.Ordinal);
+    }
+
+    private static bool Source(string file, TextWriter output, string answer)
+    {
+        using var input = new StringReader(answer);
+        return SetupCommand.ModelSource(file, output, input);
+    }
+
+    [Fact]
+    public void Model_source_copilot_only_drops_the_endpoint_and_both_keeps_it()
+    {
+        var file = Path.Join(_temp, "models.json");
+        File.WriteAllText(file, """{"baseUrl":"https://llm.example.local/v1","prices":{"model-a":{"inputPerMillion":1,"outputPerMillion":4}}}""");
+        using var output = new StringWriter(CultureInfo.InvariantCulture);
+
+        Assert.False(Source(file, output, "2\n"));
+        var copilotOnly = ModelSettings.Load(file);
+        Assert.True(copilotOnly.Copilot);
+        Assert.False(copilotOnly.Endpoint);
+        Assert.Equal(new ModelPrice(1m, 4m), copilotOnly.Prices["model-a"]);
+
+        File.WriteAllText(file, """{"baseUrl":"https://llm.example.local/v1"}""");
+        Assert.True(Source(file, output, "3\n"));
+        var both = ModelSettings.Load(file);
+        Assert.True(both.Copilot);
+        Assert.True(both.Endpoint);
+
+        Assert.True(Source(file, output, "\n"));
+        Assert.Contains("Enter keeps 3", output.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -121,7 +152,7 @@ public sealed class SetupCommandTests : IDisposable
     public void Setup_with_a_bare_host_finds_v1_and_reports_each_model()
     {
         using var output = new StringWriter(CultureInfo.InvariantCulture);
-        using var input = new StringReader("secret-key\nhttps://llm.example.local\n\n");
+        using var input = new StringReader("\nsecret-key\nhttps://llm.example.local\n\n");
         using var endpoint = new Endpoint();
         var keys = new MemoryKeys();
 
@@ -161,7 +192,7 @@ public sealed class SetupCommandTests : IDisposable
     {
         File.WriteAllText(Path.Join(_temp, "models.json"), """{"baseUrl":"https://old.example.local/v1"}""");
         using var output = new StringWriter(CultureInfo.InvariantCulture);
-        using var input = new StringReader("new-key\nhttps://new.example.local/anthropic\n\n");
+        using var input = new StringReader("\nnew-key\nhttps://new.example.local/anthropic\n\n");
         using var endpoint = new Endpoint();
         var keys = new MemoryKeys();
 
@@ -187,7 +218,7 @@ public sealed class SetupCommandTests : IDisposable
             "---\nid: API-001\ntitle: A\nenabled: true\nlevel: L3\nseverity: minor\napplies_to:\n  - \"**/*.cs\"\n---\n\n# A\n\nText.\n");
         ProjectSettings.Save(Path.Join(_temp, "projects.json"), new Project("demo", "https://devops.example.local/tfs/DefaultCollection/Demo/_git/app", rules));
         using var output = new StringWriter(CultureInfo.InvariantCulture);
-        using var input = new StringReader("secret-key\nhttps://llm.example.local\n2\n");
+        using var input = new StringReader("\nsecret-key\nhttps://llm.example.local\n2\n");
         using var endpoint = new Endpoint();
 
         var code = SetupCommand.Run(
@@ -208,7 +239,7 @@ public sealed class SetupCommandTests : IDisposable
         File.WriteAllText(Path.Join(rules, "yade.json"), """{ "defaultModel": "model-a" }""");
         ProjectSettings.Save(Path.Join(_temp, "projects.json"), new Project("demo", "https://devops.example.local/tfs/DefaultCollection/Demo/_git/app", rules));
         using var output = new StringWriter(CultureInfo.InvariantCulture);
-        using var input = new StringReader("secret-key\nhttps://llm.example.local\n2\n");
+        using var input = new StringReader("\nsecret-key\nhttps://llm.example.local\n2\n");
         using var endpoint = new Endpoint();
 
         var code = SetupCommand.Run(

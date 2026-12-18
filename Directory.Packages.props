@@ -12,5 +12,7 @@
     <PackageVersion Include="System.Security.Cryptography.ProtectedData" Version="10.0.16" />
     <PackageVersion Include="JsonSchema.Net" Version="9.7.3" />
     <PackageVersion Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.12.0" />
+    <!-- GitHub Copilot as a model source, only in Yade.Copilot (owner request 2026-12-18, decision 32). -->
+    <PackageVersion Include="Microsoft.Copilot.SDK" Version="2.0.15" />
   </ItemGroup>
 </Project>

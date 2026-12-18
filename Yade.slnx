@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Yade.Cli/Yade.Cli.csproj" />
+    <Project Path="src/Yade.Copilot/Yade.Copilot.csproj" />
     <Project Path="src/Yade.Core/Yade.Core.csproj" />
   </Folder>
   <Folder Name="/tests/">

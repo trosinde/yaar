@@ -115,13 +115,14 @@ internal static class ReviewCommand
         }
 
         var settings = ModelSettings.Load(ModelSettings.ResolvePath(options.GetValueOrDefault("--models-file"), environment));
-        var key = ApiKey.Read(settings.ApiKeyEnvironmentVariable, environment, store);
+        var key = ModelAccess.ReadKey(settings, environment, store);
         using var http = handler is null ? new HttpClient() : new HttpClient(handler, disposeHandler: false);
-        var catalog = ModelCatalog.LoadAsync(settings, http, key).GetAwaiter().GetResult();
+        using var access = new ModelAccess(settings, http, key, environment);
+        var catalog = access.Catalog();
         var git = new GitRunner();
         var cache = new RepoCache(new CacheLayout(CacheLayout.ResolveRoot(options.GetValueOrDefault("--cache"), environment)), git);
         var rulesCommit = git.Run(root, "rev-parse", "HEAD") is { Succeeded: true } head ? head.Output : null;
-        var result = new Reviewer(new ModelGateway(settings, http, key), cache, git)
+        var result = new Reviewer(access.Gateway(), cache, git)
             .ReviewAsync(repo, pr, rules, catalog.Require, rulesCommit, parallel).GetAwaiter().GetResult();
 
         output.WriteLine("Rules: " + string.Join(", ", result.Rules)
