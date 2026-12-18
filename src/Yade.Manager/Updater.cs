@@ -1,13 +1,12 @@
 using System.IO;
 using Velopack;
 using Velopack.Sources;
-using Yade.Manager.Core;
 
 namespace Yade.Manager;
 
 /// <summary>Updates from the GitHub releases of trosinde/yade (requirement "Updates"). Only the copy the setup installed
 /// updates itself; the zip and development builds are "Portable". One update brings manager, <c>yade.exe</c> and skills.</summary>
-public sealed class Updater : IUpdateSource
+public sealed class Updater : Core.IUpdateSource
 {
     public const string Repository = "https://github.com/trosinde/yade";
 
@@ -70,9 +69,7 @@ public sealed class Updater : IUpdateSource
             return;
         }
 
-        cancel.ThrowIfCancellationRequested();
-        await _manager.DownloadUpdatesAsync(_pending).ConfigureAwait(false);
-        cancel.ThrowIfCancellationRequested();
+        await _manager.DownloadUpdatesAsync(_pending, cancelToken: cancel).ConfigureAwait(false);
         _manager.ApplyUpdatesAndRestart(_pending.TargetFullRelease, ["--tray"]);
     }
 

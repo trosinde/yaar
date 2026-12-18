@@ -9,9 +9,9 @@ public sealed class MainViewModel : ObservableObject
 {
     private readonly ManagerContext _context;
     private readonly Dictionary<Area, IReadOnlyList<NavGroupViewModel>> _groups;
-    private Area _area = Area.Work;
+    private Area _area;
     private string _pageKey = NavigationMap.ToDo;
-    private object _page = null!;
+    private object? _page;
     private SettingsViewModel? _settings;
     private bool _searchOpen;
     private ManagerStatus _status = new(ManagerState.Running, "");
@@ -80,7 +80,7 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>PlannedPageViewModel, SettingsViewModel or SetupAssistantViewModel.</summary>
     public object Page
     {
-        get => _page;
+        get => _page!;
         private set => Set(ref _page, value);
     }
 
