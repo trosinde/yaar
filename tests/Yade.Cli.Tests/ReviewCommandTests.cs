@@ -103,6 +103,50 @@ public sealed class ReviewCommandTests : IDisposable
         Assert.Contains("DEMO-001 No silent catch", post.Body, StringComparison.Ordinal);
     }
 
+    /// <summary>DEMO-003 uses gpt-4.1, which the fake endpoint does not list; the active rules need a known model.</summary>
+    private void UseKnownModelForDemo003()
+    {
+        var file = Path.Join(_rules, "rules", "resources", "dispose-fields.md");
+        var text = System.Text.RegularExpressions.Regex.Replace(File.ReadAllText(file), @"^model: gpt-4\.1(\r?)$", "model: gpt-4.1-mini$1",
+            System.Text.RegularExpressions.RegexOptions.Multiline);
+        File.WriteAllText(file, text);
+    }
+
+    [Fact]
+    public void Review_of_the_active_rules_records_usage_and_a_single_rule_does_not()
+    {
+        var stats = Path.Join(_temp, "stats");
+        UseKnownModelForDemo003();
+        _git.Check(_rules, "init", "--quiet");
+        _git.Check(_rules, "remote", "add", "origin", "https://dev.example.local/org/project/_git/rules");
+
+        var (code, lines) = Run("run", _rules, "--pr", "42", "--stats", stats);
+
+        Assert.Equal(0, code);
+        Assert.Contains("Usage statistics: recorded; collect with: yade stats collect", lines);
+        var record = Assert.Single(new Yade.Core.Stats.UsageOutbox(stats).Pending()).Record;
+        Assert.Equal("https://dev.example.local/org/project/_git/rules", record.RulesRepository);
+        Assert.Equal((Repo, 42, "local"), (record.Repository, record.PullRequest, record.Origin));
+        Assert.Equal(new[] { "DEMO-003", "DEMO-004" }, record.Rules.Select(r => r.Id));
+        Assert.All(record.Rules, r => Assert.Equal(Yade.Core.Review.RuleOutcome.Finding, r.Outcome));
+
+        Run("run", _rules, "--pr", "42", "--rule", "DEMO-001", "--stats", stats);
+
+        Assert.Single(new Yade.Core.Stats.UsageOutbox(stats).Pending());
+    }
+
+    [Fact]
+    public void Review_without_rule_remote_records_nothing()
+    {
+        var stats = Path.Join(_temp, "stats");
+        UseKnownModelForDemo003();
+
+        var (_, lines) = Run("run", _rules, "--pr", "42", "--stats", stats);
+
+        Assert.Contains(lines, l => l.StartsWith("Usage statistics: not recorded, the rule folder has no remote", StringComparison.Ordinal));
+        Assert.Empty(new Yade.Core.Stats.UsageOutbox(stats).Pending());
+    }
+
     [Fact]
     public void Apply_refuses_when_the_pull_request_changed()
     {

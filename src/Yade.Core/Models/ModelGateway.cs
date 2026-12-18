@@ -22,7 +22,15 @@ public interface IReadTool
 /// <param name="CostUsd">Estimated cost in USD; null when the model has no price.</param>
 /// <param name="UsageMissing">True when an answer had no usage; its tokens count as 0.</param>
 public sealed record GatewayResult(
-    JsonElement Json, string RawText, long InputTokens, long OutputTokens, decimal? CostUsd, bool UsageMissing, int Rounds);
+    JsonElement Json, string RawText, long InputTokens, long OutputTokens, decimal? CostUsd, bool UsageMissing, int Rounds)
+{
+    /// <summary>The model that answered instead, when the endpoint failed and the fallback provider took over
+    /// (decision 38); null when the requested model answered.</summary>
+    public string? FallbackModel { get; init; }
+
+    /// <summary>Why the endpoint failed, when <see cref="FallbackModel"/> answered.</summary>
+    public string? FallbackReason { get; init; }
+}
 
 /// <summary>One call per rule with forced JSON and read tools (design D3, D4).</summary>
 public sealed class ModelGateway(ModelSettings settings, HttpClient http, string apiKey)
@@ -40,6 +48,10 @@ public sealed class ModelGateway(ModelSettings settings, HttpClient http, string
     /// <summary>Serves the models whose id starts with its prefix (e.g. GitHub Copilot); null: endpoint only.</summary>
     public IModelBackend? Backend { get; init; }
 
+    /// <summary>The same model of <see cref="Backend"/> for an endpoint model, used when the endpoint call fails
+    /// (error status, budget, network, time-out); a wrong answer is not retried (decision 38).</summary>
+    public Func<ModelInfo, ModelInfo?>? FallbackFor { get; init; }
+
     public async Task<GatewayResult> RunAsync(
         ModelInfo model,
         string system,
@@ -55,6 +67,24 @@ public sealed class ModelGateway(ModelSettings settings, HttpClient http, string
             return await backend.RunAsync(model, system, user, tools, cancellationToken).ConfigureAwait(false);
         }
 
+        try
+        {
+            return await RunEndpointAsync(model, system, user, tools, maxToolRounds, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is ModelUnavailableException or HttpRequestException or TaskCanceledException
+            && !cancellationToken.IsCancellationRequested
+            && Backend is { } fallbackBackend
+            && FallbackFor?.Invoke(model) is { } fallback
+            && fallback.Id.StartsWith(fallbackBackend.Prefix, StringComparison.Ordinal))
+        {
+            var answer = await fallbackBackend.RunAsync(fallback, system, user, tools, cancellationToken).ConfigureAwait(false);
+            return answer with { FallbackModel = fallback.Id, FallbackReason = ex.Message };
+        }
+    }
+
+    private async Task<GatewayResult> RunEndpointAsync(
+        ModelInfo model, string system, string user, IReadOnlyList<IReadTool> tools, int maxToolRounds, CancellationToken cancellationToken)
+    {
         var messages = new JsonArray
         {
             new JsonObject { ["role"] = "system", ["content"] = system },

@@ -8,6 +8,7 @@ namespace Yade.Cli;
 internal sealed class ModelAccess(ModelSettings settings, HttpClient http, string key, Func<string, string?> environment) : IDisposable
 {
     private readonly CopilotBackend? _copilot = settings.Copilot ? new CopilotBackend(environment, settings.Prices) : null;
+    private ModelCatalog? _catalog;
 
     /// <summary>Models of the endpoint, followed by <c>copilot/…</c> models when switched on.</summary>
     public ModelCatalog Catalog()
@@ -15,13 +16,14 @@ internal sealed class ModelAccess(ModelSettings settings, HttpClient http, strin
         var catalog = ModelCatalog.LoadAsync(settings, http, key).GetAwaiter().GetResult();
         if (_copilot is null)
         {
-            return catalog;
+            return _catalog = catalog;
         }
 
         try
         {
-            // Local runs prefer the own Copilot license when both offer the same model (decision 33).
-            return catalog.With(_copilot.ListModelsAsync().GetAwaiter().GetResult(), CopilotBackend.ModelPrefix);
+            // The endpoint first; the own Copilot license only for models the endpoint lacks and as the fallback when
+            // an endpoint call fails (decision 38, replaces the Copilot preference of decision 33).
+            return _catalog = catalog.With(_copilot.ListModelsAsync().GetAwaiter().GetResult(), CopilotBackend.ModelPrefix);
         }
         catch (Exception ex) when (ex is InvalidOperationException or IOException or TimeoutException or OperationCanceledException)
         {
@@ -31,7 +33,9 @@ internal sealed class ModelAccess(ModelSettings settings, HttpClient http, strin
         }
     }
 
-    public ModelGateway Gateway() => new(settings, http, key) { Backend = _copilot };
+    /// <summary>The gateway; after <see cref="Catalog"/> it falls back to the same Copilot model when an endpoint call
+    /// fails (decision 38).</summary>
+    public ModelGateway Gateway() => new(settings, http, key) { Backend = _copilot, FallbackFor = m => _catalog?.Fallback(m) };
 
     /// <summary>True when GitHub Copilot is switched on and nobody is signed in for it on this computer.</summary>
     public bool CopilotNeedsSignIn() => _copilot is not null && !_copilot.IsSignedInAsync().GetAwaiter().GetResult();

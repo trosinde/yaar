@@ -10,14 +10,15 @@ public sealed class ModelCatalog
 {
     private readonly Dictionary<string, ModelInfo> _models;
 
-    private ModelCatalog(IEnumerable<ModelInfo> models, string? preferredPrefix = null)
+    private ModelCatalog(IEnumerable<ModelInfo> models, string? fallbackPrefix = null)
     {
         _models = models.ToDictionary(m => m.Id, StringComparer.Ordinal);
-        PreferredPrefix = preferredPrefix;
+        FallbackPrefix = fallbackPrefix;
     }
 
-    /// <summary>Models with this id prefix win when several providers offer the same model (e.g. <c>copilot/</c>).</summary>
-    public string? PreferredPrefix { get; }
+    /// <summary>Models with this id prefix (e.g. <c>copilot/</c>) are only used when no other provider offers the same
+    /// model, and as the fallback when the endpoint fails (decision 38).</summary>
+    public string? FallbackPrefix { get; }
 
     public IReadOnlyList<ModelInfo> Models => [.. _models.Values.OrderBy(m => m.Id, StringComparer.Ordinal)];
 
@@ -44,12 +45,32 @@ public sealed class ModelCatalog
     }
 
     /// <summary>This catalog plus <paramref name="more"/> (e.g. the models of GitHub Copilot); ids already present
-    /// stay. With <paramref name="preferredPrefix"/> the added provider wins for models both offer.</summary>
-    public ModelCatalog With(IEnumerable<ModelInfo> more, string? preferredPrefix = null)
+    /// stay. With <paramref name="fallbackPrefix"/> the added provider is only the fallback for models both offer.</summary>
+    public ModelCatalog With(IEnumerable<ModelInfo> more, string? fallbackPrefix = null)
     {
         ArgumentNullException.ThrowIfNull(more);
-        return new ModelCatalog(_models.Values.Concat(more.Where(m => !_models.ContainsKey(m.Id))), preferredPrefix ?? PreferredPrefix);
+        return new ModelCatalog(_models.Values.Concat(more.Where(m => !_models.ContainsKey(m.Id))), fallbackPrefix ?? FallbackPrefix);
     }
+
+    /// <summary>The same model of the fallback provider (by <see cref="Name"/>), or null: when there is no fallback
+    /// provider, <paramref name="model"/> already is one of its models, or it does not offer that model.</summary>
+    public ModelInfo? Fallback(ModelInfo model)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        if (FallbackPrefix is null || IsFallback(model))
+        {
+            return null;
+        }
+
+        var name = Name(model.Id);
+        return _models.Values
+            .Where(m => IsFallback(m) && Name(m.Id) == name)
+            .OrderBy(m => m.Id, StringComparer.Ordinal)
+            .FirstOrDefault();
+    }
+
+    private bool IsFallback(ModelInfo model) =>
+        FallbackPrefix is not null && model.Id.StartsWith(FallbackPrefix, StringComparison.Ordinal);
 
     /// <summary>Provider-neutral name of a model id, so a rule measured with one provider runs with another
     /// (decision 33): the part after the last <c>/</c>, lower case, <c>.</c> and <c>_</c> as <c>-</c>.
@@ -61,7 +82,8 @@ public sealed class ModelCatalog
     }
 
     /// <summary>The model for <paramref name="id"/>, also when it was written with another provider's id: among the
-    /// models with the same <see cref="Name"/>, the preferred provider first, then the exact id. An unknown model is
+    /// models with the same <see cref="Name"/>, the endpoint before the fallback provider (decision 38), then the exact
+    /// id. An unknown model is
     /// an error that lists the known ones.</summary>
     public ModelInfo Require(string id)
     {
@@ -69,7 +91,7 @@ public sealed class ModelCatalog
         var name = Name(id);
         var match = _models.Values
             .Where(m => Name(m.Id) == name)
-            .OrderBy(m => PreferredPrefix is not null && m.Id.StartsWith(PreferredPrefix, StringComparison.Ordinal) ? 0 : 1)
+            .OrderBy(m => IsFallback(m) ? 1 : 0)
             .ThenBy(m => m.Id == id ? 0 : 1)
             .ThenBy(m => m.Id, StringComparer.Ordinal)
             .FirstOrDefault();

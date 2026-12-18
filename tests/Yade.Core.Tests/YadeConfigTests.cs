@@ -37,6 +37,22 @@ public class YadeConfigTests
     }
 
     [Fact]
+    public void Stats_settings_and_defaults()
+    {
+        using var defaults = new TempRoot().With("yade.json", """{ "defaultModel": "model-a" }""");
+        using var set = new TempRoot().With("yade.json", """{ "stats": { "enabled": false, "minReviews": 5 } }""");
+        using var wrong = new TempRoot().With("yade.json", """{ "stats": { "enabled": "no", "minReviews": 0 } }""");
+        var errors = new List<RuleError>();
+
+        Assert.Equal(new StatsSettings(true, 20), YadeConfig.Load(defaults.Root, errors).Stats);
+        Assert.Equal(new StatsSettings(false, 5), YadeConfig.Load(set.Root, errors).Stats);
+        Assert.Empty(errors);
+        Assert.Equal(StatsSettings.Default, YadeConfig.Load(wrong.Root, errors).Stats);
+        Assert.Equal(new[] { "stats.enabled: expected true or false", "stats.minReviews: expected a whole number of at least 1" },
+            errors.Select(e => e.Message));
+    }
+
+    [Fact]
     public void Missing_levels_keep_the_defaults()
     {
         using var root = new TempRoot().With("yade.json", """{ "defaultModel": "model-a" }""");

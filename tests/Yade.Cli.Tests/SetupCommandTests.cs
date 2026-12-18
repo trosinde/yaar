@@ -47,6 +47,7 @@ public sealed class SetupCommandTests : IDisposable
         Assert.True(File.Exists(Path.Join(_temp, "skills", "yade-rules", "SKILL.md")));
         Assert.True(File.Exists(Path.Join(_temp, "skills", "yade-improve", "SKILL.md")));
         Assert.True(File.Exists(Path.Join(_temp, "skills", "yade-gym-results", "SKILL.md")));
+        Assert.True(File.Exists(Path.Join(_temp, "skills", "yade-gym-batch", "SKILL.md")));
         Assert.Contains("\"baseUrl\": \"https://llm.example.local/v1\"", File.ReadAllText(Path.Join(_temp, "models.json")), StringComparison.Ordinal);
         Assert.Contains("\"name\": \"demo\"", File.ReadAllText(Path.Join(_temp, "projects.json")), StringComparison.Ordinal);
         Assert.Contains("\"branch\": \"main\"", File.ReadAllText(Path.Join(_temp, "projects.json")), StringComparison.Ordinal);
