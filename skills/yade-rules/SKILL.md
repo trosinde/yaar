@@ -13,16 +13,18 @@ Runs the `yade` command line and shows its output. Never write your own summary 
 2. **Table.** Run `yade rules list --project <name>`. Add `--active` only when the user asks for active rules
    (the ones that run in a review).
 3. **Show it unchanged.** Print the output exactly as the command printed it, as Markdown and not inside a code block,
-   so it renders as a table: one table per category, numbered rows.
+   so it renders as a table: one table with a Category column, numbered rows.
    Do not summarize, regroup, shorten or add columns. Below it, one line at most, for example "3 of 7 rules in review".
 4. **Pick.** Ask whether the user wants to do something with one rule; they answer with the number or the id from the
    table. Then continue with `yade-gym` (measure, improve, release) or `yade-review` (apply it to a pull request).
 
 ## Columns
 
+- **Category**: the folder of the rule below `rules/`.
 - **Status**: draft, observe, released, deprecated (the rule's own `status`).
 - **In review**: yes when the rule is enabled and observe or released; only those run in `yade review run` by default.
-- **Last measurement**: date, bad cases hit / good cases clean for the proposed model, and the proposal.
+- **Measured**: date of the last measurement; `✓ <model>` when a model passed, `✗ bad x/y, good a/b` when none did, `-`
+  when never measured.
 - **Next**: the next step for the rule (add cases, measure, release when it held up, active, disabled, retired).
 
 If the command reports that the rule folder is on another branch, tell the user to switch it; never switch it yourself.

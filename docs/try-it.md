@@ -26,7 +26,7 @@ Nothing in this pass writes to a remote repository except step 9, and only for t
 
 ## 2. Rules
 
-`yade rules list --project try` — a table per category; DEMO-001: status `draft`, in review `no`, cases `1 / 2`, next `measure`.
+`yade rules list --project try` — one table with a Category column; DEMO-001: status `draft`, in review `no`, cases `1 / 2`, next `measure`.
 
 ## 3. Measure
 

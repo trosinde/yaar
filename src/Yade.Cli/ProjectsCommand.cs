@@ -280,8 +280,8 @@ internal static class ProjectsCommand
         return [.. rest];
     }
 
-    /// <summary><c>yade rules list &lt;root&gt; [--active] [--plain]</c>: every rule with status, cases, the last
-    /// measurement and the next step as Markdown tables per category; <c>--active</c> only observe and released,
+    /// <summary><c>yade rules list &lt;root&gt; [--active] [--plain]</c>: every rule with category, status, cases, the last
+    /// measurement and the next step as one Markdown table; <c>--active</c> only observe and released,
     /// <c>--plain</c> one line per rule. <c>--table</c> is still accepted and changes nothing. <paramref name="aligned"/>
     /// prints padded columns instead of Markdown, for a person at a console (Markdown is for agents, which render it).</summary>
     public static int ListRules(string root, TextWriter output, IReadOnlyList<string>? flags = null, bool aligned = false)
@@ -305,45 +305,42 @@ internal static class ProjectsCommand
 
         if (table)
         {
-            string[] header = ["#", "Rule", "Title", "Status", "In review", "Severity", "Cases bad / good", "Last measurement", "Next"];
+            // One table with the category as a column, and a short "Measured" (change change-rules-table-category).
+            string[] header = ["#", "Rule", "Category", "Title", "Status", "In review", "Severity", "Cases bad / good", "Measured", "Next"];
             var cells = rows.Select((row, i) => new[]
             {
-                (i + 1).ToString(CultureInfo.InvariantCulture), row.Id, row.Title, row.Status, row.InReview ? "yes" : "no", row.Severity,
-                string.Create(CultureInfo.InvariantCulture, $"{row.Bad} / {row.Good}"),
-                row.Measured is null ? "-" : $"{row.Measured}: {row.Quality ?? "no model"}" + (row.Model is null ? "" : $", proposal {row.Model}"),
-                row.Next,
+                (i + 1).ToString(CultureInfo.InvariantCulture), row.Id, row.Category, row.Title, row.Status, row.InReview ? "yes" : "no",
+                row.Severity, string.Create(CultureInfo.InvariantCulture, $"{row.Bad} / {row.Good}"), Measured(row), row.Next,
             }).ToList();
-            var widths = header.Select((h, c) => cells.Select(r => Clip(r[c], c).Length).Prepend(h.Length).Max()).ToArray();
-            foreach (var group in rows.Select((row, i) => (row.Category, Cells: cells[i])).GroupBy(x => x.Category, StringComparer.Ordinal))
+            if (cells.Count == 0)
             {
-                if (aligned)
-                {
-                    var border = "+" + string.Concat(widths.Select(w => new string('-', w + 2) + "+"));
-                    output.WriteLine(group.Key);
-                    output.WriteLine(border);
-                    output.WriteLine("| " + string.Join(" | ", header.Select((h, c) => h.PadRight(widths[c]))) + " |");
-                    output.WriteLine(border);
-                    foreach (var (_, row) in group)
-                    {
-                        output.WriteLine("| " + string.Join(" | ", row.Select((cell, c) => Clip(cell, c).PadRight(widths[c]))) + " |");
-                    }
-
-                    output.WriteLine(border);
-                }
-                else
-                {
-                    output.WriteLine($"### {group.Key}");
-                    output.WriteLine();
-                    output.WriteLine("| " + string.Join(" | ", header) + " |");
-                    output.WriteLine("|" + string.Concat(header.Select(_ => "---|")));
-                    foreach (var (_, row) in group)
-                    {
-                        output.WriteLine("| " + string.Join(" | ", row.Select(Cell)) + " |");
-                    }
-                }
-
-                output.WriteLine();
+                // "No rules." follows below.
             }
+            else if (aligned)
+            {
+                var widths = header.Select((h, c) => cells.Select(r => Clip(r[c], c).Length).Prepend(h.Length).Max()).ToArray();
+                var border = "+" + string.Concat(widths.Select(w => new string('-', w + 2) + "+"));
+                output.WriteLine(border);
+                output.WriteLine("| " + string.Join(" | ", header.Select((h, c) => h.PadRight(widths[c]))) + " |");
+                output.WriteLine(border);
+                foreach (var row in cells)
+                {
+                    output.WriteLine("| " + string.Join(" | ", row.Select((cell, c) => Clip(cell, c).PadRight(widths[c]))) + " |");
+                }
+
+                output.WriteLine(border);
+            }
+            else
+            {
+                output.WriteLine("| " + string.Join(" | ", header) + " |");
+                output.WriteLine("|" + string.Concat(header.Select(_ => "---|")));
+                foreach (var row in cells)
+                {
+                    output.WriteLine("| " + string.Join(" | ", row.Select(Cell)) + " |");
+                }
+            }
+
+            output.WriteLine();
         }
         else
         {
@@ -352,7 +349,7 @@ internal static class ProjectsCommand
                 var measured = row.Measured is null ? "not measured" : $"measured {row.Measured}, proposal {row.Model ?? "none"}";
                 var next = row.Next is "active" or "disabled" or "retired" ? row.Next : "next: " + row.Next;
                 output.WriteLine(string.Create(CultureInfo.InvariantCulture,
-                    $"{row.Id}  {row.Status}  {row.Level}  {row.Severity}  cases {row.Bad} bad / {row.Good} good  {measured}  {next}  {row.Title}"));
+                    $"{row.Id}  {row.Category}  {row.Status}  {row.Level}  {row.Severity}  cases {row.Bad} bad / {row.Good} good  {measured}  {next}  {row.Title}"));
             }
         }
 
@@ -370,7 +367,13 @@ internal static class ProjectsCommand
     }
 
     /// <summary>Long titles are shortened in the console table only.</summary>
-    private static string Clip(string text, int column) => column == 2 && text.Length > 48 ? text[..47] + "…" : text;
+    private static string Clip(string text, int column) => column == 3 && text.Length > 48 ? text[..47] + "…" : text;
+
+    /// <summary><c>2026-12-18 ✓ model-a</c> when a model passed, <c>2026-12-18 ✗ bad 0/1, good 2/2</c> when none did,
+    /// <c>-</c> when the rule was never measured.</summary>
+    private static string Measured(RuleRow row) => row.Measured is null ? "-"
+        : row.Model is not null ? $"{row.Measured} ✓ {row.Model}"
+        : $"{row.Measured} ✗ {row.Quality ?? "no model"}";
 
     private static string Cell(string text) => text.Replace("|", "\\|", StringComparison.Ordinal).ReplaceLineEndings(" ");
 
@@ -398,8 +401,7 @@ internal static class ProjectsCommand
                     var goodCases = shown.Cases.Where(c => c.Expect == Expectation.Clean).ToList();
                     var hit = badCases.Count(c => c.Hits >= result.RequiredHits);
                     var clean = goodCases.Count(c => c.Hits == 0);
-                    var best = result.Proposal is null ? $" (best: {shown.Id})" : "";
-                    quality = string.Create(CultureInfo.InvariantCulture, $"bad {hit}/{badCases.Count}, good {clean}/{goodCases.Count}{best}");
+                    quality = string.Create(CultureInfo.InvariantCulture, $"bad {hit}/{badCases.Count}, good {clean}/{goodCases.Count}");
                 }
             }
             catch (InvalidOperationException)
