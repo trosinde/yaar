@@ -36,6 +36,9 @@ Result: evaluation/results/DEMO-001/20261218-083000.json
 How to read it:
 
 - **■** = the run did what it should (bad case found, good case clean), **□** = it did not.
+- **×** = the run could not ask the model (network, time-out, error of the model source). YADE already tried three
+  times. Such runs do not count for or against the rule; the model is shown as `incomplete` and cannot be proposed or
+  released. Measure again when the connection is back. The cause is listed below the table.
 - **Gate 1 passed**: every bad case was found in at least 4 of 5 runs.
 - A finding on a good case is a **false positive**; release refuses the model then (gate 2).
 - **Cheapest model first**: once a cheap model passes, the expensive ones are skipped. A model that can no longer pass

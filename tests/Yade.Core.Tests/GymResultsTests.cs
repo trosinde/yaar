@@ -85,6 +85,17 @@ public class GymResultsTests
     }
 
     [Fact]
+    public void Release_refused_when_runs_could_not_reach_the_model()
+    {
+        var stored = new StoredResult("evaluation/results/DEMO-001/x.json", "DEMO-001", DateTimeOffset.UtcNow, 5, 4, null,
+            [new StoredModel("model-a", [new StoredCase("bad", Expectation.Finding, 4, 5)], UnavailableRuns: 1)]);
+
+        var error = Assert.Throws<InvalidOperationException>(() => GymResults.CheckGates(stored, "model-a"));
+
+        Assert.Equal("measurement incomplete: 1 runs of model-a could not reach the model; measure again", error.Message);
+    }
+
+    [Fact]
     public void False_positive_fails_gate_2()
     {
         using var root = new TempRoot();

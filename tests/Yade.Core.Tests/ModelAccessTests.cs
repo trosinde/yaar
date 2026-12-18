@@ -191,7 +191,7 @@ public sealed class ModelAccessTests : IDisposable
     {
         var gateway = Gateway(new FakeEndpoint((401, "unauthorized")));
 
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(
+        var error = await Assert.ThrowsAsync<ModelUnavailableException>(
             () => gateway.RunAsync(ModelA, "s", "u", cancellationToken: TestContext.Current.CancellationToken));
         var missing = Assert.Throws<InvalidOperationException>(() => ModelGateway.Create(Settings, Client(), _ => null));
 

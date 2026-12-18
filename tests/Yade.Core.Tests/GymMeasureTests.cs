@@ -37,7 +37,7 @@ public sealed class GymMeasureTests : IDisposable
         var endpoint = new GymFakeEndpoint(["model-a", "model-b", "model-c"], script);
         var http = new HttpClient(endpoint);
         _owned.Add(http);
-        return new GymMeasure(new ModelGateway(Settings, http, "test-key"));
+        return new GymMeasure(new ModelGateway(Settings, http, "test-key")) { RetryDelays = [TimeSpan.Zero, TimeSpan.Zero] };
     }
 
     private static (int, string) BadOnlySometimes(string user, int call, int hits) =>
@@ -90,18 +90,94 @@ public sealed class GymMeasureTests : IDisposable
     }
 
     [Fact]
-    public async Task Failed_call_is_a_miss_with_its_message()
+    public async Task Server_error_is_retried_and_the_run_counts()
     {
         var measure = Measure((_, user, call) => call == 1 && user.Contains("// ignored", StringComparison.Ordinal)
-            ? (500, "")
+            ? (503, "busy")
+            : BadOnlySometimes(user, call - 1, 5));
+
+        var result = await measure.MeasureAsync(DemoRule(), DemoCases(), [ModelA], cancellationToken: TestContext.Current.CancellationToken);
+
+        var model = Assert.Single(result.Models);
+        Assert.Equal(5, model.Cases.Single(c => c.Case.Expect == Expectation.Finding).Hits);
+        Assert.False(model.Incomplete);
+        Assert.Equal("model-a", result.Proposal?.Model.Id);
+    }
+
+    [Fact]
+    public async Task Model_that_cannot_be_reached_is_incomplete_not_failed()
+    {
+        var measure = Measure((_, user, _) => user.Contains("// ignored", StringComparison.Ordinal) ? (502, "gateway down") : (200, GymFakeEndpoint.NoFindings));
+
+        var result = await measure.MeasureAsync(DemoRule(), DemoCases(), [ModelA], cancellationToken: TestContext.Current.CancellationToken);
+
+        var model = Assert.Single(result.Models);
+        var bad = model.Cases.Single(c => c.Case.Expect == Expectation.Finding);
+        Assert.Equal(5, bad.Unavailable);
+        Assert.Equal(0, bad.Misses);
+        Assert.True(model.Incomplete);
+        Assert.Null(result.Proposal);
+        Assert.All(bad.Runs, r => Assert.StartsWith("model endpoint answered 502", r.Error, StringComparison.Ordinal));
+        Assert.All(bad.Runs, r => Assert.EndsWith("(after 3 tries)", r.Error, StringComparison.Ordinal));
+        var view = GymReport.Render(result);
+        Assert.Contains(view, l => l.Contains("×××××", StringComparison.Ordinal) && l.Contains("incomplete", StringComparison.Ordinal));
+        Assert.Contains("Proposal: none (some runs could not reach the model; measure again)", view);
+    }
+
+    [Fact]
+    public async Task Wrong_key_is_not_retried()
+    {
+        var calls = 0;
+        var measure = Measure((_, _, _) =>
+        {
+            Interlocked.Increment(ref calls);
+            return (401, "no");
+        });
+
+        var result = await measure.MeasureAsync(DemoRule(), DemoCases(), [ModelA], runs: 1, cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Equal(DemoCases().Count, calls);
+        Assert.All(result.Models[0].Cases.SelectMany(c => c.Runs), r => Assert.True(r.Unavailable));
+    }
+
+    [Fact]
+    public async Task Invalid_answer_is_a_miss_of_the_model()
+    {
+        var measure = Measure((_, user, call) => call == 1 && user.Contains("// ignored", StringComparison.Ordinal)
+            ? (200, "not json at all")
             : BadOnlySometimes(user, call, 5));
 
         var result = await measure.MeasureAsync(DemoRule(), DemoCases(), [ModelA], cancellationToken: TestContext.Current.CancellationToken);
 
         var bad = Assert.Single(result.Models).Cases.Single(c => c.Case.Expect == Expectation.Finding);
         Assert.Equal(4, bad.Hits);
-        Assert.True(result.Models[0].PassesGate1);
-        Assert.StartsWith("model endpoint answered 500", Assert.Single(bad.Runs, r => r.Error is not null).Error, StringComparison.Ordinal);
+        Assert.Equal(1, bad.Misses);
+        Assert.False(result.Models[0].Incomplete);
+        Assert.NotNull(Assert.Single(bad.Runs, r => r.Error is not null).Error);
+    }
+
+    [Fact]
+    public async Task Unreachable_model_stops_and_the_next_one_is_measured()
+    {
+        var measure = Measure((model, user, _) => model == "model-b" ? (503, "down") : GymFakeEndpoint.Correct(user));
+
+        var result = await measure.MeasureAsync(DemoRule(), DemoCases(), [ModelA, ModelB], ladder: true, stopEarly: true,
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        var cheap = result.Models.Single(m => m.Model.Id == "model-b");
+        Assert.StartsWith("stopped: model not reachable", cheap.Note, StringComparison.Ordinal);
+        Assert.Single(cheap.Cases);
+        Assert.Equal("model-a", result.Proposal?.Model.Id);
+    }
+
+    [Fact]
+    public void Describe_names_the_cause()
+    {
+        var error = new HttpRequestException("An error occurred while sending the request.", new IOException("The response ended prematurely."));
+
+        Assert.Equal("An error occurred while sending the request. (The response ended prematurely.)", GymMeasure.Describe(error));
+        Assert.True(GymMeasure.IsUnavailable(error));
+        Assert.False(GymMeasure.IsUnavailable(new InvalidOperationException("model model-a did not return a JSON object")));
     }
 
     [Fact]

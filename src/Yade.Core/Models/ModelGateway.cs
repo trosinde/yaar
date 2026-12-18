@@ -140,10 +140,11 @@ public sealed class ModelGateway(ModelSettings settings, HttpClient http, string
         }
     }
 
-    internal static InvalidOperationException EndpointError(HttpResponseMessage response, string body)
+    internal static ModelUnavailableException EndpointError(HttpResponseMessage response, string body)
     {
         var shown = body.Length > 200 ? body[..200] : body;
-        return new InvalidOperationException($"model endpoint answered {(int)response.StatusCode}: {shown}");
+        var status = (int)response.StatusCode;
+        return new ModelUnavailableException($"model endpoint answered {status}: {shown}", ModelUnavailableException.IsTransient(status), status);
     }
 
     private async Task<JsonNode> PostAsync(

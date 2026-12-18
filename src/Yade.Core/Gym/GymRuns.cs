@@ -6,7 +6,8 @@ using System.Text.Json.Nodes;
 namespace Yade.Core.Gym;
 
 /// <summary>One finished model call of a measurement.</summary>
-public sealed record GymRunDone(string Model, string Case, int Run, int Runs, bool Hit, string? Error, TimeSpan Duration);
+/// <param name="Unavailable">The model could not be asked (network, time-out, endpoint error); not a miss of the rule.</param>
+public sealed record GymRunDone(string Model, string Case, int Run, int Runs, bool Hit, string? Error, TimeSpan Duration, bool Unavailable = false);
 
 /// <summary>State of one measurement as written to its status file.</summary>
 public sealed record GymRunStatus(
