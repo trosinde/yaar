@@ -210,7 +210,7 @@ public sealed class ModelAccessTests : IDisposable
 
         var settings = ModelSettings.Load(Path.Join(temp.Root, "ok.json"));
 
-        Assert.Equal("https://llm.example.local/v1/", settings.BaseUrl.AbsoluteUri);
+        Assert.Equal("https://llm.example.local/v1/", settings.RequireBaseUrl().AbsoluteUri);
         Assert.Equal("YADE_API_KEY", settings.ApiKeyEnvironmentVariable);
         Assert.Equal(new ModelPrice(1, 4), settings.Prices["model-a"]);
         Assert.Contains("must not contain user information",
