@@ -55,6 +55,21 @@ public sealed class ModelsCommandTests : IDisposable
         Assert.DoesNotContain("test-key", output.ToString(), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Copilot_on_and_off_changes_only_that_setting()
+    {
+        var file = Settings();
+        using var output = new StringWriter();
+
+        Assert.Equal(0, ModelsCommand.Run(["copilot", "on", "--models", file], output, _ => null));
+        var on = ModelSettings.Load(file);
+        Assert.True(on.Copilot);
+        Assert.Equal(new ModelPrice(1m, 4m), on.Prices["model-a"]);
+        Assert.Equal(0, ModelsCommand.Run(["copilot", "off", "--models", file], output, _ => null));
+        Assert.False(ModelSettings.Load(file).Copilot);
+        Assert.Contains("GitHub Copilot models on", output.ToString(), StringComparison.Ordinal);
+    }
+
     private sealed class MemoryStore : IKeyStore
     {
         public Dictionary<string, string> Entries { get; } = [];

@@ -14,7 +14,9 @@ public sealed record ModelPrice(decimal InputPerMillion, decimal OutputPerMillio
 }
 
 /// <summary>Machine settings of the model endpoint, file <c>models.json</c> (design D1).</summary>
-public sealed record ModelSettings(Uri BaseUrl, string ApiKeyEnvironmentVariable, IReadOnlyDictionary<string, ModelPrice> Prices)
+/// <param name="Copilot">True when <c>"copilot": { "enabled": true }</c>: the models of the user's GitHub Copilot license are
+/// offered too, as <c>copilot/&lt;id&gt;</c>.</param>
+public sealed record ModelSettings(Uri BaseUrl, string ApiKeyEnvironmentVariable, IReadOnlyDictionary<string, ModelPrice> Prices, bool Copilot = false)
 {
     public const string FileName = "models.json";
     public const string EnvironmentVariable = "YADE_MODELS";
@@ -66,7 +68,7 @@ public sealed record ModelSettings(Uri BaseUrl, string ApiKeyEnvironmentVariable
                 throw new InvalidOperationException($"{file}: expected an object with baseUrl and prices");
             }
 
-            return new ModelSettings(ReadBaseUrl(json, file), ReadKeyVariable(json, file), ReadPrices(json, file));
+            return new ModelSettings(ReadBaseUrl(json, file), ReadKeyVariable(json, file), ReadPrices(json, file), ReadCopilot(json, file));
         }
     }
 
@@ -121,6 +123,24 @@ public sealed record ModelSettings(Uri BaseUrl, string ApiKeyEnvironmentVariable
         return value.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(value.GetString())
             ? value.GetString()!.Trim()
             : throw new InvalidOperationException($"{file}: apiKeyEnv: expected the name of an environment variable");
+    }
+
+    private static bool ReadCopilot(JsonElement json, string file)
+    {
+        if (!json.TryGetProperty("copilot", out var value))
+        {
+            return false;
+        }
+
+        if (value.ValueKind is JsonValueKind.True or JsonValueKind.False)
+        {
+            return value.GetBoolean();
+        }
+
+        return value.ValueKind == JsonValueKind.Object && value.TryGetProperty("enabled", out var enabled)
+            && enabled.ValueKind is JsonValueKind.True or JsonValueKind.False
+            ? enabled.GetBoolean()
+            : throw new InvalidOperationException($"{file}: copilot: expected true, false or {{ \"enabled\": true }}");
     }
 
     private static Dictionary<string, ModelPrice> ReadPrices(JsonElement json, string file)

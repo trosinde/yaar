@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Yade.Copilot</RootNamespace>
+  </PropertyGroup>
+  <!-- GitHub Copilot as a second model source (change add-copilot-provider, decision 32). Kept out of Yade.Core. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Copilot.SDK" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Yade.Core\Yade.Core.csproj" />
+  </ItemGroup>
+</Project>

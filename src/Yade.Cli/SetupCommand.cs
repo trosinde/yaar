@@ -206,10 +206,18 @@ internal static class SetupCommand
         using var http = handler is null ? new HttpClient { Timeout = TimeSpan.FromSeconds(60) } : new HttpClient(handler, disposeHandler: false);
         try
         {
-            var catalog = ModelCatalog.LoadAsync(settings, http, key).GetAwaiter().GetResult();
-            var gateway = new ModelGateway(settings, http, key);
-            output.WriteLine($"  Endpoint: {settings.BaseUrl.AbsoluteUri.TrimEnd('/')}  ({catalog.Models.Count} models listed)");
+            using var access = new ModelAccess(settings, http, key, environment);
+            var all = access.Catalog();
+            var gateway = access.Gateway();
+            var endpointModels = all.Models.Where(m => !m.Id.StartsWith(Yade.Copilot.CopilotBackend.ModelPrefix, StringComparison.Ordinal)).ToList();
+            output.WriteLine($"  Endpoint: {settings.BaseUrl.AbsoluteUri.TrimEnd('/')}  ({endpointModels.Count} models listed)");
+            if (settings.Copilot)
+            {
+                output.WriteLine($"  GitHub Copilot: {all.Models.Count - endpointModels.Count} models (not probed; each call counts against your Copilot plan)");
+            }
+
             output.WriteLine();
+            var catalog = new { Models = endpointModels };
             var checks = catalog.Models.Select(m => (Model: m, Task: TimedProbe(gateway, m))).ToList();
             var width = Math.Max(5, catalog.Models.Max(m => m.Id.Length));
             output.WriteLine($"  {"Model".PadRight(width)}  Status  Time");

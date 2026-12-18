@@ -18,7 +18,8 @@ internal static class ModelSelection
             var settings = ModelSettings.Load(ModelSettings.ResolvePath(modelsFile, environment));
             var key = ApiKey.Read(settings.ApiKeyEnvironmentVariable, environment, store);
             using var http = handler is null ? new HttpClient { Timeout = TimeSpan.FromSeconds(30) } : new HttpClient(handler, disposeHandler: false);
-            return ModelCatalog.LoadAsync(settings, http, key).GetAwaiter().GetResult();
+            using var access = new ModelAccess(settings, http, key, environment);
+            return access.Catalog();
         }
         catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or TaskCanceledException)
         {

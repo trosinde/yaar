@@ -146,7 +146,8 @@ internal static class GymCommand
         var settings = ModelSettings.Load(ModelSettings.ResolvePath(options.GetValueOrDefault("--models-file"), environment));
         var key = ApiKey.Read(settings.ApiKeyEnvironmentVariable, environment, store);
         using var http = handler is null ? new HttpClient() : new HttpClient(handler, disposeHandler: false);
-        var catalog = ModelCatalog.LoadAsync(settings, http, key).GetAwaiter().GetResult();
+        using var access = new ModelAccess(settings, http, key, environment);
+        var catalog = access.Catalog();
         var requested = options.TryGetValue("--models", out var list)
             ? list.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             : null;
@@ -231,7 +232,7 @@ internal static class GymCommand
                     }
                 },
             };
-            var measure = new GymMeasure(new ModelGateway(settings, http, key), cache, git);
+            var measure = new GymMeasure(access.Gateway(), cache, git);
             result = measure.MeasureAsync(rule, cases, models, runs, parallel, progress: Progress, preparing: Preparing).GetAwaiter().GetResult();
         }
         catch
@@ -363,9 +364,10 @@ internal static class GymCommand
         var settings = ModelSettings.Load(ModelSettings.ResolvePath(options.GetValueOrDefault("--models-file"), environment));
         var key = ApiKey.Read(settings.ApiKeyEnvironmentVariable, environment, store);
         using var http = handler is null ? new HttpClient() : new HttpClient(handler, disposeHandler: false);
-        var catalog = ModelCatalog.LoadAsync(settings, http, key).GetAwaiter().GetResult();
+        using var access = new ModelAccess(settings, http, key, environment);
+        var catalog = access.Catalog();
         var model = catalog.Require(options.GetValueOrDefault("--model") ?? rule.Model);
-        var proposal = new GymClassify(new ModelGateway(settings, http, key))
+        var proposal = new GymClassify(access.Gateway())
             .ClassifyAsync(rule, rules.Config, rules.Rules, model).GetAwaiter().GetResult();
 
         output.WriteLine($"{rule.Id} {rule.Title}");

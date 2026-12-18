@@ -172,7 +172,8 @@ internal static class ProjectsCommand
         var settings = ModelSettings.Load(path);
         var key = ApiKey.Read(settings.ApiKeyEnvironmentVariable, environment, store);
         using var http = handler is null ? new HttpClient() : new HttpClient(handler, disposeHandler: false);
-        return ModelCatalog.LoadAsync(settings, http, key).GetAwaiter().GetResult();
+        using var access = new ModelAccess(settings, http, key, environment);
+        return access.Catalog();
     }
 
     private static int AddWithoutDialog(

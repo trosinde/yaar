@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Yade.Core\Yade.Core.csproj" />
+    <ProjectReference Include="..\Yade.Copilot\Yade.Copilot.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Yade.Cli.Tests" />

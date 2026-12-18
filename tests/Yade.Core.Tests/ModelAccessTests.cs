@@ -272,4 +272,68 @@ public sealed class ModelAccessTests : IDisposable
         Assert.Null(store.Read(target));
         Assert.False(store.Delete(target));
     }
+
+    private sealed class FakeBackend : IModelBackend
+    {
+        public List<string> Calls { get; } = [];
+
+        public string Prefix => "copilot/";
+
+        public Task<IReadOnlyList<ModelInfo>> ListModelsAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<ModelInfo>>([new ModelInfo("copilot/model-c", null, null, null)]);
+
+        public Task<GatewayResult> RunAsync(ModelInfo model, string system, string user, IReadOnlyList<IReadTool> tools, CancellationToken cancellationToken = default)
+        {
+            Calls.Add(model.Id);
+            using var document = JsonDocument.Parse("{\"findings\":[]}");
+            return Task.FromResult(new GatewayResult(document.RootElement.Clone(), "{}", 1, 1, null, false, 1));
+        }
+
+        public Task<string?> ProbeAsync(ModelInfo model, CancellationToken cancellationToken = default) => Task.FromResult<string?>(null);
+    }
+
+    [Fact]
+    public async Task Prefixed_model_goes_to_the_backend_and_others_to_the_endpoint()
+    {
+        var backend = new FakeBackend();
+        var endpoint = new FakeEndpoint((200, Answer("{\"findings\":[]}")));
+        var gateway = new ModelGateway(Settings, Client(endpoint), Key) { Backend = backend };
+
+        await gateway.RunAsync(new ModelInfo("copilot/model-c", null, null, null), "s", "u", cancellationToken: TestContext.Current.CancellationToken);
+        await gateway.RunAsync(ModelA, "s", "u", cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Equal(new[] { "copilot/model-c" }, backend.Calls);
+        Assert.Single(endpoint.Requests);
+    }
+
+    [Fact]
+    public async Task Catalog_with_backend_models_keeps_the_endpoint_models()
+    {
+        var catalog = await ModelCatalog.LoadAsync(Settings, Client(new FakeEndpoint((200, """{"data":[{"id":"model-a"}]}"""))), Key, TestContext.Current.CancellationToken);
+
+        var all = catalog.With(await new FakeBackend().ListModelsAsync(TestContext.Current.CancellationToken));
+
+        Assert.Equal(new[] { "copilot/model-c", "model-a" }, all.Models.Select(m => m.Id));
+        Assert.Equal(new ModelPrice(2.0m, 8.0m), all.Require("model-a").Price);
+    }
+
+    [Theory]
+    [InlineData("", false)]
+    [InlineData(",\"copilot\":true", true)]
+    [InlineData(",\"copilot\":{\"enabled\":true}", true)]
+    [InlineData(",\"copilot\":{\"enabled\":false}", false)]
+    public void Copilot_switch_is_read_from_the_settings(string part, bool expected)
+    {
+        var file = Path.Join(Path.GetTempPath(), "yade-tests", Guid.NewGuid().ToString("N", System.Globalization.CultureInfo.InvariantCulture) + ".json");
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, "{\"baseUrl\":\"https://llm.example.local/v1\"" + part + "}");
+        try
+        {
+            Assert.Equal(expected, ModelSettings.Load(file).Copilot);
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
 }

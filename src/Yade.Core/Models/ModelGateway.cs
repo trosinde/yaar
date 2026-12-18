@@ -37,6 +37,9 @@ public sealed class ModelGateway(ModelSettings settings, HttpClient http, string
         return new ModelGateway(settings, http, ApiKey.Read(settings.ApiKeyEnvironmentVariable, environment, store));
     }
 
+    /// <summary>Serves the models whose id starts with its prefix (e.g. GitHub Copilot); null: endpoint only.</summary>
+    public IModelBackend? Backend { get; init; }
+
     public async Task<GatewayResult> RunAsync(
         ModelInfo model,
         string system,
@@ -47,6 +50,11 @@ public sealed class ModelGateway(ModelSettings settings, HttpClient http, string
     {
         ArgumentNullException.ThrowIfNull(model);
         tools ??= [];
+        if (Backend is { } backend && model.Id.StartsWith(backend.Prefix, StringComparison.Ordinal))
+        {
+            return await backend.RunAsync(model, system, user, tools, cancellationToken).ConfigureAwait(false);
+        }
+
         var messages = new JsonArray
         {
             new JsonObject { ["role"] = "system", ["content"] = system },
@@ -99,6 +107,11 @@ public sealed class ModelGateway(ModelSettings settings, HttpClient http, string
     public async Task<string?> ProbeAsync(ModelInfo model, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(model);
+        if (Backend is { } backend && model.Id.StartsWith(backend.Prefix, StringComparison.Ordinal))
+        {
+            return await backend.ProbeAsync(model, cancellationToken).ConfigureAwait(false);
+        }
+
         var request = new JsonObject
         {
             ["model"] = model.Id,
@@ -213,7 +226,8 @@ public sealed class ModelGateway(ModelSettings settings, HttpClient http, string
     }
 
     /// <summary>Removes a markdown fence around the JSON and requires a JSON object.</summary>
-    internal static JsonElement ParseJson(string modelId, string text)
+    /// <summary>The JSON object of an answer (a code fence around it is removed); throws with the model id when there is none.</summary>
+    public static JsonElement ParseJson(string modelId, string text)
     {
         var trimmed = text.Trim();
         if (trimmed.StartsWith("```", StringComparison.Ordinal))

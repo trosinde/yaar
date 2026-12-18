@@ -48,3 +48,16 @@ One line per model: `id  max input  max output  price`, e.g. `model-a  1000000  
 - Read tools (`IReadTool`) are offered to the model; their results are sent back, at most 8 rounds.
 - Tokens and cost are summed over all rounds. Cost is an estimate from the three standard usage counters.
 - Model ids are used exactly as `/v1/models` lists them. An unknown id is an error that lists the known ones.
+
+## GitHub Copilot as a second source
+
+`yade models copilot on` offers the models of your own GitHub Copilot license next to the endpoint's, as
+`copilot/<id>` (for example `copilot/claude-sonnet-4.5`). Use them like any other model: in `gym.models`, as a rule's
+`model`, with `--models`. Calls count against your Copilot plan, not against the shared API key.
+
+- Sign-in: the user signed in to the GitHub Copilot CLI on this computer, or a token in `YADE_COPILOT_TOKEN`.
+- Each call runs in its own Copilot session with YADE's prompt, only YADE's read tools, no configuration of the
+  current folder and every other permission (shell, write, web) refused.
+- Prices: Copilot bills requests, not tokens; costs show as `unknown` unless you add a price for `copilot/<id>`.
+- `yade setup` lists the Copilot models but does not probe them. `yade models copilot off` switches them off.
+

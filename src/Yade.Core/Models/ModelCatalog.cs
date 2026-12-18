@@ -33,6 +33,13 @@ public sealed class ModelCatalog
         return new ModelCatalog(Parse(body, settings));
     }
 
+    /// <summary>This catalog plus <paramref name="more"/> (e.g. the models of GitHub Copilot); ids already present win.</summary>
+    public ModelCatalog With(IEnumerable<ModelInfo> more)
+    {
+        ArgumentNullException.ThrowIfNull(more);
+        return new ModelCatalog(_models.Values.Concat(more.Where(m => !_models.ContainsKey(m.Id))));
+    }
+
     /// <summary>Returns the model; an unknown id is an error that lists the known ones.</summary>
     public ModelInfo Require(string id)
     {
