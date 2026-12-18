@@ -230,7 +230,8 @@ internal static class ReviewCommand
         int? line = options.TryGetValue("--line", out var text)
             ? int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n >= 1 ? n : throw new ArgumentException("--line expects a line number")
             : null;
-        var name = string.Create(CultureInfo.InvariantCulture, $"bad: missed in pull request {id} {file}" + (line is null ? "" : $":{line}"));
+        var at = line is { } number ? ":" + number.ToString(CultureInfo.InvariantCulture) : "";
+        var name = string.Create(CultureInfo.InvariantCulture, $"bad: missed in pull request {id} {file}{at}");
         AddCase.AddPullRequest(root, ruleId, name, Expectation.Finding,
             new PullRequestRef(review.CloneUrl, review.SourceRef, review.BaseCommit, review.SourceCommit), file, line);
         output.WriteLine($"Added '{name}' to {ruleId} in {ExpectedFindings.RelativePath}; measure the rule again.");
