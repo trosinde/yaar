@@ -56,6 +56,8 @@ The assistant answers in its own words, says it does not know `yade`, or reports
 | `pull request … has no merge commits from Azure DevOps yet …` | Azure DevOps has not computed the merge yet, or there is a conflict | open the pull request in the browser, resolve a conflict, try again |
 | `no review of pull request …; run yade review run first` | `show`, `apply` or `false-positive` without a review | `yade review run --project <name> --pr <id>` |
 | `pull request changed since the review …; run yade review run again` | new commits since the review | run the review again |
+| `Usage statistics: not recorded, the rule folder has no remote 'origin' …` | the rule folder is not a clone of a shared rule repository | statistics need a shared rule repository; the review itself is fine |
+| `error: <url>: push to yade-stats failed …; … records stay in the outbox` | no write access to the rule repository, or no network | get write access (in a pipeline: "Contribute" and "Create branch" for the build identity), run `yade stats collect` again |
 
 ## Still stuck?
 

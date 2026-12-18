@@ -102,6 +102,55 @@ public sealed class ReviewerTests : IDisposable
     }
 
     [Fact]
+    public async Task Each_rule_has_an_outcome()
+    {
+        var demo = RuleLoader.Load(Repo.Demo()).Rules.Single(r => r.Id == "DEMO-001");
+        Rule[] rules =
+        [
+            demo with { Model = "model-a" },
+            demo with { Id = "DEMO-007", Model = "model-b" },
+            demo with { Id = "DEMO-008", Model = "model-c" },
+            demo with { Id = "DEMO-009", Model = "model-a", AppliesTo = ["docs/**"] },
+        ];
+        using var endpoint = new GymFakeEndpoint(["model-a", "model-b", "model-c"], (model, user, _) => model switch
+        {
+            "model-a" => GymFakeEndpoint.Correct(user),
+            "model-b" => (200, GymFakeEndpoint.NoFindings),
+            _ => (500, ""),
+        });
+        using var http = new HttpClient(endpoint);
+        var settings = new ModelSettings(new Uri("https://llm.example.local/v1/"), "YADE_API_KEY", new Dictionary<string, ModelPrice>());
+        var reviewer = new Core.Review.Reviewer(new ModelGateway(settings, http, "test-key"),
+            new RepoCache(new CacheLayout(Path.Join(_temp.Root, "cache")), _git), _git);
+
+        var result = await reviewer.ReviewAsync("https://devops.example.local/tfs/C/Demo/_git/app", Pr, rules,
+            id => new ModelInfo(id, null, null, new ModelPrice(1m, 1m)), null, cancellationToken: TestContext.Current.CancellationToken);
+
+        var runs = result.Runs!.ToDictionary(r => r.RuleId, StringComparer.Ordinal);
+        Assert.Equal(new[] { "DEMO-001", "DEMO-007", "DEMO-008", "DEMO-009" }, result.Runs!.Select(r => r.RuleId));
+        Assert.Equal((RuleOutcome.Finding, 1, "model-a", 1000L, 100L), (runs["DEMO-001"].Outcome, runs["DEMO-001"].Findings, runs["DEMO-001"].Model, runs["DEMO-001"].InputTokens, runs["DEMO-001"].OutputTokens));
+        Assert.Equal((RuleOutcome.Checked, 0, "model-b"), (runs["DEMO-007"].Outcome, runs["DEMO-007"].Findings, runs["DEMO-007"].Model));
+        Assert.Equal((RuleOutcome.Error, "model-c"), (runs["DEMO-008"].Outcome, runs["DEMO-008"].Model));
+        Assert.Equal(new RuleRun("DEMO-009", RuleOutcome.NotApplicable, 0, null, 0, 0, 0m), runs["DEMO-009"]);
+        Assert.Equal(2, endpoint.ChatModels.Count(m => m is "model-a" or "model-b"));
+    }
+
+    [Fact]
+    public void Review_saved_before_this_change_still_loads()
+    {
+        var folder = Path.Join(_temp.Root, "reviews");
+        var result = new ReviewResult("https://devops.example.local/tfs/C/Demo/_git/app", 7, "t", "refs/heads/feature", Source, Target,
+            "file:///x", null, ["DEMO-001"], [], [], [], 0m);
+        var file = ReviewStore.Save(folder, result);
+        var json = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(file))!.AsObject();
+        json.Remove("Runs");
+        File.WriteAllText(file, json.ToJsonString());
+
+        Assert.DoesNotContain("Runs", File.ReadAllText(file), StringComparison.Ordinal);
+        Assert.Null(ReviewStore.Load(folder, result.RepositoryUrl, 7).Runs);
+    }
+
+    [Fact]
     public void Active_rules_are_observe_and_released_and_enabled()
     {
         var rules = RuleLoader.Load(Repo.Demo()).Rules;

@@ -39,6 +39,11 @@ SHALL NOT change the review result.
 - **WHEN** a review runs with `--rule <id>`
 - **THEN** no record is written
 
+#### Scenario: Rule folder without a remote
+- **WHEN** the rule folder has no remote `origin`
+- **THEN** no record is written and the review prints
+  `Usage statistics: not recorded, the rule folder has no remote 'origin' to collect them into.`
+
 #### Scenario: Switched off in the rule repository
 - **WHEN** the rule repository's `yade.json` has `"stats": { "enabled": false }`
 - **THEN** reviews write no records
@@ -79,6 +84,10 @@ with 0.
 #### Scenario: Rule in review without records
 - **WHEN** a rule in review appears in no record
 - **THEN** its row shows 0 reviews
+
+#### Scenario: Records not collected yet are counted
+- **WHEN** the local outbox holds records of this rule repository that were not collected yet
+- **THEN** they are counted too and the title says how many are not collected yet
 
 #### Scenario: Machine-readable output
 - **WHEN** `--json` is given

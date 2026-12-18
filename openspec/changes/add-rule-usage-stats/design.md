@@ -41,16 +41,17 @@ conflict in git; one file per review never does.
 `<LocalApplicationData>/yade/stats/outbox/<id>.json`, overridable with `YADE_STATS` (same pattern as
 `YADE_REVIEWS`). Written at the end of `review run`, after the review result is saved; any IO error becomes a
 warning. The record names its rule repository URL, so `collect` without `--project` knows where each record goes and
-a pipeline needs no `projects.json`. Rule folders without a remote: the record carries no URL; collect leaves it and
-says so.
+a pipeline needs no `projects.json`. Rule folders without a remote `origin` cannot share statistics: the review writes
+no record and says so.
 
 ### D3 Branch `yade-stats` in the rule repository, written through the cache
 Records are stored as `records/<yyyy>/<MM>/<time>-<id>.json` on a branch that contains only records (orphan branch,
 no rule files), so the rule branch, its pull request policies and the user's working copy stay untouched. `collect`
-works in a worktree of the cached clone of the rule repository: fetch `yade-stats` (create it as an orphan branch
-when missing), copy the records that are not there yet (by id), one commit "yade stats: <n> records", push. A
-rejected push (someone else pushed) is answered with fetch, rebase, push, at most three times; records are new files,
-so the rebase cannot conflict. Only records whose push succeeded are deleted from the outbox.
+works in a small clone of its own per rule repository below the statistics folder (`stats/repos/`), which only ever
+checks out `yade-stats`: fetch the branch (start it as an orphan branch when missing), copy the records that are not
+there yet (by id), one commit "yade stats: <n> records", push. A failed push (usually someone else pushed) starts
+again from the branch's new state, at most three attempts; records are new files, so this cannot conflict. Only
+records that are on the branch afterwards are deleted from the outbox.
 Commit author: the user's git identity; when git has none (pipeline agent), `YADE <yade@localhost>` for this commit
 only.
 Alternatives: pipeline artifacts (deleted with the run's retention, typically 30 days, scattered over runs); the rule
@@ -64,9 +65,9 @@ review (`add-pipeline` adds it to the template), or by hand. No input, plain exi
 records left in the outbox.
 
 ### D5 Show aggregates on read
-`yade stats show` fetches `yade-stats` into the cache, reads the record files of the branch's last commit with
-`git show` (no worktree needed), filters by `--since`, and joins them with the rules currently in review from the
-rule branch. Counting per rule: reviews = records that contain the rule; applicable = outcome `checked` or `finding`;
+`yade stats show` fetches `yade-stats` into the same clone, reads its record files, adds the records of the local
+outbox for the same rule repository (not collected yet), filters by `--since`, and joins them with the rules
+currently in review in the rule folder. Counting per rule: reviews = records that contain the rule; applicable = outcome `checked` or `finding`;
 errors are counted but not as applicable. Marks only from `stats.minReviews` reviews on (default 20, in `yade.json`).
 Records of rules that no longer exist are summed in one line "rules no longer in review".
 

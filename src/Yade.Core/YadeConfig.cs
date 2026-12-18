@@ -18,6 +18,9 @@ public sealed record YadeConfig(IReadOnlyList<RuleLevel> Levels, string? Default
     /// <summary>Definitions and examples per level and severity (change add-gym-release, design D3).</summary>
     public Definitions Definitions { get; init; } = Definitions.BuiltIn;
 
+    /// <summary>Usage statistics, key <c>stats</c> (change add-rule-usage-stats).</summary>
+    public StatsSettings Stats { get; init; } = StatsSettings.Default;
+
     /// <summary>Used when the root has no <c>yade.json</c>: levels L1 to L4, no default model.</summary>
     public static YadeConfig Default { get; } = new(
         [
@@ -71,6 +74,7 @@ public sealed record YadeConfig(IReadOnlyList<RuleLevel> Levels, string? Default
             {
                 Gym = ReadGym(json, errors),
                 Definitions = ReadDefinitions(json, errors),
+                Stats = ReadStats(json, errors),
             };
         }
     }
@@ -161,6 +165,48 @@ public sealed record YadeConfig(IReadOnlyList<RuleLevel> Levels, string? Default
             Minimum(gym, "minBadCases", errors),
             Minimum(gym, "minGoodCases", errors),
             models);
+    }
+
+    private static StatsSettings ReadStats(JsonElement json, ICollection<RuleError> errors)
+    {
+        if (!json.TryGetProperty("stats", out var stats) || stats.ValueKind == JsonValueKind.Null)
+        {
+            return StatsSettings.Default;
+        }
+
+        if (stats.ValueKind != JsonValueKind.Object)
+        {
+            errors.Add(new RuleError(FileName, null, "stats: expected an object with enabled and minReviews"));
+            return StatsSettings.Default;
+        }
+
+        var enabled = StatsSettings.Default.Enabled;
+        if (stats.TryGetProperty("enabled", out var value))
+        {
+            if (value.ValueKind is JsonValueKind.True or JsonValueKind.False)
+            {
+                enabled = value.GetBoolean();
+            }
+            else
+            {
+                errors.Add(new RuleError(FileName, null, "stats.enabled: expected true or false"));
+            }
+        }
+
+        var minReviews = StatsSettings.Default.MinReviews;
+        if (stats.TryGetProperty("minReviews", out var number))
+        {
+            if (number.ValueKind == JsonValueKind.Number && number.TryGetInt32(out var parsed) && parsed >= 1)
+            {
+                minReviews = parsed;
+            }
+            else
+            {
+                errors.Add(new RuleError(FileName, null, "stats.minReviews: expected a whole number of at least 1"));
+            }
+        }
+
+        return new StatsSettings(enabled, minReviews);
     }
 
     private static Definitions ReadDefinitions(JsonElement json, ICollection<RuleError> errors)
@@ -291,4 +337,11 @@ public sealed record Definitions(IReadOnlyDictionary<string, Definition> Levels,
     public Definition Level(string id) => Levels.GetValueOrDefault(id) ?? new Definition("(no definition)", []);
 
     public Definition Severity(string id) => Severities.GetValueOrDefault(id) ?? new Definition("(no definition)", []);
+}
+
+/// <summary>Usage statistics of the rule repository (change add-rule-usage-stats): reviews record which rules applied;
+/// marks in <c>yade stats show</c> start at <paramref name="MinReviews"/> reviews.</summary>
+public sealed record StatsSettings(bool Enabled, int MinReviews)
+{
+    public static StatsSettings Default { get; } = new(true, 20);
 }
