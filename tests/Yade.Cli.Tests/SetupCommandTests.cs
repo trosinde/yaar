@@ -267,6 +267,21 @@ public sealed class SetupCommandTests : IDisposable
     }
 
     [Fact]
+    public void Copilot_without_sign_in_is_explained_and_does_not_crash()
+    {
+        var rpc = new Microsoft.Copilot.RemoteRpcException("Not authenticated. Please authenticate first.", -32000);
+        var plain = Yade.Copilot.CopilotBackend.Plain(rpc);
+        var wrapped = new InvalidOperationException("GitHub Copilot models not available (" + plain.Message + "); …", plain);
+
+        var (what, hint) = SetupCommand.Explain(wrapped, new Uri("https://api.githubcopilot.com/"));
+
+        Assert.Equal(Yade.Copilot.CopilotBackend.NotSignedIn, plain.Message);
+        Assert.Contains("not signed in to GitHub Copilot", what, StringComparison.Ordinal);
+        Assert.Contains("copilot login", hint, StringComparison.Ordinal);
+        Assert.StartsWith("GitHub Copilot: ", Yade.Copilot.CopilotBackend.Plain(new Microsoft.Copilot.RemoteRpcException("quota", -1)).Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Version_names_commit_build_time_and_path()
     {
         var text = SetupCommand.Describe();

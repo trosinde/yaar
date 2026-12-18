@@ -41,9 +41,16 @@ public sealed class CopilotBackend : IModelBackend, IAsyncDisposable
 
     public async Task<IReadOnlyList<ModelInfo>> ListModelsAsync(CancellationToken cancellationToken = default)
     {
-        await StartAsync(cancellationToken).ConfigureAwait(false);
-        var models = await _client.ListModelsAsync(cancellationToken).ConfigureAwait(false);
-        return [.. models.Select(m => new ModelInfo(ModelPrefix + m.Id, null, null, _prices.GetValueOrDefault(ModelPrefix + m.Id)))];
+        try
+        {
+            await StartAsync(cancellationToken).ConfigureAwait(false);
+            var models = await _client.ListModelsAsync(cancellationToken).ConfigureAwait(false);
+            return [.. models.Select(m => new ModelInfo(ModelPrefix + m.Id, null, null, _prices.GetValueOrDefault(ModelPrefix + m.Id)))];
+        }
+        catch (RemoteRpcException ex)
+        {
+            throw Plain(ex);
+        }
     }
 
     public async Task<GatewayResult> RunAsync(
@@ -51,6 +58,19 @@ public sealed class CopilotBackend : IModelBackend, IAsyncDisposable
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(tools);
+        try
+        {
+            return await CallAsync(model, system, user, tools, cancellationToken).ConfigureAwait(false);
+        }
+        catch (RemoteRpcException ex)
+        {
+            throw Plain(ex);
+        }
+    }
+
+    private async Task<GatewayResult> CallAsync(
+        ModelInfo model, string system, string user, IReadOnlyList<IReadTool> tools, CancellationToken cancellationToken)
+    {
         await StartAsync(cancellationToken).ConfigureAwait(false);
         long input = 0, output = 0;
         var usageSeen = false;
@@ -76,6 +96,10 @@ public sealed class CopilotBackend : IModelBackend, IAsyncDisposable
             await using var session = await _client.CreateSessionAsync(Options(model, "Reply with: ok", []), cancellationToken).ConfigureAwait(false);
             var reply = await session.SendAndWaitAsync("Reply with: ok", TimeSpan.FromMinutes(1), cancellationToken).ConfigureAwait(false);
             return reply is null ? "no answer" : null;
+        }
+        catch (RemoteRpcException ex)
+        {
+            return Plain(ex).Message;
         }
         catch (Exception ex) when (ex is InvalidOperationException or IOException or TimeoutException or OperationCanceledException)
         {
@@ -115,6 +139,19 @@ public sealed class CopilotBackend : IModelBackend, IAsyncDisposable
             : PermissionDecision.Reject("YADE allows only its own read tools"));
         return options;
     }
+
+    /// <summary>An error of the Copilot runtime as a plain <see cref="InvalidOperationException"/>, so every caller
+    /// reports it like other model errors instead of crashing; "not authenticated" says how to sign in.</summary>
+    public static InvalidOperationException Plain(RemoteRpcException error)
+    {
+        ArgumentNullException.ThrowIfNull(error);
+        return error.Message.Contains("not authenticated", StringComparison.OrdinalIgnoreCase)
+            ? new InvalidOperationException(NotSignedIn, error)
+            : new InvalidOperationException("GitHub Copilot: " + error.Message, error);
+    }
+
+    /// <summary>Message when the Copilot runtime has no signed-in user.</summary>
+    public const string NotSignedIn = "not signed in to GitHub Copilot";
 
     /// <summary>Starts the Copilot runtime once; later calls wait for the same start.</summary>
     private Task StartAsync(CancellationToken cancellationToken) => _started.Value.WaitAsync(cancellationToken);
