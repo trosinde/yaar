@@ -172,4 +172,16 @@ public sealed class SetupCommandTests : IDisposable
         Assert.Contains("rejected the API key", SetupCommand.Explain(new InvalidOperationException("model endpoint answered 401: no"), url).What, StringComparison.Ordinal);
         Assert.Contains("did not answer in time", SetupCommand.Explain(new TaskCanceledException(), url).What, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void Version_names_commit_build_time_and_path()
+    {
+        var text = SetupCommand.Describe();
+
+        Assert.Matches(@"^yade [0-9A-Za-z.\-]+(\+[0-9a-f]{7})? \(built (\d{4}-\d{2}-\d{2} \d{2}:\d{2}|unknown), .+\)$", text);
+        if (SetupCommand.Commit is { } commit)
+        {
+            Assert.Contains("+" + commit + " ", text, StringComparison.Ordinal);
+        }
+    }
 }

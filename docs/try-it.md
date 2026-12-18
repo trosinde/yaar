@@ -10,7 +10,7 @@ Nothing in this pass writes to a remote repository except step 9, and only for t
 1. git 2.44 or newer. Unpack the release zip (e.g. `%LOCALAPPDATA%\Programs\yade`) and run `yade setup` there: skills
    for OpenCode and Copilot CLI, model endpoint, first project (you can also add it in step 7), PATH.
    Without a release: .NET 10 SDK, `dotnet build`, and `function yade { dotnet run --project src/Yade.Cli -- @args }`.
-2. `yade --version` shows the installed version.
+2. `yade --version` shows version, commit, build time and the path of the running yade.exe (so a stale copy on the PATH is visible).
 3. Model settings `%LOCALAPPDATA%\yade\models.json` (written by setup; see `docs/model-access.md`): add prices for the
    models you want to compare.
 4. API key: `yade models key set` and paste the key (stored encrypted), or set `YADE_API_KEY`.
