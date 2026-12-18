@@ -18,6 +18,7 @@
 | `yade models select --project <name>` | choose the gym models |
 | `yade models key set\|clear` | store or remove the API key |
 | `yade models copilot on\|off` | GitHub Copilot as model source |
+| `yade models copilot login` | sign in to GitHub Copilot with a code in the browser |
 | `yade gym measure <root> <rule> [--models <id,id>] [--runs <n>] [--parallel <n>] [--max-measurements <n>] [--all]` | measure a rule (chapter 7) |
 | `yade gym status [<root>]` | running and recent measurements |
 | `yade gym show <root> <rule> [--list]` | last or all results |
@@ -72,7 +73,7 @@ In the **rule repository**:
 | Variable | Purpose |
 |---|---|
 | `YADE_API_KEY` | API key (name changeable in `models.json`, `apiKeyEnv`) |
-| `YADE_COPILOT_TOKEN` | GitHub token for Copilot instead of the Copilot CLI sign-in |
+| `YADE_COPILOT_TOKEN` | GitHub token for Copilot instead of the stored sign-in |
 | `YADE_AZDO_TOKEN` | personal access token for Azure DevOps instead of the Windows sign-in |
 | `YADE_PROJECTS`, `YADE_MODELS`, `YADE_CACHE`, `YADE_REVIEWS`, `YADE_GYM_RUNS` | other places for the files above |
 

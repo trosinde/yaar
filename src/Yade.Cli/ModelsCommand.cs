@@ -24,9 +24,56 @@ internal static class ModelsCommand
         json["copilot"] = new System.Text.Json.Nodes.JsonObject { ["enabled"] = on };
         File.WriteAllText(file, json.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
         output.WriteLine(on
-            ? $"GitHub Copilot models on ({file}). They appear as copilot/<id> in yade models list; uses the user signed in to the Copilot CLI, or {Yade.Copilot.CopilotBackend.TokenVariable}."
+            ? $"GitHub Copilot models on ({file}). They appear as copilot/<id> in yade models list; sign in with: yade models copilot login (or set {Yade.Copilot.CopilotBackend.TokenVariable})."
             : $"GitHub Copilot models off ({file}).");
         return 0;
+    }
+
+    /// <summary><c>yade models copilot login</c>: GitHub sign-in for Copilot with a code in the browser (change
+    /// add-copilot-sign-in); switches Copilot on when it is off.</summary>
+    private static int CopilotLogin(string file, TextWriter output, Func<string, string?> environment, HttpMessageHandler? handler, IKeyStore? store)
+    {
+        if (!File.Exists(file))
+        {
+            output.WriteLine($"error: settings file not found: {file}; run yade setup first");
+            return 1;
+        }
+
+        var settings = ModelSettings.Load(file);
+        if (!settings.Copilot)
+        {
+            SwitchCopilot(file, on: true, output);
+            settings = ModelSettings.Load(file);
+        }
+
+        using var http = handler is null ? new HttpClient() : new HttpClient(handler, disposeHandler: false);
+        try
+        {
+            string key;
+            try
+            {
+                key = ModelAccess.ReadKey(settings, environment, store);
+            }
+            catch (InvalidOperationException)
+            {
+                key = "";
+            }
+
+            using var access = new ModelAccess(settings, http, key, environment);
+            if (!access.CopilotNeedsSignIn())
+            {
+                output.WriteLine("Already signed in to GitHub Copilot on this computer.");
+                return 0;
+            }
+
+            output.WriteLine($"Signed in to GitHub Copilot as {access.SignInCopilot(output)}. Check the models: yade models list");
+            return 0;
+        }
+        catch (InvalidOperationException ex)
+        {
+            output.WriteLine("error: " + ex.Message);
+            return 1;
+        }
     }
 
     /// <summary>Runs a models command; returns the exit code, or null for an unknown command.</summary>
@@ -64,6 +111,11 @@ internal static class ModelsCommand
         if (positional is ["copilot", "on" or "off"])
         {
             return SwitchCopilot(ModelSettings.ResolvePath(file, environment), positional[1] == "on", output);
+        }
+
+        if (positional is ["copilot", "login"])
+        {
+            return CopilotLogin(ModelSettings.ResolvePath(file, environment), output, environment, handler, store);
         }
 
         if (positional is not (["list"] or ["select"] or ["key", "set"] or ["key", "clear"]))

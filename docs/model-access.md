@@ -58,7 +58,7 @@ endpoint are needed. Afterwards `yade models copilot on|off` switches Copilot al
 `copilot/<id>` (for example `copilot/claude-sonnet-4.5`). Use them like any other model: in `gym.models`, as a rule's
 `model`, with `--models`. Calls count against your Copilot plan, not against the shared API key.
 
-- Sign-in: the user signed in to the GitHub Copilot CLI on this computer, or a token in `YADE_COPILOT_TOKEN`.
+- Sign-in: `yade setup` (or `yade models copilot login`) signs in once per computer with a code in the browser (device flow of the Copilot runtime); a sign-in of the GitHub Copilot CLI or a token in `YADE_COPILOT_TOKEN` work too.
 - Each call runs in its own Copilot session with YADE's prompt, only YADE's read tools, no configuration of the
   current folder and every other permission (shell, write, web) refused.
 - Prices: Copilot bills requests, not tokens; costs show as `unknown` unless you add a price for `copilot/<id>`.

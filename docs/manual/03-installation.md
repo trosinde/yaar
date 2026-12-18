@@ -23,7 +23,7 @@ them. Nothing to answer.
 
 ```text
   1  API key and model endpoint (OpenAI format)
-  2  GitHub Copilot (your own license; sign in with the Copilot CLI or set YADE_COPILOT_TOKEN)
+  2  GitHub Copilot (your own license; YADE signs you in with a code in the browser)
   3  both; Copilot is used for models both offer
 Model source, Enter keeps 1: 2
 ```
@@ -34,7 +34,19 @@ API key.
 **3/5 API key and endpoint** – only for `1` and `3`. Paste the key (it is stored encrypted, never shown) and the
 address of the endpoint; the host is enough, for example `https://llm.example.local`.
 
-**4/5 Model check** – YADE lists the models and sends each endpoint model a tiny test question:
+**4/5 Model check** – with GitHub Copilot and nobody signed in yet, YADE offers to sign you in:
+
+```text
+  You are not signed in to GitHub Copilot on this computer. Sign in now with a code in the browser? [Y/n]
+  Open https://github.com/login/device and enter the code ABCD-1234
+  Waiting until you confirmed it in the browser ...
+  Signed in to GitHub Copilot as your-github-name.
+```
+
+The browser page opens by itself. Enter the code, confirm, and come back to the terminal. This is needed once per
+computer; later `yade models copilot login` does the same.
+
+Then YADE lists the models and sends each endpoint model a tiny test question:
 
 ```text
   Model          Status  Time
