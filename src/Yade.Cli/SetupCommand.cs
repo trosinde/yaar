@@ -190,9 +190,15 @@ internal static class SetupCommand
                 ? JsonNode.Parse(File.ReadAllText(file), documentOptions: new() { AllowTrailingCommas = true, CommentHandling = System.Text.Json.JsonCommentHandling.Skip })!.AsObject()
                 : new JsonObject { ["apiKeyEnv"] = ModelSettings.DefaultKeyVariable, ["prices"] = new JsonObject() };
             json["copilot"] = new JsonObject { ["enabled"] = copilot };
-            if (choice == 2)
+            // Copilot only switches the endpoint off but keeps its URL, so choosing 1 or 3 later needs no URL again
+            // (change fix-setup-keeps-endpoint).
+            if (choice == 2 && json.ContainsKey("baseUrl"))
             {
-                json.Remove("baseUrl");
+                json["endpoint"] = new JsonObject { ["enabled"] = false };
+            }
+            else
+            {
+                json.Remove("endpoint");
             }
 
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
@@ -202,6 +208,7 @@ internal static class SetupCommand
         output.WriteLine(choice switch
         {
             1 => "  Model source: endpoint.",
+            2 when settings?.BaseUrl is { } kept => $"  Model source: GitHub Copilot. The endpoint {kept.AbsoluteUri.TrimEnd('/')} stays in the settings, switched off; choose 3 to use it again.",
             2 => "  Model source: GitHub Copilot.",
             _ => "  Model source: endpoint and GitHub Copilot.",
         });

@@ -10,7 +10,8 @@
 | Cost shown | in USD, from the prices in the settings | `unknown` – Copilot counts requests, not tokens |
 | Good for | the pipeline (planned), shared use | measuring and reviewing on your own computer |
 
-Choose in `yade setup` (step "2/5 Model source"): 1 endpoint, 2 Copilot, 3 both. Later, switch Copilot alone:
+Choose in `yade setup` (step "2/5 Model source"): 1 endpoint, 2 Copilot, 3 both. With 2 the endpoint address is
+kept, only switched off; choose 3 later to use both again without typing it. Later, switch Copilot alone:
 
 ```text
 yade models copilot on

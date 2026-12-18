@@ -77,7 +77,8 @@ public sealed record ModelSettings(Uri? BaseUrl, string ApiKeyEnvironmentVariabl
             }
 
             var copilot = ReadCopilot(json, file);
-            var baseUrl = copilot && !json.TryGetProperty("baseUrl", out _) ? null : ReadBaseUrl(json, file);
+            // With Copilot on, the endpoint can be switched off without losing its URL (change fix-setup-keeps-endpoint).
+            var baseUrl = copilot && (!json.TryGetProperty("baseUrl", out _) || !ReadEndpointEnabled(json, file)) ? null : ReadBaseUrl(json, file);
             return new ModelSettings(baseUrl, ReadKeyVariable(json, file), ReadPrices(json, file), copilot);
         }
     }
@@ -133,6 +134,21 @@ public sealed record ModelSettings(Uri? BaseUrl, string ApiKeyEnvironmentVariabl
         return value.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(value.GetString())
             ? value.GetString()!.Trim()
             : throw new InvalidOperationException($"{file}: apiKeyEnv: expected the name of an environment variable");
+    }
+
+    /// <summary><c>"endpoint": { "enabled": false }</c> keeps <c>baseUrl</c> in the file but does not use it; only honoured
+    /// while GitHub Copilot is on, so there is always a model source.</summary>
+    private static bool ReadEndpointEnabled(JsonElement json, string file)
+    {
+        if (!json.TryGetProperty("endpoint", out var value))
+        {
+            return true;
+        }
+
+        return value.ValueKind == JsonValueKind.Object && value.TryGetProperty("enabled", out var enabled)
+            && enabled.ValueKind is JsonValueKind.True or JsonValueKind.False
+            ? enabled.GetBoolean()
+            : throw new InvalidOperationException($"{file}: endpoint: expected {{ \"enabled\": true }} or {{ \"enabled\": false }}");
     }
 
     private static bool ReadCopilot(JsonElement json, string file)

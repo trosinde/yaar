@@ -60,7 +60,7 @@ public sealed class SetupCommandTests : IDisposable
     }
 
     [Fact]
-    public void Model_source_copilot_only_drops_the_endpoint_and_both_keeps_it()
+    public void Model_source_copilot_only_switches_the_endpoint_off_and_keeps_its_url()
     {
         var file = Path.Join(_temp, "models.json");
         File.WriteAllText(file, """{"baseUrl":"https://llm.example.local/v1","prices":{"model-a":{"inputPerMillion":1,"outputPerMillion":4}}}""");
@@ -71,15 +71,37 @@ public sealed class SetupCommandTests : IDisposable
         Assert.True(copilotOnly.Copilot);
         Assert.False(copilotOnly.Endpoint);
         Assert.Equal(new ModelPrice(1m, 4m), copilotOnly.Prices["model-a"]);
+        Assert.Contains("https://llm.example.local/v1", File.ReadAllText(file), StringComparison.Ordinal);
+        Assert.Contains("stays in the settings", output.ToString(), StringComparison.Ordinal);
+        Assert.False(Source(file, output, "\n"));
 
-        File.WriteAllText(file, """{"baseUrl":"https://llm.example.local/v1"}""");
+        // Back to both: the endpoint is used again without entering its URL.
         Assert.True(Source(file, output, "3\n"));
         var both = ModelSettings.Load(file);
         Assert.True(both.Copilot);
-        Assert.True(both.Endpoint);
+        Assert.Equal(new Uri("https://llm.example.local/v1/"), both.BaseUrl);
 
         Assert.True(Source(file, output, "\n"));
         Assert.Contains("Enter keeps 3", output.ToString(), StringComparison.Ordinal);
+
+        // Back to the endpoint alone.
+        Assert.False(Source(file, output, "2\n"));
+        Assert.True(Source(file, output, "1\n"));
+        var endpointOnly = ModelSettings.Load(file);
+        Assert.False(endpointOnly.Copilot);
+        Assert.Equal(new Uri("https://llm.example.local/v1/"), endpointOnly.BaseUrl);
+    }
+
+    [Fact]
+    public void Endpoint_switched_off_counts_only_while_copilot_is_on()
+    {
+        var file = Path.Join(_temp, "models.json");
+        File.WriteAllText(file, """{"baseUrl":"https://llm.example.local/v1","copilot":{"enabled":false},"endpoint":{"enabled":false}}""");
+
+        Assert.True(ModelSettings.Load(file).Endpoint);
+
+        File.WriteAllText(file, """{"baseUrl":"https://llm.example.local/v1","copilot":{"enabled":true},"endpoint":{"enabled":"no"}}""");
+        Assert.Throws<InvalidOperationException>(() => ModelSettings.Load(file));
     }
 
     [Fact]

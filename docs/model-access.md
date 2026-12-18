@@ -52,7 +52,9 @@ One line per model: `id  max input  max output  price`, e.g. `model-a  1000000  
 ## GitHub Copilot as a second source
 
 `yade setup` asks for the model source: 1 endpoint (API key), 2 GitHub Copilot, 3 both. With 2 no API key and no
-endpoint are needed. Afterwards `yade models copilot on|off` switches Copilot alone.
+endpoint are needed; an endpoint already set up stays in `models.json` as `"endpoint": { "enabled": false }` and comes
+back with 3 or 1 without entering its URL again. Afterwards `yade models copilot on|off` switches Copilot alone
+(`off` uses the endpoint again).
 
 `yade models copilot on` offers the models of your own GitHub Copilot license next to the endpoint's, as
 `copilot/<id>` (for example `copilot/claude-sonnet-4.5`). Use them like any other model: in `gym.models`, as a rule's
