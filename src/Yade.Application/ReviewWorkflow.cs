@@ -130,7 +130,7 @@ public sealed class ReviewWorkflow : IDisposable
     /// <paramref name="skipUnchanged"/> a pull request whose source commit is the one of its saved review is skipped.</summary>
     public IReadOnlyList<ReviewRunLine> Run(
         IReadOnlyList<PullRequestInfo> pullRequests, ReviewSelection selection, bool skipUnchanged, string version,
-        Action<ReviewRunLine>? done = null, CancellationToken cancel = default, IProgress<string>? steps = null)
+        Action<ReviewRunLine>? done = null, IProgress<string>? steps = null, CancellationToken cancel = default)
     {
         ArgumentNullException.ThrowIfNull(pullRequests);
         var lines = new List<ReviewRunLine>();

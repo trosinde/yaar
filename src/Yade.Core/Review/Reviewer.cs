@@ -99,8 +99,8 @@ public sealed class Reviewer(ModelGateway gateway, RepoCache cache, GitRunner gi
         Func<string, ModelInfo> model,
         string? rulesCommit,
         int parallel = 4,
-        CancellationToken cancellationToken = default,
-        IProgress<ReviewProgress>? progress = null)
+        IProgress<ReviewProgress>? progress = null,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(pr);
         ArgumentNullException.ThrowIfNull(rules);

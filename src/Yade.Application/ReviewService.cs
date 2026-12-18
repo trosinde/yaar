@@ -104,7 +104,7 @@ public sealed class ReviewService : IDisposable
         var cache = _environment.OpenCache(options.Cache);
         var rulesCommit = git.Run(plan.Root, "rev-parse", "HEAD") is { Succeeded: true } head ? head.Output : null;
         var result = new Reviewer(access.Gateway(), cache, git)
-            .ReviewAsync(_repository, plan.PullRequest, plan.Rules, catalog.Require, rulesCommit, options.Parallel, cancel, progress).GetAwaiter().GetResult();
+            .ReviewAsync(_repository, plan.PullRequest, plan.Rules, catalog.Require, rulesCommit, options.Parallel, progress, cancel).GetAwaiter().GetResult();
         // Each finding links the wiki page of its rule when yade.json has wiki.pageUrl (decision 46).
         var wiki = plan.Loaded.Config.Wiki;
         var findings = result.Findings

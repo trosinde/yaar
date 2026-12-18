@@ -495,7 +495,7 @@ public sealed class RunReviewViewModel : BusyViewModel
                     {
                         _context.Log.Info("review", $"#{line.PullRequest}: {line.Result}");
                         dispatcher.Post(() => Lines.Add(line));
-                    }, linked.Token, steps);
+                    }, steps, linked.Token);
             }, canStop: true);
         }
         catch (OperationCanceledException)
