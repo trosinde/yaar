@@ -14,11 +14,12 @@
   "Settings" and "Komponente · Navigation" and the empty frame for the other pages.
 
 ## Goals / Non-Goals
-**Goals:** the window with both areas, the setup assistant, settings, tray, installer and updates; everything later
+**Goals:** the window with both areas, the setup assistant, settings, tray, one installer for manager, command line
+and skills, and updates; everything later
 phases need to only add pages (navigation entries, job registry, search provider, status sources).
 
 **Non-Goals:** review, training, automation and reporting pages (phases 2–5); scheduled runs and polling; posting
-comments; assistant skills; any change of command-line output.
+comments; changes to the skills themselves; any change of command-line output.
 
 ## Decisions
 
@@ -55,6 +56,12 @@ Long steps (model check, clone, sync, prune) run as jobs (D6) so the window stay
 "Models and prices" shows prices read-only with "Open settings file" in this phase; editing prices comes later.
 
 ### D4 Small additions to `Yade.Application`
+`AssistantService.Detect()` (new, Windows-guarded): OpenCode Desktop from the uninstall entries (HKCU and HKLM,
+display name starting with "OpenCode"), `opencode` / `opencode.exe` on the PATH, YADE skills in the default skills
+folder. Returns a record; the manager only shows it and opens https://opencode.ai/download (the official download
+page) with the shell. Alternative "download and run the installer": rejected, the user installs third-party software
+himself.
+
 The checks the project dialogue composes in the command line move into `ProjectService`, returning records:
 - `CheckCodeRepository(url)` → default branch, branches, number of open pull requests or the reason they are not
   readable, sign-in used.
@@ -81,31 +88,43 @@ manager reloads `projects.json` and `models.json` when the window is activated, 
 appear without a restart; a save writes the whole file as the command line does (last writer wins, as between two
 terminals today).
 
-### D8 Packaging, updates, single instance
-- `Program.cs` runs `VelopackApp.Build()` with hooks before WPF starts: after install and on first run set the
-  HKCU Run entry `YadeManager.exe --tray`; before uninstall remove it. Package `Velopack` with the version the MCP
-  managers use.
+### D8 One installer, updates, single instance
+- One Velopack package `Yade` (`vpk pack --packId Yade --mainExe YadeManager.exe`), setup `Yade-win-Setup.exe`,
+  default channel `win`. The package folder holds `YadeManager.exe`, `yade.exe` and `skills/`. Owner decision
+  18.12.2026: one installer, because "Improve in OpenCode" needs the skills and `yade` of the same version next to the
+  manager; separate setups could drift apart.
+- Publish both self-contained win-x64 into one folder so they share the runtime files (the manager first, then the
+  command line as a framework-dependent apphost on the same runtime). If that does not build cleanly, `yade.exe` stays
+  the single file of today next to the manager (bigger package, same behaviour); the task records which way was taken.
+- `Program.cs` of the manager runs `VelopackApp.Build()` with hooks before WPF starts:
+  - after install and after update: add the stable folder `%LOCALAPPDATA%\Yade\current` to the user PATH (once),
+    copy the skills with `SetupService.InstallSkills` to the default skills folder, set the HKCU Run entry
+    `YadeManager.exe --tray` (after install only);
+  - before uninstall: remove the PATH entry, the Run entry and the YADE skills; the data folder stays.
 - `Updater` copied from the reference, repository `https://github.com/trosinde/yade`, prerelease channel when the
-  installed version contains "-", check at start and every 6 hours, footer texts as in the spec; before installing
-  it asks the `JobRegistry`.
+  installed version contains "-", check at start and every 6 hours, footer texts as in the spec. Before installing it
+  asks the `JobRegistry` and looks for running `yade.exe` processes from the installation folder, because Velopack ends
+  every process in that folder when it swaps the files.
 - Single instance: named mutex per user plus a named pipe; a second start sends "show" and exits.
-- Release (`release.yml`): after the command-line steps, publish `src/Yade.Manager` self-contained win-x64, sign
-  `YadeManager.exe`, `vpk pack --packId YadeManager --packVersion <version> --mainExe YadeManager.exe` with the same
-  certificate, copy setup and update files to the release assets, check the mandatory assets, then the existing SBOM,
-  scan and checksums. `build/sbom.slnf` includes both manager projects.
-- One tag, one version, both products. Velopack's `GithubSource` reads the release feed of the newest releases; since
-  every release carries the manager files, the feed is always there. Verified in task 6.4 with two prereleases.
+- Release (`release.yml`): the existing zip steps stay; then publish into the package folder, sign `YadeManager.exe` and
+  `yade.exe`, `vpk pack` with the same certificate, copy setup and update files to the release assets, check the
+  mandatory assets, then the existing SBOM, scan and checksums. `build/sbom.slnf` includes both manager projects.
+- `yade setup` from the installer: step "Skills" reports them as installed and step "PATH" finds the folder already on
+  the PATH, so no question is asked; the zip keeps today's behaviour.
 
 ## Risks / Trade-offs
-- [A release built without the manager would leave updaters without a feed] → the asset check fails the workflow
-  when a manager file is missing.
+- [Velopack ends a running `yade.exe` (for example a review started from OpenCode) when it swaps the files] → the
+  manager asks before the update and waits until those runs ended.
+- [The user also has the zip on the PATH] → two `yade` on the PATH; `yade --version` shows the path of the running
+  copy; the manual says to remove the zip folder from the PATH after installing the setup.
 - [Manager and command line write `projects.json` at the same moment] → last writer wins as today; the manager
   reloads on activation; acceptable for one user on one computer.
 - [WPF code cannot be built on Linux runners] → `EnableWindowsTargeting` (already in `Directory.Build.props`) lets it
   compile; logic sits in `Yade.Manager.Core`, tested everywhere; CI is Windows.
-- [Velopack and the self-contained single-file `yade.exe` in the same release confuse users] → release notes and the
-  manual name both: "Command line: yade-<v>-win-x64.zip", "Manager: YadeManager-win-Setup.exe".
+- [Setup and zip in the same release confuse users] → release notes and the manual: "Workstation:
+  Yade-win-Setup.exe", "Pipeline or portable: yade-<v>-win-x64.zip".
 
 ## Migration Plan
-Nothing to migrate: the manager reads the existing data folder. Rollback: uninstall the manager in Windows settings;
-the command line is unaffected.
+Nothing to migrate: the installed copy reads the existing data folder. Users of the zip install the setup and remove
+the zip folder from their PATH. Rollback: uninstall YADE in the Windows settings; the data folder stays and the zip
+works as before.

@@ -1,49 +1,62 @@
 ## Purpose
-How the YADE Manager is installed, updated and started, separate from the command line, and how one release carries
-both.
+How YADE is installed, updated and started on a workstation: one installer for the manager, the command line and the
+skills, and the zip for pipelines and portable use.
 
 ## ADDED Requirements
 
-### Requirement: Separate installer
-A release SHALL carry the command line and the manager as separate assets: the unchanged zip
-`yade-<version>-win-x64.zip` and the manager setup `YadeManager-win-Setup.exe` with its update files. The manager setup
-SHALL install per user without admin rights and SHALL NOT install `yade.exe`, assistant skills or PATH entries; the
-command-line zip SHALL NOT contain the manager. Both use the same data folder (`%LOCALAPPDATA%\yade` unless set
-otherwise).
+### Requirement: One installer for manager and command line
+A release SHALL carry the setup `Yade-win-Setup.exe` with its update files. It SHALL install, per user and without
+admin rights, the manager, `yade.exe` and the assistant skills in one package with one version, add the installation's
+stable folder to the user's PATH and put the skills where OpenCode and GitHub Copilot CLI find them. The zip
+`yade-<version>-win-x64.zip` SHALL stay unchanged for pipelines and portable use.
 
-#### Scenario: Only the manager
-- **WHEN** a user installs only `YadeManager-win-Setup.exe`
-- **THEN** the manager runs and its setup assistant works without `yade.exe` on the computer
+#### Scenario: Install
+- **WHEN** a user runs `Yade-win-Setup.exe`
+- **THEN** the manager starts, a new terminal finds `yade`, and OpenCode lists the YADE skills after a restart
 
-#### Scenario: Both installed
-- **WHEN** a user has the command line and the manager
-- **THEN** projects, model settings and the stored key are the same in both
+#### Scenario: Improve from the manager
+- **WHEN** the user clicks "Improve in OpenCode" in an installed manager
+- **THEN** the skill calls `yade` of the same version as the manager
+
+#### Scenario: Uninstall
+- **WHEN** the user uninstalls YADE in the Windows settings
+- **THEN** the PATH entry, the start entry and the YADE skills are removed; the data folder `%LOCALAPPDATA%\yade` stays
 
 #### Scenario: Release assets
 - **WHEN** the release workflow runs for a tag
-- **THEN** it fails unless the release has the zip, the manager setup, the full package, `RELEASES`,
-  `releases.win.json`, `assets.win.json`, the manual, the SBOM and `SHA256SUMS.txt`
+- **THEN** it fails unless the release has the zip, the setup, the full package, `RELEASES`, `releases.win.json`,
+  `assets.win.json`, the manual, the SBOM and `SHA256SUMS.txt`
+
+### Requirement: Shared data folder
+The manager and the command line SHALL use the same data folder (`%LOCALAPPDATA%\yade` unless the `YADE_*` variables
+set otherwise), whether installed by the setup or unpacked from the zip.
+
+#### Scenario: Project from the command line
+- **WHEN** a project was added with `yade projects add`
+- **THEN** the manager lists it without further setup
 
 ### Requirement: Signed
-The manager executable and its setup SHALL be signed like `yade.exe`; a regular release without the signing
-certificate SHALL fail, a prerelease MAY be unsigned with a warning.
+`YadeManager.exe`, `yade.exe` and the setup SHALL be signed; a regular release without the signing certificate SHALL
+fail, a prerelease MAY be unsigned with a warning.
 
 #### Scenario: Regular release without certificate
 - **WHEN** a tag without "-" is released and the signing secret is missing
 - **THEN** the release workflow stops before publishing
 
 ### Requirement: Updates
-The installed manager SHALL update itself from the GitHub releases of `trosinde/yade` and SHALL never install without
-the question "YADE Manager <new> is available (installed: <old>). Update now? The manager restarts."; after the update
-it restarts into the tray. The portable copy and development builds SHALL show "Portable" and never check.
+The installed copy SHALL update manager, command line and skills together from the GitHub releases of `trosinde/yade`
+and SHALL never install without the question "YADE <new> is available (installed: <old>). Update now? The manager
+restarts."; after the update the manager restarts into the tray. The zip and development builds SHALL show "Portable"
+in the manager and never check.
 
 #### Scenario: Update declined
 - **WHEN** the user answers "No"
 - **THEN** nothing is downloaded and the footer keeps the offer
 
-#### Scenario: Jobs running
-- **WHEN** an update is accepted while a job of the manager runs
-- **THEN** the manager asks "<n> jobs running – update when they are done?" and installs only after they ended;
+#### Scenario: Work running
+- **WHEN** an update is accepted while a job of the manager or an installed `yade.exe` runs (for example a review
+  started from OpenCode)
+- **THEN** the manager asks "<n> runs in progress – update when they are done?" and installs only after they ended;
   "No" cancels the update
 
 ### Requirement: Update schedule and channel

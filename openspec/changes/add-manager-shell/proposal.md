@@ -18,11 +18,14 @@ only add pages. Source: project document "YADE – Fat Client «YADE Manager»" 
   GitHub Copilot sign-in, first project. Same checks as `yade setup` and `yade projects add`; no skills, no PATH.
 - Settings: projects (add, edit, sync, remove), model sources and key, models and prices, repository cache, about.
 - Tray following the owner's MCP tray standard (four icon states, menu window, tooltip, start with Windows).
-- Own installer, separate from the command line: Velopack setup `YadeManager-win-Setup.exe`, signed, per user,
-  updates from the GitHub releases of `trosinde/yade` following the owner's update standard. The release workflow
-  publishes the command-line zip and the manager setup as separate assets of the same release.
+- One installer for the workstation: Velopack setup `Yade-win-Setup.exe` with the manager, `yade.exe` and the
+  assistant skills in one package and one version, signed, per user; it adds `yade` to the PATH and installs the
+  skills, so "Improve in OpenCode" and the other skills work next to the manager. Updates for all of it come through
+  the manager following the owner's update standard. The zip `yade-<version>-win-x64.zip` stays unchanged for
+  pipelines and portable use.
 - Same data folder as the command line (`%LOCALAPPDATA%\yade`): a project set up in one is there in the other.
-- Docs: decisions 48 and 49 (manager replaces decision 20; separate setups, shared data; areas Work and Reporting),
+- Docs: decisions 48 and 49 (manager replaces decision 20; one installer for manager, command line and skills, zip
+  for pipelines, shared data; areas Work and Reporting), installation chapter of the manual,
   roadmap (row 11 becomes 11a–11e), concept section 6, manual chapter "The manager".
 
 ## Capabilities
@@ -30,15 +33,17 @@ only add pages. Source: project document "YADE – Fat Client «YADE Manager»" 
 ### New Capabilities
 - `manager-shell`: the manager window, its navigation (Work and Reporting), setup assistant, settings and tray, and
   its place on the application layer.
-- `manager-packaging`: the manager's own installer, updates, start with Windows and single instance, and how the
-  release carries both the command line and the manager.
+- `manager-packaging`: the workstation installer for manager, command line and skills, its updates, start with
+  Windows and single instance, and the zip for pipelines.
 
 ### Modified Capabilities
-_None._ The command line, its zip and `yade setup` keep their behaviour.
+_None._ The command line, its zip and `yade setup` keep their behaviour; with the installer, `yade setup` still sets
+model source, key and first project (skills and PATH are already done).
 
 ## Impact
 - New code only in `src/Yade.Manager.Core`, `src/Yade.Manager`, `tests/Yade.Manager.Tests`; `Yade.Application` gets
   small additions only where the manager needs data the command line printed itself (listed in design D4).
 - New package `Velopack` (same version as the owner's MCP managers) for `Yade.Manager` only.
 - `.github/workflows/release.yml` gets the manager steps; `build/sbom.slnf` includes the manager projects.
-- `Yade.Cli.Tests` unchanged; the zip `yade-<version>-win-x64.zip` unchanged.
+- `Yade.Cli.Tests` unchanged; the zip `yade-<version>-win-x64.zip` unchanged; the manual's installation chapter names
+  the setup for workstations and the zip for pipelines.

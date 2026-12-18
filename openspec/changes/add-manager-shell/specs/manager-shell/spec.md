@@ -69,7 +69,7 @@ already set as defaults, skip "API key and endpoint" when only GitHub Copilot is
 ### Requirement: Settings
 "Settings" SHALL offer "Projects" (list, add, edit, sync, remove), "Model sources and key" (source, endpoint, key set
 or cleared, GitHub Copilot on or off and sign-in), "Models and prices" (available models with their price),
-"Repository cache" (size per repository, prune) and "About and updates". The API key SHALL never be shown, only
+"Repository cache" (size per repository, prune), "Assistant" (OpenCode and skills) and "About and updates". The API key SHALL never be shown, only
 whether it is stored or comes from the environment.
 
 #### Scenario: Edit a project
@@ -80,6 +80,21 @@ whether it is stored or comes from the environment.
 - **WHEN** the user removes a project
 - **THEN** the manager asks "Forget project '<name>'? Nothing in the repositories is deleted." and removes only the
   entry in `projects.json`
+
+### Requirement: OpenCode check
+The manager SHALL detect whether OpenCode is installed (OpenCode Desktop among the installed programs, or `opencode`
+on the PATH) and whether the YADE skills are in place, and show it in "Settings › Assistant". When OpenCode is missing,
+"Download OpenCode Desktop" SHALL open https://opencode.ai/download in the browser; the manager SHALL NOT download or
+install anything itself. The setup assistant SHALL show the same hint after "Save".
+
+#### Scenario: OpenCode missing
+- **WHEN** neither OpenCode Desktop nor `opencode` is found
+- **THEN** "Settings › Assistant" shows "OpenCode not found – rules are improved in OpenCode." with the button
+  "Download OpenCode Desktop", and the button opens the download page
+
+#### Scenario: OpenCode installed
+- **WHEN** OpenCode Desktop is installed and the skills are in place
+- **THEN** "Settings › Assistant" shows "OpenCode Desktop found" and "YADE skills installed (<n>)" without a button
 
 ### Requirement: Search
 Ctrl+K SHALL open a search over the rules of the current project and the projects; Enter SHALL open the hit.
