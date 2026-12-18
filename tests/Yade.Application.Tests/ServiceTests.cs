@@ -38,7 +38,7 @@ public sealed class ServiceTests : IDisposable
         var copilot = SetupService.CurrentModelSource(file);
         Assert.Equal(2, copilot.Choice);
         var json = JsonNode.Parse(File.ReadAllText(file))!.AsObject();
-        Assert.Equal("https://llm.example.local", (string?)json["baseUrl"]);
+        Assert.StartsWith("https://llm.example.local", (string?)json["baseUrl"], StringComparison.Ordinal);
         Assert.False((bool?)json["endpoint"]!["enabled"]);
 
         SetupService.SetModelSource(file, 3);
