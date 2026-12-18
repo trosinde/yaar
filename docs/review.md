@@ -82,7 +82,7 @@ column with the most severe finding, and one line each for clean pull requests, 
 errors, not reviewed pull requests and rules without a hit. `--all`: every pull request and rule. More than 8 rules
 are printed in blocks of 8 columns. `new` marks findings and pull requests that were not in the last overview of the
 same selection (`<repository>-overview.json` next to the reviews). Markdown for agents and files, framed in a console.
-The skill `yade-review-batch` runs the open pull requests and ends with this overview (decision 41).
+The skill `yade-review-batch` runs the open pull requests and ends with this overview (decision 42).
 
 ## Apply and false positives
 

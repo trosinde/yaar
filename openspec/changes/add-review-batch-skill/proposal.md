@@ -21,7 +21,7 @@ overwrites the saved review of that pull request (`<repo>-pr<id>.json`), so `app
   the most model calls it can take, runs `yade review run` per pull request without asking and without posting, then
   shows the matrix of `yade review overview` unchanged. Details only when the user asks for a pull request or a cell;
   going through and posting findings stays `yade-review`.
-- Decision 41.
+- Decision 42.
 
 ## Not in this change
 Skipping unchanged pull requests, the scheduled run and the quality report over a period stay in `add-batch-review`
@@ -38,4 +38,4 @@ Skipping unchanged pull requests, the scheduled run and the quality report over 
 ## Impact
 `src/Yade.Core/Review/Reviewer.cs` (`Select`), `src/Yade.Cli/ReviewCommand.cs` (options, `overview`), `CommandLine.cs`
 (usage), tests, `skills/yade-review-batch/SKILL.md`, setup test, `docs/review.md`, manual chapters 8 and 11,
-decision 41.
+decision 42.

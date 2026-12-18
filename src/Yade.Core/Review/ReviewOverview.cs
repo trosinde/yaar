@@ -16,7 +16,7 @@ public sealed record OverviewView(
 public sealed record OverviewSnapshot(IReadOnlyList<int> PullRequests, IReadOnlyList<string> Findings);
 
 /// <summary>Matrix of pull requests (rows) and rules (columns) from saved reviews, without a model call
-/// (change add-review-batch-skill, decision 41). By default only what needs attention; <c>all</c> the full matrix.</summary>
+/// (change add-review-batch-skill, decision 42). By default only what needs attention; <c>all</c> the full matrix.</summary>
 public static class ReviewOverview
 {
     public const int RuleColumnsPerTable = 8;

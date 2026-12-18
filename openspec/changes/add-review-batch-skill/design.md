@@ -2,7 +2,7 @@
 
 Visual design (variants A and B): https://claude.ai/artifact/SVnneM9tF5DUC4hnBfsPdL
 
-**Default is B (compact), A with `--all`** (owner decision, decision 41). B = compact: status line
+**Default is B (compact), A with `--all`** (owner decision, decision 42). B = compact: status line
 ("3 PRs with findings · 1 clean · 1 no rule applies · 1 error"), a traffic-light column with the most severe finding
 per pull request, only pull requests with findings as rows, only rules with a hit as columns, `new` marks for findings
 and pull requests that were not in the last overview; clean pull requests, pull requests no rule applies to, errors and
