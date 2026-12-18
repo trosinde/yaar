@@ -20,9 +20,9 @@ public sealed class ReviewWorkflowTests : IDisposable
         Assert.False(pr.Reviewed);
         Assert.Equal(1, workflow.Estimate(ReviewFixture.DemoRule, 1).Rules);
 
-        var lines = workflow.Run([pr.PullRequest], ReviewFixture.DemoRule, skipUnchanged: true, "0.0.0-test");
+        var lines = workflow.Run([pr.PullRequest], ReviewFixture.DemoRule, skipUnchanged: true, "0.0.0-test", cancel: TestContext.Current.CancellationToken);
         Assert.Equal("1 findings", Assert.Single(lines).Result.Split(" · ")[0]);
-        var again = workflow.Run([pr.PullRequest], ReviewFixture.DemoRule, skipUnchanged: true, "0.0.0-test");
+        var again = workflow.Run([pr.PullRequest], ReviewFixture.DemoRule, skipUnchanged: true, "0.0.0-test", cancel: TestContext.Current.CancellationToken);
         Assert.True(Assert.Single(again).Skipped);
 
         var item = Assert.Single(workflow.Queue([42]));
@@ -46,7 +46,7 @@ public sealed class ReviewWorkflowTests : IDisposable
     {
         using var workflow = Workflow();
         var pr = Assert.Single(workflow.PullRequests()).PullRequest;
-        workflow.Run([pr], ReviewFixture.DemoRule, skipUnchanged: false, "0.0.0-test");
+        workflow.Run([pr], ReviewFixture.DemoRule, skipUnchanged: false, "0.0.0-test", cancel: TestContext.Current.CancellationToken);
         var item = Assert.Single(workflow.Queue([42]));
 
         Assert.StartsWith("DEMO-001: test case 'good: false positive in pull request 42", workflow.Decide(item, TriageDecision.Wrong, null), StringComparison.Ordinal);
@@ -63,7 +63,7 @@ public sealed class ReviewWorkflowTests : IDisposable
     {
         using var workflow = Workflow();
         var pr = Assert.Single(workflow.PullRequests()).PullRequest;
-        workflow.Run([pr], ReviewFixture.DemoRule, skipUnchanged: false, "0.0.0-test");
+        workflow.Run([pr], ReviewFixture.DemoRule, skipUnchanged: false, "0.0.0-test", cancel: TestContext.Current.CancellationToken);
         var item = Assert.Single(workflow.Queue([42]));
         workflow.Decide(item, TriageDecision.Skip, null);
         Assert.Empty(workflow.Queue([42]));

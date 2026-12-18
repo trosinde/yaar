@@ -276,7 +276,7 @@ public sealed class RunReviewViewModel : BusyViewModel
     private readonly ReviewSession _session;
     private readonly IReviewNavigator _navigator;
     private readonly IReadOnlyList<int>? _selected;
-    private IReadOnlyList<PullRequestInfo> _open = [];
+    private List<PullRequestInfo> _open = [];
     private string _category;
     private string _status;
     private bool _skipUnchanged = true;
