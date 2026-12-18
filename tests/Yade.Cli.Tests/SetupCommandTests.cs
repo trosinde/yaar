@@ -314,4 +314,22 @@ public sealed class SetupCommandTests : IDisposable
             Assert.Contains("+" + commit + " ", text, StringComparison.Ordinal);
         }
     }
+
+    [Fact]
+    public void Build_from_a_git_checkout_has_the_commit()
+    {
+        // CI always builds from a git checkout; locally the source may be a copy without git (change fix-version-commit).
+        if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true")
+        {
+            return;
+        }
+
+        var sha = Environment.GetEnvironmentVariable("GITHUB_SHA");
+        Assert.NotNull(SetupCommand.Commit);
+        Assert.Matches("^[0-9a-f]{7}$", SetupCommand.Commit);
+        if (!string.IsNullOrEmpty(sha) && Environment.GetEnvironmentVariable("GITHUB_EVENT_NAME") == "push")
+        {
+            Assert.StartsWith(SetupCommand.Commit, sha, StringComparison.Ordinal);
+        }
+    }
 }
