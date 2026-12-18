@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.Copilot;
+using Microsoft.Copilot.Rpc;
 using Microsoft.Extensions.AI;
 using Yade.Core.Models;
 
