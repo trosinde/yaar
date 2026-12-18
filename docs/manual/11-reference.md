@@ -47,6 +47,7 @@ Exit codes: `0` success, `1` error or gate failed, `2` wrong usage (the usage is
 | `yade-gym` | "measure DEMO-001", "release DEMO-001" |
 | `yade-gym-results` | "show the gym results of DEMO-001" |
 | `yade-gym-batch` | "work through the untested rules of demo" |
+| `yade-gym-improve` | "DEMO-001 does not pass, improve it" |
 | `yade-review` | "review pull request 42 in demo" |
 | `yade-review-batch` | "run the open pull requests of demo against the code rules" |
 

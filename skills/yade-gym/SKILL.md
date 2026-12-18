@@ -29,6 +29,7 @@ command line. Never pushes; never writes project data into this tool's repositor
 3. **Improve when gate 1 fails.** Look at the missed runs in the result file (`evaluation/results/<rule-id>/…json`),
    propose a concrete change to the rule text (Instructions, Fail when, Do not flag), let the user decide, then measure
    again. A finding on a good case is a false positive: sharpen `Do not flag`.
+   For more than a quick fix, use `yade-gym-improve` (overlap, too specific or too general, synthetic cases).
 4. **Classify.** `yade gym classify <root> <rule-id>`. Show the proposed level and severity, the reason and the similar
    rules. Ask the user to confirm or change them.
 5. **Release.** Ask for the status: `observe` (local only, for complex rules first) or `released`. Then
