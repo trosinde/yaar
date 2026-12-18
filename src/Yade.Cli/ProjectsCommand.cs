@@ -361,9 +361,10 @@ internal static class ProjectsCommand
                 {
                     var badCases = shown.Cases.Where(c => c.Expect == Expectation.Finding).ToList();
                     var goodCases = shown.Cases.Where(c => c.Expect == Expectation.Clean).ToList();
-                    quality = string.Create(CultureInfo.InvariantCulture,
-                        $"bad {badCases.Count(c => c.Hits >= result.RequiredHits)}/{badCases.Count}, good {goodCases.Count(c => c.Hits == 0)}/{goodCases.Count}"
-                        + (result.Proposal is null ? $" (best: {shown.Id})" : ""));
+                    var hit = badCases.Count(c => c.Hits >= result.RequiredHits);
+                    var clean = goodCases.Count(c => c.Hits == 0);
+                    var best = result.Proposal is null ? $" (best: {shown.Id})" : "";
+                    quality = string.Create(CultureInfo.InvariantCulture, $"bad {hit}/{badCases.Count}, good {clean}/{goodCases.Count}{best}");
                 }
             }
             catch (InvalidOperationException)
