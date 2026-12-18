@@ -17,10 +17,9 @@ public sealed class CopilotBackend : IModelBackend, IAsyncDisposable
 
     private static readonly TimeSpan CallTimeout = TimeSpan.FromMinutes(5);
     private readonly CopilotClient _client;
-    private readonly SemaphoreSlim _start = new(1, 1);
     private readonly string _workingDirectory;
     private readonly IReadOnlyDictionary<string, ModelPrice> _prices;
-    private bool _started;
+    private readonly Lazy<Task> _started;
 
     public CopilotBackend(Func<string, string?> environment, IReadOnlyDictionary<string, ModelPrice>? prices = null)
     {
@@ -35,6 +34,7 @@ public sealed class CopilotBackend : IModelBackend, IAsyncDisposable
         }
 
         _client = new CopilotClient(options);
+        _started = new Lazy<Task>(() => _client.StartAsync(), LazyThreadSafetyMode.ExecutionAndPublication);
     }
 
     public string Prefix => ModelPrefix;
@@ -86,7 +86,6 @@ public sealed class CopilotBackend : IModelBackend, IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await _client.DisposeAsync().ConfigureAwait(false);
-        _start.Dispose();
         try
         {
             Directory.Delete(_workingDirectory, recursive: true);
@@ -117,27 +116,8 @@ public sealed class CopilotBackend : IModelBackend, IAsyncDisposable
         return options;
     }
 
-    private async Task StartAsync(CancellationToken cancellationToken)
-    {
-        if (_started)
-        {
-            return;
-        }
-
-        await _start.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
-        {
-            if (!_started)
-            {
-                await _client.StartAsync(cancellationToken).ConfigureAwait(false);
-                _started = true;
-            }
-        }
-        finally
-        {
-            _start.Release();
-        }
-    }
+    /// <summary>Starts the Copilot runtime once; later calls wait for the same start.</summary>
+    private Task StartAsync(CancellationToken cancellationToken) => _started.Value.WaitAsync(cancellationToken);
 
     /// <summary>A YADE read tool as a function the Copilot runtime can call; the arguments go through as JSON.</summary>
     private sealed class ReadToolFunction(IReadTool tool) : AIFunction
