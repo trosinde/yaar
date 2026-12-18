@@ -113,7 +113,16 @@ internal static class SetupCommand
             File.Copy(Path.Join(skill, "SKILL.md"), Path.Join(folder, "SKILL.md"), overwrite: true);
             output.WriteLine($"  {Path.GetFileName(skill),-12} -> {folder}");
         }
+
+        foreach (var retired in RetiredSkills.Select(name => Path.Join(target, name)).Where(Directory.Exists))
+        {
+            Directory.Delete(retired, recursive: true);
+            output.WriteLine($"  {Path.GetFileName(retired),-12} removed (renamed)");
+        }
     }
+
+    /// <summary>Skills of earlier versions that were renamed; setup removes them so agents do not see both.</summary>
+    private static readonly string[] RetiredSkills = ["yade-develop"];
 
     private static void ModelSettingsFile(string file, TextWriter output, TextReader input)
     {

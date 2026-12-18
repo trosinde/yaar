@@ -133,7 +133,7 @@ public sealed class ReviewCommandTests : IDisposable
     {
         var (_, lines) = Run("run", _rules, "--pr", "42", "--rule", "DEMO-001");
 
-        Assert.StartsWith("Rule development: nothing is posted.", lines[^1], StringComparison.Ordinal);
+        Assert.StartsWith("Rule improvement: nothing is posted.", lines[^1], StringComparison.Ordinal);
     }
 
     [Fact]

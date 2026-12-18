@@ -7,7 +7,7 @@ using Yade.Core.Review;
 
 namespace Yade.Cli;
 
-/// <summary><c>yade review prs|run|show|apply|false-positive|missed</c> (changes add-local-review, add-rule-development).</summary>
+/// <summary><c>yade review prs|run|show|apply|false-positive|missed</c> (changes add-local-review, add-rule-improvement).</summary>
 internal static class ReviewCommand
 {
     private static readonly string[] Options =
@@ -146,7 +146,7 @@ internal static class ReviewCommand
         if (rules.All(r => r.Status == RuleStatus.Draft))
         {
             output.WriteLine(string.Create(CultureInfo.InvariantCulture,
-                $"Rule development: nothing is posted. Next: yade review show --repo {repo} --pr {pr.Id}  ·  false-positive --finding <n>  ·  missed --rule <id> --file <path> --line <n>"));
+                $"Rule improvement: nothing is posted. Next: yade review show --repo {repo} --pr {pr.Id}  ·  false-positive --finding <n>  ·  missed --rule <id> --file <path> --line <n>"));
         }
         else if (result.Findings.Count > 0)
         {

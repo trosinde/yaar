@@ -19,9 +19,9 @@ the source commit, the finding line marked `>>`, and SHALL send nothing to Azure
 - **WHEN** the rule id is not in the rule folder
 - **THEN** nothing is written and the error names the rule
 
-### Requirement: Development run posts nothing
+### Requirement: Improvement run posts nothing
 A review run with only draft rules SHALL say that nothing is posted and SHALL point to show, false-positive and missed.
 
 #### Scenario: Draft rule
 - **WHEN** `yade review run --rule DEMO-001` runs and DEMO-001 is draft
-- **THEN** the last line starts with `Rule development: nothing is posted.`
+- **THEN** the last line starts with `Rule improvement: nothing is posted.`

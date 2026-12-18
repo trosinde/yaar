@@ -1,4 +1,4 @@
-# Design: add-rule-development
+# Design: add-rule-improvement
 
 ## D1 show
 Reads the saved review (`ReviewStore`), checks out the source commit through the repository cache (same lease as the
