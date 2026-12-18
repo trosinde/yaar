@@ -25,6 +25,16 @@ stay unchanged, and the skill SHALL go on with the next rule.
 - **WHEN** the measurement ends with `Proposal: none (no model passed gate 1)`
 - **THEN** the rule stays a draft and appears as "no model passed" in the summary
 
+#### Scenario: Details after every rule
+- **WHEN** a rule of the batch was measured, whether a model passed or not
+- **THEN** the skill shows the gym table of `yade gym show` for that rule unchanged (boxes per case and model, total,
+  gate 1, cost, mean time, proposal), without being asked
+
+#### Scenario: Reason and help when a rule does not pass
+- **WHEN** no model passed, the measurement is incomplete or the release is refused
+- **THEN** below the table the skill quotes the line that says why and names what would help (for example sharpen
+  `Do not flag` for the good case with a finding, or check budget and network for runs that could not reach the model)
+
 #### Scenario: Model source down
 - **WHEN** two rules in a row end as incomplete
 - **THEN** the batch stops and the summary so far is shown

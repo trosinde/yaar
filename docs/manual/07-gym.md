@@ -107,5 +107,7 @@ The skill `yade-gym` walks through measure, improve, classify and release step b
 Ask your assistant "work through the untested rules of demo". The skill `yade-gym-batch` takes every rule whose
 **Next** is `measure` in `yade rules list --project demo`, asks you **once** for the whole batch, and then for each
 rule: measures it, and if a model passed, releases it as `observe` with that model (a local commit each) and goes on
-to the next rule. Rules where no model passed stay as they are; at the end you get one table with the result per rule.
+to the next rule. After every rule you see its gym table (boxes per case, total, gate 1, cost, time), also when it
+did not pass – then with the reason and what would help. Rules where no model passed stay as they are; at the end you
+get one table with the result per rule.
 Improve those with `yade-gym`, and push the rule repository yourself.

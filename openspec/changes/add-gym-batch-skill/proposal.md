@@ -8,7 +8,8 @@ The owner works through untested rules the same way every time: measure, and whe
 - New skill `yade-gym-batch` (shipped with yade, installed by `yade setup`): takes the rules whose Next is `measure`
   (or the ones the user names), asks once for the whole batch, then per rule runs `yade gym measure` and, when a model
   passed, `yade gym release --status observe --model <model>`, and goes on without asking. Rules without a passing
-  model stay unchanged. At the end one table with the result per rule.
+  model stay unchanged. After every rule the gym table of `yade gym show` (passed or not), and for a rule that did
+  not pass the reason and what would help. At the end one table with the result per rule.
 - No change to the command line; decision 39.
 
 ## Capabilities
