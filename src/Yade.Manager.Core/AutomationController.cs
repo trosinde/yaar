@@ -32,9 +32,10 @@ public sealed record AutomationSettings(
     }
 }
 
-/// <summary>A tray notification; <paramref name="open"/> runs when it is clicked.</summary>
+/// <summary>Tray notifications.</summary>
 public interface INotifier
 {
+    /// <summary>Shows a notification; <paramref name="open"/> runs when it is clicked.</summary>
     void Notify(string title, string text, Action? open);
 }
 
