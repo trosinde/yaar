@@ -1,0 +1,101 @@
+# Installation and setup
+
+## 1. Unpack
+
+Download `yade-<version>-win-x64.zip` from the [newest release](https://github.com/trosinde/yade/releases/latest)
+and unpack it into a folder of its own, for example `%LOCALAPPDATA%\Programs\yade`. No admin rights are needed. The
+folder contains `yade.exe`, the skills, this manual as PDF and a demo rule repository.
+
+## 2. Run the setup
+
+Open a terminal (Windows Terminal or PowerShell) in that folder and run:
+
+```text
+.\yade setup
+```
+
+The setup asks five things. **Enter always keeps what is already set**, so you can run it again at any time.
+
+**1/5 Skills** – copies the YADE skills to `%USERPROFILE%\.agents\skills`, where OpenCode and Copilot CLI find
+them. Nothing to answer.
+
+**2/5 Model source** – where the language models come from:
+
+```text
+  1  API key and model endpoint (OpenAI format)
+  2  GitHub Copilot (your own license; sign in with the Copilot CLI or set YADE_COPILOT_TOKEN)
+  3  both; Copilot is used for models both offer
+Model source, Enter keeps 1: 2
+```
+
+Not sure? Take `2` if you have a GitHub Copilot license – nothing else to configure. Take `1` if your team gave you an
+API key.
+
+**3/5 API key and endpoint** – only for `1` and `3`. Paste the key (it is stored encrypted, never shown) and the
+address of the endpoint; the host is enough, for example `https://llm.example.local`.
+
+**4/5 Model check** – YADE lists the models and sends each endpoint model a tiny test question:
+
+```text
+  Model          Status  Time
+  model-a        OK       1.2s
+  model-b        FAIL     0.4s  401: no access to this model
+  1 of 2 models available.
+```
+
+A `FAIL` line explains the reason; see [Messages and troubleshooting](10-troubleshooting.md). Copilot models are only
+listed, not tested, because each call counts against your plan.
+
+**5/5 Project and PATH** – the name of your first project, then the project dialogue (see [Projects](04-projects.md)).
+Finally:
+
+```text
+Add C:\Users\me\AppData\Local\Programs\yade to your PATH so the skills can run yade? [y/N] y
+PATH updated; open a new terminal.
+```
+
+Answer `y`: your assistant needs to find `yade`.
+
+## 3. Restart your assistant
+
+Close OpenCode or Copilot CLI completely and start it again. Programs read the PATH and the skills only when they
+start.
+
+## 4. Check that it works
+
+In a **new** terminal:
+
+```text
+yade --version
+yade 0.1.0+4a61ec5 (built 2026-12-18 07:14, C:\Users\me\AppData\Local\Programs\yade\yade.exe)
+```
+
+The path shows which `yade.exe` runs – useful after an update. Then ask your assistant:
+
+```text
+show the rules of demo
+```
+
+You should see a table of your rules. If the assistant answers with its own summary instead, it did not find `yade`:
+see [Messages and troubleshooting](10-troubleshooting.md#the-assistant-does-not-run-yade).
+
+## Try it with the demo
+
+The zip contains a synthetic rule repository under `demo`. To try every step without touching real rules:
+
+```text
+xcopy /e /i demo C:\yade-try\rules
+cd C:\yade-try\rules
+git init
+git add -A
+git commit -m start
+yade projects add
+```
+
+In the dialogue give your code repository, then press Enter at the rule repository question and enter
+`C:\yade-try\rules` as local folder. [try-it.md](../try-it.md) is a guided pass through all commands with this setup.
+
+## Update
+
+Unpack the new zip over the old folder (or into a new one), then run `yade setup` again and press Enter everywhere –
+it installs the new skills and keeps your settings. Restart your assistant. `yade --version` shows the new commit.
