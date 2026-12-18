@@ -108,9 +108,9 @@ public sealed class GymMeasure(ModelGateway gateway, RepoCache? cache = null, Gi
         IReadOnlyList<ModelInfo> models,
         int runs = DefaultRuns,
         int parallel = DefaultParallel,
-        CancellationToken cancellationToken = default,
         Action<GymRunDone>? progress = null,
-        Action<TestCase>? preparing = null)
+        Action<TestCase>? preparing = null,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(rule);
         ArgumentNullException.ThrowIfNull(cases);
