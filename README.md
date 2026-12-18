@@ -39,12 +39,13 @@ examples use the demo project that comes with the release.
 yade rules list --project demo
 ```
 
-| # | Rule | Category | Title | Status | In review | Severity | Cases bad / good | Measured | Next |
-|---|---|---|---|---|---|---|---|---|---|
-| 1 | DEMO-001 | code | No silent catch | draft | no | major | 1 / 2 | 2026-12-18 ✓ gpt-4.1-mini | measure |
-| 2 | DEMO-003 | resources | Dispose disposable fields | observe | yes | critical | 0 / 0 | - | release when it held up |
+| # | Rule | Category | Title | Status | In review | Level | Severity | Cases bad / good | Measured | Next |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | DEMO-001 | code | No silent catch | draft | no | L2 | major | 1 / 2 | 2026-12-18 ✓ gpt-4.1-mini | measure |
+| 2 | DEMO-003 | resources | Dispose disposable fields | observe | yes | L3 | critical | 0 / 0 | - | release when it held up |
 
 **Status** is the rule's state (draft → observe → released), **In review** says whether it runs in a review,
+**Level** how demanding the rule is (L1 mechanical to L4 systemic),
 **Measured** shows the last measurement (`✓` and the model that passed, or `✗`), and **Next** is the next step for the
 rule. `--active` shows only the rules in review.
 
