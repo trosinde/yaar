@@ -17,11 +17,16 @@ internal static class ModelsCommand
     {
         string? file = null;
         var positional = new List<string>();
+        var options = new Dictionary<string, string>(StringComparer.Ordinal);
         for (var i = 0; i < args.Length; i++)
         {
             if (args[i] == "--models" && i + 1 < args.Length)
             {
                 file = args[++i];
+            }
+            else if (args[i] is "--project" or "--projects-file" && i + 1 < args.Length)
+            {
+                options[args[i]] = args[++i];
             }
             else if (args[i].StartsWith("--", StringComparison.Ordinal))
             {
@@ -33,7 +38,7 @@ internal static class ModelsCommand
             }
         }
 
-        if (positional is not (["list"] or ["key", "set"] or ["key", "clear"]))
+        if (positional is not (["list"] or ["select"] or ["key", "set"] or ["key", "clear"]))
         {
             return null;
         }
@@ -44,6 +49,11 @@ internal static class ModelsCommand
             if (positional[0] == "key")
             {
                 return Key(positional[1], settings.ApiKeyEnvironmentVariable, output, store, input);
+            }
+
+            if (positional[0] == "select")
+            {
+                return Select(options, file, output, environment, handler, store, input ?? Console.In);
             }
 
             var key = ApiKey.Read(settings.ApiKeyEnvironmentVariable, environment, store);
@@ -66,6 +76,27 @@ internal static class ModelsCommand
             output.WriteLine("error: " + ex.Message);
             return 1;
         }
+    }
+
+    private static int Select(
+        Dictionary<string, string> options, string? modelsFile, TextWriter output, Func<string, string?> environment,
+        HttpMessageHandler? handler, IKeyStore? store, TextReader input)
+    {
+        if (!options.TryGetValue("--project", out var name))
+        {
+            output.WriteLine("error: name the project: yade models select --project <name>");
+            return 1;
+        }
+
+        var project = Yade.Core.ProjectSettings.Find(Yade.Core.ProjectSettings.ResolvePath(options.GetValueOrDefault("--projects-file"), environment), name);
+        output.WriteLine($"Models for the gym of project '{name}' ({project.Rules})");
+        if (ModelSelection.LoadCatalog(output, environment, handler, store, modelsFile) is not { } catalog)
+        {
+            return 1;
+        }
+
+        ModelSelection.Run(project.Rules, catalog, output, input);
+        return 0;
     }
 
     private static int Key(string action, string variable, TextWriter output, IKeyStore? store, TextReader? input)
