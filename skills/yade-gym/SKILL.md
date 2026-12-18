@@ -10,6 +10,8 @@ command line. Never pushes; never writes project data into this tool's repositor
 
 ## Steps
 
+0. **Pick the rule.** If the user names none, show `yade rules list --project <name> --table` exactly as printed and
+   let them pick by number or id.
 1. **Check the cases.** Read the rule's section in `evaluation/expected-findings.md`. It needs at least one bad case
    (`expect: finding`) and one good case (`expect: clean`). If one is missing, write a small synthetic one with the
    user, or add a file with

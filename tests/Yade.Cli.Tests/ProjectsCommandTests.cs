@@ -75,6 +75,46 @@ public sealed class ProjectsCommandTests : IDisposable
         Assert.Contains("next: add cases", lines[1], StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Rules_list_as_table_grouped_and_numbered()
+    {
+        using var output = new StringWriter(CultureInfo.InvariantCulture);
+        var demo = Path.Join(FindRoot(), "demo");
+
+        var code = ProjectsCommand.ListRules(demo, output, ["--table"]);
+
+        Assert.Equal(0, code);
+        var text = output.ToString();
+        Assert.Contains("### code", text, StringComparison.Ordinal);
+        Assert.Contains("| # | Rule | Title | Status | In review | Severity | Cases bad / good | Last measurement | Next |", text, StringComparison.Ordinal);
+        var rows = text.Split('\n', StringSplitOptions.TrimEntries)
+            .Where(l => l.StartsWith("| ", StringComparison.Ordinal) && !l.StartsWith("| #", StringComparison.Ordinal))
+            .Select(l => l.Split('|', StringSplitOptions.TrimEntries))
+            .ToList();
+        Assert.Equal(Enumerable.Range(1, rows.Count).Select(n => n.ToString(CultureInfo.InvariantCulture)), rows.Select(r => r[1]));
+        Assert.Contains(rows, r => r[2] == "DEMO-001" && r[4] == "draft" && r[5] == "no" && r[9] == "measure");
+        Assert.Contains(rows, r => r[2] == "DEMO-003" && r[5] == "yes");
+    }
+
+    [Fact]
+    public void Rules_list_active_keeps_only_rules_in_review()
+    {
+        using var output = new StringWriter(CultureInfo.InvariantCulture);
+
+        Assert.Equal(0, ProjectsCommand.ListRules(Path.Join(FindRoot(), "demo"), output, ["--active"]));
+        var lines = output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        Assert.Equal(new[] { "DEMO-003", "DEMO-004" }, lines.Select(l => l.Split("  ")[0]).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void Rules_list_rejects_unknown_option()
+    {
+        using var output = new StringWriter(CultureInfo.InvariantCulture);
+
+        Assert.Equal(2, ProjectsCommand.ListRules(Path.Join(FindRoot(), "demo"), output, ["--json"]));
+        Assert.Contains("unknown option --json", output.ToString(), StringComparison.Ordinal);
+    }
+
     private static string FindRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
