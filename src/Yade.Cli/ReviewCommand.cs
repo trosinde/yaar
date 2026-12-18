@@ -158,7 +158,7 @@ internal static class ReviewCommand
     }
 
     /// <summary>Findings of the saved review with the code around each line; the finding line is marked with
-    /// <c>&gt;&gt;</c>. Reads the source commit from the repository cache; posts nothing.</summary>
+    /// <c>&gt;&gt;</c>. Reads single files of the source commit from the repository cache; posts nothing.</summary>
     private static int Show(string repo, Dictionary<string, string> options, string reviews, TextWriter output, Func<string, string?> environment)
     {
         var id = PullRequest(options);
@@ -176,8 +176,8 @@ internal static class ReviewCommand
 
         var git = new GitRunner();
         var cache = new RepoCache(new CacheLayout(CacheLayout.ResolveRoot(options.GetValueOrDefault("--cache"), environment)), git);
-        using var lease = cache.Checkout(review.CloneUrl, review.SourceRef, review.SourceCommit);
-        var root = Path.GetFullPath(lease.WorkingCopy);
+        cache.EnsureCommit(review.CloneUrl, review.SourceRef, review.SourceCommit);
+        var files = new CommitFiles(git, cache.ClonePath(review.CloneUrl), review.SourceCommit);
         foreach (var finding in findings)
         {
             output.WriteLine();
@@ -192,14 +192,28 @@ internal static class ReviewCommand
                 continue;
             }
 
-            var path = Path.GetFullPath(Path.Join(root, finding.File));
-            if (!path.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal) || !File.Exists(path))
+            string? text;
+            try
+            {
+                text = files.Read(finding.File);
+            }
+            catch (ArgumentException)
+            {
+                text = null;
+            }
+
+            if (text is null)
             {
                 output.WriteLine($"(file {finding.File} is not in the pull request)");
                 continue;
             }
 
-            var lines = File.ReadAllLines(path);
+            var lines = text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+            if (lines.Length > 0 && lines[^1].Length == 0)
+            {
+                lines = lines[..^1];
+            }
+
             var line = finding.Line is { } l && l >= 1 && l <= lines.Length ? l : (int?)null;
             var from = line is { } at ? Math.Max(1, at - context) : 1;
             var to = line is { } end ? Math.Min(lines.Length, end + context) : Math.Min(lines.Length, (2 * context) + 1);

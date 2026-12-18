@@ -41,15 +41,6 @@ public class CaseInputTests
         Assert.Throws<ArgumentException>(() => input.ReadTool.Execute(Args("""{"path":"src/Other.cs"}""")));
     }
 
-    [Fact]
-    public void Path_outside_the_working_copy_is_refused()
-    {
-        using var root = new TempRoot().With("inside.txt", "x");
-
-        Assert.Equal("x", CaseInput.ReadInside(root.Root, "inside.txt"));
-        Assert.Throws<ArgumentException>(() => CaseInput.ReadInside(root.Root, "../outside.txt"));
-    }
-
     [Theory]
     [InlineData("**/*.cs", "src/A.cs", true)]
     [InlineData("**/*.cs", "A.cs", true)]
@@ -74,5 +65,22 @@ public class CaseInputTests
         Assert.Contains("-change 1", input.Diff, StringComparison.Ordinal);
         Assert.Contains("+change 2", input.Diff, StringComparison.Ordinal);
         Assert.Equal("1: change 2\n", input.ReadTool.Execute(Args("""{"path":"file.txt"}""")));
+        Assert.Throws<ArgumentException>(() => input.ReadTool.Execute(Args("""{"path":"../outside.txt"}""")));
+        Assert.False(Directory.Exists(Path.Join(cacheRoot.Root, "worktrees")), "no working copy is checked out");
+    }
+
+    [Fact]
+    public void Commit_files_read_single_files_and_refuse_paths_outside()
+    {
+        using var source = new SourceRepo();
+        var commit = source.Commit();
+        var git = new GitRunner();
+
+        var files = new CommitFiles(git, source.Folder, commit);
+
+        Assert.Equal("change 1", files.Read("./file.txt"));
+        Assert.Null(files.Read("missing.txt"));
+        Assert.Throws<ArgumentException>(() => files.Read("../file.txt"));
+        Assert.Throws<ArgumentException>(() => files.Read("a/../../file.txt"));
     }
 }
