@@ -17,7 +17,7 @@ columns #, Rule, Title, Status, In review, Severity, Cases bad / good, Last meas
 - **THEN** only DEMO-003 and DEMO-004 are listed
 
 ### Requirement: Skills show the table unchanged
-The review and gym skills SHALL show the table as printed and SHALL let the user pick a rule by number or id.
+The skills yade-rules, yade-review and yade-gym SHALL show the table as printed and SHALL let the user pick a rule by number or id.
 
 #### Scenario: Asking for active rules
 - **WHEN** the user asks for the active rules of a project

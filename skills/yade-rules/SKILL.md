@@ -1,0 +1,27 @@
+---
+name: yade-rules
+description: Show the rules of a YADE project as a fixed table. Use when the user asks which rules a project has, which rules are active, released or still in development, or wants to pick a rule ("show the rules of demo", "which rules are active?").
+---
+
+# YADE rules
+
+Runs the `yade` command line and shows its output. Never write your own summary of the rules.
+
+## Steps
+
+1. **Project.** If the user names no project, run `yade projects` and ask which one.
+2. **Table.** Run `yade rules list --project <name> --table`. Add `--active` only when the user asks for active rules
+   (the ones that run in a review).
+3. **Show it unchanged.** Print the output exactly as the command printed it: one table per category, numbered rows.
+   Do not summarize, regroup, shorten or add columns. Below it, one line at most, for example "3 of 7 rules in review".
+4. **Pick.** Ask whether the user wants to do something with one rule; they answer with the number or the id from the
+   table. Then continue with `yade-gym` (measure, improve, release) or `yade-review` (apply it to a pull request).
+
+## Columns
+
+- **Status**: draft, observe, released, deprecated (the rule's own `status`).
+- **In review**: yes when the rule is enabled and observe or released; only those run in `yade review run` by default.
+- **Last measurement**: date, bad cases hit / good cases clean for the proposed model, and the proposal.
+- **Next**: the next step for the rule (add cases, measure, release when it held up, active, disabled, retired).
+
+If the command reports that the rule folder is on another branch, tell the user to switch it; never switch it yourself.

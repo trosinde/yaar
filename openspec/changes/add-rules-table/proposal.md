@@ -12,7 +12,8 @@ quality, and a way to pick one from the list.
 - "Last measurement": date, bad cases hit and good cases clean for the proposed model (or the best model when none
   passed), and the proposal.
 - `--active`: only rules in review. Unknown options are rejected.
-- Skills: review and gym show the table unchanged and let the user pick by number or id.
+- New skill `yade-rules` for "show the rules": runs the table and shows it unchanged, so the answer looks the same
+  every time. Review and gym skills use the same table and let the user pick by number or id.
 
 ## Impact
 `src/Yade.Cli/ProjectsCommand.cs`, `src/Yade.Cli/CommandLine.cs`, both skills, `docs/review.md`, tests. The plain
