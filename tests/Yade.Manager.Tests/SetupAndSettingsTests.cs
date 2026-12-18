@@ -30,7 +30,7 @@ public sealed class SetupAndSettingsTests : IDisposable
         Assert.Equal("Step 3 of 4", setup.StepText);
         Assert.Equal("Key stored (encrypted)", setup.KeyState);
         Assert.Equal("", setup.Key);
-        Assert.Equal("https://llm.example.local", SetupService.CurrentEndpoint(_manager.Variables["YADE_MODELS"]!));
+        Assert.Equal("https://llm.example.local/v1", SetupService.CurrentEndpoint(_manager.Variables["YADE_MODELS"]!));
     }
 
     [Fact]
@@ -154,6 +154,7 @@ public sealed class SetupAndSettingsTests : IDisposable
 
         projects.EditCommand.Execute(picker.Projects[0]);
         var form = projects.Form!;
+        form.TargetBranch = null; // no Azure DevOps in the tests: without a target branch nothing is read from the server
         form.Name = "app2";
         form.Folder = Path.Join(_manager.Root, "missing");
         await form.SaveCommand.ExecuteAsync(null);
