@@ -101,14 +101,27 @@ internal sealed class TestManager : IDisposable
         return folder;
     }
 
+    /// <summary>Deletes the data folder. Pages load in the background (git, file reads); a load that is still running
+    /// can hold a file for a moment on Windows, so the delete tries again for a few seconds.</summary>
     public void Dispose()
     {
-        foreach (var file in Directory.EnumerateFiles(Root, "*", SearchOption.AllDirectories))
+        for (var attempt = 0; ; attempt++)
         {
-            File.SetAttributes(file, FileAttributes.Normal);
-        }
+            try
+            {
+                foreach (var file in Directory.EnumerateFiles(Root, "*", SearchOption.AllDirectories))
+                {
+                    File.SetAttributes(file, FileAttributes.Normal);
+                }
 
-        Directory.Delete(Root, recursive: true);
+                Directory.Delete(Root, recursive: true);
+                return;
+            }
+            catch (Exception ex) when ((ex is IOException or UnauthorizedAccessException) && attempt < 50)
+            {
+                Thread.Sleep(100);
+            }
+        }
     }
 
     internal static void Git(string folder, params string[] args)
