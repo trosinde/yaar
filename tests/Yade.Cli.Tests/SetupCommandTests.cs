@@ -29,7 +29,7 @@ public sealed class SetupCommandTests : IDisposable
     public void Setup_installs_skills_and_writes_settings_and_project()
     {
         var answers = string.Join('\n', "https://llm.example.local/v1", "demo",
-            "https://devops.example.local/tfs/DefaultCollection/Demo/_git/app", Path.Join(_temp, "rules")) + "\n";
+            "https://devops.example.local/tfs/DefaultCollection/Demo/_git/app", "-", "", Path.Join(_temp, "rules")) + "\n";
 
         var (code, output) = Run(answers);
 
@@ -56,12 +56,118 @@ public sealed class SetupCommandTests : IDisposable
     public void Second_run_keeps_existing_settings()
     {
         Run(string.Join('\n', "https://llm.example.local/v1", "demo",
-            "https://devops.example.local/tfs/DefaultCollection/Demo/_git/app", Path.Join(_temp, "rules")) + "\n");
+            "https://devops.example.local/tfs/DefaultCollection/Demo/_git/app", "-", "", Path.Join(_temp, "rules")) + "\n");
 
-        var (code, output) = Run("");
+        var (code, output) = Run("\n\n");
 
         Assert.Equal(0, code);
         Assert.Contains("(kept)", output, StringComparison.Ordinal);
         Assert.Contains("(kept; yade projects lists them)", output, StringComparison.Ordinal);
+    }
+
+    private sealed class MemoryKeys : Yade.Core.Models.IKeyStore
+    {
+        public string? Value { get; private set; }
+
+        public string? Read(string target) => Value;
+
+        public void Write(string target, string secret) => Value = secret;
+
+        public bool Delete(string target) => throw new NotSupportedException();
+    }
+
+    private sealed class Endpoint : HttpMessageHandler
+    {
+        public List<string> Urls { get; } = [];
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Urls.Add(request.RequestUri!.AbsoluteUri);
+            var path = request.RequestUri.AbsolutePath;
+            if (path.EndsWith("/models", StringComparison.Ordinal))
+            {
+                return Json("""{"data":[{"id":"model-a"},{"id":"model-b"}]}""");
+            }
+
+            var body = request.Content!.ReadAsStringAsync(cancellationToken).GetAwaiter().GetResult();
+            return body.Contains("model-b", StringComparison.Ordinal)
+                ? Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.NotFound) { Content = new StringContent("no access") })
+                : Json("""{"choices":[]}""");
+        }
+
+        private static Task<HttpResponseMessage> Json(string body) =>
+            Task.FromResult(new HttpResponseMessage { Content = new StringContent(body) });
+    }
+
+    [Fact]
+    public void Setup_with_a_bare_host_finds_v1_and_reports_each_model()
+    {
+        using var output = new StringWriter(CultureInfo.InvariantCulture);
+        using var input = new StringReader("secret-key\nhttps://llm.example.local\n\n");
+        using var endpoint = new Endpoint();
+        var keys = new MemoryKeys();
+
+        var code = SetupCommand.Run(
+            ["--skills-dir", Path.Join(_temp, "skills"), "--models-file", Path.Join(_temp, "models.json"),
+             "--projects-file", Path.Join(_temp, "projects.json"), "--no-path"],
+            output, input, _ => null, endpoint, keys);
+
+        Assert.Equal(0, code);
+        Assert.Equal("secret-key", keys.Value);
+        Assert.True(output.ToString().IndexOf("API key", StringComparison.Ordinal) < output.ToString().IndexOf("Model endpoint URL", StringComparison.Ordinal));
+        Assert.Contains("\"baseUrl\": \"https://llm.example.local/v1\"", File.ReadAllText(Path.Join(_temp, "models.json")), StringComparison.Ordinal);
+        Assert.Contains("model-a  OK", output.ToString(), StringComparison.Ordinal);
+        Assert.Contains("model-b  FAIL", output.ToString(), StringComparison.Ordinal);
+        Assert.Contains("1 of 2 models available.", output.ToString(), StringComparison.Ordinal);
+        Assert.All(endpoint.Urls, u => Assert.StartsWith("https://llm.example.local/v1/", u, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Reconfiguring_changes_the_url_and_keeps_the_prices()
+    {
+        File.WriteAllText(Path.Join(_temp, "models.json"),
+            """{"baseUrl":"https://old.example.local/v1","apiKeyEnv":"MY_KEY","prices":{"m":{"inputPerMillion":1,"outputPerMillion":2}}}""");
+
+        var (code, output) = Run("https://new.example.local/anthropic\n\n");
+
+        var written = File.ReadAllText(Path.Join(_temp, "models.json"));
+        Assert.Equal(0, code);
+        Assert.Contains("\"baseUrl\": \"https://new.example.local/v1\"", written, StringComparison.Ordinal);
+        Assert.Contains("\"MY_KEY\"", written, StringComparison.Ordinal);
+        Assert.Contains("\"inputPerMillion\": 1", written, StringComparison.Ordinal);
+        Assert.Contains("empty keeps https://old.example.local/v1", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Reconfiguring_tests_the_models_of_the_new_url()
+    {
+        File.WriteAllText(Path.Join(_temp, "models.json"), """{"baseUrl":"https://old.example.local/v1"}""");
+        using var output = new StringWriter(CultureInfo.InvariantCulture);
+        using var input = new StringReader("new-key\nhttps://new.example.local/anthropic\n\n");
+        using var endpoint = new Endpoint();
+        var keys = new MemoryKeys();
+
+        var code = SetupCommand.Run(
+            ["--skills-dir", Path.Join(_temp, "skills"), "--models-file", Path.Join(_temp, "models.json"),
+             "--projects-file", Path.Join(_temp, "projects.json"), "--no-path"],
+            output, input, _ => null, endpoint, keys);
+
+        Assert.Equal(0, code);
+        Assert.Equal("new-key", keys.Value);
+        Assert.Contains("model-a  OK", output.ToString(), StringComparison.Ordinal);
+        Assert.Contains("1 of 2 models available.", output.ToString(), StringComparison.Ordinal);
+        Assert.NotEmpty(endpoint.Urls);
+        Assert.All(endpoint.Urls, u => Assert.StartsWith("https://new.example.local/v1/", u, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Failures_are_explained_in_plain_words()
+    {
+        var url = new Uri("https://llm.example.local/v1/");
+        var dns = new HttpRequestException("x", new System.Net.Sockets.SocketException((int)System.Net.Sockets.SocketError.HostNotFound));
+
+        Assert.Contains("cannot be resolved (DNS)", SetupCommand.Explain(dns, url).What, StringComparison.Ordinal);
+        Assert.Contains("rejected the API key", SetupCommand.Explain(new InvalidOperationException("model endpoint answered 401: no"), url).What, StringComparison.Ordinal);
+        Assert.Contains("did not answer in time", SetupCommand.Explain(new TaskCanceledException(), url).What, StringComparison.Ordinal);
     }
 }

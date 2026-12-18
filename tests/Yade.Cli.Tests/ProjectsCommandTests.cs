@@ -85,4 +85,51 @@ public sealed class ProjectsCommandTests : IDisposable
 
         return dir?.FullName ?? throw new InvalidOperationException("Yade.slnx not found above the test output.");
     }
+
+    private sealed class ModelList : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage { Content = new StringContent("""{"data":[{"id":"model-a"},{"id":"model-b"},{"id":"model-c"}]}""") });
+    }
+
+    [Fact]
+    public void Add_without_arguments_asks_for_the_rest_and_repeats_wrong_answers()
+    {
+        var rules = Path.Join(_temp, "rules");
+        var answers = string.Join('\n', "demo", "not-a-url", "https://devops.example.local/tfs/C/Demo/_git/app", "-", "", rules, "9", "1,3") + "\n";
+        using var output = new StringWriter(CultureInfo.InvariantCulture);
+        using var input = new StringReader(answers);
+        using var handler = new ModelList();
+        File.WriteAllText(Path.Join(_temp, "models.json"), """{"baseUrl":"https://llm.example.local/v1"}""");
+
+        var code = ProjectsCommand.Run(["add"], output, name => name switch
+        {
+            "YADE_PROJECTS" => _file,
+            "YADE_MODELS" => Path.Join(_temp, "models.json"),
+            "YADE_API_KEY" => "k",
+            _ => null,
+        }, input, handler);
+
+        Assert.Equal(0, code);
+        Assert.Equal(2, output.ToString().Split("Not accepted:").Length - 1);
+        Assert.Contains("saved in", output.ToString(), StringComparison.Ordinal);
+        Assert.Contains("\"model-a\"", File.ReadAllText(Path.Join(rules, "yade.json")), StringComparison.Ordinal);
+        Assert.Contains("\"model-c\"", File.ReadAllText(Path.Join(rules, "yade.json")), StringComparison.Ordinal);
+        Assert.DoesNotContain("\"model-b\"", File.ReadAllText(Path.Join(rules, "yade.json")), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Add_suggests_a_sub_folder_and_creates_it_with_git_init()
+    {
+        using var output = new StringWriter(CultureInfo.InvariantCulture);
+        using var input = new StringReader("https://devops.example.local/tfs/C/Demo/_git/app\n-\n\n\n");
+
+        var code = ProjectsCommand.AddGuided(_file, "dvoi", null, null, output, input, workingDirectory: _temp);
+
+        var folder = Path.Join(_temp, "dvoi-rules");
+        Assert.True(code == 0, output.ToString());
+        Assert.Contains($"[{folder}]", output.ToString(), StringComparison.Ordinal);
+        Assert.True(Directory.Exists(Path.Join(folder, ".git")));
+        Assert.Contains("dvoi-rules", File.ReadAllText(_file), StringComparison.Ordinal);
+    }
 }

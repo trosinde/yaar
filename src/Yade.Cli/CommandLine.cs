@@ -10,13 +10,14 @@ internal static class CommandLine
     public const string Usage = """
         Usage:  yade setup [--skills-dir <dir>] [--no-path]   (skills for OpenCode / Copilot CLI, settings, first project)
                 yade --version
-                yade projects [add <name> --repo <url> --rules <folder> | remove <name>]
+                yade projects [add [<name>] [--repo <url>] [--rules <folder>] | remove <name>]   (add asks for what is missing)
                 yade rules validate <root>
                 yade rules list <root>
                 yade cache checkout <url> <ref> <commit> [--cache <dir>]
                 yade cache list [--cache <dir>]
                 yade cache prune [--older-than <days>] [--max-size <GB>] [--cache <dir>]
                 yade models list [--models <file>]
+                yade models select --project <name>   (choose the gym models from the list)
                 yade models key set|clear [--models <file>]   (set reads the key from standard input; Windows only)
                 yade gym measure <root> <rule-id> [--models <id,id>] [--runs <n>] [--parallel <n>]
                                  [--models-file <file>] [--cache <dir>]
@@ -61,10 +62,13 @@ internal static class CommandLine
     private static int Dispatch(string[] args, TextWriter output) => args switch
     {
         ["--version"] => PrintVersion(output),
-        ["setup", .. var setupArgs] => SetupCommand.Run(setupArgs, output, Console.In, Environment.GetEnvironmentVariable) ?? PrintUsage(output),
+        ["setup", .. var setupArgs] => SetupCommand.Run(
+            setupArgs, output, Console.In, Environment.GetEnvironmentVariable,
+            store: ProtectedKeyStore.IsSupported ? new ProtectedKeyStore() : null) ?? PrintUsage(output),
         ["rules", "validate", var root] => ValidateRules(root, output),
         ["rules", "list", var listRoot] => ProjectsCommand.ListRules(listRoot, output),
-        ["projects", .. var projectArgs] => ProjectsCommand.Run(projectArgs, output, Environment.GetEnvironmentVariable) ?? PrintUsage(output),
+        ["projects" or "project", .. var projectArgs] => ProjectsCommand.Run(projectArgs, output, Environment.GetEnvironmentVariable, Console.In,
+            store: ProtectedKeyStore.IsSupported ? new ProtectedKeyStore() : null) ?? PrintUsage(output),
         ["review", .. var reviewArgs] => ReviewCommand.Run(
             reviewArgs, output, Environment.GetEnvironmentVariable,
             store: ProtectedKeyStore.IsSupported ? new ProtectedKeyStore() : null) ?? PrintUsage(output),

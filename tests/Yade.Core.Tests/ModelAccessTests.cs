@@ -223,6 +223,17 @@ public sealed class ModelAccessTests : IDisposable
         Assert.Equal("env.json", ModelSettings.ResolvePath(null, _ => "env.json"));
     }
 
+    [Theory]
+    [InlineData("https://llm.example.local", "https://llm.example.local/v1")]
+    [InlineData("https://llm.example.local/", "https://llm.example.local/v1")]
+    [InlineData("https://llm.example.local/anthropic", "https://llm.example.local/v1")]
+    [InlineData("https://llm.example.local/v1/messages", "https://llm.example.local/v1")]
+    [InlineData("https://llm.example.local/v1/chat/completions", "https://llm.example.local/v1")]
+    [InlineData("https://llm.example.local/v1", "https://llm.example.local/v1")]
+    [InlineData("https://llm.example.local/gateway/v2", "https://llm.example.local/gateway/v2")]
+    public void Base_url_is_completed_to_the_openai_endpoint(string typed, string expected) =>
+        Assert.Equal(expected, ModelSettings.Normalize(new Uri(typed)));
+
     private sealed class MemoryStore(string? value) : IKeyStore
     {
         public string? Read(string target) => target == "yade/YADE_API_KEY" ? value : null;

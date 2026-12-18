@@ -86,7 +86,31 @@ public sealed record ModelSettings(Uri BaseUrl, string ApiKeyEnvironmentVariable
         }
 
         // A trailing slash keeps relative paths ("models") below the last segment.
-        return new Uri(url.AbsoluteUri.TrimEnd('/') + "/");
+        return new Uri(Normalize(url) + "/");
+    }
+
+    /// <summary>Turns what the user typed into the OpenAI-format base URL: a bare host gets <c>/v1</c>; a pasted
+    /// <c>/anthropic</c>, <c>/v1/messages</c> or <c>/chat/completions</c> endpoint is reduced to <c>/v1</c> of the same host.
+    /// All vendors answer on the OpenAI format there (docs/spikes/model-endpoint.md). Any other path is kept.</summary>
+    public static string Normalize(Uri url)
+    {
+        ArgumentNullException.ThrowIfNull(url);
+        var path = url.AbsolutePath.TrimEnd('/');
+        foreach (var suffix in new[] { "/v1/messages", "/v1/chat/completions", "/chat/completions", "/anthropic", "/models" })
+        {
+            if (path.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
+            {
+                path = path[..^suffix.Length] + (suffix.StartsWith("/v1", StringComparison.Ordinal) || suffix == "/anthropic" ? "/v1" : "");
+                break;
+            }
+        }
+
+        if (path.Length == 0)
+        {
+            path = "/v1";
+        }
+
+        return url.GetLeftPart(UriPartial.Authority) + path;
     }
 
     private static string ReadKeyVariable(JsonElement json, string file)

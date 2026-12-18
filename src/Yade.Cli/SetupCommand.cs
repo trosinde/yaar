@@ -2,7 +2,6 @@ using System.Reflection;
 using System.Text.Json.Nodes;
 using Yade.Core;
 using Yade.Core.Models;
-using Yade.Core.Review;
 
 namespace Yade.Cli;
 
@@ -17,7 +16,9 @@ internal static class SetupCommand
         Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".agents", "skills");
 
     /// <summary>Runs <c>yade setup</c>; returns the exit code, or null for unknown options.</summary>
-    public static int? Run(string[] args, TextWriter output, TextReader input, Func<string, string?> environment)
+    public static int? Run(
+        string[] args, TextWriter output, TextReader input, Func<string, string?> environment,
+        HttpMessageHandler? handler = null, IKeyStore? store = null)
     {
         var options = new Dictionary<string, string>(StringComparer.Ordinal);
         var addToPath = true;
@@ -40,15 +41,26 @@ internal static class SetupCommand
         try
         {
             output.WriteLine($"YADE {Version} setup");
+            Heading(output, "1/5  Skills");
             InstallSkills(options.GetValueOrDefault("--skills-source") ?? Path.Join(AppContext.BaseDirectory, "skills"),
                 options.GetValueOrDefault("--skills-dir") ?? DefaultSkillsFolder, output);
-            ModelSettingsFile(ModelSettings.ResolvePath(options.GetValueOrDefault("--models-file"), environment), output, input);
-            FirstProject(ProjectSettings.ResolvePath(options.GetValueOrDefault("--projects-file"), environment), output, input);
+            var modelsFile = ModelSettings.ResolvePath(options.GetValueOrDefault("--models-file"), environment);
+            var keyVariable = File.Exists(modelsFile) ? ModelSettings.Load(modelsFile).ApiKeyEnvironmentVariable : ModelSettings.DefaultKeyVariable;
+            Heading(output, "2/5  API key");
+            ApiKeyStep(keyVariable, output, input, environment, store);
+            Heading(output, "3/5  Model endpoint");
+            ModelSettingsFile(modelsFile, output, input);
+            Heading(output, "4/5  Model check");
+            CheckModels(modelsFile, output, environment, handler, store);
+            Heading(output, "5/5  Project and PATH");
+            FirstProject(ProjectSettings.ResolvePath(options.GetValueOrDefault("--projects-file"), environment), output, input,
+                () => ModelSelection.LoadCatalog(output, environment, handler, store, options.GetValueOrDefault("--models-file")));
             if (addToPath)
             {
                 AddToPath(output, input);
             }
 
+            output.WriteLine();
             output.WriteLine("Done. Open OpenCode or Copilot CLI and ask: \"show my YADE projects\". Step by step: docs/try-it.md.");
             return 0;
         }
@@ -57,6 +69,12 @@ internal static class SetupCommand
             output.WriteLine("error: " + ex.Message);
             return 1;
         }
+    }
+
+    private static void Heading(TextWriter output, string title)
+    {
+        output.WriteLine();
+        output.WriteLine($"== {title} ==");
     }
 
     public static string Version =>
@@ -75,24 +93,22 @@ internal static class SetupCommand
             var folder = Path.Join(target, Path.GetFileName(skill));
             Directory.CreateDirectory(folder);
             File.Copy(Path.Join(skill, "SKILL.md"), Path.Join(folder, "SKILL.md"), overwrite: true);
-            output.WriteLine($"Skill {Path.GetFileName(skill)} -> {folder}");
+            output.WriteLine($"  {Path.GetFileName(skill),-12} -> {folder}");
         }
     }
 
     private static void ModelSettingsFile(string file, TextWriter output, TextReader input)
     {
-        if (File.Exists(file))
-        {
-            output.WriteLine($"Model settings: {file} (kept)");
-            return;
-        }
-
-        output.Write("Model endpoint URL in the OpenAI format (e.g. https://llm.example.local/v1), empty to skip: ");
+        var exists = File.Exists(file);
+        var current = exists ? ModelSettings.Load(file).BaseUrl.AbsoluteUri.TrimEnd('/') : null;
+        output.Write(exists
+            ? $"Model endpoint URL (host is enough), empty keeps {current}: "
+            : "Model endpoint URL in the OpenAI format (host is enough, e.g. https://llm.example.local), empty to skip: ");
         var url = input.ReadLine()?.Trim();
         if (string.IsNullOrEmpty(url))
         {
             output.WriteLine();
-            output.WriteLine($"Model settings skipped; create {file} later (docs/model-access.md).");
+            output.WriteLine(exists ? $"Model settings: {file} (kept)" : $"Model settings skipped; create {file} later (docs/model-access.md).");
             return;
         }
 
@@ -101,18 +117,139 @@ internal static class SetupCommand
             throw new ArgumentException("model endpoint: expected an http or https URL without credentials");
         }
 
-        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
-        var json = new JsonObject
+        // Reconfiguring keeps prices and the key variable of the existing file.
+        var json = exists ? JsonNode.Parse(File.ReadAllText(file), documentOptions: new() { AllowTrailingCommas = true, CommentHandling = System.Text.Json.JsonCommentHandling.Skip })!.AsObject() : new JsonObject
         {
-            ["baseUrl"] = url,
             ["apiKeyEnv"] = ModelSettings.DefaultKeyVariable,
             ["prices"] = new JsonObject(),
         };
+        json["baseUrl"] = ModelSettings.Normalize(uri);
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
         File.WriteAllText(file, json.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
-        output.WriteLine($"Model settings written: {file}. Add prices per model there; store the key with: yade models key set");
+        output.WriteLine($"Model settings written: {file} (endpoint {ModelSettings.Normalize(uri)}). Add prices per model there.");
     }
 
-    private static void FirstProject(string file, TextWriter output, TextReader input)
+    /// <summary>Asks for the API key (first step); with a key already present, an empty answer keeps it.</summary>
+    private static void ApiKeyStep(string variable, TextWriter output, TextReader input, Func<string, string?> environment, IKeyStore? store)
+    {
+        var target = ProtectedKeyStore.Target(variable);
+        var fromEnvironment = !string.IsNullOrWhiteSpace(environment(variable));
+        var stored = !string.IsNullOrWhiteSpace(store?.Read(target));
+        if (store is null)
+        {
+            output.WriteLine(fromEnvironment ? $"API key: from environment variable {variable}" : $"API key: set the environment variable {variable}.");
+            return;
+        }
+
+        output.Write(stored || fromEnvironment
+            ? "API key for the model endpoint (stored encrypted), empty keeps the current key: "
+            : "API key for the model endpoint (stored encrypted), empty to skip: ");
+        var secret = input.ReadLine()?.Trim();
+        if (string.IsNullOrEmpty(secret))
+        {
+            output.WriteLine();
+            return;
+        }
+
+        store.Write(target, secret);
+        output.WriteLine("  Key stored.");
+    }
+
+    /// <summary>Lists the models of the endpoint and probes each one with a tiny request.</summary>
+    private static void CheckModels(
+        string file, TextWriter output, Func<string, string?> environment, HttpMessageHandler? handler, IKeyStore? store)
+    {
+        if (!File.Exists(file))
+        {
+            return;
+        }
+
+        var settings = ModelSettings.Load(file);
+        string key;
+        try
+        {
+            key = ApiKey.Read(settings.ApiKeyEnvironmentVariable, environment, store);
+        }
+        catch (InvalidOperationException)
+        {
+            output.WriteLine($"  Model check skipped: no API key. Set {settings.ApiKeyEnvironmentVariable} or run: yade models key set");
+            return;
+        }
+
+        using var http = handler is null ? new HttpClient { Timeout = TimeSpan.FromSeconds(60) } : new HttpClient(handler, disposeHandler: false);
+        try
+        {
+            var catalog = ModelCatalog.LoadAsync(settings, http, key).GetAwaiter().GetResult();
+            var gateway = new ModelGateway(settings, http, key);
+            output.WriteLine($"  Endpoint: {settings.BaseUrl.AbsoluteUri.TrimEnd('/')}  ({catalog.Models.Count} models listed)");
+            output.WriteLine();
+            var checks = catalog.Models.Select(m => (Model: m, Task: TimedProbe(gateway, m))).ToList();
+            var width = Math.Max(5, catalog.Models.Max(m => m.Id.Length));
+            output.WriteLine($"  {"Model".PadRight(width)}  Status  Time");
+            var available = 0;
+            foreach (var (model, task) in checks)
+            {
+                var (problem, seconds) = task.GetAwaiter().GetResult();
+                available += problem is null ? 1 : 0;
+                output.WriteLine(string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                    $"  {model.Id.PadRight(width)}  {(problem is null ? "OK  " : "FAIL")}    {seconds,4:0.0}s{(problem is null ? "" : "  " + problem)}"));
+            }
+
+            output.WriteLine();
+            output.WriteLine($"  {available} of {catalog.Models.Count} models available.");
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or TaskCanceledException)
+        {
+            var (what, hint) = Explain(ex, settings.BaseUrl);
+            output.WriteLine($"  FAILED: {what}");
+            output.WriteLine($"  {hint}");
+            output.WriteLine("  No model was tested. Fix this, then run 'yade setup' again (the key and URL are kept with an empty answer).");
+        }
+    }
+
+    internal static (string What, string Hint) Explain(Exception ex, Uri url)
+    {
+        var host = url.Host;
+        if (ex is TaskCanceledException)
+        {
+            return ($"{host} did not answer in time.", "Check the network or VPN connection.");
+        }
+
+        if (ex is HttpRequestException { InnerException: System.Net.Sockets.SocketException socket })
+        {
+            return socket.SocketErrorCode switch
+            {
+                System.Net.Sockets.SocketError.HostNotFound or System.Net.Sockets.SocketError.NoData or System.Net.Sockets.SocketError.TryAgain =>
+                    ($"The host name {host} cannot be resolved (DNS).",
+                     "Usually you are not in the company network or VPN, or the host name is wrong. Test: nslookup " + host),
+                System.Net.Sockets.SocketError.ConnectionRefused or System.Net.Sockets.SocketError.TimedOut or System.Net.Sockets.SocketError.NetworkUnreachable
+                    or System.Net.Sockets.SocketError.HostUnreachable =>
+                    ($"{host} is not reachable ({socket.SocketErrorCode}).", "Check the network, VPN or proxy."),
+                _ => ($"Connection to {host} failed ({socket.SocketErrorCode}).", "Check the network, VPN or proxy."),
+            };
+        }
+
+        if (ex.Message.StartsWith("model endpoint answered 401", StringComparison.Ordinal) || ex.Message.StartsWith("model endpoint answered 403", StringComparison.Ordinal))
+        {
+            return ($"The endpoint rejected the API key ({ex.Message["model endpoint answered ".Length..][..3]}).", "Enter a valid key: run 'yade setup' and type the key at step 2.");
+        }
+
+        if (ex.Message.StartsWith("model endpoint answered 404", StringComparison.Ordinal))
+        {
+            return ("The endpoint has no model list at this URL (404).", $"Check the URL; expected {url.AbsoluteUri}models. A host alone is enough.");
+        }
+
+        return (ex.Message, "Check the URL, the key and the network.");
+    }
+
+    private static async Task<(string? Problem, double Seconds)> TimedProbe(ModelGateway gateway, ModelInfo model)
+    {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var problem = await gateway.ProbeAsync(model).ConfigureAwait(false);
+        return (problem, watch.Elapsed.TotalSeconds);
+    }
+
+    private static void FirstProject(string file, TextWriter output, TextReader input, Func<ModelCatalog?> catalog)
     {
         if (ProjectSettings.Load(file).Count > 0)
         {
@@ -125,22 +262,11 @@ internal static class SetupCommand
         if (string.IsNullOrEmpty(name))
         {
             output.WriteLine();
-            output.WriteLine("Project skipped; add one later with: yade projects add <name> --repo <url> --rules <folder>");
+            output.WriteLine("Project skipped; add one later with: yade projects add (it asks for the rest)");
             return;
         }
 
-        output.Write("Azure DevOps repository URL (https://<server>/<collection>/<project>/_git/<repo>): ");
-        var repo = input.ReadLine()?.Trim() ?? "";
-        _ = AzureDevOpsRepo.Parse(repo);
-        output.Write("Rule repository folder: ");
-        var rules = Path.GetFullPath(input.ReadLine()?.Trim() ?? "");
-        if (!Directory.Exists(rules))
-        {
-            throw new InvalidOperationException($"rule repository folder not found: {rules}");
-        }
-
-        ProjectSettings.Save(file, new Project(name, repo, rules));
-        output.WriteLine($"Project '{name}' saved in {file}.");
+        ProjectsCommand.AddGuided(file, name, null, null, output, input, catalog);
     }
 
     private static void AddToPath(TextWriter output, TextReader input)

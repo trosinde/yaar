@@ -6,7 +6,9 @@ namespace Yade.Core;
 /// <summary>A project of the user: the repository to review and its rule repository.</summary>
 /// <param name="Repository">Azure DevOps repository URL of the code.</param>
 /// <param name="Rules">Local folder of the rule repository.</param>
-public sealed record Project(string Name, string Repository, string Rules);
+/// <param name="Folder">Optional local clone of the repository to review.</param>
+/// <param name="Branch">Optional branch to review.</param>
+public sealed record Project(string Name, string Repository, string Rules, string? Folder = null, string? Branch = null);
 
 /// <summary>The user's projects, file <c>projects.json</c> on the local machine, never in a repository.</summary>
 public static class ProjectSettings
@@ -42,7 +44,9 @@ public static class ProjectSettings
                 .Select(p => new Project(
                     p!["name"]!.GetValue<string>(),
                     p["repository"]!.GetValue<string>(),
-                    p["rules"]!.GetValue<string>()))
+                    p["rules"]!.GetValue<string>(),
+                    p["folder"]?.GetValue<string>(),
+                    p["branch"]?.GetValue<string>()))
                 .OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
                 .ToList() ?? [];
         }
@@ -88,7 +92,18 @@ public static class ProjectSettings
         var array = new JsonArray();
         foreach (var project in projects.OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase))
         {
-            array.Add(new JsonObject { ["name"] = project.Name, ["repository"] = project.Repository, ["rules"] = project.Rules });
+            var item = new JsonObject { ["name"] = project.Name, ["repository"] = project.Repository, ["rules"] = project.Rules };
+            if (project.Folder is not null)
+            {
+                item["folder"] = project.Folder;
+            }
+
+            if (project.Branch is not null)
+            {
+                item["branch"] = project.Branch;
+            }
+
+            array.Add(item);
         }
 
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
