@@ -62,6 +62,13 @@ Textaufbau: `# <title>`, `## Objective`, `## Instructions`, `## Pass when`, `## 
 | Read Tools | Datei lesen, im Repo suchen, draw.io-Diagramm aus PNG lesen; sonst keine Tools |
 | Repo Cache | ein Klon pro Repo und Rechner, `git fetch` inkrementell, Worktree pro Commit, Aufräumen |
 
+## 2a. Beispiele, Wiki, Kommentar
+
+- Jede freigegebene Regel enthält in `## Examples` ein synthetisches schlechtes und gutes Codebeispiel, kopiert aus den
+  gemessenen Dry-Run-Fällen; nicht im Prompt (Entscheidung 44).
+- Pro Regel eine Wiki-Seite, erzeugt ins Regel-Repo (`wiki/`), veröffentlicht als Code-Wiki; kein Upload (45).
+- Review-Kommentar: Severity und Level vorne, Kurzbeschreibung, Fix, Link zur Wiki-Seite (46).
+
 ## 3a. Schichten
 
 Kern (`Yade.Core`) ist rein fachlich. Darüber liegt die Anwendungsschicht (`Yade.Application`): Abläufe für Review, Gym,

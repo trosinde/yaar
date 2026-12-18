@@ -98,9 +98,14 @@ public sealed class ReviewService : IDisposable
         var git = _environment.Git;
         var cache = _environment.OpenCache(options.Cache);
         var rulesCommit = git.Run(plan.Root, "rev-parse", "HEAD") is { Succeeded: true } head ? head.Output : null;
-        return new Reviewer(access.Gateway(), cache, git)
-            .ReviewAsync(_repository, plan.PullRequest, plan.Rules, catalog.Require, rulesCommit, options.Parallel).GetAwaiter().GetResult()
-            with { Selection = plan.Selection.Describe() };
+        var result = new Reviewer(access.Gateway(), cache, git)
+            .ReviewAsync(_repository, plan.PullRequest, plan.Rules, catalog.Require, rulesCommit, options.Parallel).GetAwaiter().GetResult();
+        // Each finding links the wiki page of its rule when yade.json has wiki.pageUrl (decision 46).
+        var wiki = plan.Loaded.Config.Wiki;
+        var findings = result.Findings
+            .Select(f => plan.Rules.FirstOrDefault(r => r.Id == f.RuleId) is { } rule ? f with { RuleUrl = wiki.UrlOf(rule) } : f)
+            .ToList();
+        return result with { Findings = findings, Selection = plan.Selection.Describe() };
     }
 
     /// <summary>Saves the review and, unless it ran a single rule, records the rules' usage in the local outbox.

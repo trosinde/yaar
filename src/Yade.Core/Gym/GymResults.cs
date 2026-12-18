@@ -74,12 +74,14 @@ public static class GymResults
     /// <summary>Commit subjects of release and demotion commits; they change only release fields.</summary>
     public static readonly IReadOnlyList<string> ReleaseCommitPrefixes = ["Release ", "Demote "];
 
-    /// <summary>SHA-256 of the rule file without the front matter lines of <see cref="ReleaseFields"/> and with
-    /// unified line endings: a release does not change it, every edit of the rule text does.</summary>
+    /// <summary>SHA-256 of the rule file without the front matter lines of <see cref="ReleaseFields"/>, without the
+    /// section <c>## Examples</c> and with unified line endings: a release and the examples do not change it, every
+    /// other edit of the rule text does.</summary>
     public static string RuleFingerprint(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        var lines = text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n').ToList();
+        // The examples are documentation copied from the cases (decision 44); writing them is no change of the rule.
+        var lines = Docs.RuleExamples.Strip(text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n').ToList());
         var end = lines.Count > 0 && lines[0].TrimEnd() == "---" ? lines.FindIndex(1, l => l.TrimEnd() == "---") : -1;
         var kept = lines.Where((line, i) => !(i > 0 && i < end
             && ReleaseFields.Any(f => line.StartsWith(f, StringComparison.Ordinal) && line[f.Length..].TrimStart().StartsWith(':'))));

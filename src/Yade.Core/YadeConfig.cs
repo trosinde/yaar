@@ -21,6 +21,9 @@ public sealed record YadeConfig(IReadOnlyList<RuleLevel> Levels, string? Default
     /// <summary>Usage statistics, key <c>stats</c> (change add-rule-usage-stats).</summary>
     public StatsSettings Stats { get; init; } = StatsSettings.Default;
 
+    /// <summary>Wiki pages of the rules, key <c>wiki</c> (change add-rule-wiki, decision 45).</summary>
+    public WikiSettings Wiki { get; init; } = WikiSettings.Default;
+
     /// <summary>Used when the root has no <c>yade.json</c>: levels L1 to L4, no default model.</summary>
     public static YadeConfig Default { get; } = new(
         [
@@ -75,6 +78,7 @@ public sealed record YadeConfig(IReadOnlyList<RuleLevel> Levels, string? Default
                 Gym = ReadGym(json, errors),
                 Definitions = ReadDefinitions(json, errors),
                 Stats = ReadStats(json, errors),
+                Wiki = ReadWiki(json, errors),
             };
         }
     }
@@ -165,6 +169,52 @@ public sealed record YadeConfig(IReadOnlyList<RuleLevel> Levels, string? Default
             Minimum(gym, "minBadCases", errors),
             Minimum(gym, "minGoodCases", errors),
             models);
+    }
+
+    private static WikiSettings ReadWiki(JsonElement json, ICollection<RuleError> errors)
+    {
+        if (!json.TryGetProperty("wiki", out var wiki) || wiki.ValueKind == JsonValueKind.Null)
+        {
+            return WikiSettings.Default;
+        }
+
+        if (wiki.ValueKind != JsonValueKind.Object)
+        {
+            errors.Add(new RuleError(FileName, null, "wiki: expected an object with folder and pageUrl"));
+            return WikiSettings.Default;
+        }
+
+        var folder = WikiSettings.Default.Folder;
+        if (wiki.TryGetProperty("folder", out var f))
+        {
+            var text = f.ValueKind == JsonValueKind.String ? f.GetString()!.Trim().Replace('\\', '/').Trim('/') : "";
+            if (text.Length == 0 || Path.IsPathRooted(text) || text.Split('/').Any(part => part is "." or ".." or ""))
+            {
+                errors.Add(new RuleError(FileName, null, "wiki.folder: expected a folder below the rule repository, e.g. \"wiki\""));
+            }
+            else
+            {
+                folder = text;
+            }
+        }
+
+        string? pageUrl = null;
+        if (wiki.TryGetProperty("pageUrl", out var u) && u.ValueKind != JsonValueKind.Null)
+        {
+            var text = u.ValueKind == JsonValueKind.String ? u.GetString()!.Trim() : "";
+            if (!text.Contains("{id}", StringComparison.Ordinal)
+                || !Uri.TryCreate(text.Replace("{id}", "x", StringComparison.Ordinal).Replace("{category}", "x", StringComparison.Ordinal), UriKind.Absolute, out var uri)
+                || uri.Scheme is not ("http" or "https"))
+            {
+                errors.Add(new RuleError(FileName, null, "wiki.pageUrl: expected an http or https URL with {id} (and optionally {category})"));
+            }
+            else
+            {
+                pageUrl = text;
+            }
+        }
+
+        return new WikiSettings(folder, pageUrl);
     }
 
     private static StatsSettings ReadStats(JsonElement json, ICollection<RuleError> errors)
@@ -337,6 +387,22 @@ public sealed record Definitions(IReadOnlyDictionary<string, Definition> Levels,
     public Definition Level(string id) => Levels.GetValueOrDefault(id) ?? new Definition("(no definition)", []);
 
     public Definition Severity(string id) => Severities.GetValueOrDefault(id) ?? new Definition("(no definition)", []);
+}
+
+/// <summary>Wiki pages of the rules (change add-rule-wiki, decision 45): generated into <paramref name="Folder"/> of the
+/// rule repository, which is published as a code wiki. <paramref name="PageUrl"/> is the address of a rule's page with
+/// <c>{id}</c> and optionally <c>{category}</c>; null means review comments carry no link.</summary>
+public sealed record WikiSettings(string Folder, string? PageUrl)
+{
+    public static WikiSettings Default { get; } = new("wiki", null);
+
+    /// <summary>The page address of a rule, or null without <see cref="PageUrl"/>.</summary>
+    public string? UrlOf(Rule rule)
+    {
+        ArgumentNullException.ThrowIfNull(rule);
+        return PageUrl?.Replace("{category}", Uri.EscapeDataString(rule.Category), StringComparison.Ordinal)
+            .Replace("{id}", Uri.EscapeDataString(rule.Id), StringComparison.Ordinal);
+    }
 }
 
 /// <summary>Usage statistics of the rule repository (change add-rule-usage-stats): reviews record which rules applied;

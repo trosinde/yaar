@@ -266,9 +266,45 @@ public sealed class GymService(YadeEnvironment environment)
         return new GymClassification(rule, proposal);
     }
 
-    /// <summary>Sets status, model, level and severity of the rule after gate 1 and gate 2; commits unless told not to.</summary>
-    public ReleaseOutcome Release(string root, string ruleId, RuleStatus status, string? model, string? level, Severity? severity, bool commit) =>
-        new GymRelease(_environment.Git).Release(root, ruleId, status, model, level, severity, commit);
+    /// <summary>Sets status, model, level and severity of the rule after gate 1 and gate 2; commits unless told not to.
+    /// Before, the rule gets its examples from the synthetic cases (decision 44): <c>released</c> needs a bad and a good
+    /// one, <c>observe</c> takes them when they exist. Demoting needs none. When the release fails, the rule file is
+    /// restored.</summary>
+    public ReleaseOutcome Release(string root, string ruleId, RuleStatus status, string? model, string? level, Severity? severity, bool commit)
+    {
+        var rule = RuleLoader.Load(root).Rules.FirstOrDefault(r => r.Id == ruleId);
+        var demote = rule?.Status == RuleStatus.Released && status == RuleStatus.Observe;
+        if (rule is null || demote)
+        {
+            return new GymRelease(_environment.Git).Release(root, ruleId, status, model, level, severity, commit);
+        }
+
+        var file = Path.Join(root, rule.RelativePath);
+        var original = File.ReadAllText(file);
+        var examples = RuleDocsService.WriteExamples(root, ruleId)[0];
+        if (status == RuleStatus.Released && examples.Outcome is ExamplesOutcome.MissingBad or ExamplesOutcome.MissingGood or ExamplesOutcome.MissingBoth)
+        {
+            throw new InvalidOperationException(
+                $"{ruleId} has no synthetic {Missing(examples.Outcome)} case with code for the examples (decision 44); add one with yade gym add-case, measure again, then release");
+        }
+
+        try
+        {
+            return new GymRelease(_environment.Git).Release(root, ruleId, status, model, level, severity, commit);
+        }
+        catch
+        {
+            File.WriteAllText(file, original);
+            throw;
+        }
+    }
+
+    private static string Missing(ExamplesOutcome outcome) => outcome switch
+    {
+        ExamplesOutcome.MissingBad => "bad",
+        ExamplesOutcome.MissingGood => "good",
+        _ => "bad and good",
+    };
 
     /// <summary>Adds a dry-run case with the content of <paramref name="sourceFile"/> as <paramref name="file"/>.</summary>
     public static void AddTestCase(string root, string ruleId, string name, Expectation expect, string file, string sourceFile, int? line) =>

@@ -14,6 +14,8 @@
 | `yade projects show\|sync\|remove <name>` | show, fetch newest rules, forget |
 | `yade rules list <root> [--active] [--plain]` | table of rules (chapter 5) |
 | `yade rules validate <root>` | check all rule files |
+| `yade rules examples <root> [<rule>]` | write `## Examples` from the synthetic cases (chapter 5) |
+| `yade rules wiki <root>` | one wiki page per rule into the wiki folder (chapter 5) |
 | `yade models list` | models you can use |
 | `yade models select --project <name>` | choose the gym models |
 | `yade models key set\|clear` | store or remove the API key |
