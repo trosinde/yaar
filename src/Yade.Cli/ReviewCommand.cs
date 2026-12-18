@@ -115,7 +115,7 @@ internal static class ReviewCommand
         }
 
         var settings = ModelSettings.Load(ModelSettings.ResolvePath(options.GetValueOrDefault("--models-file"), environment));
-        var key = ApiKey.Read(settings.ApiKeyEnvironmentVariable, environment, store);
+        var key = ModelAccess.ReadKey(settings, environment, store);
         using var http = handler is null ? new HttpClient() : new HttpClient(handler, disposeHandler: false);
         using var access = new ModelAccess(settings, http, key, environment);
         var catalog = access.Catalog();

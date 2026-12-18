@@ -47,10 +47,19 @@ internal static class SetupCommand
                 options.GetValueOrDefault("--skills-dir") ?? DefaultSkillsFolder, output);
             var modelsFile = ModelSettings.ResolvePath(options.GetValueOrDefault("--models-file"), environment);
             var keyVariable = File.Exists(modelsFile) ? ModelSettings.Load(modelsFile).ApiKeyEnvironmentVariable : ModelSettings.DefaultKeyVariable;
-            Heading(output, "2/5  API key");
-            ApiKeyStep(keyVariable, output, input, environment, store);
-            Heading(output, "3/5  Model endpoint");
-            ModelSettingsFile(modelsFile, output, input);
+            Heading(output, "2/5  Model source");
+            var endpoint = ModelSource(modelsFile, output, input);
+            Heading(output, "3/5  API key and endpoint");
+            if (endpoint)
+            {
+                ApiKeyStep(keyVariable, output, input, environment, store);
+                ModelSettingsFile(modelsFile, output, input);
+            }
+            else
+            {
+                output.WriteLine("Skipped: only GitHub Copilot is used.");
+            }
+
             Heading(output, "4/5  Model check");
             CheckModels(modelsFile, output, environment, handler, store);
             Heading(output, "5/5  Project and PATH");
@@ -127,7 +136,8 @@ internal static class SetupCommand
     private static void ModelSettingsFile(string file, TextWriter output, TextReader input)
     {
         var exists = File.Exists(file);
-        var current = exists ? ModelSettings.Load(file).BaseUrl.AbsoluteUri.TrimEnd('/') : null;
+        var current = exists ? ModelSettings.Load(file).BaseUrl?.AbsoluteUri.TrimEnd('/') : null;
+        exists = current is not null;
         output.Write(exists
             ? $"Model endpoint URL (host is enough), empty keeps {current}: "
             : "Model endpoint URL in the OpenAI format (host is enough, e.g. https://llm.example.local), empty to skip: ");
@@ -145,7 +155,7 @@ internal static class SetupCommand
         }
 
         // Reconfiguring keeps prices and the key variable of the existing file.
-        var json = exists ? JsonNode.Parse(File.ReadAllText(file), documentOptions: new() { AllowTrailingCommas = true, CommentHandling = System.Text.Json.JsonCommentHandling.Skip })!.AsObject() : new JsonObject
+        var json = File.Exists(file) ? JsonNode.Parse(File.ReadAllText(file), documentOptions: new() { AllowTrailingCommas = true, CommentHandling = System.Text.Json.JsonCommentHandling.Skip })!.AsObject() : new JsonObject
         {
             ["apiKeyEnv"] = ModelSettings.DefaultKeyVariable,
             ["prices"] = new JsonObject(),
@@ -154,6 +164,48 @@ internal static class SetupCommand
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
         File.WriteAllText(file, json.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
         output.WriteLine($"Model settings written: {file} (endpoint {ModelSettings.Normalize(uri)}). Add prices per model there.");
+    }
+
+    /// <summary>Asks where the models come from: the API key endpoint, the user's GitHub Copilot license, or both
+    /// (change add-copilot-provider). Enter keeps the current choice; returns true when the endpoint is used.</summary>
+    internal static bool ModelSource(string file, TextWriter output, TextReader input)
+    {
+        var settings = File.Exists(file) ? ModelSettings.Load(file) : null;
+        var current = settings is null ? 1 : settings.Copilot ? settings.Endpoint ? 3 : 2 : 1;
+        output.WriteLine("  1  API key and model endpoint (OpenAI format)");
+        output.WriteLine("  2  GitHub Copilot (your own license; sign in with the Copilot CLI or set YADE_COPILOT_TOKEN)");
+        output.WriteLine("  3  both; Copilot is used for models both offer");
+        output.Write($"Model source, Enter keeps {current}: ");
+        var answer = input.ReadLine()?.Trim();
+        var choice = answer is "1" or "2" or "3" ? answer[0] - '0' : current;
+        if (!string.IsNullOrEmpty(answer) && answer is not ("1" or "2" or "3"))
+        {
+            output.WriteLine($"  Not accepted: {answer}; keeping {current}.");
+        }
+
+        var copilot = choice is 2 or 3;
+        if (settings is not null || copilot)
+        {
+            var json = File.Exists(file)
+                ? JsonNode.Parse(File.ReadAllText(file), documentOptions: new() { AllowTrailingCommas = true, CommentHandling = System.Text.Json.JsonCommentHandling.Skip })!.AsObject()
+                : new JsonObject { ["apiKeyEnv"] = ModelSettings.DefaultKeyVariable, ["prices"] = new JsonObject() };
+            json["copilot"] = new JsonObject { ["enabled"] = copilot };
+            if (choice == 2)
+            {
+                json.Remove("baseUrl");
+            }
+
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
+            File.WriteAllText(file, json.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+        }
+
+        output.WriteLine(choice switch
+        {
+            1 => "  Model source: endpoint.",
+            2 => "  Model source: GitHub Copilot.",
+            _ => "  Model source: endpoint and GitHub Copilot.",
+        });
+        return choice != 2;
     }
 
     /// <summary>Asks for the API key (first step); with a key already present, an empty answer keeps it.</summary>
@@ -195,7 +247,7 @@ internal static class SetupCommand
         string key;
         try
         {
-            key = ApiKey.Read(settings.ApiKeyEnvironmentVariable, environment, store);
+            key = ModelAccess.ReadKey(settings, environment, store);
         }
         catch (InvalidOperationException)
         {
@@ -210,16 +262,24 @@ internal static class SetupCommand
             var all = access.Catalog();
             var gateway = access.Gateway();
             var endpointModels = all.Models.Where(m => !m.Id.StartsWith(Yade.Copilot.CopilotBackend.ModelPrefix, StringComparison.Ordinal)).ToList();
-            output.WriteLine($"  Endpoint: {settings.BaseUrl.AbsoluteUri.TrimEnd('/')}  ({endpointModels.Count} models listed)");
+            if (settings.Endpoint)
+            {
+                output.WriteLine($"  Endpoint: {settings.RequireBaseUrl().AbsoluteUri.TrimEnd('/')}  ({endpointModels.Count} models listed)");
+            }
+
             if (settings.Copilot)
             {
                 output.WriteLine($"  GitHub Copilot: {all.Models.Count - endpointModels.Count} models (not probed; each call counts against your Copilot plan)");
             }
 
+            if (endpointModels.Count == 0)
+            {
+                return;
+            }
+
             output.WriteLine();
-            var catalog = new { Models = endpointModels };
-            var checks = catalog.Models.Select(m => (Model: m, Task: TimedProbe(gateway, m))).ToList();
-            var width = Math.Max(5, catalog.Models.Max(m => m.Id.Length));
+            var checks = endpointModels.Select(m => (Model: m, Task: TimedProbe(gateway, m))).ToList();
+            var width = Math.Max(5, endpointModels.Max(m => m.Id.Length));
             output.WriteLine($"  {"Model".PadRight(width)}  Status  Time");
             var available = 0;
             foreach (var (model, task) in checks)
@@ -231,11 +291,11 @@ internal static class SetupCommand
             }
 
             output.WriteLine();
-            output.WriteLine($"  {available} of {catalog.Models.Count} models available.");
+            output.WriteLine($"  {available} of {endpointModels.Count} models available.");
         }
         catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or TaskCanceledException)
         {
-            var (what, hint) = Explain(ex, settings.BaseUrl);
+            var (what, hint) = Explain(ex, settings.BaseUrl ?? new Uri("https://api.githubcopilot.com/"));
             output.WriteLine($"  FAILED: {what}");
             output.WriteLine($"  {hint}");
             output.WriteLine("  No model was tested. Fix this, then run 'yade setup' again (the key and URL are kept with an empty answer).");

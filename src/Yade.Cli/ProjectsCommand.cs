@@ -170,7 +170,7 @@ internal static class ProjectsCommand
         }
 
         var settings = ModelSettings.Load(path);
-        var key = ApiKey.Read(settings.ApiKeyEnvironmentVariable, environment, store);
+        var key = ModelAccess.ReadKey(settings, environment, store);
         using var http = handler is null ? new HttpClient() : new HttpClient(handler, disposeHandler: false);
         using var access = new ModelAccess(settings, http, key, environment);
         return access.Catalog();

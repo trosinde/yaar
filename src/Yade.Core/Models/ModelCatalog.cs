@@ -10,8 +10,14 @@ public sealed class ModelCatalog
 {
     private readonly Dictionary<string, ModelInfo> _models;
 
-    private ModelCatalog(IEnumerable<ModelInfo> models) =>
+    private ModelCatalog(IEnumerable<ModelInfo> models, string? preferredPrefix = null)
+    {
         _models = models.ToDictionary(m => m.Id, StringComparer.Ordinal);
+        PreferredPrefix = preferredPrefix;
+    }
+
+    /// <summary>Models with this id prefix win when several providers offer the same model (e.g. <c>copilot/</c>).</summary>
+    public string? PreferredPrefix { get; }
 
     public IReadOnlyList<ModelInfo> Models => [.. _models.Values.OrderBy(m => m.Id, StringComparer.Ordinal)];
 
@@ -20,6 +26,10 @@ public sealed class ModelCatalog
     {
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(http);
+        if (settings.BaseUrl is null)
+        {
+            return new ModelCatalog([]);
+        }
 
         using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(settings.BaseUrl, "models"));
         request.Headers.Authorization = new("Bearer", apiKey);
@@ -33,22 +43,37 @@ public sealed class ModelCatalog
         return new ModelCatalog(Parse(body, settings));
     }
 
-    /// <summary>This catalog plus <paramref name="more"/> (e.g. the models of GitHub Copilot); ids already present win.</summary>
-    public ModelCatalog With(IEnumerable<ModelInfo> more)
+    /// <summary>This catalog plus <paramref name="more"/> (e.g. the models of GitHub Copilot); ids already present
+    /// stay. With <paramref name="preferredPrefix"/> the added provider wins for models both offer.</summary>
+    public ModelCatalog With(IEnumerable<ModelInfo> more, string? preferredPrefix = null)
     {
         ArgumentNullException.ThrowIfNull(more);
-        return new ModelCatalog(_models.Values.Concat(more.Where(m => !_models.ContainsKey(m.Id))));
+        return new ModelCatalog(_models.Values.Concat(more.Where(m => !_models.ContainsKey(m.Id))), preferredPrefix ?? PreferredPrefix);
     }
 
-    /// <summary>Returns the model; an unknown id is an error that lists the known ones.</summary>
+    /// <summary>Provider-neutral name of a model id, so a rule measured with one provider runs with another
+    /// (decision 33): the part after the last <c>/</c>, lower case, <c>.</c> and <c>_</c> as <c>-</c>.
+    /// <c>azure_ai/claude-sonnet-5-5</c> and <c>copilot/claude-sonnet-5.5</c> both become <c>claude-sonnet-5-5</c>.</summary>
+    public static string Name(string id)
+    {
+        ArgumentNullException.ThrowIfNull(id);
+        return id[(id.LastIndexOf('/') + 1)..].ToLowerInvariant().Replace('.', '-').Replace('_', '-');
+    }
+
+    /// <summary>The model for <paramref name="id"/>, also when it was written with another provider's id: among the
+    /// models with the same <see cref="Name"/>, the preferred provider first, then the exact id. An unknown model is
+    /// an error that lists the known ones.</summary>
     public ModelInfo Require(string id)
     {
-        if (_models.TryGetValue(id, out var model))
-        {
-            return model;
-        }
-
-        throw new InvalidOperationException(
+        ArgumentNullException.ThrowIfNull(id);
+        var name = Name(id);
+        var match = _models.Values
+            .Where(m => Name(m.Id) == name)
+            .OrderBy(m => PreferredPrefix is not null && m.Id.StartsWith(PreferredPrefix, StringComparison.Ordinal) ? 0 : 1)
+            .ThenBy(m => m.Id == id ? 0 : 1)
+            .ThenBy(m => m.Id, StringComparer.Ordinal)
+            .FirstOrDefault();
+        return match ?? throw new InvalidOperationException(
             $"unknown model '{id}'; available: {string.Join(", ", Models.Select(m => m.Id))}");
     }
 

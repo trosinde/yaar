@@ -16,9 +16,17 @@ public sealed record ModelPrice(decimal InputPerMillion, decimal OutputPerMillio
 /// <summary>Machine settings of the model endpoint, file <c>models.json</c> (design D1).</summary>
 /// <param name="Copilot">True when <c>"copilot": { "enabled": true }</c>: the models of the user's GitHub Copilot license are
 /// offered too, as <c>copilot/&lt;id&gt;</c>.</param>
-public sealed record ModelSettings(Uri BaseUrl, string ApiKeyEnvironmentVariable, IReadOnlyDictionary<string, ModelPrice> Prices, bool Copilot = false)
+/// <param name="BaseUrl">The OpenAI-format endpoint; null when only GitHub Copilot is used.</param>
+public sealed record ModelSettings(Uri? BaseUrl, string ApiKeyEnvironmentVariable, IReadOnlyDictionary<string, ModelPrice> Prices, bool Copilot = false)
 {
     public const string FileName = "models.json";
+
+    /// <summary>True when an endpoint is configured (API key and base URL).</summary>
+    public bool Endpoint => BaseUrl is not null;
+
+    /// <summary>The endpoint's base URL; throws with a readable reason when only GitHub Copilot is configured.</summary>
+    public Uri RequireBaseUrl() =>
+        BaseUrl ?? throw new InvalidOperationException("no model endpoint configured (only GitHub Copilot); run yade setup to add one");
     public const string EnvironmentVariable = "YADE_MODELS";
     public const string DefaultKeyVariable = "YADE_API_KEY";
 
@@ -68,7 +76,9 @@ public sealed record ModelSettings(Uri BaseUrl, string ApiKeyEnvironmentVariable
                 throw new InvalidOperationException($"{file}: expected an object with baseUrl and prices");
             }
 
-            return new ModelSettings(ReadBaseUrl(json, file), ReadKeyVariable(json, file), ReadPrices(json, file), ReadCopilot(json, file));
+            var copilot = ReadCopilot(json, file);
+            var baseUrl = copilot && !json.TryGetProperty("baseUrl", out _) ? null : ReadBaseUrl(json, file);
+            return new ModelSettings(baseUrl, ReadKeyVariable(json, file), ReadPrices(json, file), copilot);
         }
     }
 

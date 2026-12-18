@@ -34,7 +34,7 @@ public sealed class ModelGateway(ModelSettings settings, HttpClient http, string
     public static ModelGateway Create(ModelSettings settings, HttpClient http, Func<string, string?> environment, IKeyStore? store = null)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        return new ModelGateway(settings, http, ApiKey.Read(settings.ApiKeyEnvironmentVariable, environment, store));
+        return new ModelGateway(settings, http, settings.Endpoint ? ApiKey.Read(settings.ApiKeyEnvironmentVariable, environment, store) : "");
     }
 
     /// <summary>Serves the models whose id starts with its prefix (e.g. GitHub Copilot); null: endpoint only.</summary>
@@ -120,7 +120,7 @@ public sealed class ModelGateway(ModelSettings settings, HttpClient http, string
         };
         try
         {
-            using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(settings.BaseUrl, "chat/completions"))
+            using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(settings.RequireBaseUrl(), "chat/completions"))
             {
                 Content = new StringContent(request.ToJsonString(), System.Text.Encoding.UTF8, "application/json"),
             };
@@ -177,7 +177,7 @@ public sealed class ModelGateway(ModelSettings settings, HttpClient http, string
             request["tool_choice"] = "auto";
         }
 
-        using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(settings.BaseUrl, "chat/completions"))
+        using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(settings.RequireBaseUrl(), "chat/completions"))
         {
             Content = new StringContent(request.ToJsonString(), System.Text.Encoding.UTF8, "application/json"),
         };

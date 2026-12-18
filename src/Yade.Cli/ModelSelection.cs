@@ -16,7 +16,7 @@ internal static class ModelSelection
         try
         {
             var settings = ModelSettings.Load(ModelSettings.ResolvePath(modelsFile, environment));
-            var key = ApiKey.Read(settings.ApiKeyEnvironmentVariable, environment, store);
+            var key = ModelAccess.ReadKey(settings, environment, store);
             using var http = handler is null ? new HttpClient { Timeout = TimeSpan.FromSeconds(30) } : new HttpClient(handler, disposeHandler: false);
             using var access = new ModelAccess(settings, http, key, environment);
             return access.Catalog();

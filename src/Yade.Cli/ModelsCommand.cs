@@ -84,7 +84,7 @@ internal static class ModelsCommand
                 return Select(options, file, output, environment, handler, store, input ?? Console.In);
             }
 
-            var key = ApiKey.Read(settings.ApiKeyEnvironmentVariable, environment, store);
+            var key = ModelAccess.ReadKey(settings, environment, store);
             using var http = handler is null ? new HttpClient() : new HttpClient(handler, disposeHandler: false);
             using var access = new ModelAccess(settings, http, key, environment);
             var catalog = access.Catalog();

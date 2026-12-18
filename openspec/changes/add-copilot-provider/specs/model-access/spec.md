@@ -25,3 +25,22 @@ A Copilot call SHALL offer only YADE's read tools and SHALL refuse every other p
 #### Scenario: Shell request
 - **WHEN** the Copilot runtime asks for a shell, write or URL permission during a call
 - **THEN** it is rejected
+
+### Requirement: Model names across providers
+YADE SHALL resolve a model id of one provider to the same model of another provider by its name, and SHALL prefer
+GitHub Copilot when both offer it.
+
+#### Scenario: Trained with Copilot, run on the endpoint
+- **WHEN** a rule has `model: copilot/claude-sonnet-5.5` and only the endpoint with `azure_ai/claude-sonnet-5-5` is set up
+- **THEN** the rule runs with `azure_ai/claude-sonnet-5-5`
+
+#### Scenario: Both providers
+- **WHEN** both offer the model and the rule names the endpoint id
+- **THEN** the call goes to `copilot/claude-sonnet-5.5`
+
+### Requirement: Model source in setup
+`yade setup` SHALL ask whether the models come from the endpoint, from GitHub Copilot or from both.
+
+#### Scenario: Copilot only
+- **WHEN** the user answers 2
+- **THEN** the settings have Copilot on and no endpoint, the prices stay, and no API key is asked

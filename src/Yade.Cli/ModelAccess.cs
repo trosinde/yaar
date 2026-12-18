@@ -20,7 +20,8 @@ internal sealed class ModelAccess(ModelSettings settings, HttpClient http, strin
 
         try
         {
-            return catalog.With(_copilot.ListModelsAsync().GetAwaiter().GetResult());
+            // Local runs prefer the own Copilot license when both offer the same model (decision 33).
+            return catalog.With(_copilot.ListModelsAsync().GetAwaiter().GetResult(), CopilotBackend.ModelPrefix);
         }
         catch (Exception ex) when (ex is InvalidOperationException or IOException or TimeoutException or OperationCanceledException)
         {
@@ -31,6 +32,13 @@ internal sealed class ModelAccess(ModelSettings settings, HttpClient http, strin
     }
 
     public ModelGateway Gateway() => new(settings, http, key) { Backend = _copilot };
+
+    /// <summary>The endpoint's API key; empty when only GitHub Copilot is configured.</summary>
+    public static string ReadKey(ModelSettings settings, Func<string, string?> environment, IKeyStore? store)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        return settings.Endpoint ? ApiKey.Read(settings.ApiKeyEnvironmentVariable, environment, store) : "";
+    }
 
     public void Dispose() => _copilot?.DisposeAsync().AsTask().GetAwaiter().GetResult();
 }

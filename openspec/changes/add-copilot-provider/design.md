@@ -19,3 +19,15 @@ A Copilot model list that cannot be loaded stops with a message naming the sign-
 ## D4 Not covered by CI
 CI has no Copilot sign-in: the SDK path is compiled, routing and settings are tested with a fake backend. The owner
 checks the real calls (task 2.1).
+
+## D5 Model names across providers
+A rule stores the id it was released with, e.g. `copilot/claude-sonnet-5.5` after training with Copilot, while the
+pipeline only has the endpoint (`azure_ai/claude-sonnet-5-5`). `ModelCatalog.Require` therefore matches by name:
+the part after the last `/`, lower case, `.` and `_` as `-`. Among the models with that name the preferred provider
+wins (Copilot when both are on), then the exact id. The gym measures each resolved model once. Ids that differ in more
+than that do not match and stay an "unknown model" error that lists the available ones.
+
+## D6 Setup
+Step 2 "Model source": 1 endpoint, 2 GitHub Copilot, 3 both; Enter keeps the current choice. It writes
+`"copilot": { "enabled": … }`; with 2 it removes `baseUrl`, and step 3 (API key and endpoint) is skipped. Settings
+without `baseUrl` are valid only with Copilot on.

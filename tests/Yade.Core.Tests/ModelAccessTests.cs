@@ -336,4 +336,41 @@ public sealed class ModelAccessTests : IDisposable
             File.Delete(file);
         }
     }
+
+    [Fact]
+    public async Task Same_model_of_another_provider_is_found_by_name()
+    {
+        var endpoint = await ModelCatalog.LoadAsync(Settings, Client(new FakeEndpoint((200, """{"data":[{"id":"azure_ai/claude-sonnet-5-5"},{"id":"model-a"}]}"""))), Key, TestContext.Current.CancellationToken);
+        var both = endpoint.With([new ModelInfo("copilot/claude-sonnet-5.5", null, null, null)], "copilot/");
+
+        Assert.Equal("copilot/claude-sonnet-5.5", both.Require("azure_ai/claude-sonnet-5-5").Id);
+        Assert.Equal("azure_ai/claude-sonnet-5-5", endpoint.Require("copilot/claude-sonnet-5.5").Id);
+        Assert.Equal("azure_ai/claude-sonnet-5-5", endpoint.Require("azure_ai/claude-sonnet-5-5").Id);
+        Assert.Equal("claude-sonnet-5-5", ModelCatalog.Name("copilot/Claude_Sonnet-5.5"));
+        Assert.Throws<InvalidOperationException>(() => endpoint.Require("gpt-unknown"));
+    }
+
+    [Fact]
+    public void Settings_without_endpoint_need_copilot()
+    {
+        var folder = Path.Join(Path.GetTempPath(), "yade-tests", Guid.NewGuid().ToString("N", System.Globalization.CultureInfo.InvariantCulture));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            var copilotOnly = Path.Join(folder, "a.json");
+            File.WriteAllText(copilotOnly, """{"copilot":{"enabled":true}}""");
+            var nothing = Path.Join(folder, "b.json");
+            File.WriteAllText(nothing, "{}");
+
+            var settings = ModelSettings.Load(copilotOnly);
+
+            Assert.False(settings.Endpoint);
+            Assert.Throws<InvalidOperationException>(settings.RequireBaseUrl);
+            Assert.Throws<InvalidOperationException>(() => ModelSettings.Load(nothing));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
 }
