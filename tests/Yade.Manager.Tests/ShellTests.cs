@@ -78,7 +78,7 @@ public sealed class ShellTests : IDisposable
         Assert.IsType<SetupAssistantViewModel>(Main().Page);
 
         _manager.WithProject("app");
-        Assert.IsType<PlannedPageViewModel>(Main().Page);
+        Assert.IsType<ToDoPageViewModel>(Main().Page);
     }
 
     [Fact]

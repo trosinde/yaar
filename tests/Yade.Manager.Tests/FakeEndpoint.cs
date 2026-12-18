@@ -26,7 +26,7 @@ internal sealed class FakeEndpoint(Func<string, string> answer) : HttpMessageHan
     {
         if (request.Method == HttpMethod.Get)
         {
-            var list = JsonSerializer.Serialize(new { data = new[] { new { id = "model-a" }, new { id = "model-b" }, new { id = "gpt-4.1-mini" } } });
+            var list = JsonSerializer.Serialize(new { data = new[] { new { id = "model-a" }, new { id = "model-b" }, new { id = "gpt-4.1-mini" }, new { id = "gpt-4.1" } } });
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(list) };
         }
 

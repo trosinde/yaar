@@ -26,6 +26,7 @@ public sealed class ReviewPagesTests : IDisposable
         var (main, _) = await Reviewed();
         var run = Assert.IsType<RunReviewViewModel>(main.Page);
         var line = Assert.Single(run.Lines);
+        Assert.False(line.Failed, line.Result);
         Assert.False(line.Skipped);
         Assert.EndsWith("Nothing was posted.", run.Result, StringComparison.Ordinal);
 
