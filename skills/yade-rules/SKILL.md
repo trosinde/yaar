@@ -10,7 +10,7 @@ Runs the `yade` command line and shows its output. Never write your own summary 
 ## Steps
 
 1. **Project.** If the user names no project, run `yade projects` and ask which one.
-2. **Table.** Run `yade rules list --project <name> --table`. Add `--active` only when the user asks for active rules
+2. **Table.** Run `yade rules list --project <name>`. Add `--active` only when the user asks for active rules
    (the ones that run in a review).
 3. **Show it unchanged.** Print the output exactly as the command printed it: one table per category, numbered rows.
    Do not summarize, regroup, shorten or add columns. Below it, one line at most, for example "3 of 7 rules in review".

@@ -67,7 +67,7 @@ public sealed class ProjectsCommandTests : IDisposable
         using var output = new StringWriter(CultureInfo.InvariantCulture);
         var demo = Path.Join(FindRoot(), "demo");
 
-        var code = ProjectsCommand.ListRules(demo, output);
+        var code = ProjectsCommand.ListRules(demo, output, ["--plain"]);
 
         Assert.Equal(0, code);
         var lines = output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
@@ -81,7 +81,7 @@ public sealed class ProjectsCommandTests : IDisposable
         using var output = new StringWriter(CultureInfo.InvariantCulture);
         var demo = Path.Join(FindRoot(), "demo");
 
-        var code = ProjectsCommand.ListRules(demo, output, ["--table"]);
+        var code = ProjectsCommand.ListRules(demo, output);
 
         Assert.Equal(0, code);
         var text = output.ToString();
@@ -101,7 +101,7 @@ public sealed class ProjectsCommandTests : IDisposable
     {
         using var output = new StringWriter(CultureInfo.InvariantCulture);
 
-        Assert.Equal(0, ProjectsCommand.ListRules(Path.Join(FindRoot(), "demo"), output, ["--active"]));
+        Assert.Equal(0, ProjectsCommand.ListRules(Path.Join(FindRoot(), "demo"), output, ["--active", "--plain"]));
         var lines = output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         Assert.Equal(new[] { "DEMO-003", "DEMO-004" }, lines.Select(l => l.Split("  ")[0]).Order(StringComparer.Ordinal));
     }

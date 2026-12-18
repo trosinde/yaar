@@ -6,7 +6,7 @@ Review an open pull request with the rules of a project, go through the findings
 yade projects [show <name> | sync <name> | remove <name>]
 yade projects add | edit <name>          (guided)
 yade projects add <name> --repo <url> [--branch <b>] (--rules <folder> | --rules-repo <url> [--rules <folder>]) [--rules-branch <b>]
-yade rules list <root> [--active] [--table]
+yade rules list <root> [--active] [--plain]
 yade review prs --repo <url>
 yade review run <root> --repo <url> --pr <id> [--rule <id> | --set <name>] [--models-file <file>] [--cache <dir>]
 yade review apply --repo <url> --pr <id> --finding <n>[,<n>]
@@ -42,7 +42,7 @@ repository and fast-forwards the rule branch. `yade review prs --project` lists 
 branch.
 
 `yade rules list` shows per rule: status, level, severity, bad and good cases, last measurement, next step.
-`--table` prints one Markdown table per category with numbered rows and the column "In review" (yes for enabled rules
+By default it prints one Markdown table per category (`--plain`: one line per rule) with numbered rows and the column "In review" (yes for enabled rules
 in observe or released); "Last measurement" gives the date and, for the proposed model, how many bad cases were hit
 and how many good cases stayed clean. `--active` shows only the rules that run in a review.
 

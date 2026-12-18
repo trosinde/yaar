@@ -10,7 +10,7 @@ Posting belongs to the review skill (`yade-review`) after the rule is released.
 
 ## Steps
 
-1. **Project and rule.** If the user names no rule, run `yade rules list --project <name> --table`, show it exactly as
+1. **Project and rule.** If the user names no rule, run `yade rules list --project <name>`, show it exactly as
    printed and let them pick by number or id. Any status works here, draft included.
 2. **Pull request.** If the user names none, run `yade review prs --project <name>`, show the list, ask which one.
 3. **Run.** `yade review run --project <name> --pr <id> --rule <rule-id>`. One model call; say so before running.

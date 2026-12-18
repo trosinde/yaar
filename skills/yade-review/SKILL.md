@@ -13,7 +13,7 @@ finding. Never posts on its own.
 1. **Project.** `yade projects` lists the projects. If there is none, the user runs `yade projects add` in a terminal
    (a guided dialogue: code repository and target branch, rule repository and rule branch, gym models). If a command
    says the rule folder is on another branch, tell the user to switch it; never switch it yourself.
-2. **Rules.** `yade rules list --project <name> --table` (add `--active` when the user asks only for active rules).
+2. **Rules.** `yade rules list --project <name>` (add `--active` when the user asks only for active rules).
    Show the output exactly as printed: one table per category, numbered rows. Do not summarize or regroup it. "In
    review: yes" means the rule runs in a review (observe or released, enabled). The user may pick a rule by its number
    or id. For rules that are not ready, offer the gym skill (`yade-gym`).

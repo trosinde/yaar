@@ -269,19 +269,20 @@ internal static class ProjectsCommand
         return [.. rest];
     }
 
-    /// <summary><c>yade rules list &lt;root&gt; [--active] [--table]</c>: every rule with status, cases, the last
-    /// measurement and the next step; <c>--active</c> only observe and released, <c>--table</c> as a Markdown table.</summary>
+    /// <summary><c>yade rules list &lt;root&gt; [--active] [--plain]</c>: every rule with status, cases, the last
+    /// measurement and the next step as Markdown tables per category; <c>--active</c> only observe and released,
+    /// <c>--plain</c> one line per rule. <c>--table</c> is still accepted and changes nothing.</summary>
     public static int ListRules(string root, TextWriter output, IReadOnlyList<string>? flags = null)
     {
         flags ??= [];
-        if (flags.FirstOrDefault(f => f is not ("--active" or "--table")) is { } unknown)
+        if (flags.FirstOrDefault(f => f is not ("--active" or "--table" or "--plain")) is { } unknown)
         {
-            output.WriteLine($"error: unknown option {unknown}; expected --active or --table");
+            output.WriteLine($"error: unknown option {unknown}; expected --active or --plain");
             return 2;
         }
 
         var activeOnly = flags.Contains("--active");
-        var table = flags.Contains("--table");
+        var table = !flags.Contains("--plain");
         var loaded = RuleLoader.Load(root);
         var expected = ExpectedFindings.Load(root);
         var rows = loaded.Rules

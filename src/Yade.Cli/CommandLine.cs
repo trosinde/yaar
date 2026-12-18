@@ -15,7 +15,7 @@ internal static class CommandLine
                 yade projects add <name> --repo <url> [--branch <b>] (--rules <folder> | --rules-repo <url> [--rules <folder>])
                                  [--rules-branch <b>]
                 yade rules validate <root>
-                yade rules list <root> [--active] [--table]
+                yade rules list <root> [--active] [--plain]
                 yade cache checkout <url> <ref> <commit> [--cache <dir>]
                 yade cache list [--cache <dir>]
                 yade cache prune [--older-than <days>] [--max-size <GB>] [--cache <dir>]
