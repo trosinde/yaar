@@ -97,7 +97,7 @@ public sealed class RuleDetailViewModel : BusyViewModel
     public string ReleaseLabel => NextStatus is { } next ? "Release as " + ProjectService.StatusName(next) : "Release";
 
     /// <summary>The release of the review phase; shown in the header.</summary>
-    public static string TryOnPullRequest => "Try on a pull request – comes with Review (phase 3)";
+    public static string TryOnPullRequest => "Try on a pull request: Improve in OpenCode (skill yade-improve)";
 
     public string Tab
     {

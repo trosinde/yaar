@@ -20,7 +20,8 @@ public interface IShell
 
 /// <summary>State of the window kept for the next start (design D7): last project and last page per area. Only the
 /// manager writes this file.</summary>
-public sealed record ManagerSettings(string? LastProject = null, string? LastWorkPage = null, string? LastReportingPage = null)
+public sealed record ManagerSettings(string? LastProject = null, string? LastWorkPage = null, string? LastReportingPage = null,
+    IReadOnlyDictionary<string, ReviewFilter>? ReviewFilters = null)
 {
     public const string FileName = "manager.json";
 
@@ -44,6 +45,9 @@ public sealed record ManagerSettings(string? LastProject = null, string? LastWor
         File.WriteAllText(file, JsonSerializer.Serialize(this, Json));
     }
 }
+
+/// <summary>Category and status of the last review run of a project (change add-manager-review, design D3).</summary>
+public sealed record ReviewFilter(string? Category, string Status);
 
 /// <summary>Everything the view models share: the services of the application layer on one environment, the files
 /// they work on, the shell, the dispatcher and the jobs (design D3, D6, D7).</summary>

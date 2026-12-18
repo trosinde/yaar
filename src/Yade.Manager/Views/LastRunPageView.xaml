@@ -1,0 +1,18 @@
+<UserControl x:Class="Yade.Manager.Views.LastRunPageView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Yade.Manager.Core;assembly=Yade.Manager.Core"
+             xmlns:views="clr-namespace:Yade.Manager.Views">
+  <StackPanel>
+    <TextBlock Style="{StaticResource PageTitle}" Text="Last run" />
+    <StackPanel Orientation="Horizontal" Margin="0,8,0,10">
+      <Button Style="{StaticResource Primary}" Content="Go through all findings" Command="{Binding GoThroughCommand}" />
+      <Button Content="Run again" Command="{Binding RunAgainCommand}" Margin="8,0,0,0" />
+      <Button Content="Full matrix" Command="{Binding AllCommand}" Margin="8,0,0,0" />
+      <Button Content="Open as page" Command="{Binding OpenPageCommand}" Margin="8,0,0,0" />
+    </StackPanel>
+    <views:BusyBar />
+    <TextBlock Text="{Binding Problem}" Foreground="{DynamicResource RedFgBrush}" Margin="0,0,0,10" Visibility="{Binding Problem, Converter={StaticResource Visible}}" />
+    <TextBox Style="{StaticResource Mono}" Text="{Binding Text, Mode=OneWay}" IsReadOnly="True" HorizontalScrollBarVisibility="Auto" />
+  </StackPanel>
+</UserControl>

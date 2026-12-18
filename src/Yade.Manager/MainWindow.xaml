@@ -15,6 +15,11 @@
     <DataTemplate DataType="{x:Type vm:RulesPageViewModel}"><views:RulesPageView /></DataTemplate>
     <DataTemplate DataType="{x:Type vm:RuleDetailViewModel}"><views:RuleDetailView /></DataTemplate>
     <DataTemplate DataType="{x:Type vm:GymPageViewModel}"><views:GymPageView /></DataTemplate>
+    <DataTemplate DataType="{x:Type vm:ToDoPageViewModel}"><views:ToDoPageView /></DataTemplate>
+    <DataTemplate DataType="{x:Type vm:PullRequestsPageViewModel}"><views:PullRequestsPageView /></DataTemplate>
+    <DataTemplate DataType="{x:Type vm:RunReviewViewModel}"><views:RunReviewView /></DataTemplate>
+    <DataTemplate DataType="{x:Type vm:LastRunPageViewModel}"><views:LastRunPageView /></DataTemplate>
+    <DataTemplate DataType="{x:Type vm:FindingQueueViewModel}"><views:FindingQueueView /></DataTemplate>
     <Style x:Key="AreaButton" TargetType="Button">
       <Setter Property="Cursor" Value="Hand" />
       <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
