@@ -17,30 +17,68 @@ public sealed record ReviewFinding(
 /// <param name="BaseCommit">Merge base of target and source; the change is <c>git diff BaseCommit SourceCommit</c>.</param>
 /// <param name="RulesCommit">Commit of the rule repository, when it is a git work tree.</param>
 /// <param name="Runs">One entry per rule (change add-rule-usage-stats); null in reviews saved before.</param>
+/// <param name="Author">Author of the pull request (change add-review-batch-skill); null in reviews saved before.</param>
+/// <param name="Selection">Which rules ran, e.g. <c>category code · released</c> (change add-review-batch-skill).</param>
 public sealed record ReviewResult(
     string RepositoryUrl, int PullRequest, string Title, string SourceRef, string SourceCommit, string BaseCommit, string CloneUrl,
     string? RulesCommit, IReadOnlyList<string> Rules, IReadOnlyList<string> Skipped, IReadOnlyList<string> Errors,
-    IReadOnlyList<ReviewFinding> Findings, decimal? CostUsd, IReadOnlyList<RuleRun>? Runs = null);
+    IReadOnlyList<ReviewFinding> Findings, decimal? CostUsd, IReadOnlyList<RuleRun>? Runs = null, string? Author = null,
+    string? Selection = null);
 
 /// <summary>Reviews a pull request against rules: one call per rule with the gym's prompt (change add-local-review).</summary>
 public sealed class Reviewer(ModelGateway gateway, RepoCache cache, GitRunner git)
 {
-    /// <summary>Rules to run: <paramref name="ruleId"/> (any status), else the enabled rules of <paramref name="set"/>
-    /// with status observe or released, else all enabled rules with status observe or released.</summary>
-    public static IReadOnlyList<Rule> Select(IReadOnlyList<Rule> rules, string? ruleId, string? set)
+    /// <summary>Rules to run: <paramref name="ruleId"/> (any status), else the enabled rules with status observe or
+    /// released, narrowed to <paramref name="category"/>, <paramref name="status"/> and <paramref name="set"/> when given
+    /// (change add-review-batch-skill). <paramref name="status"/> is observe or released; category and status do not
+    /// combine with <paramref name="ruleId"/>.</summary>
+    public static IReadOnlyList<Rule> Select(
+        IReadOnlyList<Rule> rules, string? ruleId, string? set, string? category = null, RuleStatus? status = null)
     {
         ArgumentNullException.ThrowIfNull(rules);
         if (ruleId is not null)
         {
+            if (category is not null || status is not null)
+            {
+                throw new ArgumentException("--category and --status do not combine with --rule");
+            }
+
             var rule = rules.FirstOrDefault(r => r.Id == ruleId) ?? throw new InvalidOperationException($"rule '{ruleId}' not found or invalid");
             return rule.Enabled ? [rule] : throw new InvalidOperationException($"rule '{ruleId}' is disabled");
         }
 
+        if (status is not (null or RuleStatus.Observe or RuleStatus.Released))
+        {
+            throw new ArgumentException("--status expects observe or released");
+        }
+
+        if (category is not null && !rules.Any(r => string.Equals(r.Category, category, StringComparison.Ordinal)))
+        {
+            var known = rules.Select(r => r.Category).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal);
+            throw new ArgumentException($"category '{category}' not found; categories: {string.Join(", ", known)}");
+        }
+
         return rules
             .Where(r => r.Enabled && r.Status is RuleStatus.Observe or RuleStatus.Released)
+            .Where(r => status is null || r.Status == status)
+            .Where(r => category is null || string.Equals(r.Category, category, StringComparison.Ordinal))
             .Where(r => set is null || r.Sets.Contains(set, StringComparer.Ordinal))
             .OrderBy(r => r.Id, StringComparer.Ordinal)
             .ToList();
+    }
+
+    /// <summary>Text for <see cref="ReviewResult.Selection"/>: <c>category code · released</c>,
+    /// <c>all categories · observe + released · set nightly</c> or <c>rule DEMO-001</c>.</summary>
+    public static string Describe(string? ruleId, string? set, string? category, RuleStatus? status)
+    {
+        if (ruleId is not null)
+        {
+            return "rule " + ruleId;
+        }
+
+        var text = (category is null ? "all categories" : "category " + category) + " · "
+            + status switch { RuleStatus.Observe => "observe", RuleStatus.Released => "released", _ => "observe + released" };
+        return set is null ? text : text + " · set " + set;
     }
 
     public async Task<ReviewResult> ReviewAsync(
@@ -108,7 +146,7 @@ public sealed class Reviewer(ModelGateway gateway, RepoCache cache, GitRunner gi
             .ToList();
         return new ReviewResult(repositoryUrl, pr.Id, pr.Title, pr.SourceRef, pr.SourceCommit, baseCommit, pr.CloneUrl, rulesCommit,
             rules.Select(r => r.Id).ToList(), skipped, errors, findings, cost,
-            runs.OrderBy(r => r.RuleId, StringComparer.Ordinal).ToList());
+            runs.OrderBy(r => r.RuleId, StringComparer.Ordinal).ToList(), pr.Author);
 
         async Task RunAsync(Rule rule, string diff)
         {

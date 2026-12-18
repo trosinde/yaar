@@ -11,14 +11,14 @@ internal static class TextTable
         ArgumentNullException.ThrowIfNull(rows);
         if (aligned)
         {
-            var widths = columns.Select((c, i) => rows.Select(r => r[i].Length).Prepend(c.Length).Max()).ToArray();
+            var widths = columns.Select((c, i) => rows.Select(r => Width(r[i])).Prepend(Width(c)).Max()).ToArray();
             var border = "+" + string.Concat(widths.Select(w => new string('-', w + 2) + "+"));
             output.WriteLine(border);
-            output.WriteLine("| " + string.Join(" | ", columns.Select((c, i) => c.PadRight(widths[i]))) + " |");
+            output.WriteLine("| " + string.Join(" | ", columns.Select((c, i) => Pad(c, widths[i]))) + " |");
             output.WriteLine(border);
             foreach (var row in rows)
             {
-                output.WriteLine("| " + string.Join(" | ", row.Select((c, i) => c.PadRight(widths[i]))) + " |");
+                output.WriteLine("| " + string.Join(" | ", row.Select((c, i) => Pad(c, widths[i]))) + " |");
             }
 
             output.WriteLine(border);
@@ -32,6 +32,12 @@ internal static class TextTable
             output.WriteLine("| " + string.Join(" | ", row.Select(Cell)) + " |");
         }
     }
+
+    /// <summary>Columns the text takes in a console: emoji such as the severity circles take two.</summary>
+    internal static int Width(string text) =>
+        text.EnumerateRunes().Sum(r => r.Value >= 0x1F000 || r.Value is 0x26AA or 0x26AB ? 2 : 1);
+
+    private static string Pad(string text, int width) => text + new string(' ', Math.Max(0, width - Width(text)));
 
     private static string Cell(string text) => text.Replace("|", "\\|", StringComparison.Ordinal).ReplaceLineEndings(" ");
 }

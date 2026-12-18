@@ -26,7 +26,8 @@
 | `yade gym release <root> <rule> [--status observe\|released] [--model <id>] [--level <id>] [--severity critical\|major\|minor] [--no-commit]` | release or demote |
 | `yade gym add-case <root> <rule> --name <n> --expect finding\|clean --file <path> --from <file> [--line <n>]` | add a test case from a local file |
 | `yade review prs --repo <url>` | open pull requests into the target branch |
-| `yade review run <root> --repo <url> --pr <id> [--rule <id> \| --set <name>]` | run the rules (chapter 8) |
+| `yade review run <root> --repo <url> --pr <id> [--rule <id> \| [--category <name>] [--status observe\|released] [--set <name>]]` | run the rules (chapter 8) |
+| `yade review overview <root> --repo <url> --pr <id>[,<id>…] [--all]` | matrix of the saved reviews: pull requests × rules, no model call (chapter 8) |
 | `yade review show --repo <url> --pr <id> [--finding <n>] [--context <lines>]` | findings with code |
 | `yade review apply --repo <url> --pr <id> --finding <n>[,<n>]` | post findings as comments |
 | `yade review false-positive <root> --repo <url> --pr <id> --finding <n>` | wrong finding → good case |
@@ -47,6 +48,7 @@ Exit codes: `0` success, `1` error or gate failed, `2` wrong usage (the usage is
 | `yade-gym-results` | "show the gym results of DEMO-001" |
 | `yade-gym-batch` | "work through the untested rules of demo" |
 | `yade-review` | "review pull request 42 in demo" |
+| `yade-review-batch` | "run the open pull requests of demo against the code rules" |
 
 ## Files and folders
 
@@ -59,7 +61,7 @@ All under `%LOCALAPPDATA%\yade` unless set otherwise; nothing of it belongs into
 | `keys\` | API key, encrypted for your Windows user | – |
 | `rules\<project>` | working folders of cloned rule repositories | chosen per project |
 | `cache\` | bare clones of code repositories (only changed files are read) | `--cache`, `YADE_CACHE` |
-| `reviews\` | saved review results | `YADE_REVIEWS` |
+| `reviews\` | saved review results, last overview per selection | `YADE_REVIEWS` |
 | `gym-runs\` | status of running measurements | `--runs-dir`, `YADE_GYM_RUNS` |
 | `stats\outbox\` | usage notes of reviews, until `yade stats collect` | `--stats`, `YADE_STATS` |
 | `stats\repos\` | small clones of the rule repositories' branch `yade-stats` | `--stats`, `YADE_STATS` |
