@@ -110,6 +110,7 @@ public sealed class GymService(YadeEnvironment environment)
         }
 
         var access = _environment.OpenModels(request.ModelsFile);
+        var handedOver = false;
         try
         {
             var catalog = access.Catalog();
@@ -120,24 +121,27 @@ public sealed class GymService(YadeEnvironment environment)
             var full = Path.GetFullPath(root);
             if (active.FirstOrDefault(r => r.Rule == request.RuleId && r.Root == full) is { } same)
             {
-                access.Dispose();
                 return new GymPreparation(null, [], string.Create(System.Globalization.CultureInfo.InvariantCulture,
                     $"{request.RuleId} is already being measured since {same.Started.ToLocalTime():HH:mm} ({same.Done}/{same.Total} calls); see yade gym status"));
             }
 
             if (active.Count >= request.MaxActive)
             {
-                access.Dispose();
                 return new GymPreparation(null, [], string.Create(System.Globalization.CultureInfo.InvariantCulture,
                     $"{active.Count} measurements are running ({string.Join(", ", active.Select(r => r.Rule))}); at most {request.MaxActive} at once. Wait for one to finish (yade gym status) or set --max-measurements."));
             }
 
-            return new GymPreparation(new GymMeasurement(request, rule, cases, models, access, runs), [], null);
+            var measurement = new GymMeasurement(request, rule, cases, models, access, runs);
+            handedOver = true;
+            return new GymPreparation(measurement, [], null);
         }
-        catch
+        finally
         {
-            access.Dispose();
-            throw;
+            // The measurement owns the model sources from here; otherwise they close now.
+            if (!handedOver)
+            {
+                access.Dispose();
+            }
         }
     }
 

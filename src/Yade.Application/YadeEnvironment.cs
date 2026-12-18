@@ -11,6 +11,7 @@ public sealed class YadeEnvironment
 {
     private readonly HttpMessageHandler? _handler;
 
+    /// <summary>An environment from its variables, credential store and HTTP handler.</summary>
     /// <param name="variables">Reads an environment variable; null when it is not set.</param>
     /// <param name="keyStore">The credential store, or null where there is none (not Windows).</param>
     /// <param name="handler">HTTP handler for tests; null uses the network.</param>

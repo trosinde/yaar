@@ -49,6 +49,7 @@ public sealed class ReviewService : IDisposable
     private readonly AzureDevOpsHost _host;
     private readonly string _repository;
 
+    /// <summary>Connects to the Azure DevOps repository of <paramref name="repositoryUrl"/>.</summary>
     /// <param name="repositoryUrl">The Azure DevOps repository; a URL that is none throws <see cref="ArgumentException"/>.</param>
     /// <param name="reviewsFolder">Where reviews are saved; null takes <c>YADE_REVIEWS</c> or the default folder.</param>
     public ReviewService(YadeEnvironment environment, string repositoryUrl, string? apiVersion = null, string? reviewsFolder = null)

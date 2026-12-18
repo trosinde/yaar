@@ -202,6 +202,8 @@ public sealed class ProjectService(YadeEnvironment environment)
         }
         catch (InvalidOperationException)
         {
+            // Never measured: the row shows no measurement.
+            measured = null;
         }
 
         var next = rule.Status switch

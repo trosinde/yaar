@@ -15,6 +15,7 @@ public sealed class ModelAccess : IDisposable
     private readonly CopilotBackend? _copilot;
     private ModelCatalog? _catalog;
 
+    /// <summary>Opens the sources of <paramref name="settings"/>; GitHub Copilot starts only when switched on.</summary>
     /// <param name="ownsHttp">True when the access disposes <paramref name="http"/> with itself.</param>
     public ModelAccess(ModelSettings settings, HttpClient http, string key, Func<string, string?> environment, bool ownsHttp = false)
     {
