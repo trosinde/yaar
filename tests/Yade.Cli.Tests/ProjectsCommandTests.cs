@@ -87,13 +87,13 @@ public sealed class ProjectsCommandTests : IDisposable
         var text = output.ToString();
         Assert.DoesNotContain("### ", text, StringComparison.Ordinal);
         Assert.Single(text.Split('\n'), l => l.StartsWith("| # |", StringComparison.Ordinal));
-        Assert.Contains("| # | Rule | Category | Title | Status | In review | Severity | Cases bad / good | Measured | Next |", text, StringComparison.Ordinal);
+        Assert.Contains("| # | Rule | Category | Title | Status | In review | Level | Severity | Cases bad / good | Measured | Next |", text, StringComparison.Ordinal);
         var rows = text.Split('\n', StringSplitOptions.TrimEntries)
             .Where(l => l.StartsWith("| ", StringComparison.Ordinal) && !l.StartsWith("| #", StringComparison.Ordinal))
             .Select(l => l.Split('|', StringSplitOptions.TrimEntries))
             .ToList();
         Assert.Equal(Enumerable.Range(1, rows.Count).Select(n => n.ToString(CultureInfo.InvariantCulture)), rows.Select(r => r[1]));
-        Assert.Contains(rows, r => r[2] == "DEMO-001" && r[3] == "code" && r[5] == "draft" && r[6] == "no" && r[9] == "-" && r[10] == "measure");
+        Assert.Contains(rows, r => r[2] == "DEMO-001" && r[3] == "code" && r[5] == "draft" && r[6] == "no" && r[7] == "L2" && r[8] == "major" && r[10] == "-" && r[11] == "measure");
         Assert.Contains(rows, r => r[2] == "DEMO-003" && r[3] == "resources" && r[6] == "yes");
         Assert.Equal(rows.Select(r => r[3]).Order(StringComparer.Ordinal), rows.Select(r => r[3]));
     }

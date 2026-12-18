@@ -23,6 +23,7 @@ Runs the `yade` command line and shows its output. Never write your own summary 
 - **Category**: the folder of the rule below `rules/`.
 - **Status**: draft, observe, released, deprecated (the rule's own `status`).
 - **In review**: yes when the rule is enabled and observe or released; only those run in `yade review run` by default.
+- **Level**: how demanding the rule is, from `yade.json` (default L1 mechanical, L2 convention, L3 design, L4 systemic).
 - **Measured**: date of the last measurement; `✓ <model>` when a model passed, `✗ bad x/y, good a/b` when none did, `-`
   when never measured.
 - **Next**: the next step for the rule (add cases, measure, release when it held up, active, disabled, retired).

@@ -280,7 +280,7 @@ internal static class ProjectsCommand
         return [.. rest];
     }
 
-    /// <summary><c>yade rules list &lt;root&gt; [--active] [--plain]</c>: every rule with category, status, cases, the last
+    /// <summary><c>yade rules list &lt;root&gt; [--active] [--plain]</c>: every rule with category, status, level, severity, cases, the last
     /// measurement and the next step as one Markdown table; <c>--active</c> only observe and released,
     /// <c>--plain</c> one line per rule. <c>--table</c> is still accepted and changes nothing. <paramref name="aligned"/>
     /// prints padded columns instead of Markdown, for a person at a console (Markdown is for agents, which render it).</summary>
@@ -306,11 +306,11 @@ internal static class ProjectsCommand
         if (table)
         {
             // One table with the category as a column, and a short "Measured" (change change-rules-table-category).
-            string[] header = ["#", "Rule", "Category", "Title", "Status", "In review", "Severity", "Cases bad / good", "Measured", "Next"];
+            string[] header = ["#", "Rule", "Category", "Title", "Status", "In review", "Level", "Severity", "Cases bad / good", "Measured", "Next"];
             var cells = rows.Select((row, i) => new[]
             {
                 (i + 1).ToString(CultureInfo.InvariantCulture), row.Id, row.Category, row.Title, row.Status, row.InReview ? "yes" : "no",
-                row.Severity, string.Create(CultureInfo.InvariantCulture, $"{row.Bad} / {row.Good}"), Measured(row), row.Next,
+                row.Level, row.Severity, string.Create(CultureInfo.InvariantCulture, $"{row.Bad} / {row.Good}"), Measured(row), row.Next,
             }).ToList();
             if (cells.Count == 0)
             {
