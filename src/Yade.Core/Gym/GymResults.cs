@@ -35,7 +35,7 @@ public static class GymResults
         return Read(file, Path.GetRelativePath(root, file).Replace('\\', '/'));
     }
 
-    internal static StoredResult Read(string file, string relativePath)
+    public static StoredResult Read(string file, string relativePath)
     {
         try
         {

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using Yade.Core.Models;
 
 namespace Yade.Core.Gym;
 
@@ -42,6 +43,109 @@ public static class GymReport
             ? "Proposal: " + proposal.Model.Id
             : "Proposal: none (no model passed gate 1)");
         return lines;
+    }
+
+    /// <summary>A result file as one table for <c>yade gym show</c>: lines above the table, its columns and rows (one per
+    /// model: boxes per case, percent, gate 1, cost, mean time) and lines below it.</summary>
+    public sealed record ResultTable(IReadOnlyList<string> Above, IReadOnlyList<string> Columns, IReadOnlyList<string[]> Rows, IReadOnlyList<string> Below);
+
+    /// <summary>Reads a result file into a <see cref="ResultTable"/>. When the file has no cost for a model but
+    /// <paramref name="prices"/> has its price, the cost is computed from the stored tokens and marked with "≈".</summary>
+    public static ResultTable ReadTable(string root, string relativePath, string? title, IReadOnlyDictionary<string, ModelPrice>? prices)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(root);
+        ArgumentException.ThrowIfNullOrWhiteSpace(relativePath);
+        try
+        {
+            using var document = JsonDocument.Parse(File.ReadAllText(Path.Join(root, relativePath)));
+            var json = document.RootElement;
+            var models = json.GetProperty("models").EnumerateArray().ToList();
+            var caseNames = models.Count == 0
+                ? []
+                : models[0].GetProperty("cases").EnumerateArray().Select(c => c.GetProperty("name").GetString()!).ToList();
+            var pullRequests = json.TryGetProperty("pullRequestCases", out var pr) ? pr.GetInt32() : 0;
+            var kind = pullRequests == 0 ? "dry run only" : string.Create(CultureInfo.InvariantCulture, $"{pullRequests} pull requests");
+            var started = DateTimeOffset.Parse(json.GetProperty("started").GetString()!, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal);
+            var runs = json.GetProperty("runs").GetInt32();
+            var required = json.GetProperty("requiredHits").GetInt32();
+            var above = new List<string>
+            {
+                string.Create(CultureInfo.InvariantCulture,
+                    $"{json.GetProperty("rule").GetString()}{(title is null ? "" : " " + title)} · measured {started.ToLocalTime():yyyy-MM-dd HH:mm} · {caseNames.Count} cases ({kind}) · {runs} runs, gate 1 needs {required} of {runs}"),
+                relativePath,
+            };
+            List<string> columns = ["Model", .. caseNames, "Total", "Gate 1", "Cost USD", "Ø time"];
+            var rows = new List<string[]>();
+            var below = new List<string>();
+            decimal total = 0;
+            var totalKnown = true;
+            var estimated = false;
+            var calls = 0;
+            foreach (var model in models)
+            {
+                var id = model.GetProperty("model").GetString()!;
+                var cases = model.GetProperty("cases").EnumerateArray().ToList();
+                var allRuns = cases.SelectMany(c => c.GetProperty("runs").EnumerateArray()).ToList();
+                calls += allRuns.Count;
+                decimal? cost = model.TryGetProperty("costUsd", out var c) && c.ValueKind == JsonValueKind.Number ? c.GetDecimal() : null;
+                var mark = "";
+                if (cost is null && prices is not null && prices.TryGetValue(id, out var price))
+                {
+                    cost = allRuns.Sum(r => price.Cost(r.GetProperty("inputTokens").GetInt64(), r.GetProperty("outputTokens").GetInt64()));
+                    mark = "≈";
+                    estimated = true;
+                }
+
+                if (cost is { } known)
+                {
+                    total += known;
+                }
+                else
+                {
+                    totalKnown = false;
+                }
+
+                rows.Add([
+                    id,
+                    .. cases.Select(cs => string.Concat(cs.GetProperty("runs").EnumerateArray().Select(r => r.GetProperty("hit").GetBoolean() ? Hit : Miss))),
+                    string.Create(CultureInfo.InvariantCulture, $"{model.GetProperty("percent").GetInt32()} %"),
+                    model.GetProperty("gate1").GetBoolean() ? "passed" : "failed",
+                    cost is { } shown ? mark + shown.ToString("0.000", CultureInfo.InvariantCulture) : "unknown",
+                    string.Create(CultureInfo.InvariantCulture, $"{model.GetProperty("meanSeconds").GetDouble():0.0} s"),
+                ]);
+                foreach (var failure in cases
+                    .SelectMany(cs => cs.GetProperty("runs").EnumerateArray()
+                        .Where(r => r.TryGetProperty("error", out var e) && e.ValueKind == JsonValueKind.String)
+                        .Select(r => $"{id} '{cs.GetProperty("name").GetString()}': {r.GetProperty("error").GetString()}"))
+                    .Distinct(StringComparer.Ordinal)
+                    .Take(5))
+                {
+                    below.Add("Failed run " + failure);
+                }
+            }
+
+            below.Insert(0, string.Create(CultureInfo.InvariantCulture,
+                $"Total cost: {(totalKnown ? total.ToString("0.000", CultureInfo.InvariantCulture) + " USD" : "unknown (prices missing in the model settings)")} for {calls} calls"
+                + (estimated ? " (≈ from today's prices; the measurement had none)" : "")));
+            below.Add(json.TryGetProperty("proposal", out var p) && p.ValueKind == JsonValueKind.String
+                ? "Proposal: " + p.GetString()
+                : "Proposal: none (no model passed gate 1)");
+            return new ResultTable(above, columns, rows, below);
+        }
+        catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
+        {
+            throw new InvalidOperationException($"{relativePath}: not a result file of yade gym measure", ex);
+        }
+    }
+
+    /// <summary>All result files of a rule, newest first, as paths below the root.</summary>
+    public static IReadOnlyList<string> ResultFiles(string root, string ruleId)
+    {
+        var folder = Path.Join(root, "evaluation", "results", ruleId);
+        return Directory.Exists(folder)
+            ? Directory.EnumerateFiles(folder, "*.json").Order(StringComparer.Ordinal).Reverse()
+                .Select(f => Path.GetRelativePath(root, f).Replace('\\', '/')).ToList()
+            : [];
     }
 
     /// <summary>Writes <c>evaluation/results/&lt;rule-id&gt;/&lt;yyyyMMdd-HHmmss&gt;.json</c>; returns the path below the root.</summary>

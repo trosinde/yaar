@@ -102,6 +102,54 @@ public sealed class GymCommandTests : IDisposable
     }
 
     [Fact]
+    public void Show_prints_the_last_measurement_as_one_table_with_cost()
+    {
+        var (_, measured, _) = Run(Correct, "measure", _root, "DEMO-001", "--models", "model-a,gpt-4.1-mini", "--runs", "2");
+        var file = measured.Single(l => l.StartsWith("Result: ", StringComparison.Ordinal))["Result: ".Length..];
+
+        using var output = new StringWriter(CultureInfo.InvariantCulture);
+        Assert.Equal(0, GymCommand.Run(["show", _root, "DEMO-001", "--models-file", Path.Join(_root, "models", "models.json")], output, Environment));
+        var shown = output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        Assert.Matches(@"^DEMO-001 No silent catch · measured \d{4}-\d{2}-\d{2} \d{2}:\d{2} · 3 cases \(dry run only\) · 2 runs, gate 1 needs 2 of 2$", shown[0]);
+        Assert.Equal(file, shown[1]);
+        Assert.StartsWith("| Model | ", shown[2], StringComparison.Ordinal);
+        Assert.EndsWith(" | Total | Gate 1 | Cost USD | Ø time |", shown[2], StringComparison.Ordinal);
+        var modelA = shown.Single(l => l.StartsWith("| model-a |", StringComparison.Ordinal)).Split('|', StringSplitOptions.TrimEntries);
+        Assert.Equal("■■", modelA[2]);
+        Assert.Equal("100 %", modelA[^5]);
+        Assert.Equal("passed", modelA[^4]);
+        Assert.Matches(@"^\d+\.\d{3}$", modelA[^3]);
+        Assert.Contains(shown, l => l.StartsWith("| gpt-4.1-mini |", StringComparison.Ordinal) && l.Contains("| unknown |", StringComparison.Ordinal));
+        Assert.Contains("Total cost: unknown (prices missing in the model settings) for 12 calls", shown);
+        Assert.Equal("Proposal: model-a", shown[^1]);
+    }
+
+    [Fact]
+    public void Show_list_has_one_line_per_measurement()
+    {
+        Run(Correct, "measure", _root, "DEMO-001", "--models", "model-a", "--runs", "2");
+        Thread.Sleep(1100);
+        Run(Correct, "measure", _root, "DEMO-001", "--models", "model-a", "--runs", "2");
+
+        using var output = new StringWriter(CultureInfo.InvariantCulture);
+        Assert.Equal(0, GymCommand.Run(["show", _root, "DEMO-001", "--list"], output, Environment));
+        var lines = output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        Assert.Equal(2, lines.Length);
+        Assert.Matches(@"^1  \d{4}-\d{2}-\d{2} \d{2}:\d{2}  proposal model-a  model-a 100 %$", lines[0]);
+    }
+
+    [Fact]
+    public void Show_without_measurement_says_so()
+    {
+        using var output = new StringWriter(CultureInfo.InvariantCulture);
+
+        Assert.Equal(1, GymCommand.Run(["show", _root, "DEMO-001"], output, Environment));
+        Assert.Equal("No measurement of DEMO-001 yet; run yade gym measure first.", output.ToString().Trim());
+    }
+
+    [Fact]
     public void Status_without_measurements_says_so()
     {
         using var output = new StringWriter(CultureInfo.InvariantCulture);
