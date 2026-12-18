@@ -44,11 +44,18 @@ internal static class ModelSelection
 
         output.WriteLine("  Models the gym measures each rule with (2 to 3 are usual: one cheap, one medium, one strong):");
         var width = models.Max(m => m.Id.Length);
+        var marked = Marked(current, models);
         for (var i = 0; i < models.Count; i++)
         {
             var model = models[i];
             output.WriteLine(string.Create(CultureInfo.InvariantCulture,
-                $"  {(current.Contains(model.Id) ? "*" : " ")} {i + 1,2}  {model.Id.PadRight(width)}  {model.Price?.ToString() ?? "no price"}"));
+                $"  {(marked.Contains(model.Id) ? "*" : " ")} {i + 1,2}  {model.Id.PadRight(width)}  {model.Price?.ToString() ?? "no price"}"));
+        }
+
+        var missing = current.Where(id => Match(id, models) is null).ToList();
+        if (missing.Count > 0)
+        {
+            output.WriteLine("    Selected now, but not offered by the model source: " + string.Join(", ", missing) + " (Enter keeps them)");
         }
 
         while (true)
@@ -87,6 +94,16 @@ internal static class ModelSelection
             output.WriteLine($"  Not accepted: use numbers from 1 to {models.Count}.");
         }
     }
+
+    /// <summary>The listed model a saved id stands for: the same id, else the same model of another provider
+    /// (<c>copilot/gpt-6.2-sol</c> and <c>azure_ai/gpt-6.2-sol</c>, decision 33), so a choice made with one model source
+    /// is still marked with the other (change fix-gym-models-preselect).</summary>
+    private static ModelInfo? Match(string id, IReadOnlyList<ModelInfo> models) =>
+        models.FirstOrDefault(m => m.Id == id)
+        ?? models.FirstOrDefault(m => ModelCatalog.Name(m.Id) == ModelCatalog.Name(id));
+
+    private static HashSet<string> Marked(IReadOnlyList<string> current, IReadOnlyList<ModelInfo> models) =>
+        current.Select(id => Match(id, models)?.Id).OfType<string>().ToHashSet(StringComparer.Ordinal);
 
     /// <summary>Writes <c>gym.models</c> into <c>yade.json</c> of the rule folder and keeps everything else.</summary>
     public static void Write(string rulesFolder, IReadOnlyList<string> models)
@@ -129,9 +146,10 @@ internal static class ModelSelection
         }
 
         var width = models.Max(m => m.Id.Length);
+        var marked = current is null ? new HashSet<string>(StringComparer.Ordinal) : Marked([current], models);
         for (var i = 0; i < models.Count; i++)
         {
-            var mark = models[i].Id == current ? "*" : " ";
+            var mark = marked.Contains(models[i].Id) ? "*" : " ";
             output.WriteLine(string.Create(CultureInfo.InvariantCulture,
                 $"   {mark}{i + 1,2}  {models[i].Id.PadRight(width)}  {models[i].Price?.ToString() ?? "no price"}"));
         }
@@ -172,7 +190,9 @@ internal static class ModelSelection
             return;
         }
 
-        var current = YadeConfig.Load(rulesFolder, new List<RuleError>()).DefaultModel;
+        var config = YadeConfig.Load(rulesFolder, new List<RuleError>());
+        var current = config.DefaultModel;
+        output.WriteLine($"  {label}: gym models: {(config.Gym.Models.Count == 0 ? "none" : string.Join(", ", config.Gym.Models))} (change with yade models select)");
         output.WriteLine($"  {label}: default model for rules without their own model: {current ?? "none"}");
         if (NeedsDefaultModel(rulesFolder))
         {
