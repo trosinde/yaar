@@ -109,39 +109,34 @@ public sealed class GymService(YadeEnvironment environment)
             return new GymPreparation(null, [], minimum);
         }
 
+        // Running measurements first: a refused measurement needs no model source.
+        var runs = new GymRuns(GymRuns.ResolveFolder(request.RunsFolder, _environment.Variables));
+        var active = runs.List().Where(r => r.IsActive).ToList();
+        var full = Path.GetFullPath(root);
+        if (active.FirstOrDefault(r => r.Rule == request.RuleId && r.Root == full) is { } same)
+        {
+            return new GymPreparation(null, [], string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                $"{request.RuleId} is already being measured since {same.Started.ToLocalTime():HH:mm} ({same.Done}/{same.Total} calls); see yade gym status"));
+        }
+
+        if (active.Count >= request.MaxActive)
+        {
+            return new GymPreparation(null, [], string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                $"{active.Count} measurements are running ({string.Join(", ", active.Select(r => r.Rule))}); at most {request.MaxActive} at once. Wait for one to finish (yade gym status) or set --max-measurements."));
+        }
+
         var access = _environment.OpenModels(request.ModelsFile);
-        var handedOver = false;
         try
         {
             var catalog = access.Catalog();
             // Ids of another provider resolve to the same model here; measure each model once (decision 33).
             var models = GymMeasure.SelectModels(rule, rules.Config.Gym, request.Models).Select(catalog.Require).DistinctBy(m => m.Id).ToList();
-            var runs = new GymRuns(GymRuns.ResolveFolder(request.RunsFolder, _environment.Variables));
-            var active = runs.List().Where(r => r.IsActive).ToList();
-            var full = Path.GetFullPath(root);
-            if (active.FirstOrDefault(r => r.Rule == request.RuleId && r.Root == full) is { } same)
-            {
-                return new GymPreparation(null, [], string.Create(System.Globalization.CultureInfo.InvariantCulture,
-                    $"{request.RuleId} is already being measured since {same.Started.ToLocalTime():HH:mm} ({same.Done}/{same.Total} calls); see yade gym status"));
-            }
-
-            if (active.Count >= request.MaxActive)
-            {
-                return new GymPreparation(null, [], string.Create(System.Globalization.CultureInfo.InvariantCulture,
-                    $"{active.Count} measurements are running ({string.Join(", ", active.Select(r => r.Rule))}); at most {request.MaxActive} at once. Wait for one to finish (yade gym status) or set --max-measurements."));
-            }
-
-            var measurement = new GymMeasurement(request, rule, cases, models, access, runs);
-            handedOver = true;
-            return new GymPreparation(measurement, [], null);
+            return new GymPreparation(new GymMeasurement(request, rule, cases, models, access, runs), [], null);
         }
-        finally
+        catch
         {
-            // The measurement owns the model sources from here; otherwise they close now.
-            if (!handedOver)
-            {
-                access.Dispose();
-            }
+            access.Dispose();
+            throw;
         }
     }
 
