@@ -1,0 +1,110 @@
+using System.Text.Json;
+using Yade.Application;
+using Yade.Manager.Core.Mvvm;
+
+namespace Yade.Manager.Core;
+
+/// <summary>What the window does that a view model cannot: open a page in the browser, copy text, ask yes or no.</summary>
+public interface IShell
+{
+    /// <summary>Opens a web page in the browser or a folder in Explorer.</summary>
+    void OpenUrl(string url);
+
+    void CopyText(string text);
+
+    bool Confirm(string question);
+}
+
+/// <summary>State of the window kept for the next start (design D7): last project and last page per area. Only the
+/// manager writes this file.</summary>
+public sealed record ManagerSettings(string? LastProject = null, string? LastWorkPage = null, string? LastReportingPage = null)
+{
+    public const string FileName = "manager.json";
+
+    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
+
+    public static ManagerSettings Load(string file)
+    {
+        try
+        {
+            return File.Exists(file) ? JsonSerializer.Deserialize<ManagerSettings>(File.ReadAllText(file)) ?? new() : new();
+        }
+        catch (JsonException)
+        {
+            return new();
+        }
+    }
+
+    public void Save(string file)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, JsonSerializer.Serialize(this, Json));
+    }
+}
+
+/// <summary>Everything the view models share: the services of the application layer on one environment, the files
+/// they work on, the shell, the dispatcher and the jobs (design D3, D6, D7).</summary>
+public sealed class ManagerContext
+{
+    private ManagerSettings _settings;
+
+    public ManagerContext(YadeEnvironment environment, IShell shell, IUiDispatcher dispatcher, AssistantService? assistant = null, DiagnosticLog? log = null)
+    {
+        ArgumentNullException.ThrowIfNull(environment);
+        Environment = environment;
+        Shell = shell;
+        Dispatcher = dispatcher;
+        Projects = new ProjectService(environment);
+        Models = new ModelService(environment);
+        Setup = new SetupService(environment);
+        Cache = new CacheService(environment);
+        Assistant = assistant ?? AssistantService.ForCurrentUser();
+        Log = log ?? new DiagnosticLog(DiagnosticLog.ResolveFolder(environment.Variables), "manager");
+        Jobs = new JobRegistry(dispatcher, Log);
+        ProjectsFile = Projects.ProjectsFile(null);
+        ModelsFile = Models.SettingsPath(null);
+        SettingsFile = Path.Join(Path.GetDirectoryName(ProjectsFile) ?? ".", ManagerSettings.FileName);
+        _settings = ManagerSettings.Load(SettingsFile);
+    }
+
+    public YadeEnvironment Environment { get; }
+
+    public IShell Shell { get; }
+
+    public IUiDispatcher Dispatcher { get; }
+
+    public ProjectService Projects { get; }
+
+    public ModelService Models { get; }
+
+    public SetupService Setup { get; }
+
+    public CacheService Cache { get; }
+
+    public AssistantService Assistant { get; }
+
+    public JobRegistry Jobs { get; }
+
+    /// <summary>The diagnostic log, shared with the command line.</summary>
+    public DiagnosticLog Log { get; }
+
+    /// <summary><c>projects.json</c>, shared with the command line.</summary>
+    public string ProjectsFile { get; }
+
+    /// <summary><c>models.json</c>, shared with the command line.</summary>
+    public string ModelsFile { get; }
+
+    /// <summary><c>manager.json</c> next to <c>projects.json</c>.</summary>
+    public string SettingsFile { get; }
+
+    public ManagerSettings Settings
+    {
+        get => _settings;
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            _settings = value;
+            value.Save(SettingsFile);
+        }
+    }
+}

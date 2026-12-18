@@ -34,6 +34,18 @@ public sealed partial class ArchitectureTests
     }
 
     [Fact]
+    public void Manager_core_references_only_the_application_layer()
+    {
+        Assert.Equal(new[] { "Yade.Application" }, References("src/Yade.Manager.Core/Yade.Manager.Core.csproj"));
+    }
+
+    [Fact]
+    public void Manager_references_only_its_core_and_the_application_layer()
+    {
+        Assert.Equal(new[] { "Yade.Application", "Yade.Manager.Core" }, References("src/Yade.Manager/Yade.Manager.csproj"));
+    }
+
+    [Fact]
     public void Core_assembly_does_not_know_copilot()
     {
         var names = typeof(Yade.Core.RuleLoader).Assembly.GetReferencedAssemblies().Select(a => a.Name).ToList();
@@ -42,16 +54,22 @@ public sealed partial class ArchitectureTests
     }
 
     [Fact]
-    public void Command_line_builds_no_infrastructure()
+    public void Command_line_builds_no_infrastructure() => Assert.Empty(InfrastructureIn("Yade.Cli"));
+
+    [Fact]
+    public void Manager_builds_no_infrastructure()
     {
-        var found = Directory.EnumerateFiles(Path.Join(Root, "src", "Yade.Cli"), "*.cs", SearchOption.AllDirectories)
+        Assert.Empty(InfrastructureIn("Yade.Manager.Core"));
+        Assert.Empty(InfrastructureIn("Yade.Manager"));
+    }
+
+    private static List<string> InfrastructureIn(string project) =>
+        Directory.EnumerateFiles(Path.Join(Root, "src", project), "*.cs", SearchOption.AllDirectories)
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
             .SelectMany(f => File.ReadLines(f).Select((line, i) => (File: Path.GetFileName(f), Number: i + 1, Line: line)))
             .Where(l => Infrastructure().IsMatch(l.Line))
             .Select(l => $"{l.File}:{l.Number}: {l.Line.Trim()}")
             .ToList();
-        Assert.Empty(found);
-    }
 
     [GeneratedRegex(@"new\s+(GitRunner|RepoCache|CacheMaintenance|HttpClient|HttpClientHandler|ModelGateway|ModelAccess|CopilotBackend|ProtectedKeyStore|AzureDevOpsHost|RuleRepository|UsageOutbox|StatsBranch|GymRuns|GymMeasure|GymRelease|GymClassify|Reviewer)\b|Yade\.Copilot")]
     private static partial Regex Infrastructure();

@@ -271,48 +271,7 @@ internal static class SetupCommand
         output.WriteLine($"  Signed in to GitHub Copilot as {access.SignInCopilot((page, code) => ModelsCommand.ShowCode(page, code, output))}.");
     }
 
-    internal static (string What, string Hint) Explain(Exception ex, Uri url)
-    {
-        var host = url.Host;
-        if (ex is TaskCanceledException)
-        {
-            return ($"{host} did not answer in time.", "Check the network or VPN connection.");
-        }
-
-        if (ex is HttpRequestException { InnerException: System.Net.Sockets.SocketException socket })
-        {
-            return socket.SocketErrorCode switch
-            {
-                System.Net.Sockets.SocketError.HostNotFound or System.Net.Sockets.SocketError.NoData or System.Net.Sockets.SocketError.TryAgain =>
-                    ($"The host name {host} cannot be resolved (DNS).",
-                     "Usually you are not in the company network or VPN, or the host name is wrong. Test: nslookup " + host),
-                System.Net.Sockets.SocketError.ConnectionRefused or System.Net.Sockets.SocketError.TimedOut or System.Net.Sockets.SocketError.NetworkUnreachable
-                    or System.Net.Sockets.SocketError.HostUnreachable =>
-                    ($"{host} is not reachable ({socket.SocketErrorCode}).", "Check the network, VPN or proxy."),
-                _ => ($"Connection to {host} failed ({socket.SocketErrorCode}).", "Check the network, VPN or proxy."),
-            };
-        }
-
-        if (ex.Message.StartsWith("GitHub Copilot models not available", StringComparison.Ordinal))
-        {
-            return (ex.InnerException?.Message.Contains(ModelService.CopilotNotSignedIn, StringComparison.Ordinal) == true
-                    ? "You are not signed in to GitHub Copilot on this computer."
-                    : ex.Message,
-                "Sign in: yade models copilot login (a code in the browser), or set YADE_COPILOT_TOKEN; then run 'yade setup' again.");
-        }
-
-        if (ex.Message.StartsWith("model endpoint answered 401", StringComparison.Ordinal) || ex.Message.StartsWith("model endpoint answered 403", StringComparison.Ordinal))
-        {
-            return ($"The endpoint rejected the API key ({ex.Message["model endpoint answered ".Length..][..3]}).", "Enter a valid key: run 'yade setup' and type the key at step 2.");
-        }
-
-        if (ex.Message.StartsWith("model endpoint answered 404", StringComparison.Ordinal))
-        {
-            return ("The endpoint has no model list at this URL (404).", $"Check the URL; expected {url.AbsoluteUri}models. A host alone is enough.");
-        }
-
-        return (ex.Message, "Check the URL, the key and the network.");
-    }
+    internal static (string What, string Hint) Explain(Exception ex, Uri url) => SetupService.ExplainModelProblem(ex, url);
 
     /// <summary>Adds the first project with the dialogue; returns its name, or null when none was added.</summary>
     private static string? FirstProject(

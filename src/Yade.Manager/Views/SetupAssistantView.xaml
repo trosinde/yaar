@@ -1,0 +1,66 @@
+<UserControl x:Class="Yade.Manager.Views.SetupAssistantView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Yade.Manager.Core;assembly=Yade.Manager.Core"
+             xmlns:views="clr-namespace:Yade.Manager.Views">
+  <StackPanel MaxWidth="760" HorizontalAlignment="Left">
+    <TextBlock Style="{StaticResource Label}" Text="{Binding StepText}" />
+    <TextBlock Style="{StaticResource PageTitle}" Text="{Binding StepTitle}" />
+
+    <!-- 1 Model source -->
+    <StackPanel Margin="0,12,0,0" Visibility="{Binding Step, Converter={StaticResource EqualsTo}, ConverterParameter=0}">
+      <TextBlock Style="{StaticResource Lead}" Text="Where do the language models come from?" Margin="0,0,0,8" />
+      <views:SourceChoice x:Name="AssistantSource" />
+      <TextBlock Style="{StaticResource Subtle}" Text="Not sure? Take GitHub Copilot if you have a license – nothing else to configure." Margin="0,8,0,0" />
+    </StackPanel>
+
+    <!-- 2 API key and endpoint -->
+    <StackPanel Margin="0,12,0,0" Visibility="{Binding Step, Converter={StaticResource EqualsTo}, ConverterParameter=1}">
+      <TextBlock Style="{StaticResource Label}" Text="Endpoint (the host is enough, e.g. https://llm.example.local)" Margin="0,0,0,4" />
+      <TextBox Text="{Binding Endpoint, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Endpoint" />
+      <TextBlock Style="{StaticResource Label}" Text="API key (stored encrypted, never shown again)" Margin="0,12,0,4" />
+      <PasswordBox x:Name="KeyBox" PasswordChanged="OnKeyChanged" AutomationProperties.Name="API key" />
+      <TextBlock Style="{StaticResource Subtle}" Text="{Binding KeyState}" Margin="0,4,0,0" />
+    </StackPanel>
+
+    <!-- 3 Model check -->
+    <StackPanel Margin="0,12,0,0" Visibility="{Binding Step, Converter={StaticResource EqualsTo}, ConverterParameter=2}">
+      <TextBlock Style="{StaticResource Lead}" Text="YADE lists the models and sends each endpoint model a tiny test question. Copilot models are only listed: each call counts against your plan." Margin="0,0,0,10" />
+      <StackPanel Orientation="Horizontal">
+        <Button Style="{StaticResource Primary}" Content="Check models" Command="{Binding CheckCommand}" />
+        <Button Content="Sign in to GitHub Copilot" Margin="8,0,0,0" Command="{Binding SignInCommand}" />
+      </StackPanel>
+      <TextBlock Text="{Binding SignInCode}" FontWeight="SemiBold" Margin="0,10,0,0" Visibility="{Binding SignInCode, Converter={StaticResource Visible}}" />
+      <TextBlock Text="{Binding CheckSummary}" FontWeight="SemiBold" Margin="0,10,0,0" Visibility="{Binding CheckSummary, Converter={StaticResource Visible}}" />
+      <DataGrid ItemsSource="{Binding Models}" Margin="0,8,0,0" MaxHeight="320" Visibility="{Binding Models.Count, Converter={StaticResource Visible}}">
+        <DataGrid.Columns>
+          <DataGridTextColumn Header="Model" Binding="{Binding Model}" Width="*" />
+          <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="2*" />
+          <DataGridTextColumn Header="Time" Binding="{Binding Time}" Width="80" />
+        </DataGrid.Columns>
+      </DataGrid>
+    </StackPanel>
+
+    <!-- 4 First project -->
+    <StackPanel Margin="0,12,0,0" Visibility="{Binding Step, Converter={StaticResource EqualsTo}, ConverterParameter=3}">
+      <views:ProjectFormView DataContext="{Binding Project}" />
+      <Border Style="{StaticResource Card}" Margin="0,16,0,0" DataContext="{Binding Assistant}" Visibility="{Binding Converter={StaticResource Visible}}">
+        <StackPanel>
+          <TextBlock Text="{Binding OpenCodeText}" FontWeight="SemiBold" />
+          <TextBlock Text="{Binding SkillsText}" Style="{StaticResource Subtle}" Margin="0,4,0,0" />
+          <Button Content="Download OpenCode Desktop" Command="{Binding DownloadCommand}" HorizontalAlignment="Left" Margin="0,8,0,0"
+                  Visibility="{Binding OpenCodeMissing, Converter={StaticResource Visible}}" />
+        </StackPanel>
+      </Border>
+      <Button Style="{StaticResource Primary}" Content="Done" Command="{Binding FinishCommand}" HorizontalAlignment="Left" Margin="0,12,0,0" />
+    </StackPanel>
+
+    <TextBlock Text="{Binding Problem}" Foreground="{DynamicResource RedFgBrush}" Margin="0,12,0,0" Visibility="{Binding Problem, Converter={StaticResource Visible}}" />
+    <TextBlock Text="{Binding Hint}" Style="{StaticResource Subtle}" Visibility="{Binding Hint, Converter={StaticResource Visible}}" />
+
+    <StackPanel Orientation="Horizontal" Margin="0,20,0,0">
+      <Button Content="Back" Command="{Binding BackCommand}" />
+      <Button Style="{StaticResource Primary}" Content="Next" Command="{Binding NextCommand}" Margin="8,0,0,0" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

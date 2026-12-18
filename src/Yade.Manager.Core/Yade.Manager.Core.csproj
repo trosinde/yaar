@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Yade.Manager.Core</RootNamespace>
+  </PropertyGroup>
+  <!-- View models of the YADE Manager (change add-manager-shell, design D1): no WPF, testable on any OS. Only on the
+       application layer (decision 43). -->
+  <ItemGroup>
+    <ProjectReference Include="..\Yade.Application\Yade.Application.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Yade.Manager.Tests" />
+  </ItemGroup>
+</Project>

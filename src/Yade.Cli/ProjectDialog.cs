@@ -44,18 +44,12 @@ internal sealed class ProjectDialog(
             {
                 var azure = host(url);
                 output.Write("  Checking access ... ");
-                (defaultBranch, branches) = azure.BranchesAsync().GetAwaiter().GetResult();
-                string pulls;
-                try
-                {
-                    pulls = string.Create(CultureInfo.InvariantCulture, $", {azure.ListActiveAsync().GetAwaiter().GetResult().Count} open pull requests");
-                }
-                catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or TaskCanceledException)
-                {
-                    pulls = "; open pull requests not readable: " + ex.Message;
-                }
-
-                output.WriteLine($"ok ({signIn}), default branch {defaultBranch ?? "none"}{pulls}");
+                var check = ProjectService.CheckCodeRepository(azure, signIn);
+                (defaultBranch, branches) = (check.DefaultBranch, check.Branches);
+                var pulls = check.OpenPullRequests is { } open
+                    ? string.Create(CultureInfo.InvariantCulture, $", {open} open pull requests")
+                    : "; open pull requests not readable: " + check.PullRequestProblem;
+                output.WriteLine($"ok ({check.SignIn}), default branch {defaultBranch ?? "none"}{pulls}");
                 return null;
             }
             catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or HttpRequestException or TaskCanceledException)
@@ -81,7 +75,8 @@ internal sealed class ProjectDialog(
                 try
                 {
                     output.Write("  Checking access ... ");
-                    (remoteDefault, remote) = rules.RemoteBranches(url);
+                    var found = ProjectService.CheckRulesRepository(rules, url);
+                    (remoteDefault, remote) = (found.DefaultBranch, found.Branches);
                     output.WriteLine("ok, branches: " + List(remote));
                     return null;
                 }
@@ -101,8 +96,8 @@ internal sealed class ProjectDialog(
                 {
                     var full = Path.GetFullPath(f);
                     output.Write("  Cloning ... ");
-                    var done = rules.CloneOrReuse(rulesUrl, cloneBranch, full);
-                    output.WriteLine($"{done}, on {cloneBranch} ({rules.Head(full)})");
+                    var done = ProjectService.PrepareRulesFolder(rules, rulesUrl, cloneBranch, full);
+                    output.WriteLine($"{done.Result}, on {cloneBranch} ({done.Head})");
                     return null;
                 }
                 catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or IOException)
@@ -117,10 +112,11 @@ internal sealed class ProjectDialog(
         {
             folder = Path.GetFullPath(Ask("Local folder of the rule repository", current?.Rules ?? workingDirectory,
                 f => Directory.Exists(Path.GetFullPath(f)) ? null : "folder not found"));
-            if (rules.IsWorkTree(folder))
+            var info = ProjectService.LocalRulesFolder(rules, folder);
+            if (info.IsGitWorkTree)
             {
-                var local = rules.LocalBranches(folder);
-                var checkedOut = rules.CurrentBranch(folder);
+                var local = info.Branches;
+                var checkedOut = info.CurrentBranch;
                 rulesBranch = Ask("Rule branch", current?.RulesBranch ?? checkedOut,
                     b => local.Contains(b, StringComparer.Ordinal) ? null : NotFound(b, local));
                 if (rulesBranch != checkedOut)
