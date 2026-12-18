@@ -67,7 +67,7 @@ public sealed class ProjectsCommandTests : IDisposable
         using var output = new StringWriter(CultureInfo.InvariantCulture);
         var demo = Path.Join(FindRoot(), "demo");
 
-        var code = ProjectsCommand.ListRules(demo, output);
+        var code = ProjectsCommand.ListRules(demo, output, ["--plain"]);
 
         Assert.Equal(0, code);
         var lines = output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
@@ -81,7 +81,7 @@ public sealed class ProjectsCommandTests : IDisposable
         using var output = new StringWriter(CultureInfo.InvariantCulture);
         var demo = Path.Join(FindRoot(), "demo");
 
-        var code = ProjectsCommand.ListRules(demo, output, ["--table"]);
+        var code = ProjectsCommand.ListRules(demo, output);
 
         Assert.Equal(0, code);
         var text = output.ToString();
@@ -101,9 +101,26 @@ public sealed class ProjectsCommandTests : IDisposable
     {
         using var output = new StringWriter(CultureInfo.InvariantCulture);
 
-        Assert.Equal(0, ProjectsCommand.ListRules(Path.Join(FindRoot(), "demo"), output, ["--active"]));
+        Assert.Equal(0, ProjectsCommand.ListRules(Path.Join(FindRoot(), "demo"), output, ["--active", "--plain"]));
         var lines = output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         Assert.Equal(new[] { "DEMO-003", "DEMO-004" }, lines.Select(l => l.Split("  ")[0]).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void Rules_list_on_a_console_has_aligned_columns()
+    {
+        using var output = new StringWriter(CultureInfo.InvariantCulture);
+
+        Assert.Equal(0, ProjectsCommand.ListRules(Path.Join(FindRoot(), "demo"), output, aligned: true));
+
+        var lines = output.ToString().Split('\n').Select(l => l.TrimEnd('\r')).ToList();
+        Assert.Equal("code", lines[0]);
+        Assert.StartsWith("#  Rule      Title", lines[1], StringComparison.Ordinal);
+        Assert.StartsWith("-  --------  -", lines[2], StringComparison.Ordinal);
+        Assert.StartsWith("1  DEMO-001  ", lines[3], StringComparison.Ordinal);
+        Assert.DoesNotContain(lines, l => l.Contains('|', StringComparison.Ordinal));
+        var status = lines[1].IndexOf("Status", StringComparison.Ordinal);
+        Assert.Equal("draft", lines[3][status..].Split(' ')[0]);
     }
 
     [Fact]

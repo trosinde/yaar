@@ -26,7 +26,7 @@ Nothing in this pass writes to a remote repository except step 9, and only for t
 
 ## 2. Rules
 
-`yade rules list --project try` — DEMO-001 `draft … cases 1 bad / 2 good  not measured  next: measure`.
+`yade rules list --project try` — a table per category; DEMO-001: status `draft`, in review `no`, cases `1 / 2`, next `measure`.
 
 ## 3. Measure
 
@@ -46,7 +46,7 @@ commit in `C:\yade-try\rules` (check with `git log -1`). Refused if a gate faile
 
 ## 6. Rules again
 
-`yade rules list --project try` — DEMO-001 is now `observe … next: release when it held up`.
+`yade rules list --project try` — DEMO-001 is now `observe`, in review `yes`, next `release when it held up`.
 
 ## 7. Pull requests
 
