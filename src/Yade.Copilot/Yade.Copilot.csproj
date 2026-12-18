@@ -1,6 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <RootNamespace>Yade.Copilot</RootNamespace>
+    <!-- MCPSDK001: the SDK marks its permission types as evaluation API; we use them to refuse every permission
+         except YADE's own read tools. Revisit when the SDK declares them stable. -->
+    <NoWarn>$(NoWarn);MCPSDK001</NoWarn>
   </PropertyGroup>
   <!-- GitHub Copilot as a second model source (change add-copilot-provider, decision 32). Kept out of Yade.Core. -->
   <ItemGroup>
