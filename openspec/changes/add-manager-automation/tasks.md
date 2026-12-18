@@ -11,4 +11,4 @@
 - [ ] 2.4 WPF: task scheduler, notifications, `--run-scheduled`, pipe message, minute timer, settings views. Verify: CI build; manual check on Windows.
 
 ## 3. Docs
-- [ ] 3.1 Decision 54, roadmap, concept section 6, manual. Verify: review in the pull request.
+- [x] 3.1 Decision 54, roadmap, concept section 6, manual. Verify: review in the pull request.

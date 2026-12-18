@@ -118,6 +118,36 @@ An optional reason is kept with the decision. Decisions are stored next to the s
 text; after a new commit and a new review the findings are undecided again. "Report a missed problem" adds a bad test
 case for a rule, file and line of the pull request.
 
+## Automation
+
+Settings › **Automation and posting** lets reviews run without a click:
+
+- **Scheduled run** – on weekdays at the times you give (for example `07:10, 13:10`). The manager puts one task per
+  time into the Windows task scheduler (`YADE scheduled review 07-10`, for your user, no admin rights); it starts
+  `YadeManager.exe --run-scheduled`, also when the manager is closed. A running manager takes the run over.
+- **Rules** – observe + released, or released only. **Budget per run** in USD: once it is used, no further pull
+  request starts; the rest waits for the next run (one pull request can go over it). Empty means no limit.
+- **Skip pull requests without a new commit** – their saved results stay.
+- **Look for new pull requests every n minutes** – while the manager runs; the same run, so only new and changed pull
+  requests cost model calls.
+- **Collect usage statistics daily** – as `yade stats collect`.
+- **Pause automation** (also in the tray menu) stops all of it; the tray icon turns grey. **Run automation now**
+  starts a run at once.
+
+**Posting per author** decides what goes out under your name after a run, per author as Azure DevOps shows the name:
+
+| Setting | Released findings | Observe findings |
+|---|---|---|
+| Allow | posted by themselves (refused when the pull request changed since the review) | wait in the queue |
+| Ask (default, "Everyone else") | wait in the queue | wait in the queue |
+| Block | recorded as skipped, never posted | wait in the queue |
+
+The list is stored on your computer only (`%LOCALAPPDATA%\yade\posting.json`). Each automatic decision is stored
+like one of yours, with the reason `automatic: Allow for <author>`.
+
+Settings › **Notifications**: a tray notification after a run with new critical or major findings (on), and when
+findings wait for you (off). A click opens the findings of that run.
+
 ## Settings
 
 | Section | What you do there |
