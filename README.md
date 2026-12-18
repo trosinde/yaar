@@ -2,70 +2,113 @@
 
 # YADE – Yet Another Digital Expert
 
-**Every pull request checked against your team's rules – by a language model you chose per rule.**
+**Your team's review rules, checked on every pull request – so reviewers keep up with AI-sized change.**
 
 </div>
 
-Your team has rules for its code, and reviewers check them by hand – again and again, and not always. YADE does that
-part for you: each rule is a short Markdown file, a language model checks every pull request against it and reports
-file, line and a suggested fix. Before a rule checks real code it goes through a **gym**, where it is measured on
-examples until it is reliable – with the cheapest model that is good enough. You decide which finding becomes a
-comment. You use it from OpenCode or GitHub Copilot CLI by asking in plain words, or on the command line. For
-Windows, without admin rights.
+## Why
+
+AI coding assistants write more code than ever, and every line of it ends up in a pull request. The number and size of
+pull requests grows much faster than the number of people who can review them: architects and senior developers
+become the bottleneck, and many pull requests get merged with a quick glance or none at all.
+
+YADE takes the repeatable part of that load off the reviewers. Each of your team's review rules – "catch blocks do not
+swallow exceptions", "disposable fields are disposed", "names follow the guideline" – becomes a short Markdown file,
+and a language model checks every pull request against it, with file, line and a suggested fix. Before a rule checks
+real code, it is measured in a **gym** on examples until it is reliable, with the cheapest model that is good enough.
+You decide which finding becomes a comment. People review design; YADE checks the rules.
+
+You use it from OpenCode or GitHub Copilot CLI by asking in plain words, or on the command line. For Windows, without
+admin rights.
 
 > **Status: preview.** The newest version is under
 > [Releases](https://github.com/trosinde/yade/releases/latest) – a zip with `yade.exe`, the skills for your
 > assistant, a demo rule repository and the manual as PDF.
 
-## Why YADE
+## What you see
 
-### One rule, one model
+In OpenCode or Copilot CLI you ask in plain words; the assistant runs `yade` and shows its tables as they are. The
+examples use the demo project that comes with the release.
 
-Simple rules run on a cheap model, hard ones on a strong one. The gym tries the cheapest model first and only moves
-up when it fails – so you never pay for more model than a rule needs.
+### Your rules and where they stand
+
+"show the rules of demo" – or on the command line:
 
 ```text
-model-b   bad: exception swallowed ■■■■■  good: exception logged ■■■■■  100 %  gate 1 passed  0.004 USD
-model-a   not measured: cheaper model model-b passed
-Proposal: model-b
+yade rules list --project demo
 ```
 
-### Measured before it comments
+#### code
 
-A rule is released only when it found every problem in at least 4 of 5 runs and never complained about correct code.
+| # | Rule | Title | Status | In review | Severity | Cases bad / good | Last measurement | Next |
+|---|---|---|---|---|---|---|---|---|
+| 1 | DEMO-001 | No silent catch | draft | no | major | 1 / 2 | 2026-12-18: bad 1/1, good 2/2, proposal gpt-4.1-mini | measure |
+
+#### resources
+
+| # | Rule | Title | Status | In review | Severity | Cases bad / good | Last measurement | Next |
+|---|---|---|---|---|---|---|---|---|
+| 2 | DEMO-003 | Dispose disposable fields | observe | yes | critical | 0 / 0 | - | release when it held up |
+
+**Status** is the rule's state (draft → observe → released), **In review** says whether it runs in a review, and
+**Next** is the next step for the rule. `--active` shows only the rules in review.
+
+### The gym: one rule, one model
+
+"measure DEMO-001" – or `yade gym measure --project demo DEMO-001`. It prints one line per model call while it runs
+(`[7/30] gpt-4.1-mini · bad: exception swallowed · run 3/5 · hit · 2.1 s · about 1 min left`). The cheapest model
+runs first; a stronger one only when the cheaper one fails. Afterwards, and any time later at no cost, "show the gym
+results of DEMO-001" – or `yade gym show DEMO-001 --project demo`:
+
+DEMO-001 No silent catch · measured 2026-12-18 14:02 · 3 cases (dry run only) · 5 runs, gate 1 needs 4 of 5
+
+| Model | bad: exception swallowed | good: exception logged | good: cancellation during shutdown | Total | Gate 1 | Cost USD | Ø time |
+|---|---|---|---|---|---|---|---|
+| gpt-4.1-mini | ■■■■■ | ■■■■■ | ■■■■■ | 100 % | passed | 0.004 | 3.1 s |
+| gpt-4.1 | - | - | - | - | not measured | unknown | 0.0 s |
+
+```text
+Total cost: 0.004 USD for 15 calls
+gpt-4.1: not measured: cheaper model gpt-4.1-mini passed
+Proposal: gpt-4.1-mini
+```
+
+One box per run: ■ on a bad case means the rule found the problem, on a good case that it stayed quiet; □ is a miss.
+**Gate 1** needs every problem found in at least 4 of 5 runs, **gate 2** (checked on release) no complaint about correct
+code. Then the rule goes to `observe` with that model:
+
+```text
+yade gym release --project demo DEMO-001
+Release DEMO-001 as observe with gpt-4.1-mini (gate 1 5/5, gate 2 0 false positives)
+```
+
 Wrong findings and missed problems from real pull requests become new test cases, so a rule gets better with use.
 
-### Your rules at a glance
+### Review a pull request
+
+"review pull request 42 in demo" – or `yade review run --project demo --pr 42`:
 
 ```text
-| # | Rule     | Title                                  | Status  | In review | Cases bad / good | Next                    |
-| 1 | DEMO-001 | Catch blocks do not swallow exceptions | draft   | no        | 1 / 2            | measure                 |
-| 2 | DEMO-003 | Disposable fields are disposed         | observe | yes       | 2 / 1            | release when it held up |
+PR 42 Add order worker (Demo Author) feature -> main
+Rules: DEMO-003, DEMO-004
+[1] [critical | L3] DEMO-003 src/Demo/OrderWorker.cs:14 Field _timer is IDisposable but never disposed.
+    Fix: Dispose _timer in Dispose().
+1 findings · 0.003 USD · saved %LOCALAPPDATA%\yade\reviews\…-pr42.json
 ```
 
-### Use your own Copilot license
+Each rule looks only at the files it applies to; a rule with no such file in the pull request costs nothing. Then you go
+through the findings one by one – the assistant shows the code around each line – and decide: **post** it as a comment
+under your name (`yade review apply --project demo --pr 42 --finding 1`), **wrong** (it becomes a good test case for
+the rule), or **skip**.
 
-Models come from an API key endpoint in the OpenAI format, from your own GitHub Copilot license, or both. The same
-model counts as the same rule model on both, so you can measure on your computer with Copilot and run the rule
-anywhere else through the endpoint.
+## What YADE promises
 
-### Nothing happens behind your back
-
-YADE never changes code, never pushes and never posts a comment you did not choose. Keys are stored encrypted for
-your Windows user; nothing of your project ends up in YADE's repository.
-
-## Before and after
-
-**Before:** open the pull request, go through the files, remember the twenty rules of the team, write the same
-comment for the fifth time.
-
-**After:** one sentence to your assistant:
-
-```text
-review pull request 42 in demo
-```
-
-and you go through the findings one by one: post, wrong, or skip.
+- **Never more model than a rule needs.** Simple rules run on a cheap model, hard ones on a strong one.
+- **Measured before it comments.** No rule reviews real code before it passed the gym.
+- **Your models.** An API key endpoint in the OpenAI format, your own GitHub Copilot license, or both. The same model
+  counts as the same rule model on both.
+- **Nothing behind your back.** YADE never changes code, never pushes and never posts a comment you did not choose.
+  Keys are stored encrypted for your Windows user; nothing of your project ends up in YADE's repository.
 
 ## Get started
 
