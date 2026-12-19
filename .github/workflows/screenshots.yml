@@ -4,7 +4,8 @@ name: Screenshots
 # MCP servers, so the pictures of README and manual follow every change of the manager without anyone asking:
 # - pull request that changes the manager: renders and uploads artifact "screenshots" (shows that the tool still runs),
 # - merge of such a change into main: renders again, puts changed pictures on the branch bot/screenshots, opens or
-#   updates its pull request, runs the required checks on it and squash-merges it when they are green,
+#   updates its pull request and squash-merges it when its checks are green. Without the secret SCREENSHOTS_TOKEN
+#   GitHub holds those checks until the owner approves them (build/merge-screenshots.sh),
 # - by hand: on main the same as a merge; on another branch with "commit" it commits the pictures to that branch.
 on:
   pull_request:
@@ -110,13 +111,15 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-      actions: write
-      checks: read
+      actions: read
     env:
-      GH_TOKEN: ${{ github.token }}
+      GH_TOKEN: ${{ secrets.SCREENSHOTS_TOKEN || github.token }}
       BRANCH: bot/screenshots
     steps:
+      # The token of the push decides whether the checks of the pull request start by themselves.
       - uses: actions/checkout@v7
+        with:
+          token: ${{ secrets.SCREENSHOTS_TOKEN || github.token }}
 
       - uses: actions/download-artifact@v7
         with:
@@ -145,7 +148,7 @@ jobs:
         run: |
           number=$(gh pr list --head "$BRANCH" --base main --state open --json number --jq '.[0].number // empty')
           if [ -z "$number" ]; then
-            body="Pictures of README and manual rendered again by \`tools/Screenshots\` after ${GITHUB_SHA::7}. Made, checked and merged by the workflow \"Screenshots\"; nothing to do."
+            body="Pictures of README and manual rendered again by \`tools/Screenshots\` after ${GITHUB_SHA::7}. Made by the workflow \"Screenshots\", which merges it when its checks are green. When they wait for approval: choose \"Approve workflows to run\", then squash-merge."
             if ! url=$(gh pr create --base main --head "$BRANCH" --title "Screenshots: rendered again after the latest manager change" --body "$body"); then
               echo "::error title=No pull request for the screenshots::GitHub Actions may not create pull requests in this repository. Owner: Settings > Actions > General > 'Allow GitHub Actions to create and approve pull requests' (or open a pull request from $BRANCH by hand)."
               exit 1
@@ -154,25 +157,6 @@ jobs:
           fi
           echo "number=$number" >> "$GITHUB_OUTPUT"
 
-      - name: Run the required checks and merge
+      - name: Wait for the checks and merge
         if: steps.commit.outputs.changed == 'true'
-        env:
-          NUMBER: ${{ steps.pr.outputs.number }}
-        run: |
-          # Pushes and pull requests made with the workflow token start no workflows; a dispatch of CI does, and its
-          # checks count for the commit. When main moved on meanwhile, update the branch and check again.
-          for attempt in 1 2 3; do
-            gh workflow run ci.yml --ref "$BRANCH"
-            sleep 45
-            gh pr checks "$NUMBER" --required --watch --interval 30 --fail-fast
-            head=$(gh pr view "$NUMBER" --json headRefOid --jq .headRefOid)
-            if gh pr merge "$NUMBER" --squash --match-head-commit "$head"; then
-              echo "Merged #$NUMBER."
-              exit 0
-            fi
-            echo "Not mergeable yet (main moved on?); updating the branch."
-            gh api -X PUT "repos/$GITHUB_REPOSITORY/pulls/$NUMBER/update-branch" > /dev/null
-            sleep 15
-          done
-          echo "::error title=Screenshots not merged::#$NUMBER could not be merged after three attempts; see its checks."
-          exit 1
+        run: build/merge-screenshots.sh "${{ steps.pr.outputs.number }}"

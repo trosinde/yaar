@@ -95,14 +95,22 @@ to date:
 | When | What it does |
 |---|---|
 | pull request that changes the manager, `tools/Screenshots` or `demo/` | renders the pictures and uploads them as artifact `screenshots` – shows that the tool still runs with the change; commits nothing, so parallel pull requests never conflict on pictures |
-| merge of such a change into `main` | renders again; when a picture changed, puts them on the branch `bot/screenshots`, opens or updates its pull request "Screenshots: rendered again …", runs CI on it and squash-merges it when the required checks are green (main moved on meanwhile: updates the branch and checks again, up to three times) |
+| merge of such a change into `main` | renders again; when a picture changed, puts them on the branch `bot/screenshots`, opens or updates its pull request "Screenshots: rendered again …" and squash-merges it when its checks are green, see below (main moved on meanwhile: updates the branch and checks again, up to three times) |
 | by hand on `main` | the same as a merge |
 | by hand on another branch with **commit** | commits the pictures to that branch (push once more afterwards, so the checks run on the new commit) |
 
-Pull requests made with the workflow token start no workflows by themselves, so the job starts CI on the bot branch with
-a dispatch; its checks count for the commit. The job needs the repository setting "Allow GitHub Actions to create and
-approve pull requests"; `build/RepositoryState.ps1` sets it (`/setup-repository`). Without it, it stops with that
-message. Renders differ in
+GitHub holds the checks of a pull request that a workflow made with its own token, until a person approves them; checks
+started with a dispatch do not count for the branch protection. So there are two ways:
+
+- **With the secret `SCREENSHOTS_TOKEN`** the pictures reach `main` by themselves. The owner creates a fine-grained
+  personal access token (GitHub › Settings › Developer settings) for this repository only, with *Contents* and *Pull
+  requests* read and write and *Actions* read, and stores it under the repository's Settings › Secrets and variables ›
+  Actions. It expires; then the second way applies again until it is renewed. Pull requests from forks never see it.
+- **Without it** the job ends with the warning "Screenshots wait for the owner": open the pull request, choose
+  **Approve workflows to run**, and squash-merge it when the checks are green.
+
+The job also needs the repository setting "Allow GitHub Actions to create and approve pull requests";
+`build/RepositoryState.ps1` sets it (`/setup-repository`). Without it, it stops with that message. Renders differ in
 times and durations, so every merge that changes the manager brings one screenshot pull request.
 [images/README.md](manual/images/README.md) lists the pictures.
 
