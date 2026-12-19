@@ -216,7 +216,7 @@ public sealed class ReviewWorkflow : IDisposable
         try
         {
             var result = new StatsService(_environment).Collect(_project.Rules, null);
-            var problem = result.Repositories.Select(r => r.Error).FirstOrDefault(e => e is not null) ?? result.Problems.FirstOrDefault();
+            var problem = result.Repositories.Select(r => r.Error).FirstOrDefault(e => e is not null) ?? (result.Problems.Count > 0 ? result.Problems[0] : null);
             return new UsagePush(result.Repositories.Sum(r => r.Stored - r.AlreadyThere), problem);
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or IOException or UnauthorizedAccessException)
