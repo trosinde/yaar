@@ -63,9 +63,18 @@ public sealed class RulePublisher(GitRunner git, string statsFolder)
             return null;
         }
 
+        // Line endings: git normalises on add (core.autocrlf), so a file that only differs in line endings is no change.
+        git.Check(clone, ["add", "--", .. added]);
+        var staged = git.Run(clone, "diff", "--cached", "--name-only").Output
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (staged.Length == 0)
+        {
+            return null;
+        }
+
+        added = [.. added.Where(a => staged.Contains(a, StringComparer.Ordinal))];
         var branch = Prefix + now.UtcDateTime.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + "-"
             + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)[..6];
-        git.Check(clone, ["add", "--", .. added]);
         git.Check(clone, [.. Identity(clone), "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", message]);
         var push = git.Run(clone, "push", "--quiet", "origin", "HEAD:refs/heads/" + branch);
         if (!push.Succeeded)

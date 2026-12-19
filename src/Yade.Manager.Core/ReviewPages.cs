@@ -558,8 +558,8 @@ public sealed class RunReviewViewModel : BusyViewModel
                     }, steps, linked.Token);
                 if (done.Any(l => !l.Skipped))
                 {
-                    // One push per run (change add-direct-push, design D1); a problem never fails the run.
-                    step.Report("Pushing usage statistics …", 1);
+                    // One push per run (change add-direct-push, design D1); a problem never fails the run. The job keeps its
+                    // last review step, so the bar does not jump back.
                     usage = _session.Workflow.CollectUsage();
                     if (usage.Problem is null)
                     {
