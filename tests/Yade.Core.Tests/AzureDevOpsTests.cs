@@ -85,6 +85,35 @@ public sealed class AzureDevOpsTests : IDisposable
     public void Bad_repository_url_is_rejected(string url) => Assert.Throws<ArgumentException>(() => AzureDevOpsRepo.Parse(url));
 
     [Fact]
+    public async Task Pull_request_is_created_with_auto_complete_and_blocking_policies_are_named()
+    {
+        using var fake = new FakePullRequestHost { Status = "active", Blocking = ["Minimum number of reviewers"] };
+        using var http = new HttpClient(fake, disposeHandler: false);
+        var host = new AzureDevOpsHost(http, AzureDevOpsRepo.Parse(Url), "pat-123");
+        var token = TestContext.Current.CancellationToken;
+
+        var created = await host.CreatePullRequestAsync("yade-gym/20261219-080000-abcdef", "main", "yade gym: DEMO-001", "Gym result", token);
+        await host.SetAutoCompleteAsync(created.Id, created.CreatedById!, token);
+        var status = await host.StatusAsync(created.Id, token);
+        var blocking = await host.BlockingPoliciesAsync(created.ProjectId!, created.Id, token);
+
+        Assert.Equal(new CreatedPullRequest(418, "user-1", "project-1"), created);
+        Assert.Equal("active", status);
+        Assert.Equal(new[] { "Minimum number of reviewers" }, blocking);
+        var create = JsonNode.Parse(fake.Requests[0].Body!)!;
+        Assert.Equal("refs/heads/yade-gym/20261219-080000-abcdef", create["sourceRefName"]!.GetValue<string>());
+        Assert.Equal("refs/heads/main", create["targetRefName"]!.GetValue<string>());
+        Assert.Equal("yade", create["labels"]![0]!["name"]!.GetValue<string>());
+        Assert.Equal(HttpMethod.Patch, fake.Requests[1].Method);
+        var complete = JsonNode.Parse(fake.Requests[1].Body!)!;
+        Assert.Equal("user-1", complete["autoCompleteSetBy"]!["id"]!.GetValue<string>());
+        Assert.Equal("squash", complete["completionOptions"]!["mergeStrategy"]!.GetValue<string>());
+        Assert.True(complete["completionOptions"]!["deleteSourceBranch"]!.GetValue<bool>());
+        Assert.DoesNotContain("bypass", fake.Requests[1].Body!, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("policy/evaluations?artifactId=vstfs%3A%2F%2F%2FCodeReview%2FCodeReviewId%2Fproject-1%2F418", fake.Requests[3].Path, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Active_pull_requests_are_listed_with_token()
     {
         var host = new AzureDevOpsHost(_http, AzureDevOpsRepo.Parse(Url), "pat-123");

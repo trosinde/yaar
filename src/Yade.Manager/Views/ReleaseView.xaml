@@ -19,7 +19,7 @@
         <Button Content="Propose level and severity" Command="{Binding ProposeCommand}" Margin="16,0,0,0" VerticalAlignment="Bottom" />
       </StackPanel>
       <TextBlock Text="{Binding Reason}" Style="{StaticResource Subtle}" Margin="0,8,0,0" Visibility="{Binding Reason, Converter={StaticResource Visible}}" />
-      <CheckBox Content="Push the rule repository afterwards" IsChecked="{Binding PushAfterwards}" Margin="0,10,0,0" />
+      <CheckBox Content="Publish to the rule branch through a pull request" IsChecked="{Binding PushAfterwards}" Margin="0,10,0,0" />
       <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
         <Button Style="{StaticResource Primary}" Content="Release and commit" Command="{Binding ReleaseCommand}" />
         <Button Content="Cancel" Command="{Binding CancelCommand}" Margin="8,0,0,0" />

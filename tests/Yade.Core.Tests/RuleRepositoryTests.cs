@@ -104,6 +104,38 @@ public sealed class RuleRepositoryTests : IDisposable
         Assert.Throws<InvalidOperationException>(() => _rules.Sync(folder, "main"));
     }
 
+    [Fact]
+    public void Sync_after_published_result_fast_forwards()
+    {
+        var folder = Path.Join(_temp.Root, "work");
+        _rules.CloneOrReuse(Url, "main", folder);
+        // The gym wrote a result and changed the rule locally; the same content came back through a pull request.
+        Directory.CreateDirectory(Path.Join(folder, "evaluation", "results", "DEMO-001"));
+        File.WriteAllText(Path.Join(folder, "evaluation", "results", "DEMO-001", "20261219-080000.json"), "{\"runs\":5}\n");
+        File.WriteAllText(Path.Join(folder, "README.md"), "rules v1 released");
+        File.WriteAllText(Path.Join(folder, "mine.txt"), "my own draft");
+        Directory.CreateDirectory(Path.Join(_source, "evaluation", "results", "DEMO-001"));
+        File.WriteAllText(Path.Join(_source, "evaluation", "results", "DEMO-001", "20261219-080000.json"), "{\"runs\":5}\n");
+        Commit("rules v1 released");
+
+        Assert.StartsWith("updated ", _rules.Sync(folder, "main"), StringComparison.Ordinal);
+        Assert.Equal("rules v1 released", File.ReadAllText(Path.Join(folder, "README.md")));
+        Assert.True(File.Exists(Path.Join(folder, "evaluation", "results", "DEMO-001", "20261219-080000.json")));
+        Assert.Equal("my own draft", File.ReadAllText(Path.Join(folder, "mine.txt")));
+    }
+
+    [Fact]
+    public void Sync_keeps_a_local_change_that_differs_and_stops()
+    {
+        var folder = Path.Join(_temp.Root, "work");
+        _rules.CloneOrReuse(Url, "main", folder);
+        File.WriteAllText(Path.Join(folder, "README.md"), "my edit");
+        Commit("rules v2");
+
+        Assert.Throws<InvalidOperationException>(() => _rules.Sync(folder, "main"));
+        Assert.Equal("my edit", File.ReadAllText(Path.Join(folder, "README.md")));
+    }
+
     private string CloneOnDevelop(string name)
     {
         var folder = Path.Join(_temp.Root, name);

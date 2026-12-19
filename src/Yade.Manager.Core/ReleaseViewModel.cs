@@ -148,20 +148,25 @@ public sealed class ReleaseViewModel : ObservableObject
             return;
         }
 
-        var text = await _context.Jobs.Run($"Release {id} as {ProjectService.StatusName(target)}", (step, _) =>
+        var text = await _context.Jobs.Run($"Release {id} as {ProjectService.StatusName(target)}", (step, token) =>
         {
-            step.Report("committing …");
-            var outcome = _context.Gym.Release(root, id, target, model, level, severity, commit: true);
-            _context.Log.Info("release", $"{id}: {outcome.Message}");
             if (!push)
             {
-                return outcome.Message;
+                step.Report("committing …");
+                var committed = _context.Gym.Release(root, id, target, model, level, severity, commit: true);
+                _context.Log.Info("release", $"{id}: {committed.Message}");
+                return committed.Message;
             }
 
-            step.Report("pushing …");
-            var pushed = _context.Train.Push(project);
-            _context.Log.Info("release", $"{project.Name}: {pushed}");
-            return outcome.Message + " " + pushed + ".";
+            // Through a pull request into the rule branch instead of a local commit (change add-direct-push).
+            step.Report("changing the rule …");
+            var outcome = _context.Gym.Release(root, id, target, model, level, severity, commit: false);
+            _context.Log.Info("release", $"{id}: {outcome.Message}");
+            step.Report("publishing …");
+            var files = outcome.ResultFile.Length == 0 ? new[] { outcome.RuleFile } : new[] { outcome.RuleFile, outcome.ResultFile };
+            var published = _context.Publish.Publish(project, files, outcome.Message, "Release by YADE; completes by itself.", cancel: token);
+            _context.Log.Info("release", $"{project.Name}: {published.Text}");
+            return outcome.Message + ". " + published.Text;
         });
         Result = text;
         Released?.Invoke(this, EventArgs.Empty);

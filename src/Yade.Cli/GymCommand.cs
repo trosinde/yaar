@@ -13,7 +13,7 @@ internal static class GymCommand
         ["--models", "--runs", "--parallel", "--models-file", "--cache", "--status", "--model", "--level", "--severity",
          "--name", "--expect", "--file", "--from", "--line", "--runs-dir", "--max-measurements"];
 
-    private static readonly string[] Flags = ["--no-commit", "--list", "--all"];
+    private static readonly string[] Flags = ["--no-commit", "--no-push", "--list", "--all"];
 
     /// <summary>Runs a gym command; returns the exit code, or null for an unknown command.</summary>
     public static int? Run(
@@ -45,7 +45,9 @@ internal static class GymCommand
             }
         }
 
-        var gym = new GymService(new YadeEnvironment(environment, store, handler));
+        var yade = new YadeEnvironment(environment, store, handler);
+        var gym = new GymService(yade);
+        var publish = new PublishService(yade);
         try
         {
             switch (positional)
@@ -53,7 +55,7 @@ internal static class GymCommand
                 case ["classify", var classifyRoot, var classifyRule]:
                     return Classify(gym, classifyRoot, classifyRule, options, output);
                 case ["release", var releaseRoot, var releaseRule]:
-                    return Release(gym, releaseRoot, releaseRule, options, output);
+                    return Release(gym, publish, releaseRoot, releaseRule, options, output);
                 case ["add-case", var caseRoot, var caseRule]:
                     return AddCaseCommand(caseRoot, caseRule, options, output);
                 case ["show", var showRoot, var showRule]:
@@ -86,7 +88,7 @@ internal static class GymCommand
 
         try
         {
-            return Measure(gym, root, ruleId, options, runs, parallel, output);
+            return Measure(gym, publish, root, ruleId, options, runs, parallel, output);
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or IOException or UnauthorizedAccessException
             or HttpRequestException or TaskCanceledException or PlatformNotSupportedException or System.ComponentModel.Win32Exception)
@@ -98,6 +100,7 @@ internal static class GymCommand
 
     private static int Measure(
         GymService gym,
+        PublishService publish,
         string root,
         string ruleId,
         Dictionary<string, string> options,
@@ -166,9 +169,19 @@ internal static class GymCommand
             }
 
             output.WriteLine("Result: " + GymService.SaveResult(measurement, result));
+            if (!options.ContainsKey("--no-push") && publish.HasRemote(root))
+            {
+                output.WriteLine(publish.Publish(CliProject(root), PublishService.ResultFiles(root, [ruleId]), "yade gym: " + ruleId,
+                    $"Gym result of {ruleId}, proposal {result.Proposal?.Model.Id ?? "none"}. Opened by YADE; completes by itself.").Text);
+            }
+
             return result.Proposal is null ? 1 : 0;
         }
     }
+
+    /// <summary>The rule folder as a project: the rule branch is its current branch, the pull request goes to its
+    /// <c>origin</c>.</summary>
+    private static Project CliProject(string root) => new(Path.GetFileName(Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar)), "", root);
 
     private static string Left(TimeSpan left) => left.TotalSeconds < 60
         ? string.Create(CultureInfo.InvariantCulture, $"about {Math.Max(1, (int)Math.Round(left.TotalSeconds))} s left")
@@ -269,7 +282,7 @@ internal static class GymCommand
         return 0;
     }
 
-    private static int Release(GymService gym, string root, string ruleId, Dictionary<string, string> options, TextWriter output)
+    private static int Release(GymService gym, PublishService publish, string root, string ruleId, Dictionary<string, string> options, TextWriter output)
     {
         var status = options.GetValueOrDefault("--status", "observe") switch
         {
@@ -286,8 +299,20 @@ internal static class GymCommand
             var other => throw new ArgumentException($"--severity: unknown value '{other}' (expected critical, major, minor)"),
         };
 
+        var commit = !options.ContainsKey("--no-commit");
+        if (commit && !options.ContainsKey("--no-push") && publish.HasRemote(root))
+        {
+            // Through a pull request into the rule branch instead of a local commit (change add-direct-push).
+            var changed = gym.Release(root, ruleId, status, options.GetValueOrDefault("--model"), options.GetValueOrDefault("--level"), severity, commit: false);
+            output.WriteLine(changed.Message);
+            var files = changed.ResultFile.Length == 0 ? new[] { changed.RuleFile } : new[] { changed.RuleFile, changed.ResultFile };
+            var published = publish.Publish(CliProject(root), files, changed.Message, "Release by YADE; completes by itself.");
+            output.WriteLine(published.Text);
+            return published.Problem is null ? 0 : 1;
+        }
+
         var outcome = gym.Release(root, ruleId, status, options.GetValueOrDefault("--model"),
-            options.GetValueOrDefault("--level"), severity, commit: !options.ContainsKey("--no-commit"));
+            options.GetValueOrDefault("--level"), severity, commit);
         output.WriteLine(outcome.Message);
         output.WriteLine(outcome.Committed
             ? outcome.ResultFile.Length == 0 ? $"Committed {outcome.RuleFile} (not pushed)." : $"Committed {outcome.RuleFile} and {outcome.ResultFile} (not pushed)."

@@ -174,6 +174,10 @@ public sealed class MeasurementViewModel : ObservableObject, IDisposable
 
     public void Dispose() => _stop.Dispose();
 
+    /// <summary>Publish the result through a pull request when the measurement ends (change add-direct-push); off when the
+    /// gym page publishes several measurements at once.</summary>
+    public bool PublishAfter { get; set; } = true;
+
     /// <summary>Prepares and runs the measurement as a job; ends with one of the endings and never throws.</summary>
     public async Task RunAsync()
     {
@@ -182,6 +186,8 @@ public sealed class MeasurementViewModel : ObservableObject, IDisposable
         var gym = _context.Gym;
         var parallel = (_context.Settings.Automation ?? new()).Parallel;
         var dispatcher = _context.Dispatcher;
+        var publish = PublishAfter;
+        string? published = null;
         try
         {
             var result = await _context.Jobs.Run("Measure " + id, (step, jobToken) =>
@@ -215,10 +221,24 @@ public sealed class MeasurementViewModel : ObservableObject, IDisposable
                     var measured = gym.Run(measurement, events, linked.Token);
                     var file = GymService.SaveResult(measurement, measured);
                     _context.Log.Info("gym", $"{id}: result {file}; proposal {measured.Proposal?.Model.Id ?? "none"}");
+                    if (publish)
+                    {
+                        // One pull request per measurement (change add-direct-push, design D3); never fails the measurement.
+                        step.Report("publishing the result …");
+                        var outcome = _context.Publish.Publish(_project, PublishService.ResultFiles(root, [id]), "yade gym: " + id,
+                            $"Gym result of {id}, proposal {measured.Proposal?.Model.Id ?? "none"}. Opened by YADE; completes by itself.");
+                        published = outcome.Text;
+                        _context.Log.Info("gym", $"{id}: {outcome.Text}");
+                    }
+
                     return measured;
                 }
             }, canStop: true);
             Finish(result);
+            if (published is not null)
+            {
+                Message = published;
+            }
         }
         catch (OperationCanceledException)
         {
@@ -376,6 +396,7 @@ public sealed class GymPageViewModel : BusyViewModel
     private string? _message;
     private string _models = "";
     private string _measuredText = "";
+    private string _openPullRequests = "";
 
     public GymPageViewModel(ManagerContext context, Func<Project?> project, ITrainNavigator navigator)
     {
@@ -406,6 +427,14 @@ public sealed class GymPageViewModel : BusyViewModel
     {
         get => _measuredText;
         private set => Set(ref _measuredText, value);
+    }
+
+    /// <summary>Pull requests YADE opened into the rule branch that are still active, with what blocks them (change
+    /// add-direct-push, design D4); empty when none.</summary>
+    public string OpenPullRequests
+    {
+        get => _openPullRequests;
+        private set => Set(ref _openPullRequests, value);
     }
 
     public RelayCommand OpenRuleCommand { get; }
@@ -456,10 +485,13 @@ public sealed class GymPageViewModel : BusyViewModel
             return;
         }
 
+        var publish = _context.Publish;
         Loading = LoadLatest("Reading measurements …", () =>
             (status: _context.Gym.Status(project.Rules, null), models: YadeConfig.Load(project.Rules, []).Gym.Models,
-                rows: ProjectService.Overview(project.Rules, activeOnly: false).Rows), loaded =>
+                rows: ProjectService.Overview(project.Rules, activeOnly: false).Rows, open: publish.Open()), loaded =>
         {
+            OpenPullRequests = loaded.open.Count == 0 ? "" : "Waiting to complete: " + string.Join(" · ", loaded.open.Select(p =>
+                string.Create(CultureInfo.InvariantCulture, $"pull request {p.Id} ({p.Title}){(p.Blocking is { Count: > 0 } b ? " – " + string.Join(", ", b) : "")}")));
             Measured.Clear();
             foreach (var (row, i) in loaded.rows.Select((r, i) => (r, i)).Where(x => x.r.Measured is not null)
                 .OrderByDescending(x => x.r.Measured, StringComparer.Ordinal).ThenBy(x => x.r.Id, StringComparer.Ordinal))
@@ -490,9 +522,10 @@ public sealed class GymPageViewModel : BusyViewModel
             return;
         }
 
+        var measured = new List<string>();
         foreach (var id in ruleIds)
         {
-            var measurement = new MeasurementViewModel(_context, project, id, _navigator);
+            var measurement = new MeasurementViewModel(_context, project, id, _navigator) { PublishAfter = ruleIds.Count == 1 };
             Measurements.Insert(0, measurement);
             Current = measurement;
             await measurement.RunAsync();
@@ -502,6 +535,27 @@ public sealed class GymPageViewModel : BusyViewModel
                 Message = "Stopped; the remaining rules were not measured.";
                 break;
             }
+
+            if (measurement.State is not MeasurementState.Failed)
+            {
+                measured.Add(id);
+            }
+        }
+
+        if (ruleIds.Count > 1 && measured.Count > 0)
+        {
+            // One pull request for all results of the batch (change add-direct-push, design D3).
+            var publish = _context.Publish;
+            var files = PublishService.ResultFiles(project.Rules, measured);
+            var outcome = await _context.Jobs.Run("Publish gym results", (step, token) =>
+            {
+                step.Report("publishing …");
+                return publish.Publish(project, files, $"yade gym: {measured.Count} results",
+                    "Gym results of " + string.Join(", ", measured) + ". Opened by YADE; completes by itself.", cancel: token);
+            });
+            _context.Log.Info("gym", outcome.Text);
+            Message = (Message is null ? "" : Message + " ") + outcome.Text;
+            Refresh();
         }
     }
 
