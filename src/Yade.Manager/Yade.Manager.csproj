@@ -21,6 +21,8 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Velopack" />
+    <PackageReference Include="Markdig" />
+    <PackageReference Include="AvalonEdit" />
   </ItemGroup>
   <ItemGroup>
     <!-- Also as a WPF resource: every window sets it explicitly, so title bar, taskbar and Alt+Tab never fall back. -->
