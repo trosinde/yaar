@@ -50,7 +50,19 @@ public sealed class ReviewWorkflowTests : IDisposable
 
         workflow.Run([pr], ReviewFixture.DemoRule, skipUnchanged: false, "0.0.0-test", cancel: TestContext.Current.CancellationToken, steps: steps);
 
-        Assert.Equal(new[] { "#42 · reading the pull request …", "#42 · fetching the repository …", "#42 · 1 of 1 rules" }, steps.All);
+        Assert.Equal(new[] { "#42 · reading the pull request …", "#42 · fetching the repository …", "#42 · 1 of 1 rules" }, steps.All.Select(s => s.Text));
+        Assert.Equal(new[] { 0d, 0d, 1d }, steps.All.Select(s => s.Fraction));
+    }
+
+    [Theory]
+    [InlineData(0, 2, null, null, 0.0)]
+    [InlineData(1, 2, 3, 6, 0.75)]
+    [InlineData(1, 2, 0, 0, 0.5)]
+    public void Step_fraction_counts_pull_requests_and_rules(int index, int count, int? done, int? total, double fraction)
+    {
+        var progress = done is null ? null : new ReviewProgress(ReviewPhase.Rules, done.Value, total!.Value, null);
+
+        Assert.Equal(fraction, new ReviewStep(12, index, count, progress).Fraction, 3);
     }
 
     [Fact]
@@ -59,9 +71,9 @@ public sealed class ReviewWorkflowTests : IDisposable
         using var workflow = Workflow();
         var pr = Assert.Single(workflow.PullRequests()).PullRequest;
         using var cancel = new CancellationTokenSource();
-        var steps = new Steps(text =>
+        var steps = new Steps(step =>
         {
-            if (text.Contains("fetching", StringComparison.Ordinal))
+            if (step.Progress?.Phase == ReviewPhase.Fetching)
             {
                 cancel.Cancel();
             }
@@ -73,11 +85,11 @@ public sealed class ReviewWorkflowTests : IDisposable
         Assert.Null(workflow.SavedReview(42));
     }
 
-    private sealed class Steps(Action<string>? seen) : IProgress<string>
+    private sealed class Steps(Action<ReviewStep>? seen) : IProgress<ReviewStep>
     {
-        public List<string> All { get; } = [];
+        public List<ReviewStep> All { get; } = [];
 
-        public void Report(string value)
+        public void Report(ReviewStep value)
         {
             All.Add(value);
             seen?.Invoke(value);

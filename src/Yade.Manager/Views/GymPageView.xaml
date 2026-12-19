@@ -46,7 +46,7 @@
         </DockPanel>
         <TextBlock Style="{StaticResource Subtle}" Text="{Binding Plan}" Margin="0,2,0,4" />
         <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-          <ProgressBar IsIndeterminate="{Binding IsRunning}" Width="120" Height="4" VerticalAlignment="Center"
+          <ProgressBar IsIndeterminate="{Binding IsPreparing}" Minimum="0" Maximum="1" Value="{Binding Fraction, Mode=OneWay}" Width="160" Height="6" VerticalAlignment="Center"
                        Visibility="{Binding IsRunning, Converter={StaticResource Visible}}" Margin="0,0,10,0" />
           <TextBlock Text="{Binding Progress}" />
         </StackPanel>

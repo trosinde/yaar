@@ -106,7 +106,7 @@ public sealed record AutomationResult(
 public sealed class AutomationService(YadeEnvironment environment)
 {
     /// <summary>Runs <paramref name="project"/>; <paramref name="postingFile"/> is <c>posting.json</c>.</summary>
-    public AutomationResult Run(Project project, string postingFile, AutomationOptions options, IProgress<string>? steps = null, CancellationToken cancel = default)
+    public AutomationResult Run(Project project, string postingFile, AutomationOptions options, IProgress<ReviewStep>? steps = null, CancellationToken cancel = default)
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(options);
@@ -116,7 +116,7 @@ public sealed class AutomationService(YadeEnvironment environment)
         var lines = new List<ReviewRunLine>();
         var left = new List<int>();
         var spent = 0m;
-        foreach (var pr in open)
+        foreach (var (pr, index) in open.Select((p, i) => (p, i)))
         {
             cancel.ThrowIfCancellationRequested();
             if (options.Budget is > 0m && spent >= options.Budget)
@@ -125,7 +125,8 @@ public sealed class AutomationService(YadeEnvironment environment)
                 continue;
             }
 
-            var line = workflow.Run([pr], selection, options.SkipUnchanged, options.Version, null, steps, cancel)[0];
+            var placed = steps is null ? null : new Placed(s => steps.Report(s with { Index = index, Count = open.Count }));
+            var line = workflow.Run([pr], selection, options.SkipUnchanged, options.Version, null, placed, cancel)[0];
             lines.Add(line);
             if (!line.Skipped)
             {
@@ -179,5 +180,10 @@ public sealed class AutomationService(YadeEnvironment environment)
         }
 
         return new AutomationResult(project.Name, lines, left, posted, blocked, refused, waiting, severe, spent);
+    }
+
+    private sealed class Placed(Action<ReviewStep> report) : IProgress<ReviewStep>
+    {
+        public void Report(ReviewStep value) => report(value);
     }
 }

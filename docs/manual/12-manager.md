@@ -33,7 +33,7 @@ Without a model source or a project the manager opens its **setup assistant**:
   manager says so and offers "Copy command" with the `git checkout`; it never switches the branch itself.
 - **Search** (Ctrl+K) – rules of the current project by id or a word of the title, and projects by name. Enter opens
   the first hit.
-- Bottom left: "2 running · 1 failed" (opens the jobs list), the version with the update state, "Setup assistant".
+- Top right: the ring for running jobs (opens the jobs list). Bottom left: the version with the update state, "Setup assistant".
 
 Closing the window keeps the manager running in the tray. Click the tray icon for the menu (status, projects, "Open
 manager", "Start with Windows", "Exit"); double-click opens the window. A red dot on the icon means: no model source or
@@ -42,8 +42,11 @@ no project.
 ## Jobs
 
 Everything that can take longer than a moment runs as a job in the background; the window stays usable and you can
-leave the page. "<n> running · <n> failed" at the bottom left opens the list: name, start time, current step, error,
-"Stop" where the job can stop, "Clear done". A job that fails after you moved on stays in the list with its error.
+leave the page. When a job runs longer than a second, a ring appears at the top right of every page: filled by the part
+done (for example "1 running · 75 %"), or spinning while the amount is not known (sync, check). "Run review" and the
+gym show a filled bar as well. A click on the ring opens the list: name, start time, a bar, current step, error,
+"Stop" where the job can stop, "Clear done". A job that fails after you moved on stays in the list with its error
+("1 failed" next to the ring).
 
 | Job | Step shown | Stop |
 |---|---|---|

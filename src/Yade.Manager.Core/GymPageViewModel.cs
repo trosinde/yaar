@@ -73,6 +73,7 @@ public sealed class MeasurementViewModel : ObservableObject, IDisposable
     private readonly CancellationTokenSource _stop = new();
     private MeasurementState _state = MeasurementState.Preparing;
     private string _progress = "preparing …";
+    private double _fraction;
     private string? _ending;
     private string? _proposal;
     private string? _message;
@@ -115,6 +116,7 @@ public sealed class MeasurementViewModel : ObservableObject, IDisposable
             if (Set(ref _state, value))
             {
                 OnPropertyChanged(nameof(IsRunning));
+                OnPropertyChanged(nameof(IsPreparing));
                 StopCommand.Refresh();
                 ReleaseCommand.Refresh();
                 ImproveCommand.Refresh();
@@ -124,6 +126,16 @@ public sealed class MeasurementViewModel : ObservableObject, IDisposable
     }
 
     public bool IsRunning => _state is MeasurementState.Preparing or MeasurementState.Running;
+
+    /// <summary>Calls done of all calls, 0 to 1 (change add-manager-progress-ring).</summary>
+    public double Fraction
+    {
+        get => _fraction;
+        private set => Set(ref _fraction, value);
+    }
+
+    /// <summary>True while the cases are read and no call is done yet: the bar runs without an amount.</summary>
+    public bool IsPreparing => _state == MeasurementState.Preparing;
 
     /// <summary>"12 / 30 calls · about 1 min".</summary>
     public string Progress
@@ -179,7 +191,14 @@ public sealed class MeasurementViewModel : ObservableObject, IDisposable
                     dispatcher.Post(() => OnEvent(e));
                     if (StepOf(e) is { } text)
                     {
-                        step.Report(text);
+                        if (e is GymRunFinished finished && finished.Total > 0)
+                        {
+                            step.Report(text, (double)finished.Done / finished.Total);
+                        }
+                        else
+                        {
+                            step.Report(text);
+                        }
                     }
                 });
                 step.Report("preparing …");
@@ -263,6 +282,7 @@ public sealed class MeasurementViewModel : ObservableObject, IDisposable
                     row.Cells.FirstOrDefault(c => c.Case == run.Case)?.Set(run.Run, run.Unavailable ? GymReport.NotRun : run.Hit ? '■' : '□');
                 }
 
+                Fraction = finished.Total > 0 ? (double)finished.Done / finished.Total : 0;
                 Progress = string.Create(CultureInfo.InvariantCulture,
                     $"{finished.Done} / {finished.Total} calls{(finished.Left is { } left ? " · about " + Minutes(left) : "")}");
                 AddLog(string.Create(CultureInfo.InvariantCulture,

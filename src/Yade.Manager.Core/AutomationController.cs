@@ -217,12 +217,14 @@ public sealed class AutomationController : ObservableObject
             var results = await _context.Jobs.Run("Automatic review (" + reason + ")", (step, token) =>
             {
                 var list = new List<AutomationResult>();
-                foreach (var project in projects)
+                foreach (var (project, index) in projects.Select((p, i) => (p, i)))
                 {
                     token.ThrowIfCancellationRequested();
+                    step.Report(project.Name + " · reading open pull requests …", (double)index / projects.Count);
                     try
                     {
-                        var result = automation.Run(project, posting, options, step, token);
+                        var steps = new StepSink(s => step.Report(project.Name + " " + s.Text, (index + s.Fraction) / projects.Count));
+                        var result = automation.Run(project, posting, options, steps, token);
                         log.Info("automation", result.Summary);
                         list.Add(result);
                     }
@@ -319,5 +321,10 @@ public sealed class AutomationController : ObservableObject
             var project = result.Project;
             _context.Notifier.Notify(NotificationTitle, text, _showFindings is null ? null : () => _showFindings(project, prs));
         }
+    }
+
+    private sealed class StepSink(Action<ReviewStep> report) : IProgress<ReviewStep>
+    {
+        public void Report(ReviewStep value) => report(value);
     }
 }

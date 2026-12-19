@@ -273,6 +273,7 @@ public sealed class RunReviewViewModel : BusyViewModel
     public const string AllCategories = "All categories";
 
     private string? _step;
+    private double _fraction;
     private readonly ManagerContext _context;
     private readonly ReviewSession _session;
     private readonly IReviewNavigator _navigator;
@@ -485,10 +486,14 @@ public sealed class RunReviewViewModel : BusyViewModel
             lines = await _context.Jobs.Run("Review " + string.Join(", ", targets.Select(p => "#" + p.Id.ToString(CultureInfo.InvariantCulture))), (step, token) =>
             {
                 using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, cancel.Token);
-                var steps = new StepSink(text =>
+                var steps = new StepSink(s =>
                 {
-                    step.Report(text);
-                    dispatcher.Post(() => Step = text);
+                    step.Report(s.Text, s.Fraction);
+                    dispatcher.Post(() =>
+                    {
+                        Step = s.Text;
+                        Fraction = s.Fraction;
+                    });
                 });
                 return _session.Workflow.Run(targets, ReviewSession.Selection(filter), skip, AppVersion,
                     line =>
@@ -523,9 +528,16 @@ public sealed class RunReviewViewModel : BusyViewModel
         private set => Set(ref _step, value);
     }
 
-    private sealed class StepSink(Action<string> report) : IProgress<string>
+    /// <summary>Part of the run done, 0 to 1, for the bar under the buttons.</summary>
+    public double Fraction
     {
-        public void Report(string value) => report(value);
+        get => _fraction;
+        private set => Set(ref _fraction, value);
+    }
+
+    private sealed class StepSink(Action<ReviewStep> report) : IProgress<ReviewStep>
+    {
+        public void Report(ReviewStep value) => report(value);
     }
 }
 

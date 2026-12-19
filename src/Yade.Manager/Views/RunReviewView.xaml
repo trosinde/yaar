@@ -28,7 +28,7 @@
       <Button Content="Go through findings" Command="{Binding GoThroughCommand}" Margin="8,0,0,0" />
     </StackPanel>
     <StackPanel Margin="0,10,0,0" Visibility="{Binding Step, Converter={StaticResource Visible}}">
-      <ProgressBar IsIndeterminate="True" Height="3" BorderThickness="0" AutomationProperties.Name="Review running" />
+      <ProgressBar Minimum="0" Maximum="1" Value="{Binding Fraction, Mode=OneWay}" Height="6" BorderThickness="0" AutomationProperties.Name="Review progress" />
       <TextBlock Style="{StaticResource Subtle}" Text="{Binding Step}" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" />
     </StackPanel>
     <DataGrid ItemsSource="{Binding Lines}" Margin="0,12,0,0" MaxHeight="360" Visibility="{Binding Lines.Count, Converter={StaticResource Visible}}">

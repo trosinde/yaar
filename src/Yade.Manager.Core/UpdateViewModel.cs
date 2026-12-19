@@ -199,9 +199,9 @@ public sealed class UpdateViewModel : ObservableObject
     }
 
     /// <summary>"downloading 45 %", then "installing …" at 100 %.</summary>
-    private sealed class Percent(IProgress<string> step) : IProgress<int>
+    private sealed class Percent(JobReporter step) : IProgress<int>
     {
         public void Report(int value) =>
-            step.Report(value >= 100 ? "installing …" : string.Create(CultureInfo.InvariantCulture, $"downloading {value} %"));
+            step.Report(value >= 100 ? "installing …" : string.Create(CultureInfo.InvariantCulture, $"downloading {value} %"), value / 100.0);
     }
 }

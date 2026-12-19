@@ -75,6 +75,19 @@ public sealed record QueueItem(ReviewResult Review, ReviewFinding Finding);
 /// <summary>Result of reviewing one pull request in a run.</summary>
 public sealed record ReviewRunLine(int PullRequest, string Title, string Result, bool Skipped, bool Failed);
 
+/// <summary>Step of a review run (change add-manager-progress-ring, design D2): <paramref name="Index"/> pull requests
+/// of <paramref name="Count"/> are done; <paramref name="Progress"/> is the progress of the current one (null while
+/// it is read).</summary>
+public sealed record ReviewStep(int PullRequest, int Index, int Count, ReviewProgress? Progress)
+{
+    /// <summary>"#12 · 3 of 9 rules".</summary>
+    public string Text => ReviewWorkflow.Step(PullRequest, Progress);
+
+    /// <summary>Part of the run done, 0 to 1.</summary>
+    public double Fraction => Count <= 0 ? 0
+        : Math.Clamp((Index + (Progress is { Phase: ReviewPhase.Rules, Total: > 0 } p ? (double)p.Done / p.Total : 0)) / Count, 0, 1);
+}
+
 /// <summary>The rules of a run and the most model calls.</summary>
 public sealed record ReviewEstimate(int Rules, int PullRequests, int Calls);
 
@@ -130,11 +143,12 @@ public sealed class ReviewWorkflow : IDisposable
     /// <paramref name="skipUnchanged"/> a pull request whose source commit is the one of its saved review is skipped.</summary>
     public IReadOnlyList<ReviewRunLine> Run(
         IReadOnlyList<PullRequestInfo> pullRequests, ReviewSelection selection, bool skipUnchanged, string version,
-        Action<ReviewRunLine>? done = null, IProgress<string>? steps = null, CancellationToken cancel = default)
+        Action<ReviewRunLine>? done = null, IProgress<ReviewStep>? steps = null, CancellationToken cancel = default)
     {
         ArgumentNullException.ThrowIfNull(pullRequests);
         var lines = new List<ReviewRunLine>();
-        foreach (var pr in pullRequests)
+        var count = pullRequests.Count;
+        foreach (var (pr, index) in pullRequests.Select((p, i) => (p, i)))
         {
             cancel.ThrowIfCancellationRequested();
             ReviewRunLine line;
@@ -146,11 +160,11 @@ public sealed class ReviewWorkflow : IDisposable
             {
                 try
                 {
-                    steps?.Report(Step(pr.Id, null));
+                    steps?.Report(new ReviewStep(pr.Id, index, count, null));
                     var plan = _service.Plan(_project.Rules, pr.Id, selection);
                     var options = new ReviewRunOptions();
                     var id = pr.Id;
-                    var result = _service.Run(plan, options, steps is null ? null : new StepReporter(p => steps.Report(Step(id, p))), cancel);
+                    var result = _service.Run(plan, options, steps is null ? null : new StepReporter(p => steps.Report(new ReviewStep(id, index, count, p))), cancel);
                     cancel.ThrowIfCancellationRequested();
                     _service.Save(plan, result, options, version);
                     line = new ReviewRunLine(pr.Id, pr.Title, Describe(result), false, result.Errors.Count > 0);
