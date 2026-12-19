@@ -93,6 +93,26 @@ When you ask OpenCode for a new rule, the skill `yade-new-rule` reads both files
 here" fits, takes the next free id of its prefix and writes the rule in English as a draft; if no category fits, it
 proposes a new one and waits for your yes. Command line: `yade rules template --project demo [--write | --publish]`.
 
+## New rules from review comments
+
+**Train › New rules** finds rule candidates in what your reviewers already write in pull requests.
+
+- **Whose comments** – on opening, the page reads the completed pull requests of the period (**3**, **6** or **12
+  months**) and lists everyone who opened a review thread there, alphabetically and without numbers. Tick the people
+  whose comments count; each tick is saved at once in `discovery.reviewers` of `yade.json` (push it with the rule
+  branch). People chosen earlier who wrote nothing in the period show "not found in this period". The filter field,
+  **Select all** and **Clear** help with long lists. YADE's own comments, bots, system threads, short remarks like
+  "LGTM" and the author's threads in their own pull request never count.
+- **Find candidates in OpenCode** – collects the comments of the chosen people on this computer (no model call, never
+  into a repository, no names) and opens OpenCode with the skill `yade-rule-discovery`. The skill shows what reading
+  them costs and waits for your yes, then groups the comments into candidates – at least 3 comments in 2 pull requests,
+  changeable as `discovery.minComments` and `discovery.minPullRequests` – checks them against your rules and shows one
+  table. The candidates you choose become English draft rules with test cases from the comments, measured in the gym;
+  a candidate an existing rule covers goes to that rule as new cases. The decisions are kept in
+  `evaluation/discovery.md`, with pull request and thread ids only.
+
+Results never show names or counts per person: the people only choose which comments are read.
+
 ## Examples and wiki
 
 Every released rule shows one bad and one good example in its section "Examples"; YADE copies them from the rule's

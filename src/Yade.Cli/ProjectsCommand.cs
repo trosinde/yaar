@@ -158,6 +158,15 @@ internal static class ProjectsCommand
 
         switch (rest[0])
         {
+            case "rules" when rest[1] == "discover" && rest.Count >= 3:
+                rest.Insert(3, project.Rules);
+                rest.AddRange(["--repo", project.Repository, "--name", project.Name]);
+                if (project.Branch is not null)
+                {
+                    rest.AddRange(["--target-branch", project.Branch]);
+                }
+
+                break;
             case "rules" or "gym" or "stats":
                 rest.Insert(2, project.Rules);
                 break;

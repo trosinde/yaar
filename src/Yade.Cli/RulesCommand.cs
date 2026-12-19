@@ -1,4 +1,6 @@
+using System.Globalization;
 using Yade.Application;
+using Yade.Core;
 using Yade.Core.Docs;
 using Yade.Core.Models;
 
@@ -161,4 +163,122 @@ internal static class RulesCommand
             return 1;
         }
     }
+
+    internal const string DiscoverUsage =
+        "usage: yade rules discover reviewers <root> --repo <url> [--target-branch <branch>] [--from <yyyy-mm-dd>] [--to <yyyy-mm-dd>]\n"
+        + "       yade rules discover collect <root> --repo <url> [--target-branch <branch>] [--from <yyyy-mm-dd>] [--to <yyyy-mm-dd>] [--reviewers <id,id>] [--since-last]";
+
+    /// <summary><c>yade rules discover reviewers|collect</c> (change add-rule-discovery, decision 64). <c>reviewers</c> lists
+    /// everyone who opened a review thread in the completed pull requests of the period, alphabetical and without counts;
+    /// <c>collect</c> keeps the threads of the people in <c>discovery.reviewers</c> of <c>yade.json</c> (or
+    /// <c>--reviewers</c>) in a local file and estimates reading them. Default period: the last twelve months.</summary>
+    public static int Discover(string action, string root, IReadOnlyList<string> flags, TextWriter output, Func<string, string?> environment,
+        IKeyStore? store = null, HttpMessageHandler? handler = null, DateTimeOffset? now = null)
+    {
+        ArgumentNullException.ThrowIfNull(flags);
+        ArgumentNullException.ThrowIfNull(output);
+        var options = new Dictionary<string, string>(StringComparer.Ordinal);
+        var sinceLast = false;
+        for (var i = 0; i < flags.Count; i++)
+        {
+            if (flags[i] == "--since-last" && action == "collect")
+            {
+                sinceLast = true;
+            }
+            else if (flags[i] is "--repo" or "--target-branch" or "--from" or "--to" or "--name" || (flags[i] == "--reviewers" && action == "collect"))
+            {
+                if (i + 1 >= flags.Count)
+                {
+                    output.WriteLine(DiscoverUsage);
+                    return 1;
+                }
+
+                options[flags[i]] = flags[++i];
+            }
+            else
+            {
+                output.WriteLine(DiscoverUsage);
+                return 1;
+            }
+        }
+
+        if (action is not ("reviewers" or "collect") || !options.TryGetValue("--repo", out var repo))
+        {
+            output.WriteLine(DiscoverUsage);
+            return 1;
+        }
+
+        var to = now ?? DateTimeOffset.Now;
+        if (!Date(options, "--to", ref to, output))
+        {
+            return 1;
+        }
+
+        var from = DiscoveryService.Start(to);
+        if (!Date(options, "--from", ref from, output))
+        {
+            return 1;
+        }
+
+        var name = options.TryGetValue("--name", out var given) ? given : repo.TrimEnd('/').Split('/')[^1];
+        var project = new Project(name, repo, root, options.GetValueOrDefault("--target-branch"));
+        var discovery = new DiscoveryService(new YadeEnvironment(environment, store, handler));
+        try
+        {
+            if (action == "reviewers")
+            {
+                var scan = discovery.Reviewers(project, from, to);
+                output.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                    $"{scan.Reviewers.Count} people opened review threads in {scan.PullRequests} completed pull requests ({Day(from)} to {Day(to)}):"));
+                var chosen = DiscoveryService.Chosen(root).Select(r => r.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                foreach (var reviewer in scan.Reviewers)
+                {
+                    output.WriteLine($"  {(chosen.Contains(reviewer.Id) ? "[x]" : "[ ]")} {reviewer.Name}  <{reviewer.Id}>");
+                }
+
+                foreach (var missing in DiscoveryService.Chosen(root).Where(c => !scan.Reviewers.Any(r => r.Id.Equals(c.Id, StringComparison.OrdinalIgnoreCase))))
+                {
+                    output.WriteLine($"  [x] {missing.Name}  <{missing.Id}>  not found in this period");
+                }
+
+                output.WriteLine("[x] = chosen in yade.json (discovery.reviewers). Choose in the manager: Train › New rules.");
+                return 0;
+            }
+
+            IReadOnlyList<DiscoveryReviewer>? reviewers = options.TryGetValue("--reviewers", out var list)
+                ? [.. list.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(id => new DiscoveryReviewer(id, id))]
+                : null;
+            var result = discovery.Collect(project, from, to, reviewers, sinceLast);
+            output.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                $"{result.PullRequests} completed pull requests ({Day(result.From)} to {Day(result.To)}), {result.Threads} threads read, {result.Kept} review comments kept ({result.New} new)."));
+            output.WriteLine("Saved locally: " + result.File + " (comment texts never go into a repository).");
+            output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"Reading them: about {result.Tokens} tokens")
+                + (result.Model is null ? "." : result.Usd is { } usd ? string.Create(CultureInfo.InvariantCulture, $" with {result.Model}, about {usd:0.000} USD.") : $" with {result.Model} (no price in models.json)."));
+            return 0;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or IOException or HttpRequestException or UnauthorizedAccessException)
+        {
+            output.WriteLine("error: " + ex.Message);
+            return 1;
+        }
+    }
+
+    private static bool Date(Dictionary<string, string> options, string name, ref DateTimeOffset value, TextWriter output)
+    {
+        if (!options.TryGetValue(name, out var text))
+        {
+            return true;
+        }
+
+        if (DateTimeOffset.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var parsed))
+        {
+            value = name == "--to" ? parsed.AddDays(1).AddTicks(-1) : parsed;
+            return true;
+        }
+
+        output.WriteLine($"error: {name}: expected a date like 2026-12-31");
+        return false;
+    }
+
+    private static string Day(DateTimeOffset value) => value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 }

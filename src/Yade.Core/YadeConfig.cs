@@ -27,6 +27,9 @@ public sealed record YadeConfig(IReadOnlyList<RuleLevel> Levels, string? Default
     /// <summary>Wiki pages of the rules, key <c>wiki</c> (change add-rule-wiki, decision 45).</summary>
     public WikiSettings Wiki { get; init; } = WikiSettings.Default;
 
+    /// <summary>Rule discovery from review comments, key <c>discovery</c> (change add-rule-discovery, decision 64).</summary>
+    public DiscoverySettings Discovery { get; init; } = DiscoverySettings.Default;
+
     /// <summary>Used when the root has no <c>yade.json</c>: levels L1 to L4, no default model.</summary>
     public static YadeConfig Default { get; } = new(
         [
@@ -83,6 +86,7 @@ public sealed record YadeConfig(IReadOnlyList<RuleLevel> Levels, string? Default
                 Stats = ReadStats(json, errors),
                 Release = ReadRelease(json, errors),
                 Wiki = ReadWiki(json, errors),
+                Discovery = ReadDiscovery(json, errors),
             };
         }
     }
@@ -409,6 +413,75 @@ public sealed record YadeConfig(IReadOnlyList<RuleLevel> Levels, string? Default
         return new Definition(text.GetString()!.Trim(), examples);
     }
 
+    private static DiscoverySettings ReadDiscovery(JsonElement json, ICollection<RuleError> errors)
+    {
+        if (!json.TryGetProperty("discovery", out var discovery) || discovery.ValueKind == JsonValueKind.Null)
+        {
+            return DiscoverySettings.Default;
+        }
+
+        if (discovery.ValueKind != JsonValueKind.Object)
+        {
+            errors.Add(new RuleError(FileName, null, "discovery: expected an object with reviewers, minComments and minPullRequests"));
+            return DiscoverySettings.Default;
+        }
+
+        var reviewers = new List<DiscoveryReviewer>();
+        if (discovery.TryGetProperty("reviewers", out var list))
+        {
+            if (list.ValueKind != JsonValueKind.Array)
+            {
+                errors.Add(new RuleError(FileName, null, "discovery.reviewers: expected a list of { \"name\", \"id\" }"));
+            }
+            else
+            {
+                foreach (var entry in list.EnumerateArray())
+                {
+                    var reviewer = entry.ValueKind switch
+                    {
+                        JsonValueKind.String when !string.IsNullOrWhiteSpace(entry.GetString()) => new DiscoveryReviewer(entry.GetString()!.Trim(), entry.GetString()!.Trim()),
+                        JsonValueKind.Object when entry.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(id.GetString()) =>
+                            new DiscoveryReviewer(
+                                entry.TryGetProperty("name", out var name) && name.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(name.GetString()) ? name.GetString()!.Trim() : id.GetString()!.Trim(),
+                                id.GetString()!.Trim()),
+                        _ => null,
+                    };
+                    if (reviewer is null)
+                    {
+                        errors.Add(new RuleError(FileName, null, "discovery.reviewers: every entry needs an id, e.g. { \"name\": \"Ada Example\", \"id\": \"ada@example.local\" }"));
+                        continue;
+                    }
+
+                    if (!reviewers.Exists(r => r.Id.Equals(reviewer.Id, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        reviewers.Add(reviewer);
+                    }
+                }
+            }
+        }
+
+        return new DiscoverySettings(
+            reviewers,
+            Whole(discovery, "minComments", DiscoverySettings.Default.MinComments, errors),
+            Whole(discovery, "minPullRequests", DiscoverySettings.Default.MinPullRequests, errors));
+    }
+
+    private static int Whole(JsonElement section, string name, int fallback, ICollection<RuleError> errors)
+    {
+        if (!section.TryGetProperty(name, out var value))
+        {
+            return fallback;
+        }
+
+        if (value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var number) && number >= 1)
+        {
+            return number;
+        }
+
+        errors.Add(new RuleError(FileName, null, $"discovery.{name}: expected a whole number of at least 1"));
+        return fallback;
+    }
+
     private static int Minimum(JsonElement gym, string name, ICollection<RuleError> errors)
     {
         if (!gym.TryGetProperty(name, out var value))
@@ -483,6 +556,16 @@ public sealed record WikiSettings(string Folder, string? PageUrl)
 
 /// <summary>Usage statistics of the rule repository (change add-rule-usage-stats): reviews record which rules applied;
 /// marks in <c>yade stats show</c> start at <paramref name="MinReviews"/> reviews.</summary>
+/// <summary>A person whose review comments rule discovery reads: display name and identity (unique name) from Azure DevOps.</summary>
+public sealed record DiscoveryReviewer(string Name, string Id);
+
+/// <summary>Rule discovery (decision 64): the people whose review comments are read, and the least comments and pull
+/// requests a candidate needs.</summary>
+public sealed record DiscoverySettings(IReadOnlyList<DiscoveryReviewer> Reviewers, int MinComments, int MinPullRequests)
+{
+    public static DiscoverySettings Default { get; } = new([], 3, 2);
+}
+
 public sealed record StatsSettings(bool Enabled, int MinReviews)
 {
     public static StatsSettings Default { get; } = new(true, 20);

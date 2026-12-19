@@ -16,6 +16,8 @@ internal static class CommandLine
                 yade projects add <name> --repo <url> [--branch <b>] (--rules <folder> | --rules-repo <url> [--rules <folder>])
                                  [--rules-branch <b>]
                 yade rules validate <root>
+                yade rules discover reviewers <root> --repo <url> [--from <date>] [--to <date>]
+                yade rules discover collect <root> --repo <url> [--reviewers <id,id>] [--since-last]
                 yade rules list <root> [--active] [--plain]
                 yade rules examples <root> [<rule-id>]   (## Examples in the rule from its synthetic bad and good case)
                 yade rules wiki <root> [--publish [--page-url <url with {id}>]]   (one wiki page per rule into the wiki folder of yade.json;
@@ -91,6 +93,8 @@ internal static class CommandLine
         ["rules", "examples", var examplesRoot, var examplesRule] => RulesCommand.Examples(examplesRoot, examplesRule, output),
         ["rules", "wiki", var wikiRoot, .. var wikiFlags] => RulesCommand.Wiki(wikiRoot, wikiFlags, output, Environment.GetEnvironmentVariable, Store),
         ["rules", "template", var templateRoot, .. var templateFlags] => RulesCommand.Template(templateRoot, templateFlags, output, Environment.GetEnvironmentVariable, Store),
+        ["rules", "discover", var discoverAction, var discoverRoot, .. var discoverFlags] => RulesCommand.Discover(
+            discoverAction, discoverRoot, discoverFlags, output, Environment.GetEnvironmentVariable, Store),
         ["rules", "list", var listRoot, .. var listFlags] => ProjectsCommand.ListRules(listRoot, output, listFlags, aligned: !Console.IsOutputRedirected),
         ["projects", .. var projectArgs] => ProjectsCommand.Run(projectArgs, output, Environment.GetEnvironmentVariable, Console.In,
             store: Store) ?? PrintUsage(output),

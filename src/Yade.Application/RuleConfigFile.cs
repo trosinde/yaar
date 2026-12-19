@@ -28,6 +28,28 @@ public static class RuleConfigFile
         Write(rulesFolder, json);
     }
 
+    /// <summary>Writes <c>discovery.reviewers</c>: the people whose review comments rule discovery reads (decision 64);
+    /// keeps the thresholds of the section.</summary>
+    public static void WriteDiscoveryReviewers(string rulesFolder, IReadOnlyList<DiscoveryReviewer> reviewers)
+    {
+        ArgumentNullException.ThrowIfNull(reviewers);
+        var json = Read(rulesFolder);
+        if (json["discovery"] is not JsonObject discovery)
+        {
+            discovery = new JsonObject();
+            json["discovery"] = discovery;
+        }
+
+        var array = new JsonArray();
+        foreach (var reviewer in reviewers.OrderBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase))
+        {
+            array.Add(new JsonObject { ["name"] = reviewer.Name, ["id"] = reviewer.Id });
+        }
+
+        discovery["reviewers"] = array;
+        Write(rulesFolder, json);
+    }
+
     /// <summary>Writes <c>defaultModel</c>: the model of rules without their own.</summary>
     public static void WriteDefaultModel(string rulesFolder, string model)
     {

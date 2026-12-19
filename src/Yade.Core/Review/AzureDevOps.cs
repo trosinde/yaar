@@ -19,8 +19,12 @@ public sealed record PullRequestVote(string Name, int Vote, bool IsGroup, IReadO
 /// <summary>A completed pull request with its close date and reviewers (change add-manager-reporting).</summary>
 public sealed record CompletedPullRequest(PullRequestInfo PullRequest, DateTimeOffset Closed, IReadOnlyList<PullRequestVote> Reviewers);
 
-/// <summary>A comment thread: its state (active, fixed, wontFix, closed, byDesign, pending) and its first comment.</summary>
-public sealed record PullRequestThread(int Id, string Status, string FirstComment, string? File = null, int? Line = null);
+/// <summary>A comment thread: its state (active, fixed, wontFix, closed, byDesign, pending) and its first comment, with
+/// who wrote that comment (display name and unique name), when, and whether it is a text comment by a person; system
+/// threads (votes, policies, merges) and deleted comments are not (change add-rule-discovery).</summary>
+public sealed record PullRequestThread(
+    int Id, string Status, string FirstComment, string? File = null, int? Line = null,
+    string? Author = null, string? AuthorId = null, DateTimeOffset? Published = null, bool IsText = true);
 
 /// <summary>Collection, project and repository of an Azure DevOps (Server) repository URL.</summary>
 public sealed record AzureDevOpsRepo(Uri CollectionUrl, string Project, string Repository)
@@ -139,13 +143,41 @@ public sealed class AzureDevOpsHost(HttpClient http, AzureDevOpsRepo repo, strin
         var json = await SendAsync(HttpMethod.Get,
             string.Create(CultureInfo.InvariantCulture, $"pullRequests/{id}/threads?api-version={apiVersion}"), null, cancellationToken).ConfigureAwait(false);
         return json["value"]?.AsArray().OfType<JsonNode>()
-            .Select(t => new PullRequestThread(
-                int.TryParse(Value(t["id"]), NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : 0,
-                Value(t["status"]) ?? "unknown",
-                Value(t["comments"]?.AsArray().FirstOrDefault()?["content"]) ?? "",
-                Value(t["threadContext"]?["filePath"])?.TrimStart('/'),
-                int.TryParse(Value(t["threadContext"]?["rightFileStart"]?["line"]), NumberStyles.Integer, CultureInfo.InvariantCulture, out var line) ? line : null))
+            .Select(t =>
+            {
+                var first = t["comments"]?.AsArray().FirstOrDefault();
+                return new PullRequestThread(
+                    int.TryParse(Value(t["id"]), NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : 0,
+                    Value(t["status"]) ?? "unknown",
+                    Value(first?["content"]) ?? "",
+                    Value(t["threadContext"]?["filePath"])?.TrimStart('/'),
+                    int.TryParse(Value(t["threadContext"]?["rightFileStart"]?["line"]), NumberStyles.Integer, CultureInfo.InvariantCulture, out var line) ? line : null,
+                    Value(first?["author"]?["displayName"]),
+                    Value(first?["author"]?["uniqueName"]) ?? Value(first?["author"]?["id"]),
+                    DateTimeOffset.TryParse(Value(first?["publishedDate"]), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var published) ? published : null,
+                    IsTextThread(t, first));
+            })
             .ToList() ?? [];
+    }
+
+    /// <summary>A comment a person wrote: comment type text (1 or "text"), not deleted, and no system thread (Azure DevOps
+    /// marks votes, policies and merges with <c>CodeReviewThreadType</c> in the thread properties).</summary>
+    private static bool IsTextThread(JsonNode thread, JsonNode? first)
+    {
+        if (first is null
+            || (thread["isDeleted"] is JsonValue d && d.TryGetValue<bool>(out var deleted) && deleted)
+            || (first["isDeleted"] is JsonValue c && c.TryGetValue<bool>(out var commentDeleted) && commentDeleted))
+        {
+            return false;
+        }
+
+        if (thread["properties"] is JsonObject properties && properties.ContainsKey("CodeReviewThreadType"))
+        {
+            return false;
+        }
+
+        var type = Value(first["commentType"]);
+        return type is null or "1" or "text" or "Text";
     }
 
     private static List<PullRequestVote> Votes(JsonNode? reviewers) =>

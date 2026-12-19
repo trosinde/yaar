@@ -71,6 +71,7 @@ public sealed class ManagerContext
         Automation = new AutomationService(environment);
         Reporting = new ReportingService(environment);
         Stats = new StatsService(environment);
+        Discovery = new DiscoveryService(environment);
         Assistant = assistant ?? AssistantService.ForCurrentUser();
         Log = log ?? new DiagnosticLog(DiagnosticLog.ResolveFolder(environment.Variables), "manager");
         Jobs = new JobRegistry(dispatcher, Log);
@@ -104,6 +105,9 @@ public sealed class ManagerContext
     public ReportingService Reporting { get; }
 
     public StatsService Stats { get; }
+
+    /// <summary>Rule discovery from review comments (change add-rule-discovery).</summary>
+    public DiscoveryService Discovery { get; }
 
     /// <summary>Tray notifications; none by default (tests, command line).</summary>
     public INotifier Notifier { get; set; } = NoNotifier.Instance;

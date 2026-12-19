@@ -12,7 +12,7 @@ the command line: what you set up in one is there in the other.
   from. When the rule folder is on another branch than the project expects, the manager says so and offers **Copy
   command** with the `git checkout` – it never switches the branch itself.
 - The navigation of **Work**: **To do** (the start page), **Review** with **Open pull requests** and **Last run**,
-  **Train** with **Rules** and **Gym**, and **Settings**. "New rules" shows what comes later.
+  **Train** with **Rules**, **Gym** and **New rules** (rules from review comments, see [Rules](06-rules.md)), and **Settings**.
 - Bottom left: the version and its update state (a click opens Settings › About and updates), and **Setup
   assistant**.
 

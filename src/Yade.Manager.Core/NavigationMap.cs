@@ -20,6 +20,7 @@ public static class NavigationMap
     public const string ToDo = "todo";
     public const string Rules = "rules";
     public const string Gym = "gym";
+    public const string NewRules = "newrules";
     public const string PullRequests = "prs";
     public const string LastRun = "lastrun";
     public const string Settings = "settings";
@@ -34,7 +35,7 @@ public static class NavigationMap
         new(LastRun, "Last run", "Review", Area.Work, "Pull requests × rules of the last review run; go through all findings.", "Review (phase 3)"),
         new(Rules, "Rules", "Train", Area.Work, "The rules of the project with one next step each.", "Train (phase 2)"),
         new(Gym, "Gym", "Train", Area.Work, "Measurements of rules: boxes per case and model, release from the result.", "Train (phase 2)"),
-        new("newrules", "New rules", "Train", Area.Work, "New rules from review comments, free text and architecture documents.", "rule development (later)"),
+        new(NewRules, "New rules", "Train", Area.Work, "New rules from the review comments of chosen people.", "Train"),
         new(Settings, "Settings", null, Area.Work),
         new(QualityReport, "Quality report", null, Area.Reporting, "Pull request quality against the released rules over a period.", null),
         new(Effectiveness, "Rule effectiveness", null, Area.Reporting, "Which rules earn their tokens on real pull requests.", null),

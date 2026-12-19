@@ -116,6 +116,21 @@ internal sealed class ReviewFixture : IDisposable
         /// <summary>Also list completed pull requests 40 (no review vote) and 41 (approved by "[Demo]\Architecture").</summary>
         public bool Completed { get; set; }
 
+        /// <summary>Threads with invented authors for rule discovery: two reviewers (English and German), the author, a bot,
+        /// a short remark and a YADE comment (change add-rule-discovery).</summary>
+        public bool ReviewThreads { get; set; }
+
+        private const string DiscoveryThreads = """
+            {"value":[
+              {"id":11,"status":"fixed","threadContext":{"filePath":"/src/Demo/OrderWorker.cs","rightFileStart":{"line":11}},"comments":[{"content":"The catch block swallows the exception; log it at least.","commentType":"text","publishedDate":"2026-12-09T08:00:00Z","author":{"displayName":"Zoe Reviewer","uniqueName":"zoe@example.local"}}]},
+              {"id":12,"status":"fixed","comments":[{"content":"Bitte keine leeren catch-Blöcke, mindestens loggen.","commentType":"text","author":{"displayName":"Ben Reviewer","uniqueName":"ben@example.local"}}]},
+              {"id":13,"status":"active","comments":[{"content":"I explained this in the description of the change.","commentType":"text","author":{"displayName":"Demo Author","uniqueName":"author@example.local"}}]},
+              {"id":14,"status":"active","comments":[{"content":"Coverage dropped below the threshold of the policy.","commentType":"text","author":{"displayName":"Build Bot","uniqueName":"bot@example.local"}}]},
+              {"id":15,"status":"closed","comments":[{"content":"LGTM","commentType":"text","author":{"displayName":"Ben Reviewer","uniqueName":"ben@example.local"}}]},
+              {"id":16,"status":"active","comments":[{"content":"Exception is swallowed.\n_YADE · rule DEMO-001_","commentType":"text","author":{"displayName":"Carla Reviewer","uniqueName":"carla@example.local"}}]}
+            ]}
+            """;
+
         private static string Title(int id) => id switch
         {
             42 => "Add order worker",
@@ -158,7 +173,9 @@ internal sealed class ReviewFixture : IDisposable
             var path = request.RequestUri!.AbsolutePath;
             var query = request.RequestUri!.Query;
             var id = int.TryParse(path.Split('/').Reverse().FirstOrDefault(p => p.All(char.IsDigit) && p.Length > 0), out var n) ? n : 42;
-            var json = path.EndsWith("/threads", StringComparison.Ordinal) && request.Method == HttpMethod.Get
+            var json = path.EndsWith("/threads", StringComparison.Ordinal) && request.Method == HttpMethod.Get && ReviewThreads
+                    ? DiscoveryThreads
+                : path.EndsWith("/threads", StringComparison.Ordinal) && request.Method == HttpMethod.Get
                     ? """{"value":[{"id":1,"status":"fixed","comments":[{"content":"🟡 **[minor | L2] DEMO-004 Public summary**"}]},{"id":2,"status":"active","comments":[{"content":"Please rename."}]}]}"""
                 : path.EndsWith("/threads", StringComparison.Ordinal) ? """{"id":1}"""
                 : path.EndsWith("/pullrequests", StringComparison.OrdinalIgnoreCase) && query.Contains("status=completed", StringComparison.Ordinal)
