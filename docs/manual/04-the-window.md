@@ -3,9 +3,19 @@
 The YADE Manager has one window and an icon in the notification area of the taskbar. It works on the same files as
 the command line: what you set up in one is there in the other.
 
+## Look
+
+The manager has one dark look, "Night Ops", whatever Windows uses for apps: dark surfaces, one light green accent for
+the next step, monospace for ids, paths, commits and numbers. Severity is always a coloured square and a word or a
+number: red critical, orange major, grey minor.
+
 ## Areas and navigation
 
-- **Work | Reporting** at the top left switches the area. **Work** is where you train rules and review pull requests;
+The window has four parts: the **activity bar** on the far left, the **side bar** next to it, the page, and the
+**status bar** at the bottom.
+
+- The activity bar switches the area: **Work** (the check-list icon) and **Reporting** (the chart icon); the gear at the
+  bottom opens **Settings**. The active one has a green bar. **Work** is where you train rules and review pull requests;
   **Reporting** holds three read-only reports ([chapter 10](10-reports.md)). Each area remembers its last page, also
   after a restart.
 - **Project** – the project you work on. Below it: the code repository, the target branch and where the rules come
@@ -13,8 +23,11 @@ the command line: what you set up in one is there in the other.
   command** with the `git checkout` – it never switches the branch itself.
 - The navigation of **Work**: **To do** (the start page), **Review** with **Open pull requests** and **Last run**,
   **Train** with **Rules**, **Gym** and **New rules** (rules from review comments, see [Rules](06-rules.md)), and **Settings**.
-- Bottom left: the version and its update state (a click opens Settings › About and updates), and **Setup
-  assistant**.
+- The side bar shows the area at the top (WORK or REPORTING), then the project, the search and the navigation;
+  **Setup assistant** is at the bottom.
+- The status bar shows the current project in the green segment, the status of the manager (for example "Ready ·
+  1 project"), the running jobs and, on the right, the version and its update state (a click opens Settings › About
+  and updates).
 
 ## Search
 
@@ -58,9 +71,9 @@ The menu shows the status and your projects (a click opens the window on that pr
 automation now**, **Pause automation** / **Resume automation** ([chapter 9](09-automation.md)), **Start with Windows**
 and **Exit**. "Exit" asks while jobs run.
 
-The icon is a white "Y" whose right arm runs out into a check mark, on a blue tile; the same icon marks the window,
-the taskbar entry, the start menu, the notifications, `yade.exe` and the setup. If Windows still shows the old icon
-after an update, sign out and in again once. A red dot means YADE cannot work yet (no model source or no project), a grey
+The icon is a dark "Y" whose right arm runs out into a check mark, on a light green tile; the same icon marks the
+window, the taskbar entry, the start menu, the notifications, `yade.exe` and the setup. If Windows still shows the old
+icon after an update, sign out and in again once. A red dot means YADE cannot work yet (no model source or no project), a grey
 tile that the automation is paused.
 
 ## Settings

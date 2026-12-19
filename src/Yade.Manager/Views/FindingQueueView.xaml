@@ -13,7 +13,7 @@
         <Button Style="{StaticResource Link}" Content="← To do" Command="{Binding ToDoCommand}" HorizontalAlignment="Left" Margin="-4,0,0,0" />
       </DockPanel>
       <views:BusyBar />
-      <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding PullRequest}" Margin="0,6,0,0" TextTrimming="CharacterEllipsis" />
+      <TextBlock Style="{StaticResource PageTitle}" Text="{Binding PullRequest}" Margin="0,6,0,0" TextTrimming="CharacterEllipsis" />
       <TextBlock Style="{StaticResource Subtle}" Margin="0,2,0,10"><Run Text="Findings · " /><Run Text="{Binding Position, Mode=OneWay}" /><Run Text=" · most severe first · J / K or ↓ / ↑ to move, P / F / S to decide" /></TextBlock>
     </StackPanel>
 

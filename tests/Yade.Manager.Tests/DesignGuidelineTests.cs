@@ -1,0 +1,282 @@
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Xml;
+using System.Xml.Linq;
+
+namespace Yade.Manager.Tests;
+
+/// <summary>Night Ops UI guideline (decision 65, docs/design/ui-guideline.md section 8): every screen of the manager
+/// follows the design tokens of docs/design/tokens.json. Runs in every pull request; a screen that breaks the
+/// guideline fails the build. Reads files only, so it needs no window.</summary>
+public sealed partial class DesignGuidelineTests
+{
+    private static readonly string[] _colorProperties =
+    [
+        "Background", "Foreground", "BorderBrush", "Fill", "Stroke", "CaretBrush", "Color", "SelectionBrush",
+        "OpacityMask", "TextElement.Foreground", "TextElement.Background",
+    ];
+
+    private static readonly string[] _allowedColorLiterals = ["Transparent", "{x:Null}"];
+
+    private static readonly string _root = RepositoryRoot();
+
+    private static readonly string _manager = Path.Join(_root, "src", "Yade.Manager");
+
+    private static readonly JsonElement _tokens = LoadTokens();
+
+    private static readonly string _guideline = File.ReadAllText(Path.Join(_root, "docs", "design", "ui-guideline.md"));
+
+    /// <summary>Every XAML file of the manager except the colour dictionary itself, by path below src/Yade.Manager.</summary>
+    public static TheoryData<string> Screens
+    {
+        get
+        {
+            var data = new TheoryData<string>();
+            foreach (var file in XamlFiles().Where(f => f != "Themes/Dark.xaml"))
+            {
+                data.Add(file);
+            }
+
+            return data;
+        }
+    }
+
+    [Fact]
+    public void Dark_theme_holds_exactly_the_colours_of_the_tokens()
+    {
+        var theme = Load("Themes/Dark.xaml").Descendants()
+            .Where(e => e.Name.LocalName == "SolidColorBrush")
+            .ToDictionary(e => Key(e) ?? "", e => (string?)e.Attribute("Color") ?? "", StringComparer.Ordinal);
+        var tokens = _tokens.GetProperty("colors").EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString() ?? "", StringComparer.Ordinal);
+
+        var problems = new List<string>();
+        foreach (var (key, value) in tokens)
+        {
+            if (!theme.TryGetValue(key, out var actual))
+            {
+                problems.Add($"{key}: missing in Themes/Dark.xaml");
+            }
+            else if (!string.Equals(actual, value, StringComparison.OrdinalIgnoreCase))
+            {
+                problems.Add($"{key}: {actual} in Themes/Dark.xaml, {value} in tokens.json");
+            }
+        }
+
+        problems.AddRange(theme.Keys.Where(k => !tokens.ContainsKey(k)).Select(k => $"{k}: in Themes/Dark.xaml but not a token"));
+        Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems));
+    }
+
+    [Fact]
+    public void Styles_define_the_fonts_of_the_tokens()
+    {
+        var fonts = Load("Themes/Styles.xaml").Descendants()
+            .Where(e => e.Name.LocalName == "FontFamily" && Key(e) is not null)
+            .ToDictionary(e => Key(e)!, e => e.Value.Trim(), StringComparer.Ordinal);
+
+        foreach (var token in _tokens.GetProperty("fonts").EnumerateObject())
+        {
+            Assert.True(fonts.TryGetValue(token.Name, out var actual), $"{token.Name} is not defined in Themes/Styles.xaml");
+            Assert.Equal(token.Value.GetString(), actual);
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Screens))]
+    public void Screen_follows_the_guideline(string file)
+    {
+        var document = Load(file);
+        var sizes = Numbers("fontSizes");
+        var radii = Numbers("radii");
+        var problems = new List<string>();
+
+        foreach (var element in document.Descendants())
+        {
+            var line = ((IXmlLineInfo)element).LineNumber;
+            foreach (var (property, value) in Assignments(element))
+            {
+                var where = string.Create(CultureInfo.InvariantCulture, $"line {line}: {property}=\"{value}\"");
+                if (value.StartsWith('{'))
+                {
+                    continue;
+                }
+
+                if (HexColor().IsMatch(value) || (IsColorProperty(property) && !_allowedColorLiterals.Contains(value, StringComparer.Ordinal)))
+                {
+                    problems.Add($"{where} – colour literal; use a token brush (DynamicResource)");
+                }
+                else if (EndsWith(property, "FontFamily"))
+                {
+                    problems.Add($"{where} – font name; use UiFont, HeadingFont, MonoFont or IconFont");
+                }
+                else if (EndsWith(property, "FontSize") && !InScale(value, sizes))
+                {
+                    problems.Add($"{where} – font size not in {string.Join(" · ", sizes)}");
+                }
+                else if (property == "CornerRadius" && !value.Split(',').All(part => InScale(part, radii)))
+                {
+                    problems.Add($"{where} – corner radius not in {string.Join(" · ", radii)}");
+                }
+            }
+        }
+
+        var text = File.ReadAllText(Path.Join(_manager, file));
+        if (text.EnumerateRunes().Any(r => r.Value >= 0x1F000 && r.Value <= 0x1FAFF))
+        {
+            problems.Add("emoji in the XAML; use IconFont glyphs");
+        }
+
+        Assert.True(problems.Count == 0, $"{file} breaks the UI guideline:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");
+    }
+
+    [Fact]
+    public void Code_behind_and_controls_take_colours_from_the_tokens()
+    {
+        // Only the tray draws with fixed colours (tray colours of the tokens, checked below).
+        var allowed = new[] { "Tray/TrayIcon.cs", "Converters.cs" };
+        var problems = Directory.EnumerateFiles(_manager, "*.cs", SearchOption.AllDirectories)
+            .Select(f => Path.GetRelativePath(_manager, f).Replace('\\', '/'))
+            .Where(f => !f.StartsWith("bin/", StringComparison.Ordinal) && !f.StartsWith("obj/", StringComparison.Ordinal))
+            .Where(f => !allowed.Contains(f, StringComparer.Ordinal))
+            .SelectMany(f => File.ReadAllLines(Path.Join(_manager, f))
+                .Select((text, index) => (File: f, Line: index + 1, Text: text))
+                .Where(l => ColorLiteralInCode().IsMatch(l.Text)))
+            .Select(l => string.Create(CultureInfo.InvariantCulture, $"{l.File} line {l.Line}: {l.Text.Trim()}"))
+            .ToList();
+
+        Assert.True(problems.Count == 0, "Colour literals in code; use a token brush (SetResourceReference or TryFindResource):"
+            + Environment.NewLine + string.Join(Environment.NewLine, problems));
+    }
+
+    [Fact]
+    public void Every_screen_is_listed_in_the_guideline()
+    {
+        var missing = XamlFiles()
+            .Where(f => !f.StartsWith("Themes/", StringComparison.Ordinal) && f != "App.xaml")
+            .Where(f => !_guideline.Contains($"`{f}`", StringComparison.Ordinal))
+            .ToList();
+
+        Assert.True(missing.Count == 0, "Not in docs/design/ui-guideline.md section 7: " + string.Join(", ", missing));
+    }
+
+    [Fact]
+    public void Every_page_starts_with_a_page_title()
+    {
+        var pages = ScreenTable()
+            .Where(row => row.File.StartsWith("Views/", StringComparison.Ordinal))
+            .Where(row => !row.Board.StartsWith("part:", StringComparison.Ordinal) && !row.Board.StartsWith("component:", StringComparison.Ordinal))
+            .Select(row => row.File)
+            .ToList();
+
+        Assert.NotEmpty(pages);
+        var missing = pages.Where(f => !File.ReadAllText(Path.Join(_manager, f)).Contains("{StaticResource PageTitle}", StringComparison.Ordinal)).ToList();
+        Assert.True(missing.Count == 0, "Pages without PageTitle: " + string.Join(", ", missing));
+    }
+
+    [Fact]
+    public void Tray_uses_the_tray_colours_of_the_tokens()
+    {
+        var tray = _tokens.GetProperty("tray");
+        var icon = File.ReadAllText(Path.Join(_manager, "Tray", "TrayIcon.cs"));
+        var dot = File.ReadAllText(Path.Join(_manager, "Converters.cs"));
+
+        foreach (var name in new[] { "tile", "glyph", "stopped", "attention", "error" })
+        {
+            Assert.Contains(Bytes(tray.GetProperty(name).GetString()!), icon, StringComparison.Ordinal);
+        }
+
+        foreach (var name in new[] { "running", "attention", "error", "stopped" })
+        {
+            Assert.Contains(Bytes(tray.GetProperty(name).GetString()!), dot, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void Screenshots_render_with_the_night_ops_colours()
+    {
+        var program = File.ReadAllText(Path.Join(_root, "tools", "Screenshots", "Program.cs"));
+        Assert.Contains("Themes/Dark.xaml", program, StringComparison.Ordinal);
+    }
+
+    private static IEnumerable<(string Property, string Value)> Assignments(XElement element)
+    {
+        foreach (var attribute in element.Attributes().Where(a => !a.IsNamespaceDeclaration))
+        {
+            yield return (attribute.Name.LocalName, attribute.Value.Trim());
+        }
+
+        if (element.Name.LocalName == "Setter" && element.Attribute("Property") is { } property && element.Attribute("Value") is { } value)
+        {
+            yield return (property.Value.Trim(), value.Value.Trim());
+        }
+    }
+
+    private static bool IsColorProperty(string property) =>
+        _colorProperties.Any(p => property == p || property.EndsWith("." + p, StringComparison.Ordinal));
+
+    private static bool EndsWith(string property, string name) => property == name || property.EndsWith("." + name, StringComparison.Ordinal);
+
+    private static bool InScale(string value, IReadOnlyList<double> scale) =>
+        double.TryParse(value.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var number) && scale.Contains(number);
+
+    private static List<double> Numbers(string token) => [.. _tokens.GetProperty(token).EnumerateArray().Select(e => e.GetDouble())];
+
+    /// <summary>"#C6F36B" → "0xC6, 0xF3, 0x6B", as the tray code writes its colours.</summary>
+    private static string Bytes(string hex)
+    {
+        var digits = hex.TrimStart('#');
+        var builder = new StringBuilder();
+        for (var i = 0; i < digits.Length; i += 2)
+        {
+            builder.Append(builder.Length > 0 ? ", 0x" : "0x").Append(digits.AsSpan(i, 2));
+        }
+
+        return builder.ToString().ToUpperInvariant().Replace("0X", "0x", StringComparison.Ordinal);
+    }
+
+    private static string? Key(XElement element) =>
+        element.Attributes().FirstOrDefault(a => a.Name.LocalName == "Key")?.Value;
+
+    private static XDocument Load(string file) => XDocument.Load(Path.Join(_manager, file), LoadOptions.SetLineInfo);
+
+    /// <summary>Rows of the table in section 7 of the guideline: `file` | board.</summary>
+    private static IEnumerable<(string File, string Board)> ScreenTable() =>
+        ScreenRow().Matches(_guideline).Select(m => (m.Groups["file"].Value, m.Groups["board"].Value.Trim()));
+
+    private static List<string> XamlFiles() =>
+    [
+        .. Directory.EnumerateFiles(_manager, "*.xaml", SearchOption.AllDirectories)
+            .Select(f => Path.GetRelativePath(_manager, f).Replace('\\', '/'))
+            .Where(f => !f.StartsWith("bin/", StringComparison.Ordinal) && !f.StartsWith("obj/", StringComparison.Ordinal))
+            .Order(StringComparer.Ordinal),
+    ];
+
+    private static JsonElement LoadTokens()
+    {
+        using var document = JsonDocument.Parse(File.ReadAllText(Path.Join(_root, "docs", "design", "tokens.json")));
+        return document.RootElement.Clone();
+    }
+
+    private static string RepositoryRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Join(dir.FullName, "Yade.slnx")))
+        {
+            dir = dir.Parent;
+        }
+
+        return dir?.FullName ?? throw new InvalidOperationException("Yade.slnx not found above the test output.");
+    }
+
+    /// <summary>Colour literals in C#: Color.FromRgb/FromArgb with hex numbers, named Colors, Brushes other than
+    /// Transparent, or "#RRGGBB" strings.</summary>
+    [GeneratedRegex(@"Color\.FromA?Rgb\(\s*0x|\bColors\.[A-Z]|\bBrushes\.(?!Transparent\b)[A-Z]|""#[0-9A-Fa-f]{6,8}""")]
+    private static partial Regex ColorLiteralInCode();
+
+    [GeneratedRegex("^#[0-9A-Fa-f]{3,8}$")]
+    private static partial Regex HexColor();
+
+    [GeneratedRegex(@"^\| `(?<file>[^`]+\.xaml)` \| (?<board>[^|]+)\|", RegexOptions.Multiline)]
+    private static partial Regex ScreenRow();
+}

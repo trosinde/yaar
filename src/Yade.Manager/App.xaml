@@ -6,18 +6,14 @@
   <Application.Resources>
     <ResourceDictionary>
       <ResourceDictionary.MergedDictionaries>
-        <!-- The first dictionary holds the colours; Theme.Apply swaps it for Dark.xaml. -->
-        <ResourceDictionary Source="Themes/Light.xaml" />
+        <!-- Colours: Night Ops tokens (decision 65, docs/design/ui-guideline.md); dark only. -->
+        <ResourceDictionary Source="Themes/Dark.xaml" />
         <ResourceDictionary Source="Themes/Styles.xaml" />
       </ResourceDictionary.MergedDictionaries>
       <local:VisibleConverter x:Key="Visible" />
       <local:TrayDotConverter x:Key="TrayDot" />
       <local:EqualsConverter x:Key="EqualsTo" />
       <local:ScaleConverter x:Key="Scale" />
-      <SolidColorBrush x:Key="CriticalBrush" Color="#D92D20" />
-      <SolidColorBrush x:Key="MajorBrush" Color="#EAB308" />
-      <SolidColorBrush x:Key="MinorBrush" Color="#98A2B3" />
-      <SolidColorBrush x:Key="CleanBrush" Color="#A6F4C5" />
     </ResourceDictionary>
   </Application.Resources>
 </Application>

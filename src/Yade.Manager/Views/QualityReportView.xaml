@@ -81,7 +81,7 @@
                 <DataTemplate>
                   <DockPanel Margin="0,2">
                     <TextBlock DockPanel.Dock="Right"><Run Text="{Binding Count, Mode=OneWay}" /><Run Text=" findings in " /><Run Text="{Binding PullRequests, Mode=OneWay}" /><Run Text=" PRs" /></TextBlock>
-                    <TextBlock Text="{Binding Name}" FontFamily="Consolas" />
+                    <TextBlock Text="{Binding Name}" FontFamily="{StaticResource MonoFont}" />
                   </DockPanel>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
