@@ -32,6 +32,7 @@ Status 2026-12-17: changes 0–4 are merged. Changes 1, 3 and 4 wait for the own
 | 11d | `add-manager-automation` | Scheduled run, new pull requests by polling (decision 22), Allow/Ask/Block per user, notifications (decision 54) | 11c | scheduled run over synthetic pull requests; Ask shows a finding | in progress (#57) |
 | 11e | `add-manager-reporting` | Quality report, rule effectiveness, review coverage (by path and team, no ranking of persons) | 11c, 8b | reports over synthetic data match the design | in progress (#60) |
 | 11f | `restyle-manager-night-ops` | Night Ops look as binding guideline (decision 65): tokens, dark only, activity bar and status bar, all screens on the tokens, fixed test `DesignGuidelineTests` in every pull request | 11e | every screen passes the guideline test; owner checks the window against the design canvas | in progress |
+| 12 | `spike-opencode-server` | Spike, no product code: can the manager hand a prompt to the installed OpenCode, show progress and answer its questions; afterwards `add-opencode-settings` (setup assistant and settings) and `add-gym-assistant` (prompt field on the gym card) | 11b | report `docs/spikes/opencode-server.md` with go or no-go | planned |
 
 Rules for every change: English only, no project data (synthetic data under `demo/` only), every task states
 how it is verified, tests run in CI (`Build and test (Windows)`).
