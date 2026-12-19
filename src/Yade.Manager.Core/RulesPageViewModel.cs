@@ -233,14 +233,25 @@ public sealed class RulesPageViewModel : BusyViewModel
     private void Filter()
     {
         Rows.Clear();
-        foreach (var row in _all.Where(r => Matches(_view, r)
-            && (_category == All || r.Row.Category == _category)
-            && (_status == All || r.Row.Status == _status)
-            && (_level == All || r.Row.Level == _level)))
+        foreach (var row in _all.Where(Shows))
         {
             Rows.Add(row);
         }
     }
+
+    /// <summary>The row matches the view and the category, status and level filters.</summary>
+    private bool Shows(RuleRowViewModel row)
+    {
+        if (!Matches(_view, row))
+        {
+            return false;
+        }
+
+        var r = row.Row;
+        return Is(_category, r.Category) && Is(_status, r.Status) && Is(_level, r.Level);
+    }
+
+    private static bool Is(string filter, string value) => filter == All || value == filter;
 
     private static void Fill(ObservableCollection<string> target, IEnumerable<string> values)
     {

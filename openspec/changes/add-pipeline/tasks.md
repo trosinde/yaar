@@ -8,3 +8,6 @@
 ## 2. Template and docs
 - [x] 2.1 Step template `templates/azure-pipelines/yade-pr-check.yml`. Verify: review in the pull request; a run on a test pull request in Azure DevOps by the owner.
 - [x] 2.2 Manual chapter 13 and 08, decision 57, roadmap 10. Verify: review in the pull request.
+
+## 3. Code scanning
+- [x] 3.1 CodeQL note of pull request #61 fixed instead of only resolved: no cast in the thread list of the fake Azure DevOps. Verify: CodeQL check shows no open note for this file; build and tests green.

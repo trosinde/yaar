@@ -41,7 +41,7 @@ internal sealed class FakeAzureDevOps(string cloneUrl, string sourceCommit, stri
 
         if (path.EndsWith("/threads", StringComparison.Ordinal) && request.Method == HttpMethod.Get)
         {
-            var threads = new JsonArray([.. Posted.Select(t => (JsonNode?)JsonNode.Parse(t))]);
+            var threads = new JsonArray([.. Posted.Select(t => JsonNode.Parse(t))]);
             return new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(new JsonObject { ["value"] = threads }.ToJsonString(), Encoding.UTF8, "application/json") };
         }
 

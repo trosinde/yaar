@@ -261,12 +261,12 @@ public sealed class ReportingService(YadeEnvironment environment)
             foreach (var pr in decisions.Where(d => d.Value.Any(x => x.Decision == TriageDecision.Post)).Select(d => d.Key))
             {
                 cancel.ThrowIfCancellationRequested();
-                foreach (var thread in workflow.Threads(pr))
+                var marked = workflow.Threads(pr)
+                    .Select(thread => (Rule: RuleOfComment(thread.FirstComment), thread.Status))
+                    .Where(t => t.Rule is not null);
+                foreach (var (rule, status) in marked)
                 {
-                    if (RuleOfComment(thread.FirstComment) is { } rule)
-                    {
-                        (states.TryGetValue(rule, out var list) ? list : states[rule] = []).Add(thread.Status);
-                    }
+                    (states.TryGetValue(rule!, out var list) ? list : states[rule!] = []).Add(status);
                 }
             }
         }

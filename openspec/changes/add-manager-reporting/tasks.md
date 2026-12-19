@@ -11,3 +11,6 @@
 
 ## 3. Docs
 - [x] 3.1 Decision 56, roadmap, concept, manual. Verify: review in the pull request.
+
+## 4. Code scanning
+- [x] 4.1 CodeQL notes of pull request #60 fixed instead of only resolved: background loads of the three report pages with typed lambdas instead of casts, `Apply` command without a virtual call in the constructor, thread states filtered before the loop in `ReportingService`. Verify: CodeQL check shows no open note for these files; build and tests green.

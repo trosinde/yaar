@@ -27,7 +27,7 @@ public abstract class ReportPageViewModel : BusyViewModel
         var today = Today;
         _from = today.AddDays(-days).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         _to = today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        ApplyCommand = new RelayCommand(Reload);
+        ApplyCommand = new RelayCommand(() => Reload());
     }
 
     protected ManagerContext Context { get; }
@@ -165,17 +165,17 @@ public sealed class QualityReportViewModel : ReportPageViewModel
 
         var reporting = Context.Reporting;
         var (project, includeOpen) = (Project, _includeOpen);
-        Loading = LoadLatest("Reading pull requests and saved reviews …", () =>
+        Loading = LoadLatest("Reading pull requests and saved reviews …", (QualityPlan? plan, QualityReport? report, string? problem) () =>
         {
             try
             {
                 var plan = reporting.PlanQuality(project, period, includeOpen);
-                return (plan, report: reporting.Quality(project, plan, Today), problem: (string?)null);
+                return (plan, reporting.Quality(project, plan, Today), null);
             }
             catch (Exception ex) when (Expected(ex))
             {
                 Context.Log.Warning("report", "quality report not built", ex);
-                return (plan: (QualityPlan?)null, report: (QualityReport?)null, problem: (string?)ex.Message);
+                return (null, null, ex.Message);
             }
         }, loaded =>
         {
@@ -318,16 +318,16 @@ public sealed class EffectivenessViewModel : ReportPageViewModel
 
         var reporting = Context.Reporting;
         var project = Project;
-        Loading = LoadLatest(threads ? "Reading comment threads from Azure DevOps …" : "Reading saved reviews and decisions …", () =>
+        Loading = LoadLatest(threads ? "Reading comment threads from Azure DevOps …" : "Reading saved reviews and decisions …", (EffectivenessReport? report, string? problem) () =>
         {
             try
             {
-                return (report: (EffectivenessReport?)reporting.Effectiveness(project, period.Start, threads), problem: (string?)null);
+                return (reporting.Effectiveness(project, period.Start, threads), null);
             }
             catch (Exception ex) when (Expected(ex))
             {
                 Context.Log.Warning("report", "rule effectiveness not built", ex);
-                return (report: (EffectivenessReport?)null, problem: (string?)ex.Message);
+                return (null, ex.Message);
             }
         }, loaded =>
         {
@@ -400,16 +400,16 @@ public sealed class CoverageViewModel : ReportPageViewModel
         Context.Settings = Context.Settings with { CoverageGroups = groups };
         var reporting = Context.Reporting;
         var project = Project;
-        Loading = LoadLatest("Reading completed pull requests …", () =>
+        Loading = LoadLatest("Reading completed pull requests …", (CoverageReport? report, string? problem) () =>
         {
             try
             {
-                return (report: (CoverageReport?)reporting.Coverage(project, period, group, Today), problem: (string?)null);
+                return (reporting.Coverage(project, period, group, Today), null);
             }
             catch (Exception ex) when (Expected(ex))
             {
                 Context.Log.Warning("report", "review coverage not built", ex);
-                return (report: (CoverageReport?)null, problem: (string?)ex.Message);
+                return (null, ex.Message);
             }
         }, loaded =>
         {
