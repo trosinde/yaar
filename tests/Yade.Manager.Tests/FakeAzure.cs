@@ -46,6 +46,13 @@ internal sealed class FakeAzure(string cloneUrl, string sourceCommit, string tar
         ["repository"] = new JsonObject { ["remoteUrl"] = cloneUrl },
     }.ToJsonString();
 
+    private string CompletedPullRequest()
+    {
+        var pr = JsonNode.Parse(PullRequest)!.AsObject();
+        pr["closedDate"] = DateTimeOffset.UtcNow.AddDays(-1).ToString("o", System.Globalization.CultureInfo.InvariantCulture);
+        return pr.ToJsonString();
+    }
+
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var path = request.RequestUri!.AbsolutePath;
@@ -57,7 +64,7 @@ internal sealed class FakeAzure(string cloneUrl, string sourceCommit, string tar
         var completed = ReviewThreads && path.EndsWith("/pullrequests", StringComparison.OrdinalIgnoreCase)
             && request.RequestUri!.Query.Contains("status=completed", StringComparison.Ordinal);
         var json = ReviewThreads && request.Method == HttpMethod.Get && path.EndsWith("/threads", StringComparison.Ordinal) ? Threads
-            : completed ? "{\"value\":[" + PullRequest.TrimEnd('}') + ",\"closedDate\":\"" + DateTimeOffset.UtcNow.AddDays(-1).ToString("o", System.Globalization.CultureInfo.InvariantCulture) + "\"}]}"
+            : completed ? "{\"value\":[" + CompletedPullRequest() + "]}"
             : path.EndsWith("/threads", StringComparison.Ordinal) ? """{"id":1}"""
             : path.EndsWith("/pullrequests", StringComparison.OrdinalIgnoreCase) ? "{\"value\":[" + PullRequest + "]}"
             : path.Contains("/pullrequests/", StringComparison.OrdinalIgnoreCase) ? PullRequest
