@@ -38,6 +38,7 @@ public sealed class UpdateViewModel : ObservableObject
     private bool _checking;
     private bool _prerelease;
 
+    /// <summary>Creates the update page for the given update source.</summary>
     /// <param name="busy">Running manager jobs plus running <c>yade.exe</c> processes of the installation.</param>
     /// <param name="jobs">When given, the download and install run as a job with the percentage as its step.</param>
     public UpdateViewModel(IUpdateSource source, IShell shell, Func<int> busy, bool prerelease = false, DiagnosticLog? log = null, JobRegistry? jobs = null)
