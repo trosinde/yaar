@@ -92,17 +92,19 @@
       <TextBlock Style="{StaticResource SectionTitle}" Text="By rule" Margin="0,4,0,6" />
       <DataGrid ItemsSource="{Binding Report.Rules}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" Margin="0,0,0,12">
         <DataGrid.Columns>
-          <DataGridTemplateColumn Header="Rule">
+          <DataGridTemplateColumn Header="Rule" MinWidth="100">
             <DataGridTemplateColumn.CellTemplate>
               <DataTemplate>
-                <Button Style="{StaticResource Link}" Content="{Binding RuleId}" CommandParameter="{Binding RuleId}"
+                <Button Style="{StaticResource CellLink}" Content="{Binding RuleId}" CommandParameter="{Binding RuleId}"
                         Command="{Binding DataContext.OpenRuleCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
               </DataTemplate>
             </DataGridTemplateColumn.CellTemplate>
           </DataGridTemplateColumn>
-          <DataGridTextColumn Header="Title" Binding="{Binding Title}" Width="*" />
+          <DataGridTextColumn Header="Title" Binding="{Binding Title}" Width="*" MinWidth="180" ElementStyle="{StaticResource CellText}" />
           <DataGridTextColumn Header="Level" Binding="{Binding Level}" />
-          <DataGridTextColumn Header="Severity" Binding="{Binding Severity}" />
+          <DataGridTemplateColumn Header="Severity" MinWidth="92" SortMemberPath="Severity">
+            <DataGridTemplateColumn.CellTemplate><DataTemplate><views:SeverityMark Severity="{Binding Severity}" /></DataTemplate></DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
           <DataGridTextColumn Header="PRs with finding" Binding="{Binding PrsWithFinding}" />
           <DataGridTextColumn Header="Applicable" Binding="{Binding PrsApplicable}" />
           <DataGridTextColumn Header="Confirmed" Binding="{Binding Confirmed, StringFormat=P0, TargetNullValue=–}" />

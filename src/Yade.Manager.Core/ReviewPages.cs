@@ -967,7 +967,7 @@ public sealed class FindingQueueViewModel : BusyViewModel
         BackCommand = new RelayCommand(() => Move(_index - 1), () => _index > 0);
         NextCommand = new RelayCommand(() => Move(_index + 1), () => _index < _items.Count - 1);
         MeasureAgainCommand = new RelayCommand(() => _train.Measure([_wrongRule!]), () => _wrongRule is not null);
-        OpenInAzureCommand = new RelayCommand(() => _context.Shell.OpenUrl(_session.Workflow.Url(Current!.Review.PullRequest)), () => Current is not null);
+        OpenInAzureCommand = new RelayCommand(() => _context.Shell.OpenUrl(_session.Workflow.Url(Current!.Review.PullRequest, Current.Finding.File)), () => Current is not null);
         RunAgainCommand = new RelayCommand(() => _review.OpenRunReview([Current!.Review.PullRequest], start: false), () => Current is not null);
         ToDoCommand = new RelayCommand(() => _review.OpenToDo());
         MissedCommand = new AsyncCommand(MissedAsync, () => Current is not null && _missedRule.Length > 0 && _missedFile.Length > 0);
@@ -1047,6 +1047,10 @@ public sealed class FindingQueueViewModel : BusyViewModel
     /// <summary>"src/Demo/OrderWorker.cs:11".</summary>
     public string Location => Current is not { Finding: var f } ? "" : f.File is null ? "(no file)"
         : f.Line is { } line ? string.Create(CultureInfo.InvariantCulture, $"{f.File}:{line}") : f.File;
+
+    /// <summary>"Open PR #42 in Azure DevOps ↗  (O)", next to the finding (owner test 19.12.2026: the small link above the
+    /// title was not seen).</summary>
+    public string OpenInAzureLabel => Current is not { } item ? "" : string.Create(CultureInfo.InvariantCulture, $"Open PR #{item.Review.PullRequest} in Azure DevOps ↗  (O)");
 
     public string FindingMessage => Current?.Finding.Message ?? "";
 
@@ -1203,7 +1207,7 @@ public sealed class FindingQueueViewModel : BusyViewModel
     private void Refresh()
     {
         foreach (var name in new[] { nameof(Current), nameof(IsDecided), nameof(IsDone), nameof(Position), nameof(PullRequest), nameof(Rule),
-            nameof(Location), nameof(FindingMessage), nameof(Fix), nameof(ObserveNote), nameof(Code), nameof(Comment),
+            nameof(Location), nameof(OpenInAzureLabel), nameof(FindingMessage), nameof(Fix), nameof(ObserveNote), nameof(Code), nameof(Comment),
             nameof(Selected), nameof(FindingMarkdown), nameof(CodeText), nameof(CodeFirstLine), nameof(CodeMarkedLine), nameof(CodeFile),
             nameof(HasCode), nameof(CodeNote) })
         {

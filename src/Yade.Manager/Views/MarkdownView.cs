@@ -175,7 +175,9 @@ public sealed class MarkdownView : FlowDocumentScrollViewer
         switch (inline)
         {
             case LiteralInline literal:
-                return new Run(literal.Content.ToString());
+                var text = new Span();
+                text.Inlines.AddRange(Marks.Runs(literal.Content.ToString()));
+                return text;
             case CodeInline code:
                 var run = new Run(code.Content);
                 run.SetResourceReference(TextElement.FontFamilyProperty, "MonoFont");

@@ -10,7 +10,11 @@ using Yade.Manager.Core.Mvvm;
 namespace Yade.Manager.Core;
 
 /// <summary>A step of the status ladder: draft → observe → released → deprecated.</summary>
-public sealed record LadderStep(string Name, bool Reached, bool Current);
+public sealed record LadderStep(string Name, bool Reached, bool Current)
+{
+    /// <summary>"✓ draft" for a status the rule has passed.</summary>
+    public string Label => Reached && !Current ? "✓ " + Name : Name;
+}
 
 /// <summary>A section of the rule text by heading.</summary>
 public sealed record RuleSection(string Heading, string Text);

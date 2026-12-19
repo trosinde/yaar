@@ -52,6 +52,7 @@ public sealed class CodeView : Border
         _editor.SetResourceReference(Control.ForegroundProperty, "TextBrush");
         _editor.SetResourceReference(Control.FontFamilyProperty, "MonoFont");
         _editor.SetResourceReference(TextEditor.LineNumbersForegroundProperty, "FaintTextBrush");
+        _editor.TextArea.TextView.SetResourceReference(TextView.LinkTextForegroundBrushProperty, "AccentBrush");
         _editor.TextArea.TextView.BackgroundRenderers.Add(_marker);
         // AvalonEdit's syntax colours are made for a light ground; Night Ops is dark (decision 65), so dark colours
         // are lightened after the highlighting has run.

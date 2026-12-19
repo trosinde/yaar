@@ -20,17 +20,42 @@
       <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
       <ItemsControl.ItemTemplate>
         <DataTemplate DataType="{x:Type vm:LadderStep}">
-          <Border CornerRadius="4" Padding="10,3" Margin="0,0,6,0">
+          <!-- The current status is filled in its colour, the ones before have a check mark, the ones after only an outline. -->
+          <Border Padding="10,3" Margin="0,0,6,0">
             <Border.Style>
-              <Style TargetType="Border">
-                <Setter Property="Background" Value="{DynamicResource GreyBgBrush}" />
+              <Style TargetType="Border" BasedOn="{StaticResource Pill}">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderBrush" Value="{DynamicResource InputBorderBrush}" />
+                <Setter Property="TextElement.Foreground" Value="{DynamicResource SubtleTextBrush}" />
                 <Style.Triggers>
-                  <DataTrigger Binding="{Binding Reached}" Value="True"><Setter Property="Background" Value="{DynamicResource GreenBgBrush}" /></DataTrigger>
-                  <DataTrigger Binding="{Binding Current}" Value="True"><Setter Property="Background" Value="{DynamicResource InfoBgBrush}" /></DataTrigger>
+                  <DataTrigger Binding="{Binding Reached}" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource GreyBgBrush}" />
+                    <Setter Property="TextElement.Foreground" Value="{DynamicResource TextBrush}" />
+                  </DataTrigger>
+                  <DataTrigger Binding="{Binding Current}" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource GreyFgBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource GreyFgBrush}" />
+                    <Setter Property="TextElement.Foreground" Value="{DynamicResource OnAccentBrush}" />
+                  </DataTrigger>
+                  <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions><Condition Binding="{Binding Current}" Value="True" /><Condition Binding="{Binding Name}" Value="observe" /></MultiDataTrigger.Conditions>
+                    <Setter Property="Background" Value="{DynamicResource InfoFgBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource InfoFgBrush}" />
+                  </MultiDataTrigger>
+                  <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions><Condition Binding="{Binding Current}" Value="True" /><Condition Binding="{Binding Name}" Value="released" /></MultiDataTrigger.Conditions>
+                    <Setter Property="Background" Value="{DynamicResource GreenFgBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource GreenFgBrush}" />
+                  </MultiDataTrigger>
+                  <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions><Condition Binding="{Binding Current}" Value="True" /><Condition Binding="{Binding Name}" Value="deprecated" /></MultiDataTrigger.Conditions>
+                    <Setter Property="Background" Value="{DynamicResource RedFgBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource RedFgBrush}" />
+                  </MultiDataTrigger>
                 </Style.Triggers>
               </Style>
             </Border.Style>
-            <TextBlock Text="{Binding Name}" FontSize="12" />
+            <TextBlock Style="{StaticResource PillText}" Text="{Binding Label}" />
           </Border>
         </DataTemplate>
       </ItemsControl.ItemTemplate>

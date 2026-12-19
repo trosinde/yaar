@@ -56,16 +56,18 @@
       <StackPanel>
         <DataGrid ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" SelectionMode="Single">
           <DataGrid.Columns>
-            <DataGridTextColumn Header="Rule" Binding="{Binding Row.RuleId}" />
-            <DataGridTextColumn Header="Status" Binding="{Binding Status}" />
-            <DataGridTextColumn Header="Reviews" Binding="{Binding Row.Reviews}" />
-            <DataGridTextColumn Header="Applicable" Binding="{Binding Applicable}" />
-            <DataGridTextColumn Header="Findings" Binding="{Binding Row.Findings}" />
-            <DataGridTextColumn Header="Your decisions" Binding="{Binding Decisions}" />
-            <DataGridTextColumn Header="Precision" Binding="{Binding Precision}" />
-            <DataGridTextColumn Header="In Azure DevOps" Binding="{Binding Threads}" />
-            <DataGridTextColumn Header="USD" Binding="{Binding Cost}" />
-            <DataGridTemplateColumn Header="Mark" Width="*">
+            <DataGridTextColumn Header="Rule" Binding="{Binding Row.RuleId}" MinWidth="100" />
+            <DataGridTemplateColumn Header="Status" MinWidth="104" SortMemberPath="Status">
+              <DataGridTemplateColumn.CellTemplate><DataTemplate><views:StatusPill Status="{Binding Status}" /></DataTemplate></DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTextColumn Header="Reviews" Binding="{Binding Row.Reviews}" MinWidth="84" />
+            <DataGridTextColumn Header="Applicable" Binding="{Binding Applicable}" MinWidth="106" />
+            <DataGridTextColumn Header="Findings" Binding="{Binding Row.Findings}" MinWidth="90" />
+            <DataGridTextColumn Header="Your decisions" Binding="{Binding Decisions}" MinWidth="134" />
+            <DataGridTextColumn Header="Precision" Binding="{Binding Precision}" MinWidth="98" />
+            <DataGridTextColumn Header="In Azure DevOps" Binding="{Binding Threads}" MinWidth="140" />
+            <DataGridTextColumn Header="USD" Binding="{Binding Cost}" MinWidth="64" />
+            <DataGridTemplateColumn Header="Mark" Width="*" MinWidth="120">
               <DataGridTemplateColumn.CellTemplate>
                 <DataTemplate>
                   <TextBlock Text="{Binding Mark}" FontWeight="SemiBold">

@@ -149,40 +149,13 @@
     <Setter Property="Padding" Value="4,0" />
     <Setter Property="MinHeight" Value="24" />
   </Style>
-
-  <Style x:Key="NavItem" TargetType="ListBoxItem">
-    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
-    <Setter Property="Height" Value="40" />
-    <Setter Property="Margin" Value="0,0,0,2" />
-    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
-    <Setter Property="Cursor" Value="Hand" />
-    <Setter Property="Template">
-      <Setter.Value>
-        <ControlTemplate TargetType="ListBoxItem">
-          <Border x:Name="Bd" Background="Transparent" CornerRadius="6" Padding="12,0">
-            <Grid>
-              <Border x:Name="Bar" Width="3" Height="16" CornerRadius="2" Background="{DynamicResource AccentBrush}"
-                      HorizontalAlignment="Left" Margin="-12,0,0,0" Visibility="Collapsed" />
-              <ContentPresenter VerticalAlignment="Center" />
-            </Grid>
-          </Border>
-          <ControlTemplate.Triggers>
-            <Trigger Property="IsMouseOver" Value="True">
-              <Setter TargetName="Bd" Property="Background" Value="{DynamicResource NavHoverBrush}" />
-            </Trigger>
-            <Trigger Property="IsSelected" Value="True">
-              <Setter TargetName="Bd" Property="Background" Value="{DynamicResource NavSelectedBrush}" />
-              <Setter TargetName="Bar" Property="Visibility" Value="Visible" />
-              <Setter Property="FontWeight" Value="SemiBold" />
-            </Trigger>
-            <Trigger Property="IsKeyboardFocused" Value="True">
-              <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
-              <Setter TargetName="Bd" Property="BorderThickness" Value="1" />
-            </Trigger>
-          </ControlTemplate.Triggers>
-        </ControlTemplate>
-      </Setter.Value>
-    </Setter>
+  <!-- A link in a table cell: flush with the text of the other cells. -->
+  <Style x:Key="CellLink" TargetType="Button" BasedOn="{StaticResource Link}">
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="Margin" Value="-4,0,0,0" />
+  </Style>
+  <Style TargetType="Hyperlink">
+    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
   </Style>
 
   <Style TargetType="DataGrid">
@@ -218,7 +191,15 @@
       <Setter.Value>
         <DataTemplate>
           <StackPanel Orientation="Horizontal">
-            <TextBlock Text="{Binding}" TextWrapping="NoWrap" Foreground="{DynamicResource SubtleTextBrush}" />
+            <!-- A header can be a control (filter, "select all"); as text it was shown as "System.Windows.Controls…". -->
+            <ContentPresenter Content="{Binding}" VerticalAlignment="Center">
+              <ContentPresenter.Resources>
+                <Style TargetType="TextBlock">
+                  <Setter Property="TextWrapping" Value="NoWrap" />
+                  <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
+                </Style>
+              </ContentPresenter.Resources>
+            </ContentPresenter>
             <TextBlock x:Name="SortArrow" Margin="5,0,0,0" FontSize="11" VerticalAlignment="Center" Foreground="{DynamicResource AccentBrush}" />
           </StackPanel>
           <DataTemplate.Triggers>
@@ -247,6 +228,7 @@
     <Setter Property="TextWrapping" Value="NoWrap" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+    <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}" />
   </Style>
   <Style TargetType="DataGridCell">
     <Setter Property="Padding" Value="10,0" />
@@ -329,28 +311,34 @@
   <!-- Status pill; Tag picks the colour: Green, Yellow, Red, Grey, Info (observe). -->
   <Style x:Key="Pill" TargetType="Border">
     <Setter Property="CornerRadius" Value="4" />
-    <Setter Property="Padding" Value="9,2" />
+    <Setter Property="Padding" Value="8,1" />
     <Setter Property="HorizontalAlignment" Value="Left" />
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="Background" Value="{DynamicResource GreyBgBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource GreyFgBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
     <Setter Property="TextElement.Foreground" Value="{DynamicResource GreyFgBrush}" />
     <Setter Property="TextElement.FontSize" Value="12" />
     <Setter Property="TextElement.FontWeight" Value="SemiBold" />
     <Style.Triggers>
       <Trigger Property="Tag" Value="Green">
         <Setter Property="Background" Value="{DynamicResource GreenBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource GreenFgBrush}" />
         <Setter Property="TextElement.Foreground" Value="{DynamicResource GreenFgBrush}" />
       </Trigger>
       <Trigger Property="Tag" Value="Yellow">
         <Setter Property="Background" Value="{DynamicResource YellowBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource YellowFgBrush}" />
         <Setter Property="TextElement.Foreground" Value="{DynamicResource YellowFgBrush}" />
       </Trigger>
       <Trigger Property="Tag" Value="Red">
         <Setter Property="Background" Value="{DynamicResource RedBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource RedFgBrush}" />
         <Setter Property="TextElement.Foreground" Value="{DynamicResource RedFgBrush}" />
       </Trigger>
       <Trigger Property="Tag" Value="Info">
         <Setter Property="Background" Value="{DynamicResource InfoBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource InfoFgBrush}" />
         <Setter Property="TextElement.Foreground" Value="{DynamicResource InfoFgBrush}" />
       </Trigger>
     </Style.Triggers>

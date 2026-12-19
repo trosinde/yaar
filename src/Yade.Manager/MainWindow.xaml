@@ -112,7 +112,7 @@
       <ColumnDefinition Width="*" />
     </Grid.ColumnDefinitions>
 
-    <!-- Activity bar: the areas Work and Reporting, Settings at the bottom. -->
+    <!-- Activity bar: the areas Work, Reporting and, at the bottom, Settings – the only way there (decision 70). -->
     <Border Background="{DynamicResource WindowBgBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="0,0,1,0">
       <DockPanel Margin="4,10,4,10">
         <!-- Product icon check-Y (decision 63) in the Night Ops colours (decision 65). -->
@@ -123,12 +123,12 @@
                   StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
           </Canvas>
         </Viewbox>
-        <Button DockPanel.Dock="Bottom" Content="&#xE713;" Command="{Binding NavigateCommand}" CommandParameter="settings"
-                ToolTip="Settings" AutomationProperties.Name="Settings">
+        <Button DockPanel.Dock="Bottom" Content="&#xE713;" Command="{Binding ShowAreaCommand}" CommandParameter="Settings"
+                ToolTip="Settings and setup assistant" AutomationProperties.Name="Settings">
           <Button.Style>
             <Style TargetType="Button" BasedOn="{StaticResource ActivityButton}">
               <Style.Triggers>
-                <DataTrigger Binding="{Binding PageKey}" Value="settings"><Setter Property="Tag" Value="Active" /></DataTrigger>
+                <DataTrigger Binding="{Binding IsSettings}" Value="True"><Setter Property="Tag" Value="Active" /></DataTrigger>
               </Style.Triggers>
             </Style>
           </Button.Style>
@@ -140,7 +140,6 @@
               <Style TargetType="Button" BasedOn="{StaticResource ActivityButton}">
                 <Style.Triggers>
                   <DataTrigger Binding="{Binding IsWork}" Value="True"><Setter Property="Tag" Value="Active" /></DataTrigger>
-                  <DataTrigger Binding="{Binding PageKey}" Value="settings"><Setter Property="Tag" Value="{x:Null}" /></DataTrigger>
                 </Style.Triggers>
               </Style>
             </Button.Style>
@@ -169,6 +168,7 @@
               <Setter Property="Text" Value="WORK" />
               <Style.Triggers>
                 <DataTrigger Binding="{Binding IsReporting}" Value="True"><Setter Property="Text" Value="REPORTING" /></DataTrigger>
+                <DataTrigger Binding="{Binding IsSettings}" Value="True"><Setter Property="Text" Value="SETTINGS" /></DataTrigger>
               </Style.Triggers>
             </Style>
           </TextBlock.Style>
@@ -204,18 +204,12 @@
         </Button>
       </StackPanel>
 
-      <StackPanel DockPanel.Dock="Bottom" Margin="4,8,0,0">
-        <Button Style="{StaticResource Link}" Content="Setup assistant" Command="{Binding SetupCommand}" HorizontalAlignment="Left" Margin="-4,2,0,0" />
-      </StackPanel>
-
+      <ScrollViewer VerticalScrollBarVisibility="Auto">
       <ItemsControl ItemsSource="{Binding Groups}" AutomationProperties.Name="Navigation">
         <ItemsControl.ItemTemplate>
           <DataTemplate DataType="{x:Type vm:NavGroupViewModel}">
-            <!-- Clear groups (owner test 19.12.2026): small capital heading with space above, indented entries; a group
-                 without heading (Settings) is set apart by a line. -->
+            <!-- Clear groups (owner test 19.12.2026): small capital heading with space above, indented entries. -->
             <StackPanel Margin="0,0,0,6">
-              <Border BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="0,1,0,0" Margin="8,10,8,8"
-                      Visibility="{Binding IsSettings, Converter={StaticResource Visible}}" />
               <TextBlock Text="{Binding Title}" Margin="12,14,0,4" FontSize="11" FontWeight="SemiBold"
                          Foreground="{DynamicResource FaintTextBrush}" Typography.Capitals="AllSmallCaps"
                          Visibility="{Binding HasTitle, Converter={StaticResource Visible}}" />
@@ -241,6 +235,7 @@
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
+      </ScrollViewer>
      </DockPanel>
     </DockPanel>
 

@@ -23,9 +23,10 @@ The window has four parts: the **activity bar** on the far left, the **side bar*
   from. When the rule folder is on another branch than the project expects, the manager says so and offers **Copy
   command** with the `git checkout` – it never switches the branch itself.
 - The navigation of **Work**: **To do** (the start page), **Review** with **Open pull requests** and **Last run**,
-  **Train** with **Rules**, **Gym** and **New rules** (rules from review comments, see [Rules](06-rules.md)), and **Settings**.
-- The side bar shows the area at the top (WORK or REPORTING), then the project, the search and the navigation;
-  **Setup assistant** is at the bottom.
+  **Train** with **Rules**, **Gym** and **New rules** (rules from review comments, see [Rules](06-rules.md)).
+- The gear opens **Settings**: the **Setup assistant** on top, which goes through everything a project needs step by step,
+  and below it each section by itself.
+- The side bar shows the area at the top (WORK, REPORTING or SETTINGS), then the project, the search and the navigation.
 - The status bar shows the current project in the green segment, the status of the manager (for example "Ready ·
   1 project"), the running jobs and, on the right, the version and its update state (a click opens Settings › About
   and updates).
@@ -82,7 +83,7 @@ tile that the automation is paused.
 
 ## Settings
 
-**Settings** in the navigation has eight sections:
+The gear at the bottom left opens the settings. The side bar lists the **Setup assistant** and eight sections:
 
 | Section | What you do there | Chapter |
 |---|---|---|

@@ -4,10 +4,9 @@
              xmlns:vm="clr-namespace:Yade.Manager.Core;assembly=Yade.Manager.Core"
              xmlns:views="clr-namespace:Yade.Manager.Views">
   <DockPanel>
-    <TextBlock DockPanel.Dock="Top" Style="{StaticResource PageTitle}" Text="Settings" Margin="0,0,0,12" />
-    <ListBox DockPanel.Dock="Left" Width="210" ItemsSource="{x:Static vm:SettingsViewModel.Sections}" SelectedItem="{Binding Section, Mode=TwoWay}"
-             BorderThickness="0" Background="Transparent" ItemContainerStyle="{StaticResource NavItem}" AutomationProperties.Name="Settings sections" />
-    <Grid Margin="24,0,0,0">
+    <!-- One section at a time; the side bar lists them. -->
+    <TextBlock DockPanel.Dock="Top" Style="{StaticResource PageTitle}" Text="{Binding Section}" Margin="0,0,0,12" />
+    <Grid>
 
       <!-- Projects -->
       <StackPanel DataContext="{Binding Projects}"

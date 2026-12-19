@@ -8,13 +8,12 @@
   <DockPanel>
     <StackPanel DockPanel.Dock="Top">
       <DockPanel>
-        <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Open in Azure DevOps ↗" Command="{Binding OpenInAzureCommand}" />
-        <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Run again" Command="{Binding RunAgainCommand}" Margin="0,0,8,0" />
+        <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Run again" Command="{Binding RunAgainCommand}" />
         <Button Style="{StaticResource Link}" Content="← To do" Command="{Binding ToDoCommand}" HorizontalAlignment="Left" Margin="-4,0,0,0" />
       </DockPanel>
       <views:BusyBar />
       <TextBlock Style="{StaticResource PageTitle}" Text="{Binding PullRequest}" Margin="0,6,0,0" TextTrimming="CharacterEllipsis" />
-      <TextBlock Style="{StaticResource Subtle}" Margin="0,2,0,10"><Run Text="Findings · " /><Run Text="{Binding Position, Mode=OneWay}" /><Run Text=" · most severe first · J / K or ↓ / ↑ to move, P / F / S to decide" /></TextBlock>
+      <TextBlock Style="{StaticResource Subtle}" Margin="0,2,0,10"><Run Text="Findings · " /><Run Text="{Binding Position, Mode=OneWay}" /><Run Text=" · most severe first · J / K or ↓ / ↑ to move, P / F / S to decide, O opens the pull request" /></TextBlock>
     </StackPanel>
 
     <Grid>
@@ -29,7 +28,9 @@
                 MaxHeight="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}, Converter={StaticResource Remaining}, ConverterParameter=130}"
                 VerticalAlignment="Top" AutomationProperties.Name="Findings" RowHeight="NaN">
         <DataGrid.Columns>
-          <DataGridTextColumn Header="Severity" Binding="{Binding Severity, Mode=OneWay}" Width="90" />
+          <DataGridTemplateColumn Header="Severity" Width="92" SortMemberPath="Severity">
+            <DataGridTemplateColumn.CellTemplate><DataTemplate><TextBlock views:Marks.Text="{Binding Severity}" /></DataTemplate></DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
           <DataGridTemplateColumn Header="Rule · place" Width="*" SortMemberPath="Rule">
             <DataGridTemplateColumn.CellTemplate>
               <DataTemplate DataType="{x:Type vm:FindingRow}">
@@ -40,7 +41,7 @@
               </DataTemplate>
             </DataGridTemplateColumn.CellTemplate>
           </DataGridTemplateColumn>
-          <DataGridTextColumn Header="State" Binding="{Binding Decision, Mode=OneWay}" Width="64" />
+          <DataGridTextColumn Header="State" Binding="{Binding Decision, Mode=OneWay}" Width="76" />
         </DataGrid.Columns>
       </DataGrid>
 
@@ -55,7 +56,11 @@
               <Button DockPanel.Dock="Right" Content="‹ Previous" Command="{Binding BackCommand}" ToolTip="Previous finding (K or ↑)" />
               <TextBlock Text="{Binding Rule}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
             </DockPanel>
-            <TextBlock Style="{StaticResource Subtle}" Text="{Binding Location}" Margin="0,2,0,8" />
+            <DockPanel Margin="0,8,0,8">
+              <Button DockPanel.Dock="Right" Content="{Binding OpenInAzureLabel}" Command="{Binding OpenInAzureCommand}" Margin="8,0,0,0"
+                      ToolTip="Opens the pull request in the browser, at the file of this finding" />
+              <TextBlock Style="{StaticResource Subtle}" Text="{Binding Location}" VerticalAlignment="Center" />
+            </DockPanel>
             <views:MarkdownView Markdown="{Binding FindingMarkdown}" />
             <views:CodeView Code="{Binding CodeText}" FileName="{Binding CodeFile}" FirstLine="{Binding CodeFirstLine}" MarkedLine="{Binding CodeMarkedLine}"
                             Margin="0,4,0,0" Visibility="{Binding HasCode, Converter={StaticResource Visible}}" />

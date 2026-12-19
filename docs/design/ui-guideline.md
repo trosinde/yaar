@@ -25,8 +25,8 @@ much as with the mouse.
 
 | Part | Where | What it holds |
 |---|---|---|
-| Activity bar | far left, 52 px | logo tile, **Work**, **Reporting**, at the bottom **Settings**; icons from `IconFont` with a tooltip and an automation name |
-| Side bar | left, 248 px | project picker and its state, search (Ctrl+K), the navigation of the area, **Setup assistant** at the bottom |
+| Activity bar | far left, 52 px | logo tile, the areas **Work** and **Reporting**, at the bottom **Settings** – every area has exactly one way there; icons from `IconFont` with a tooltip and an automation name |
+| Side bar | left, 248 px | project picker and its state, search (Ctrl+K), the navigation of the area; in Settings the setup assistant on top and the sections below |
 | Page | rest | page title (`PageTitle`), lead (`Lead`), cards, tables; the jobs ring at the top right |
 | Status bar | bottom, 26 px | accent segment with the project state, manager status, jobs, version and updates |
 
@@ -50,6 +50,9 @@ Dark only. The manager no longer follows the Windows light mode (decision 65 rep
 | `CriticalBrush`, `MajorBrush`, `MinorBrush`, `CleanBrush` | severity squares and cells |
 | `CodeBgBrush` | code and logs |
 | `ScrimBrush` | behind dialogs and search |
+
+**Contrast** is part of the tokens: `tokens.json` lists under `contrast` which colour stands on which, with the least ratio –
+4.5 : 1 for text, 3 : 1 for severity marks and input frames (WCAG 2.1). A new pair is added there, and the test calculates it.
 
 No colour literal in a view: every colour is a `{DynamicResource …}` of a token. Values live only in
 `Themes/Dark.xaml`, which equals `tokens.json`.
@@ -87,8 +90,11 @@ manager uses the Windows fonts above with the same roles.
 | Tabs | text on the page with a line below; the chosen one in `TextBrush` with an accent underline |
 | Scroll bar | slim thumb in `FaintTextBrush`, no track, no arrows |
 | Tooltip | `ButtonBgBrush`, border `ButtonBorderBrush`, radius 6 |
-| Pill | `Pill` with `Tag` Green / Yellow / Red / Grey; status of a rule: released green, observe info, draft grey |
-| Table | `DataGrid` style: monospace upper-case headers in `SubtleTextBrush`, rows 34 px, horizontal lines only, sorted column with ▲ ▼ |
+| Pill | `Pill` with `Tag` Green / Yellow / Red / Grey / Info, always with a frame in the text colour |
+| Status of a rule | `StatusPill`: released green, observe info, draft grey, deprecated red. In the status ladder the current status is filled, the ones before have a ✓, the ones after an outline |
+| Severity | `SeverityMark` or `Marks.Text`: square in `CriticalBrush` / `MajorBrush` / `MinorBrush` plus the word. WPF shows colour emoji in grey, so marks of the core are drawn as squares |
+| Link | `AccentBrush`, also in code and Markdown; in a table `CellLink` |
+| Table | `DataGrid` style: monospace upper-case headers in `SubtleTextBrush`, rows 34 px, horizontal lines only, sorted column with ▲ ▼; a header may hold a filter or a check box; the main text column is wide (`*`) with a `MinWidth`, cut text (`CellText`) has a tooltip |
 | Gym boxes | filled accent square = did what it should, red outline = did not, dashed = not run, grey outline = waiting |
 | Code | `CodeView` (AvalonEdit): `CodeBgBrush`, `MonoFont`, line numbers, hit line in `RedBgBrush`, added lines in `GreenBgBrush`; syntax colours that are too dark for the ground are lightened |
 | Progress | jobs ring in the header, bars in the accent; never a modal wait |
@@ -147,7 +153,8 @@ parts and components are shown inside a page.
 7. No colour literal in C# of the manager (controls such as `CodeView` and `MarkdownView` take token brushes); only
    the tray code draws with the tray colours.
 
-8. Every standard control used in a view has a template in `Themes/`, and no table has a fixed height.
+8. The contrast of every pair in `tokens.json`; status and severity in tables in colour.
+9. Every standard control used in a view has a template in `Themes/`, and no table has a fixed height.
 
 ## 9. Designs and screenshots
 

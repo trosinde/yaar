@@ -3,11 +3,12 @@ using Yade.Manager.Core.Mvvm;
 
 namespace Yade.Manager.Core;
 
-/// <summary>The two areas of the window (requirement "Two areas").</summary>
+/// <summary>The areas of the window, chosen in the activity bar; the gear opens the settings (decision 70).</summary>
 public enum Area
 {
     Work,
     Reporting,
+    Settings,
 }
 
 /// <summary>One entry of the navigation: key, label as shown, group heading (none for top-level entries), area, and
@@ -24,6 +25,7 @@ public static class NavigationMap
     public const string PullRequests = "prs";
     public const string LastRun = "lastrun";
     public const string Settings = "settings";
+    public const string Setup = "setup";
     public const string QualityReport = "report";
     public const string Effectiveness = "impact";
     public const string Coverage = "coverage";
@@ -37,18 +39,35 @@ public static class NavigationMap
         new(Rules, "Rules", "Train", Area.Work, "The rules of the project with one next step each.", "Train (phase 2)"),
         new(Gym, "Gym", "Train", Area.Work, "Measurements of rules: boxes per case and model, release from the result.", "Train (phase 2)"),
         new(NewRules, "New rules", "Train", Area.Work, "New rules from the review comments of chosen people.", "Train"),
-        new(Settings, "Settings", null, Area.Work),
         new(QualityReport, "Quality report", null, Area.Reporting, "Pull request quality against the released rules over a period.", null),
         new(Effectiveness, "Rule effectiveness", null, Area.Reporting, "Which rules earn their tokens on real pull requests.", null),
         new(Coverage, "Review coverage", null, Area.Reporting, "Human reviews and YADE side by side.", null),
         new(Costs, "Costs", null, Area.Reporting, "Execution and training of the whole team, per month and year, with projections.", null),
+        // The assistant first: it goes through the settings a project needs step by step; below it each section by itself.
+        new(Setup, "Setup assistant", null, Area.Settings),
+        new(Section("Projects"), "Projects", "Project and models", Area.Settings),
+        new(Section("Model sources and key"), "Model sources and key", "Project and models", Area.Settings),
+        new(Section("Models and prices"), "Models and prices", "Project and models", Area.Settings),
+        new(Section("Automation and posting"), "Automation and posting", "Automation", Area.Settings),
+        new(Section("Notifications"), "Notifications", "Automation", Area.Settings),
+        new(Section("Repository cache"), "Repository cache", "This computer", Area.Settings),
+        new(Section("Assistant"), "Assistant", "This computer", Area.Settings),
+        new(Section("About and updates"), "About and updates", "This computer", Area.Settings),
     ];
+
+    /// <summary>The key of a settings section; the first one is "settings".</summary>
+    public static string Section(string section) => section == "Projects" ? Settings : Settings + ":" + section;
 
     public static NavEntry Find(string key) =>
         Entries.FirstOrDefault(e => e.Key == key) ?? throw new ArgumentException("unknown page: " + key, nameof(key));
 
     /// <summary>The first page of an area.</summary>
-    public static string Home(Area area) => area == Area.Work ? ToDo : QualityReport;
+    public static string Home(Area area) => area switch
+    {
+        Area.Work => ToDo,
+        Area.Reporting => QualityReport,
+        _ => Settings,
+    };
 }
 
 /// <summary>One entry as the navigation shows it.</summary>
@@ -71,9 +90,6 @@ public sealed class NavItemViewModel(NavEntry entry) : ObservableObject
 public sealed record NavGroupViewModel(string? Title, IReadOnlyList<NavItemViewModel> Items)
 {
     public bool HasTitle => Title is not null;
-
-    /// <summary>The settings sit apart from the work pages, below a line.</summary>
-    public bool IsSettings => Items.Any(i => i.Entry.Key == NavigationMap.Settings);
 }
 
 /// <summary>A page of a later phase: what it will do and "Comes with &lt;phase name&gt;". A rule opened from the

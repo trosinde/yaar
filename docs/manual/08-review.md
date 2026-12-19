@@ -86,11 +86,12 @@ key; the list shows the decision and the next open finding comes up:
 | F | **Wrong (false positive)** | the finding becomes a good test case of its rule; the manager offers to measure the rule again |
 | S | **Skip** | nothing is posted |
 | K / J | **‹ Previous** / **Next ›** | to the previous or next finding |
+| O | **Open PR #… in Azure DevOps** | the pull request opens in the browser, at the file of the finding |
 
 A **Reason** (optional) is kept with the decision. Decisions are stored with the saved review; after a new commit and
 a new review the findings are undecided again. **Report a missed problem** adds a bad test case for a rule, file and
-line of this pull request – the rule should have found something there. **Open in Azure DevOps** opens the pull
-request; **Run again** reviews it again.
+line of this pull request – the rule should have found something there. **Run again** reviews the
+pull request again.
 
 ## The comment
 

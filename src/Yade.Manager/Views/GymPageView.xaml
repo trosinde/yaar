@@ -79,16 +79,18 @@
       <TextBlock Style="{StaticResource Subtle}" Text="{Binding OpenPullRequests}" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="{Binding OpenPullRequests, Converter={StaticResource Visible}}" />
       <DataGrid ItemsSource="{Binding Measured}" AutomationProperties.Name="Measured rules">
         <DataGrid.Columns>
-          <DataGridTemplateColumn Header="Rule" Width="90" SortMemberPath="Row.Id">
+          <DataGridTemplateColumn Header="Rule" Width="100" SortMemberPath="Row.Id">
             <DataGridTemplateColumn.CellTemplate>
               <DataTemplate>
-                <Button Style="{StaticResource Link}" Content="{Binding Row.Id}" HorizontalAlignment="Left" ToolTip="Open the rule with all its measurements"
+                <Button Style="{StaticResource CellLink}" Content="{Binding Row.Id}" ToolTip="Open the rule with all its measurements"
                         Command="{Binding DataContext.OpenRuleCommand, ElementName=Root}" CommandParameter="{Binding}" />
               </DataTemplate>
             </DataGridTemplateColumn.CellTemplate>
           </DataGridTemplateColumn>
-          <DataGridTextColumn Header="Title" Binding="{Binding Row.Title}" Width="*" />
-          <DataGridTextColumn Header="Status" Binding="{Binding Row.Status}" Width="90" />
+          <DataGridTextColumn Header="Title" Binding="{Binding Row.Title}" Width="*" MinWidth="160" ElementStyle="{StaticResource CellText}" />
+          <DataGridTemplateColumn Header="Status" Width="112" SortMemberPath="Row.Status">
+            <DataGridTemplateColumn.CellTemplate><DataTemplate><views:StatusPill Status="{Binding Row.Status}" /></DataTemplate></DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
           <DataGridTextColumn Header="Cases" Binding="{Binding Cases}" Width="70" />
           <DataGridTextColumn Header="Last measurement" Binding="{Binding Measured}" Width="2*" SortMemberPath="Row.Measured" />
         </DataGrid.Columns>

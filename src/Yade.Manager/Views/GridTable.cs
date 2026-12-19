@@ -69,11 +69,11 @@ public sealed class GridTable : DataGrid
         var titles = ColumnTitles ?? [];
         for (var i = 0; i < titles.Count; i++)
         {
-            Columns.Add(new DataGridTextColumn
-            {
-                Header = titles[i],
-                Binding = new Binding("[" + i.ToString(CultureInfo.InvariantCulture) + "]") { Mode = BindingMode.OneWay },
-            });
+            // Severity marks in colour, which a text column cannot show.
+            var cell = new FrameworkElementFactory(typeof(TextBlock));
+            cell.SetBinding(Marks.OverviewProperty, new Binding("[" + i.ToString(CultureInfo.InvariantCulture) + "]") { Mode = BindingMode.OneWay });
+            cell.SetValue(TextBlock.TextWrappingProperty, TextWrapping.NoWrap);
+            Columns.Add(new DataGridTemplateColumn { Header = titles[i], CellTemplate = new DataTemplate { VisualTree = cell } });
         }
 
         FrozenColumnCount = Math.Min(Frozen, titles.Count);

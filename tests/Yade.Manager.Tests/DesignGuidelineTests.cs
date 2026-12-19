@@ -158,6 +158,58 @@ public sealed partial class DesignGuidelineTests
         Assert.True(missing.Count == 0, "Standard controls in the light Windows look; give them a template in Themes/Controls.xaml: " + string.Join(", ", missing));
     }
 
+    /// <summary>The pairs under "contrast" in tokens.json: 4.5 : 1 for text, 3 : 1 for marks and input frames (WCAG 2.1).
+    /// Owner test 19.12.2026: the status pills could hardly be told from the page.</summary>
+    [Fact]
+    public void Contrast_of_the_tokens_is_high_enough()
+    {
+        var colors = _tokens.GetProperty("colors");
+        var problems = new List<string>();
+        foreach (var pair in _tokens.GetProperty("contrast").EnumerateArray())
+        {
+            var (text, on, min) = (pair.GetProperty("text").GetString()!, pair.GetProperty("on").GetString()!, pair.GetProperty("min").GetDouble());
+            var (a, b) = (Luminance(colors.GetProperty(text).GetString()!), Luminance(colors.GetProperty(on).GetString()!));
+            var ratio = (Math.Max(a, b) + 0.05) / (Math.Min(a, b) + 0.05);
+            if (ratio < min)
+            {
+                problems.Add(string.Create(CultureInfo.InvariantCulture, $"{text} on {on}: {ratio:0.0} : 1, at least {min}"));
+            }
+        }
+
+        Assert.True(problems.Count == 0, "Contrast too low in docs/design/tokens.json: " + string.Join("; ", problems));
+    }
+
+    private static double Luminance(string hex)
+    {
+        var digits = hex.TrimStart('#');
+        double Channel(int at)
+        {
+            var value = int.Parse(digits.AsSpan(digits.Length - 6 + at, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture) / 255d;
+            return value <= 0.03928 ? value / 12.92 : Math.Pow((value + 0.055) / 1.055, 2.4);
+        }
+
+        return (0.2126 * Channel(0)) + (0.7152 * Channel(2)) + (0.0722 * Channel(4));
+    }
+
+    [Fact]
+    public void Status_and_severity_are_shown_in_colour_in_tables()
+    {
+        var problems = XamlFiles()
+            .SelectMany(f => Load(f).Descendants().Where(e => e.Name.LocalName == "DataGridTextColumn"
+                    && PlainMark().IsMatch((string?)e.Attribute("Binding") ?? "") && f != "Views/SetupAssistantView.xaml")
+                .Select(e => string.Create(CultureInfo.InvariantCulture, $"{f} line {((IXmlLineInfo)e).LineNumber}")))
+            .ToList();
+
+        Assert.True(problems.Count == 0, "Use StatusPill or SeverityMark (Views/Marks.cs) instead of plain text: " + string.Join(", ", problems));
+    }
+
+    [Fact]
+    public void Column_headers_can_hold_controls()
+    {
+        var header = Load("Themes/Styles.xaml").Descendants().Single(e => e.Name.LocalName == "Style" && (string?)e.Attribute("TargetType") == "DataGridColumnHeader");
+        Assert.Contains(header.Descendants(), e => e.Name.LocalName == "ContentPresenter" && (string?)e.Attribute("Content") == "{Binding}");
+    }
+
     [Fact]
     public void Tables_have_no_fixed_height()
     {
@@ -317,6 +369,9 @@ public sealed partial class DesignGuidelineTests
     /// Transparent, or "#RRGGBB" strings.</summary>
     [GeneratedRegex(@"Color\.FromA?Rgb\(\s*0x|\bColors\.[A-Z]|\bBrushes\.(?!Transparent\b)[A-Z]|""#[0-9A-Fa-f]{6,8}""")]
     private static partial Regex ColorLiteralInCode();
+
+    [GeneratedRegex(@"^\{Binding (Row\.)?(Status|Severity)[,}]")]
+    private static partial Regex PlainMark();
 
     [GeneratedRegex("^#[0-9A-Fa-f]{3,8}$")]
     private static partial Regex HexColor();

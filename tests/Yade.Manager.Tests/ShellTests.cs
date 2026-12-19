@@ -21,8 +21,38 @@ public sealed class ShellTests : IDisposable
 
         Assert.Equal(Area.Work, main.Area);
         Assert.Equal(
-            new[] { "(none): To do", "Review: Open pull requests, Last run", "Train: Rules, Gym, New rules", "(none): Settings" },
+            new[] { "(none): To do", "Review: Open pull requests, Last run", "Train: Rules, Gym, New rules" },
             main.Groups.Select(g => $"{g.Title ?? "(none)"}: {string.Join(", ", g.Items.Select(i => i.Label))}"));
+    }
+
+    [Fact]
+    public void Settings_are_an_area_with_the_setup_assistant_on_top()
+    {
+        _manager.WithModels().WithProject("app");
+        var main = Main();
+
+        main.ShowArea(Area.Settings);
+
+        Assert.Equal(
+            new[]
+            {
+                "(none): Setup assistant", "Project and models: Projects, Model sources and key, Models and prices",
+                "Automation: Automation and posting, Notifications", "This computer: Repository cache, Assistant, About and updates",
+            },
+            main.Groups.Select(g => $"{g.Title ?? "(none)"}: {string.Join(", ", g.Items.Select(i => i.Label))}"));
+        Assert.Equal(SettingsViewModel.Sections, main.Groups.Skip(1).SelectMany(g => g.Items).Select(i => i.Label));
+        Assert.Equal("Projects", Assert.IsType<SettingsViewModel>(main.Page).Section);
+
+        main.OpenSettings("Models and prices");
+        Assert.Equal("Models and prices", ((SettingsViewModel)main.Page).Section);
+        Assert.Equal("Models and prices", Assert.Single(main.Groups.SelectMany(g => g.Items), i => i.IsSelected).Label);
+
+        main.Navigate("setup");
+        Assert.IsType<SetupAssistantViewModel>(main.Page);
+        Assert.True(main.IsSettings);
+        main.ShowArea(Area.Work);
+        Assert.Equal("todo", main.PageKey);
+        Assert.Equal("todo", Main().PageKey);
     }
 
     [Fact]
