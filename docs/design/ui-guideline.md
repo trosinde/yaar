@@ -156,6 +156,36 @@ fonts by resource key as well.
 Every listed view whose board does not start with "part:" or "component:" is a page and starts with a `PageTitle`;
 parts and components are shown inside a page.
 
+### YADE Web
+
+The web client (change add-web-client, decision 81) follows the same guideline in the browser: `wwwroot/tokens.css` holds
+the colours of `tokens.json` (eight-digit tokens turned from `#AARRGGBB` into `#RRGGBBAA`), `wwwroot/app.css` uses only
+those variables, the font sizes and the radii of the scales. `WebDesignTests` checks it and that every page of
+`src/Yade.Web` is listed here. Boards: design canvas "YADE Web-Client – UI-Design", page "Web · Night Ops mit
+Benutzerverwaltung".
+
+| File | Board |
+|---|---|
+| `Components/Layout/Shell.razor` | web shell: activity bar To do, Review, Train, Reporting, Admin, Account; side bar of the area; header with project, search, jobs and the signed-in person with role; status bar |
+| `Components/Pages/Setup.razor` | Zugang · erster Start, erster Server-Admin, Zertifikat erzeugt |
+| `Components/Pages/Login.razor` | Zugang · Anmelden |
+| `Components/Pages/Todo.razor` | To do (board "To do" of "YADE Navigation"), blocks Review and Train |
+| `Components/Pages/Review.razor` | Arbeiten · Review im Web (content with add-web-review) |
+| `Components/Pages/Train.razor` | Train (content with add-web-gym) |
+| `Components/Pages/Reporting.razor` | Reporting (content later) |
+| `Components/Pages/Account/MyAccount.razor` | Arbeiten · Mein Konto |
+| `Components/Pages/Account/ChangePassword.razor` | Arbeiten · Mein Konto, change password |
+| `Components/Pages/Admin/ServerOverview.razor` | Server-Admin · Server und Last je Projekt |
+| `Components/Pages/Admin/UsersList.razor` | Server-Admin · Alle Benutzer |
+| `Components/Pages/Admin/UserNew.razor` | Server-Admin · Benutzer anlegen |
+| `Components/Pages/Admin/UserEdit.razor` | Server-Admin · Alle Benutzer, one user |
+| `Components/Pages/Admin/ProjectsList.razor` | Server-Admin · Projects |
+| `Components/Pages/Admin/ProjectSettings.razor` | Projekt-Admin · Projekt-Settings (Azure DevOps, API-Key, Webhook) |
+| `Components/Pages/Admin/Members.razor` | Projekt-Admin · Mitglieder des eigenen Projekts |
+| `Components/Pages/Denied.razor` | no access |
+| `Components/Pages/NotFound.razor` | page not found |
+| `Components/Pages/Error.razor` | error |
+
 ## 8. What the test checks
 
 `tests/Yade.Manager.Tests/DesignGuidelineTests.cs`, part of every CI run:

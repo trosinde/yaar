@@ -23,5 +23,12 @@
          AvalonEdit shows code with syntax colours, line numbers and the finding's line (owner decision 19.12.2026,
          concept "Findings-Ansicht"). Read-only use, no scripts. -->
     <PackageVersion Include="AvalonEdit" Version="6.3.0.90" />
+    <!-- YADE Web only (change add-web-client, decision 81): accounts with ASP.NET Core Identity on SQLite through EF Core,
+         so Postgres can follow without rebuilding. First-party Microsoft packages of the .NET 10 release. -->
+    <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.16" />
+    <!-- Tests of YADE Web only: the app in memory, and the browser end-to-end tests against the container in CI. -->
+    <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Playwright" Version="1.65.2" />
   </ItemGroup>
 </Project>

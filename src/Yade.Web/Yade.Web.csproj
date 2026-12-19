@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <RootNamespace>Yade.Web</RootNamespace>
+    <AssemblyName>Yade.Web</AssemblyName>
+    <!-- Redirects in pages rendered on the server return instead of throwing (the .NET 10 default of new apps). -->
+    <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
+    <!-- CA1812: services and pages are created by dependency injection and routing, never with new. -->
+    <NoWarn>$(NoWarn);CA1812</NoWarn>
+  </PropertyGroup>
+  <!-- Only the application layer (decision 43): it brings the core along. The web client never uses GitHub Copilot. -->
+  <ItemGroup>
+    <ProjectReference Include="..\Yade.Application\Yade.Application.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Yade.Web.Tests" />
+  </ItemGroup>
+</Project>

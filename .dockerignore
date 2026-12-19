@@ -1,0 +1,11 @@
+# Docker build context of YADE Web: only what the image needs.
+**/bin/
+**/obj/
+.git/
+.github/
+TestResults/
+artifacts/
+docs/
+demo/
+tests/
+**/*.user

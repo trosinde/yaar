@@ -1,0 +1,68 @@
+@page "/admin/users"
+@attribute [Authorize(Roles = WebDb.ServerAdminRole)]
+@inherits WebPage
+@inject WebDb Db
+@* Board "Server-Admin · Alle Benutzer". *@
+
+<Shell Area="admin" Title="Users">
+    <Side><AdminSide Permissions="Rights" Project="Project" Active="users" /></Side>
+    <ChildContent>
+        <div class="title-row">
+            <div><h1>Users</h1><span class="subtle">All users of this server · @_admins server admin(s)</span></div>
+            <div class="actions"><a class="btn primary" href="/admin/users/new">Add user</a></div>
+        </div>
+        <section class="card flush" aria-label="Users">
+            <div class="scroll">
+                <table class="list">
+                    <thead><tr><th scope="col">User</th><th scope="col">Roles</th><th scope="col">Last sign-in</th><th scope="col">Status</th><th scope="col"><span class="hint">Edit</span></th></tr></thead>
+                    <tbody>
+                        @foreach (var row in _rows)
+                        {
+                            <tr>
+                                <th scope="row">@row.User.DisplayName<div class="mono subtle">@row.User.UserName</div></th>
+                                <td>
+                                    @if (row.ServerAdmin)
+                                    {
+                                        <span class="pill server">Server admin</span>
+                                    }
+                                    @foreach (var (project, role) in row.Roles)
+                                    {
+                                        <span class="pill @(role == ProjectRole.ProjectAdmin ? "admin" : "reviewer")">@Permissions.Name(role) · @project</span>
+                                    }
+                                    @if (!row.ServerAdmin && row.Roles.Count == 0)
+                                    {
+                                        <span class="hint">no project yet</span>
+                                    }
+                                </td>
+                                <td>@(row.User.LastSignIn?.ToLocalTime().ToString("dd.MM.yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture) ?? "never")</td>
+                                <td><UserState User="row.User" /></td>
+                                <td><a class="btn small" href="@($"/admin/users/{Uri.EscapeDataString(row.User.UserName ?? "")}")" aria-label="Edit @row.User.UserName">Edit</a></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+        <p class="hint">Not listed: the technical Azure DevOps users; they belong to each project's settings and cannot sign in here. Developers have no account; they get findings as pull-request comments.</p>
+    </ChildContent>
+</Shell>
+
+@code {
+    private sealed record Row(WebUser User, bool ServerAdmin, List<(string Project, ProjectRole Role)> Roles);
+
+    private List<Row> _rows = [];
+    private int _admins;
+
+    protected override async Task OnPageAsync()
+    {
+        var admins = (await Users.GetUsersInRoleAsync(WebDb.ServerAdminRole)).Select(u => u.Id).ToHashSet(StringComparer.Ordinal);
+        var projects = (await Store.AllAsync()).ToDictionary(p => p.Id, p => p.Name);
+        var memberships = await Db.Memberships.ToListAsync();
+        var users = await Db.Users.OrderBy(u => u.UserName).ToListAsync();
+        _rows = [.. users.Select(u => new Row(
+            u,
+            admins.Contains(u.Id),
+            [.. memberships.Where(m => m.UserId == u.Id).Select(m => (projects.GetValueOrDefault(m.ProjectId, "?"), m.Role)).OrderBy(r => r.Item1, StringComparer.Ordinal)]))];
+        _admins = admins.Count;
+    }
+}

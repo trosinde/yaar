@@ -83,6 +83,8 @@ manager finds it. Step by step: [Installation and first start](docs/manual/03-in
 - **Command line and AI assistant** – the zip, `yade setup`, the skills and a command for every page:
   [chapter 13](docs/manual/13-command-line.md)
 - **In the build pipeline** – released rules on every pull request: [chapter 14](docs/manual/14-pipeline.md)
+- **In the browser** – YADE Web for several projects in one Docker container, with roles for server admins, project
+  admins and reviewers: [chapter 16](docs/manual/16-web-client.md)
 - **Something does not work** – [Updates, log and troubleshooting](docs/manual/12-troubleshooting.md)
 - **Write rules** – [rule format](docs/rules.md) · **test cases and gates** – [gym](docs/gym.md)
 - **How it works inside** – [Architecture](docs/architecture.md) · all documents: [docs/README.md](docs/README.md)
@@ -113,6 +115,8 @@ Done:
 - **Examples and wiki** – examples in every released rule, a wiki page per rule linked from every comment
 - **New rules from review comments** – Train › New rules: choose reviewers, collect their comments of a period, group
   them into candidates, write the chosen ones as draft rules with test cases and measure them in the gym
+
+In progress: **YADE Web** – the web client in a Docker container, phase 1 with sign-in, roles, users and projects.
 
 Next: new rules from free text and architecture documents. Details: [roadmap](docs/plan/roadmap.md).
 

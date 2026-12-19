@@ -1,0 +1,31 @@
+@page "/train"
+@attribute [Authorize]
+@inherits WebPage
+
+<Shell Area="train" Title="Train">
+    @if (!Allowed)
+    {
+        <h1>No access</h1>
+        <p>@Refusal</p>
+    }
+    else
+    {
+        <div class="title-row"><div><h1>Train</h1><span class="subtle">@(Project?.Name ?? "No project yet")</span></div></div>
+        <section class="card">
+            <p>Comes with a later phase.</p>
+            <p class="hint">Rules, gym and release come with the gym phase (change add-web-gym). Until then use the YADE Manager.</p>
+        </section>
+    }
+</Shell>
+
+@code {
+    protected override Task OnPageAsync()
+    {
+        if (!Rights.CanSeeTrain)
+        {
+            Refuse();
+        }
+
+        return Task.CompletedTask;
+    }
+}

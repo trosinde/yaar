@@ -1,0 +1,99 @@
+# 16. The web client
+
+**YADE Web** is YADE in the browser for several projects at once. It runs as one Docker container on a server in your
+company network, or on your own computer to try it. It looks and works like the YADE Manager; this chapter covers what
+is different: running the container, signing in, roles, users and projects.
+
+Phase 1 is the frame: sign-in, roles, users, projects and their connection test. Review, gym and reports follow in the
+next phases; until then the pages Review, Train and Reporting say what comes, and you train and review in the manager.
+
+## Run the container
+
+What the host needs:
+
+- **Docker with Compose** on a Linux host (or Docker Desktop to try it on your computer).
+- **A fixed host name** in the company network, for example `yade.example.local`. The certificate is made for this
+  name; if it changes, the certificate has to be made again.
+- **Network**: the browsers of the users reach the host by HTTPS on the chosen port. The Azure DevOps Server lies in the
+  same network and can reach the host (for the webhooks of a later phase). The container itself reaches the Azure
+  DevOps Server (git and REST) and the model endpoint of your API key.
+- **Backup** of the Docker volume `yade-data`: it holds the database, the keys and the certificate. Without the keys the
+  stored access tokens and API keys cannot be read any more.
+
+Start it from a copy of the repository:
+
+1. In `deploy/web`, copy `.env.example` to `.env` and set `YADE_WEB_HOSTNAME` to the host name and `YADE_WEB_PORT` to the
+   port. Never put a token or a key into `.env`.
+2. Run `docker compose up -d --build` in `deploy/web`.
+3. Open `https://<host name>:<port>`. The browser warns once about the certificate: at the first start YADE made its
+   own key and a self-signed certificate. On a server, IT signs it later (certificate page, comes with the webhook
+   phase); the key never leaves the container.
+
+`docker compose ps` shows whether the container is healthy; it answers on `/health`.
+
+## First start
+
+As long as the server has no user, every address leads to **Create the first server admin**. Enter user name, display
+name and a password twice (at least 12 characters with upper case, lower case and a digit) and click **Create server
+admin and sign in**. Add a second server admin soon, so somebody can always get in.
+
+## Roles
+
+| | Server admin | Project admin | Reviewer |
+|---|---|---|---|
+| Sees | every project | projects with a role | projects with a role |
+| To do, Review, Reporting | yes | yes | yes |
+| Start a review by hand | yes | own projects | no |
+| Go through findings, post comments | yes | yes | yes |
+| Train: rules, gym, release | yes | own projects | no |
+| Project settings: Azure DevOps, API key | all | own projects | no |
+| Add people to a project | any project | own projects | no |
+| Create and delete projects, all users, server | yes | no | no |
+
+A review started by hand costs money, so reviewers never start one: they go through the findings of scheduled reviews
+and of reviews started by a webhook. Developers need no account; they get the findings as comments in their pull
+requests. What a role may not do is not shown at all, and the server refuses it even when the address is typed.
+
+## Projects
+
+Server admins add a project under **Admin** › **Projects** with a short name (lower-case letters, digits, hyphens).
+Its settings open next; project admins edit them later under **Admin** › **Settings**:
+
+- **Azure DevOps** – the technical user of this project and its access token (PAT). Comments go out under this user;
+  give it rights for this project only.
+- **Repositories** – address of the rule repository and its branch, the code repositories one per line.
+- **Model access** – the endpoint and the **API key of this project**. Each project has its own key, so costs are
+  billed per project.
+
+Access token and API key are stored encrypted and never shown again; the field says "stored". Type into it only to
+replace the value. **Test connection** checks every repository with the project's token and lists the models with its
+key. Only server admins delete a project; the rules stay in the rule repository.
+
+## Users and members
+
+- **Server admins**: **Admin** › **Users** lists everybody with roles, last sign-in and status. **Add user** creates an
+  account with a one-time password, shown once, and gives it roles in any project and, if wanted, server admin rights.
+  On a user's page they change rights, set a new one-time password, lock and unlock.
+- **Project admins**: **Admin** › **Members** shows the people of their project. **Add** with a user name adds an
+  existing account, or creates it with a one-time password shown once. They change roles in their project, remove
+  people and set one-time passwords for people who have no rights outside their projects.
+
+YADE sends no e-mail. Give the one-time password to the person yourself; at the first sign-in they have to choose
+their own password before anything else opens.
+
+## Forgotten password
+
+Ask your project admin or a server admin for a one-time password. If the last server admin cannot sign in any more,
+somebody with access to the Docker host runs:
+
+`docker exec yade-web yade-web reset-admin <user name>`
+
+It prints a one-time password for that server admin and unlocks the account. After five wrong passwords an account is
+locked for 15 minutes.
+
+## What comes next
+
+- Review: open pull requests, results of scheduled and webhook reviews, going through findings, posting.
+- Train: rules and gym as in the manager; "Improve in OpenCode" stays in the manager.
+- Webhook per project and the certificate page with signing request and import.
+- Later: sign-in with the company account (single sign-on); roles stay in YADE.

@@ -1,0 +1,47 @@
+@page "/"
+@attribute [Authorize]
+@inherits WebPage
+@* To do as in the manager (decision 79): one block for Review and one for Train. Content comes with add-web-review and
+   add-web-gym; phase 1 shows where it will be and what the person can already do. *@
+
+<Shell Area="todo" Title="To do">
+    <div class="title-row">
+        <div><h1>To do</h1><span class="subtle">@(Project?.Name ?? "No project yet")</span></div>
+    </div>
+    @if (Visible.Count == 0)
+    {
+        <section class="card">
+            <h2>No project yet</h2>
+            @if (Rights.CanCreateProjects)
+            {
+                <p class="hint">Add the first project under Admin › Projects, then give people a role in it.</p>
+                <div><a class="btn primary" href="/admin/projects">Add a project</a></div>
+            }
+            else
+            {
+                <p class="hint">You are not in a project yet. A project admin or a server admin adds you.</p>
+            }
+        </section>
+    }
+    else
+    {
+        <section class="card">
+            <h2>Review</h2>
+            <p>Nothing waits for you.</p>
+            <p class="hint">
+                Findings of scheduled and webhook reviews appear here with the review phase.
+                @(Project is not null && Rights.CanStartReview(Project.Id) ? "As admin of this project you can also start a review by hand there." : "Reviews start by schedule or webhook; you go through their findings.")
+            </p>
+            <div><a class="btn" href="/review">Open Review</a></div>
+        </section>
+        @if (Rights.CanSeeTrain)
+        {
+            <section class="card">
+                <h2>Train</h2>
+                <p>Nothing waits for you.</p>
+                <p class="hint">Rules and the gym come with the gym phase. Until then measure and release rules in the YADE Manager.</p>
+                <div><a class="btn" href="/train">Open Train</a></div>
+            </section>
+        }
+    }
+</Shell>

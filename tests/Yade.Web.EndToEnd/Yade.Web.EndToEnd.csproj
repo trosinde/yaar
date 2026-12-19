@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Browser tests against the running container (change add-web-client, design D9). They run only when YADE_WEB_URL is
+       set, as in the CI job "Web end-to-end (Linux)"; elsewhere they are skipped. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="Microsoft.Playwright" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+</Project>

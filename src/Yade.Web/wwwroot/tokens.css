@@ -1,0 +1,42 @@
+/* Night Ops design tokens (decision 65, 74): the values of docs/design/tokens.json. WebDesignTests compares them;
+   change the tokens and this file together. Eight-digit tokens are #AARRGGBB there and #RRGGBBAA here. */
+:root {
+  --WindowBgBrush: #212428;
+  --ContentBgBrush: #282B30;
+  --CardBgBrush: #30343A;
+  --CardBorderBrush: #565D68;
+  --RowBorderBrush: #3B4047;
+  --TextBrush: #EEF0F3;
+  --SubtleTextBrush: #C2C8D1;
+  --FaintTextBrush: #B6BDC8;
+  --AccentBrush: #C6F36B;
+  --AccentHoverBrush: #DDFF9A;
+  --OnAccentBrush: #0B0D12;
+  --ButtonBgBrush: #3A3F46;
+  --ButtonBorderBrush: #7D8693;
+  --ButtonHoverBrush: #454B53;
+  --NavSelectedBrush: #3B4047;
+  --NavHoverBrush: #30343A;
+  --InputBgBrush: #1F2226;
+  --InputBorderBrush: #929BA9;
+  --GreenBgBrush: #34431F;
+  --GreenFgBrush: #C6F36B;
+  --YellowBgBrush: #553B1C;
+  --YellowFgBrush: #FFC486;
+  --RedBgBrush: #5A282C;
+  --RedFgBrush: #FFA6A6;
+  --GreyBgBrush: #414750;
+  --GreyFgBrush: #CBD0D9;
+  --InfoBgBrush: #2F3F70;
+  --InfoFgBrush: #B0C6FF;
+  --CodeBgBrush: #1F2226;
+  --ScrimBrush: #121417B3;
+  --CriticalBrush: #FF7575;
+  --MajorBrush: #FFA94D;
+  --MinorBrush: #A0A8B5;
+  --CleanBrush: #C6F36B;
+  --UiFont: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --HeadingFont: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --MonoFont: "Cascadia Mono", Consolas, ui-monospace, monospace;
+  --IconFont: "Segoe Fluent Icons", "Segoe MDL2 Assets", sans-serif;
+}
