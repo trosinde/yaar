@@ -121,7 +121,7 @@ public sealed class CodeView : Border
     private static IHighlightingDefinition? Highlighting(string? file, string? language)
     {
         var manager = HighlightingManager.Instance;
-        if (!string.IsNullOrEmpty(file) && Path.GetExtension(file) is { Length: > 0 } extension
+        if (!string.IsNullOrEmpty(file) && System.IO.Path.GetExtension(file) is { Length: > 0 } extension
             && manager.GetDefinitionByExtension(extension) is { } byFile)
         {
             return byFile;
@@ -145,7 +145,7 @@ public sealed class CodeView : Border
     /// <summary>Draws a background behind the marked line.</summary>
     private sealed class MarkedLineRenderer : IBackgroundRenderer
     {
-        private static readonly Brush Fill = Freeze(new SolidColorBrush(Color.FromArgb(0x40, 0xE5, 0x48, 0x4D)));
+        private static readonly SolidColorBrush Fill = Freeze(new SolidColorBrush(Color.FromArgb(0x40, 0xE5, 0x48, 0x4D)));
 
         public int Line { get; set; }
 
@@ -165,7 +165,7 @@ public sealed class CodeView : Border
             }
         }
 
-        private static Brush Freeze(SolidColorBrush brush)
+        private static SolidColorBrush Freeze(SolidColorBrush brush)
         {
             brush.Freeze();
             return brush;
