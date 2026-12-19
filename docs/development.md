@@ -61,11 +61,30 @@ pull request (artifact `manual-html`); the release attaches `Yade-Manual-<versio
 
 Writing the manual:
 
-- For users, not for developers: what to type, what you see, what to do when it goes wrong.
+- For users, not for developers: what to click, what you see, what to do when it goes wrong. The manager comes first;
+  the command line and the skills are in chapter 13 and the reference. How YADE works inside belongs in
+  [architecture.md](architecture.md), not in the manual.
+- Every chapter about a page of the manager shows a screenshot of it (see [Screenshots](#screenshots)).
 - Only placeholders: `https://devops.example.local`, project `demo`, rules `DEMO-001`…, pull request `42`.
 - Transcripts follow the real output; when an output or a message changes, change the chapter in the same pull request.
 - `tests/Yade.Cli.Tests/ManualTests.cs` checks that every link points to an existing file, that `index.md` lists every
   chapter, and that every `yade …` command in the manual exists.
+
+## Screenshots
+
+The pictures of the manual (`docs/manual/images/`) and of the README (`docs/assets/`) are screenshots of the real
+manager, as in the owner's MCP servers. `tools/Screenshots` (not in `Yade.slnx`, not shipped) starts the WPF views with
+synthetic demo data – a git copy of `demo/`, a local code repository with pull requests, an in-memory Azure DevOps and
+in-memory models – really measures, releases and reviews, and renders each page at twice the size:
+
+```powershell
+dotnet run -c Release --project tools/Screenshots -- .
+```
+
+The argument is the repository root. The workflow "Screenshots" runs the same on a Windows runner for every pull
+request that changes the manager, `tools/Screenshots` or `demo/`, and uploads the pictures as artifact `screenshots`.
+Started by hand with **commit** on a branch other than `main`, it commits changed pictures to that branch (push once
+more afterwards, so the checks run on the new commit). [images/README.md](manual/images/README.md) lists the pictures.
 
 ## Build a release
 
@@ -81,6 +100,7 @@ writes and scans the SBOM, and creates the GitHub release with checksums.
 | `ci.yml` | pull request, push to `main` | build and test (Windows), manual (HTML), OpenSpec validate |
 | `security.yml` | pull request, push, weekly | CodeQL, dependency scan (SCA) |
 | `release.yml` | tag `v*.*.*` | release as above |
+| `screenshots.yml` | pull request that changes the manager, `tools/Screenshots` or `demo/`; by hand | renders the screenshots with `tools/Screenshots`, uploads them as artifact `screenshots`; by hand with "commit" also commits them to the branch |
 
 ## Project layout
 
@@ -88,13 +108,18 @@ writes and scans the SBOM, and creates the GitHub release with checksums.
 |---|---|
 | `src/Yade.Core` | rules, gym, review, model access, repository cache – no UI |
 | `src/Yade.Copilot` | GitHub Copilot as a model source (Copilot SDK) |
+| `src/Yade.Application` | workflows and wiring for all clients (decision 43) |
 | `src/Yade.Cli` | the `yade` command line, setup, project dialogue |
+| `src/Yade.Manager.Core` | view models of the manager, jobs, automation – tested on any OS |
+| `src/Yade.Manager` | the WPF window, tray icon, Windows parts, updates |
 | `skills/` | skills for OpenCode and GitHub Copilot CLI, installed by `yade setup` |
-| `tests/` | `Yade.Core.Tests`, `Yade.Cli.Tests` |
+| `tests/` | `Yade.Core.Tests`, `Yade.Application.Tests`, `Yade.Cli.Tests`, `Yade.Manager.Tests` |
+| `tools/Screenshots` | renders the real manager views to PNG for manual and README (not in `Yade.slnx`, not shipped) |
 | `demo/` | synthetic rule repository, the only example data |
 | `schemas/` | JSON schema of the rule header |
 | `build/` | repository setup, manual builder, SBOM filter, signing certificate |
-| `docs/` | manual and technical documents (see [docs/README.md](README.md)) |
+| `docs/` | manual, technical documents and the architecture (see [docs/README.md](README.md)) |
+| `docs/assets/` | README pictures |
 | `openspec/` | specs and changes |
 
 ## Way of working: spec-driven with OpenSpec

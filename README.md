@@ -4,199 +4,115 @@
 
 **Your team's review rules, checked on every pull request – so reviewers keep up with AI-sized change.**
 
+<img src="docs/assets/hero.png" width="860" alt="The YADE Manager, page To do: three findings in two pull requests waiting for a decision, Run review now, and a rule waiting in training">
+
 </div>
 
-## Why
-
 With AI coding assistants, the review load grows sharply: they write more code than ever, and every line of it ends up
-in a pull request. The number and size of pull requests grows much faster than the number of people who can review
-them – architects and senior developers become the bottleneck, and many pull requests get merged with a quick glance
-or none at all.
+in a pull request. Architects and senior developers become the bottleneck, and many pull requests get merged with a
+quick glance or none at all.
 
-YADE exists to mitigate this review overload. It takes the repeatable part of the load off the reviewers. Each of your team's review rules – "catch blocks do not
-swallow exceptions", "disposable fields are disposed", "names follow the guideline" – becomes a short Markdown file,
-and a language model checks every pull request against it, with file, line and a suggested fix. Before a rule checks
-real code, it is measured in a **gym** on examples until it is reliable, with the cheapest model that is good enough.
-You decide which finding becomes a comment. People review design; YADE checks the rules.
+YADE takes the repeatable part of that load off the reviewers. Each of your team's review rules – "catch blocks do not
+swallow exceptions", "disposable fields are disposed", "names follow the guideline" – is a short Markdown file, and a
+language model checks every pull request against it, with file, line and a suggested fix. Before a rule checks real
+code, it is measured in a **gym** until it is reliable, with the cheapest model that is good enough. You decide which
+finding becomes a comment. People review design; YADE checks the rules.
 
-You use it from OpenCode or GitHub Copilot CLI by asking in plain words, or on the command line. For Windows, without
-admin rights.
+All of it in the **YADE Manager**, a window and a tray icon on your Windows computer, without admin rights. The command
+line `yade` and the skills for OpenCode and GitHub Copilot CLI do the same, for those who prefer a terminal or a
+chat, and for the build pipeline.
 
 > **Status: preview.** The newest version is under
-> [Releases](https://github.com/trosinde/yade/releases/latest) – a zip with `yade.exe`, the skills for your
-> assistant, a demo rule repository and the manual as PDF.
+> [Releases](https://github.com/trosinde/yade/releases/latest) – with the setup, the zip for pipelines and the manual
+> as PDF.
 
-## What you see
+## Why YADE
 
-In OpenCode or Copilot CLI you ask in plain words; the assistant runs `yade` and shows its tables as they are. The
-examples use the demo project that comes with the release.
+### Measured before it comments
 
-### Your rules and where they stand
+A rule goes to the gym first: several runs per example and model, the cheapest model first. ■ means the run did what
+it should. Only a model that finds every problem in at least 4 of 5 runs – and never complains about correct code – can
+be released.
 
-"show the rules of demo" – or on the command line:
+<img src="docs/assets/feature-gym.png" width="720" alt="The gym: model-a failed gate 1 with 3 of 5 runs, model-b passed every run, the stronger model was not needed; Release as observe">
 
-```text
-yade rules list --project demo
-```
+### You decide what is posted
 
-| # | Rule | Category | Title | Status | In review | Level | Severity | Cases bad / good | Measured | Next |
-|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | DEMO-001 | code | No silent catch | draft | no | L2 | major | 1 / 2 | 2026-12-18 ✓ gpt-4.1-mini | measure |
-| 2 | DEMO-003 | resources | Dispose disposable fields | observe | yes | L3 | critical | 0 / 0 | - | release when it held up |
+Findings come one at a time, most severe first: the rule, the code around the line and the comment exactly as it will
+appear in the pull request. Post it, mark it wrong – it becomes a test case, so the rule gets better – or skip it.
 
-**Status** is the rule's state (draft → observe → released), **In review** says whether it runs in a review,
-**Level** how demanding the rule is (L1 mechanical to L4 systemic),
-**Measured** shows the last measurement (`✓` and the model that passed, or `✗`), and **Next** is the next step for the
-rule. `--active` shows only the rules in review.
+<img src="docs/assets/feature-review.png" width="720" alt="Going through findings: a critical finding of the rule Dispose disposable fields with the code and the comment, and the buttons Post as comment, Wrong, Skip and Back">
 
-### The gym: one rule, one model
+### Runs by itself when you trust it
 
-"measure DEMO-001" – or `yade gym measure --project demo DEMO-001`. It prints one line per model call while it runs
-(`[7/30] gpt-4.1-mini · bad: exception swallowed · run 3/5 · hit · 2.1 s · about 1 min left`). The cheapest model
-runs first; a stronger one only when the cheaper one fails. Afterwards, and any time later at no cost, "show the gym
-results of DEMO-001" – or `yade gym show DEMO-001 --project demo`:
+Scheduled runs on weekdays, a budget per run, only new and changed pull requests. Findings of released rules can be
+posted automatically for the authors you allow; everything else waits for you.
 
-DEMO-001 No silent catch · measured 2026-12-18 14:02 · 3 cases (dry run only) · 5 runs, gate 1 needs 4 of 5
+### See where quality stands
 
-| Model | bad: exception swallowed | good: exception logged | good: cancellation during shutdown | Total | Gate 1 | Cost USD | Ø time |
-|---|---|---|---|---|---|---|---|
-| gpt-4.1-mini | ■■■■■ | ■■■■■ | ■■■■■ | 100 % | passed | 0.004 | 3.1 s |
-| gpt-4.1 | - | - | - | - | not measured | unknown | 0.0 s |
+The quality report shows how many pull requests have critical or major findings, per month, level and folder. Rule
+effectiveness shows which rules earn their tokens, review coverage what YADE found where nobody looked.
 
-```text
-Total cost: 0.004 USD for 15 calls
-gpt-4.1: not measured: cheaper model gpt-4.1-mini passed
-Proposal: gpt-4.1-mini
-```
+<img src="docs/assets/feature-report.png" width="720" alt="The quality report: share of pull requests with critical or major findings, findings per pull request, cost, pull requests per month by worst finding, findings by level, hotspots">
 
-One box per run: ■ on a bad case means the rule found the problem, on a good case that it stayed quiet; □ is a miss.
-**Gate 1** needs every problem found in at least 4 of 5 runs, **gate 2** (checked on release) no complaint about correct
-code. Then the rule goes to `observe` with that model:
+## Before and after
 
-```text
-yade gym release --project demo DEMO-001
-Release DEMO-001 as observe with gpt-4.1-mini (gate 1 5/5, gate 2 0 false positives)
-```
+**Before:** a senior developer opens every pull request, looks for swallowed exceptions, undisposed streams and wrong
+names – again and again – and has no time left for the design.
 
-Wrong findings and missed problems from real pull requests become new test cases, so a rule gets better with use.
+**After:** YADE has checked the open pull requests at 07:10. "To do" says "Go through 3 findings"; three clicks later
+the comments are in the pull requests, and the reviewer looks at the design.
 
-### Open pull requests
+## Get started
 
-"which pull requests are open in demo" – or `yade review prs --project demo` (into the project's target branch):
+1. **Download and install** – `Yade-win-Setup.exe` from the
+   [newest release](https://github.com/trosinde/yade/releases/latest), start it with a double-click. No admin prompt
+   appears; the YADE Manager starts and adds itself to "Start with Windows".
+2. **Follow the setup assistant** – where the models come from (GitHub Copilot or an API key), the model check, and
+   your first project: the code repository in Azure DevOps and your rule repository.
+3. **Train a rule** – on the page **Rules**, press the next step of a rule: **Measure**, then **Release as observe**.
+4. **Review** – **To do** › **Run review now** › **Start**, then **Go through findings**.
 
-```text
-#42  Add order worker  Demo Author  feature -> main  2026-12-17
-#43  Update logging  Demo Author  logging -> main  2026-12-18
-```
+To write and improve rules with an AI assistant, install [OpenCode Desktop](https://opencode.ai/download) too; the
+manager finds it. Step by step: [Installation and first start](docs/manual/03-installation.md).
 
-### Review a pull request
+## Learn more
 
-"review pull request 42 in demo" – or `yade review run --project demo --pr 42`:
-
-```text
-PR 42 Add order worker (Demo Author) feature -> main
-Rules: DEMO-003, DEMO-004
-[1] [critical | L3] DEMO-003 src/Demo/OrderWorker.cs:14 Field _timer is IDisposable but never disposed.
-    Fix: Dispose _timer in Dispose().
-1 findings · 0.003 USD · saved %LOCALAPPDATA%\yade\reviews\…-pr42.json
-```
-
-Each rule looks only at the files it applies to; a rule with no such file in the pull request costs nothing. Then you go
-through the findings one by one – the assistant shows the code around each line – and decide: **post** it as a comment
-under your name (`yade review apply --project demo --pr 42 --finding 1`), **wrong** (it becomes a good test case for
-the rule), or **skip**.
-
-Without `--rule` all rules in review run (observe and released). Narrow them with `--category <name>` (folder below
-`rules/`), `--status released` or `--status observe`, and `--set <name>`; they combine.
-
-### Review all open pull requests
-
-"run the open pull requests of demo against the resources rules" – the assistant asks for what you did not say: first
-the **category** (or all), then the **status** (observe and released, or only one of them). It lists the open pull
-requests, says how many model calls it can take at most and asks once. Then it reviews one pull request after the other,
-one line each, and posts nothing. On the command line, per pull request and then the overview:
-
-```text
-yade review run --project demo --pr 42 --category resources --status observe
-yade review run --project demo --pr 43 --category resources --status observe
-yade review overview --project demo --pr 42,43
-```
-
-The overview reads the saved reviews (no model call) and shows only what needs attention, one table per rule category:
-pull requests with findings as rows, rules with a hit as columns, the most severe finding in front.
-
-Review overview · app · category resources · observe · 2 pull requests · 1 rule · 0.005 USD · 2026-12-18 15:10<br>
-1 pull request with findings · 1 clean
-
-**resources · 1 rule · 1 finding in 1 pull request**
-
-|  | PR | Title | Author | DEMO-003 ᵒ | Findings | USD |
-|---|---|---|---|---|---|---|
-| 🔴 | #42 | Add order worker | Demo Author | 🔴 1 | 🔴 1 | 0.003 |
-|  | Hits |  |  | 1 / 2 | 1 in 1 of 2 PRs | 0.005 |
-
-```text
-✓ Clean: #43 Update logging
-```
-
-With more than 8 rules in a category the table names the rules instead of giving each a column, so it still fits a chat.
-A link below opens the same overview as a page in the browser, with every rule as a column and the findings on click
-(or say "open the overview": `yade review overview --project demo --open`).
-
-`✓` nothing found · `–` no file for the rule · `🔴` critical, `🟡` major, `⚪` minor with the number of findings · `×`
-not run · `ᵒ` rule in observe · **Hits**: pull requests with a finding / pull requests checked. Clean pull requests,
-errors and rules without a hit are one line each below the table; findings that are new since the last overview are
-marked `new`. `--all` (or "full matrix") shows every pull request and every rule. Details only when you ask: "show
-#42", or "go through #42" to post, reject or skip finding by finding as above.
+- **Manual** – as PDF `Yade-Manual-<version>.pdf` in the [newest release](https://github.com/trosinde/yade/releases/latest);
+  source in [docs/manual](docs/manual/index.md)
+- **Command line and AI assistant** – the zip, `yade setup`, the skills and a command for every page:
+  [chapter 13](docs/manual/13-command-line.md)
+- **In the build pipeline** – released rules on every pull request: [chapter 14](docs/manual/14-pipeline.md)
+- **Something does not work** – [Updates, log and troubleshooting](docs/manual/12-troubleshooting.md)
+- **Write rules** – [rule format](docs/rules.md) · **test cases and gates** – [gym](docs/gym.md)
+- **How it works inside** – [Architecture](docs/architecture.md) · all documents: [docs/README.md](docs/README.md)
+- **Development** – build, tests, screenshots and release: [docs/development.md](docs/development.md)
 
 ## What YADE promises
 
 - **Never more model than a rule needs.** Simple rules run on a cheap model, hard ones on a strong one.
 - **Measured before it comments.** No rule reviews real code before it passed the gym.
-- **Your models.** An API key endpoint in the OpenAI format, your own GitHub Copilot license, or both. The same model
-  counts as the same rule model on both.
-- **Nothing behind your back.** YADE never changes code, never pushes and never posts a comment you did not choose.
-  Keys are stored encrypted for your Windows user; nothing of your project ends up in YADE's repository.
-
-## Get started
-
-1. **Install OpenCode Desktop** – from <https://opencode.ai/download>; YADE does not bring it along.
-2. **Run the setup** – `Yade-win-Setup.exe` from the [newest release](https://github.com/trosinde/yade/releases/latest).
-   It installs the YADE Manager, the command line `yade` and the skills, and updates itself.
-3. **Follow the setup assistant** – model source, key, model check, first project.
-4. **Restart OpenCode** and ask: "show the rules of demo" (with your project name).
-
-For pipelines and without the manager there is still the zip `yade-<version>-win-x64.zip` with `yade setup`.
-Step by step with every question explained: [Installation and setup](docs/manual/03-installation.md).
-
-## Learn more
-
-- **Manual** – as PDF `Yade-Manual-<version>.pdf` in the [newest release](https://github.com/trosinde/yade/releases/latest)
-  and in the zip; source in [docs/manual](docs/manual/index.md)
-- **Something does not work** – [Messages and troubleshooting](docs/manual/10-troubleshooting.md); the log of the day is in
-  `%LOCALAPPDATA%\yade\logs`
-- **Write rules** – [rule format](docs/rules.md) · **test cases and gates** – [gym](docs/gym.md)
-- **All documents** – [docs/README.md](docs/README.md)
-- **Development** – build, tests and release: [docs/development.md](docs/development.md)
+- **Your models.** An API key endpoint in the OpenAI format, your own GitHub Copilot license, or both.
+- **Nothing behind your back.** YADE never changes code and never posts a comment you did not choose or allow. Keys are
+  stored encrypted for your Windows user; nothing of your project ends up in YADE's repository.
 
 ## Roadmap
 
 Done:
 
-- **Rule format** – one Markdown file per rule with status, model, level and severity; `yade rules validate`
-- **Model access** – one endpoint in the OpenAI format for models of all vendors, costs in USD
-- **Repository cache** – one local copy per repository; only the changed files of a pull request are read
-- **Gym** – test cases, 5 runs per model, gates 1 and 2, cheapest model first, early stop, results and costs
-- **Release** – `observe` and `released` with a commit in the rule repository; back to `observe` at any time
-- **Local review** – run the rules on a pull request, go through the findings, post the chosen ones
-- **All open pull requests** – filter by category and status, one confirmation, overview of pull requests × rules
-- **Rule improvement** – try a rule on a pull request, turn wrong and missed findings into test cases
-- **Projects** – guided setup of code repository, rule repository, branches and models
-- **GitHub Copilot** – your own Copilot license as a model source
-- **Release package and manual** – zip with setup and skills for OpenCode and Copilot CLI, manual as PDF
+- **Rule format and gym** – one Markdown file per rule; test cases, 5 runs per model, gates 1 and 2, cheapest model
+  first, results and costs
+- **Release** – observe and released with a commit in the rule repository; back to observe at any time
+- **Review** – run the rules on pull requests, go through the findings, post the chosen ones; overview of pull
+  requests × rules
+- **Model access** – one endpoint in the OpenAI format for models of all vendors, or your GitHub Copilot license
+- **YADE Manager** – window and tray: setup assistant, training, review, jobs, settings, updates
+- **Automation** – scheduled runs, budget, posting per author, notifications
+- **Reports** – quality report, rule effectiveness, review coverage
+- **Pipeline** – pull request check with the released rules in Azure Pipelines
+- **Examples and wiki** – examples in every released rule, a wiki page per rule linked from every comment
 
-Next: scheduled review of open pull requests with a quality report, new rules from review comments and architecture documents, a
-pipeline step for released rules, the YADE Manager (window and tray). Details: [roadmap](docs/plan/roadmap.md).
+Next: new rules from review comments and architecture documents. Details: [roadmap](docs/plan/roadmap.md).
 
 Every change is first described in [`openspec/changes/`](openspec/changes) and then implemented – see
 [Development](docs/development.md).

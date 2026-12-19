@@ -1,0 +1,84 @@
+name: Screenshots
+
+# Renders the real manager views with synthetic demo data (tools/Screenshots) on a Windows runner and uploads
+# docs/manual/images and docs/assets as artifact "screenshots", as in the owner's MCP servers. On a pull request
+# nothing is committed. Started by hand with "commit" on a branch other than main, it also commits changed pictures
+# to that branch (then push once more yourself, so the checks run on the new commit).
+on:
+  pull_request:
+    paths:
+      - 'src/Yade.Manager/**'
+      - 'src/Yade.Manager.Core/**'
+      - 'tools/Screenshots/**'
+      - 'demo/**'
+      - '.github/workflows/screenshots.yml'
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Commit changed pictures to the branch (not on main)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+
+jobs:
+  render:
+    name: Render screenshots (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Render
+        shell: pwsh
+        run: dotnet run -c Release --project tools/Screenshots -- .
+
+      - name: Upload screenshots
+        uses: actions/upload-artifact@v7
+        with:
+          name: screenshots
+          path: |
+            docs/manual/images/*.png
+            docs/assets/*.png
+          if-no-files-found: error
+
+  commit:
+    name: Commit screenshots to the branch
+    needs: render
+    if: github.event_name == 'workflow_dispatch' && inputs.commit && github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: screenshots
+          path: docs
+
+      - name: Commit changed pictures
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/manual/images/*.png docs/assets/*.png
+          if git diff --cached --quiet; then
+            echo 'No picture changed.'
+            exit 0
+          fi
+          git commit -m 'Screenshots rendered by tools/Screenshots'
+          git push origin "HEAD:${GITHUB_REF_NAME}"

@@ -1,7 +1,7 @@
 # YADE pull request check (change add-pipeline) – a step template for the build pipeline of a code repository.
 # Runs the released rules on the pull request, posts findings that are not commented yet and fails the step when a
 # finding is at or above failOn. Start the pipeline through the branch policy "Build validation" (Azure Repos has no
-# YAML pr trigger). See docs/manual/13-pipeline.md.
+# YAML pr trigger). See docs/manual/14-pipeline.md.
 parameters:
 - name: yade
   displayName: Path of yade.exe on the agent

@@ -1,0 +1,75 @@
+# The window
+
+The YADE Manager has one window and an icon in the notification area of the taskbar. It works on the same files as
+the command line: what you set up in one is there in the other.
+
+## Areas and navigation
+
+- **Work | Reporting** at the top left switches the area. **Work** is where you train rules and review pull requests;
+  **Reporting** holds three read-only reports ([chapter 10](10-reports.md)). Each area remembers its last page, also
+  after a restart.
+- **Project** – the project you work on. Below it: the code repository, the target branch and where the rules come
+  from. When the rule folder is on another branch than the project expects, the manager says so and offers **Copy
+  command** with the `git checkout` – it never switches the branch itself.
+- The navigation of **Work**: **To do** (the start page), **Review** with **Open pull requests** and **Last run**,
+  **Train** with **Rules** and **Gym**, and **Settings**. "New rules" shows what comes later.
+- Bottom left: the version and its update state (a click opens Settings › About and updates), and **Setup
+  assistant**.
+
+## Search
+
+**Search rules and projects** (or Ctrl+K) finds rules of the current project by id or a word of the title, and
+projects by name. Enter or a click opens the first hit: a rule opens its detail page, a project becomes the current
+project. Escape closes the search.
+
+![The search over the page "To do": the word "dispose" finds the rule DEMO-003 Dispose disposable fields](images/search.png)
+
+## Jobs
+
+Everything that can take longer than a moment runs as a **job** in the background: measurements, review runs,
+releases, syncs, updates. The window stays usable, you can leave the page, and closing the window keeps jobs running.
+
+When a job runs longer than a second, a ring appears at the top right of every page: filled by the part done (for
+example "1 running · 75 %"), or spinning while the amount is not known. A click on the ring opens the list of jobs with
+name, start time, a bar, the current step and the error of a failed job. **Stop** ends a job that can stop; **Clear
+done** empties the list. A job that failed after you moved on stays in the list with its error ("1 failed" next to the
+ring).
+
+| Job | Step shown | Stop |
+|---|---|---|
+| Review run | `#12 · fetching the repository …`, `#12 · 3 of 9 rules` | yes – reviews finished before stay saved |
+| Measurement (gym) | `12 / 40 calls · about 2 min left` | yes – nothing is saved |
+| Release | `committing …`, `pushing …` | no |
+| Model check, GitHub Copilot sign-in | `checking the models …`, `waiting for the sign-in …` | no |
+| Update | `downloading 45 %`, `installing …` | no |
+
+Short reads (rules, pull requests, the code of a finding) show a wait indicator on the page itself.
+
+## Tray icon
+
+Closing the window keeps the manager running in the tray. A click on the icon opens the menu, a double-click opens the
+window.
+
+![The tray menu: status, the project demo, Open manager, Run automation now, Pause automation, Start with Windows and Exit](images/tray.png)
+
+The menu shows the status and your projects (a click opens the window on that project), and **Open manager**, **Run
+automation now**, **Pause automation** / **Resume automation** ([chapter 9](09-automation.md)), **Start with Windows**
+and **Exit**. "Exit" asks while jobs run.
+
+The icon is a white "Y" on a blue tile. A red dot means YADE cannot work yet (no model source or no project), a grey
+tile that the automation is paused.
+
+## Settings
+
+**Settings** in the navigation has eight sections:
+
+| Section | What you do there | Chapter |
+|---|---|---|
+| Projects | add, edit, sync the rule folder, remove a project | [5](05-projects.md) |
+| Model sources and key | model source, endpoint, store or clear the key, sign in to GitHub Copilot | [11](11-models.md) |
+| Models and prices | all models of your sources with their price per million tokens | [11](11-models.md) |
+| Automation and posting | scheduled runs, budget, parallel model calls, posting per author | [9](09-automation.md) |
+| Notifications | tray notifications after automatic runs | [9](09-automation.md) |
+| Repository cache | size per repository, prune old ones | [12](12-troubleshooting.md) |
+| Assistant | whether OpenCode and the YADE skills are found; **Download OpenCode Desktop** when not | [3](03-installation.md) |
+| About and updates | version, check and install updates, prereleases, **Open log folder** | [12](12-troubleshooting.md) |

@@ -1,0 +1,57 @@
+# Models and costs
+
+## Two sources
+
+| | API key endpoint | GitHub Copilot |
+|---|---|---|
+| What you need | key and address from whoever runs the endpoint | your own GitHub Copilot license |
+| Who pays | the shared key of the team | your Copilot plan (premium requests) |
+| Model names | as the endpoint lists them, e.g. `azure_ai/claude-sonnet-5-5` | `copilot/<id>`, e.g. `copilot/claude-sonnet-5.5` |
+| Cost shown | in USD, from the prices in the settings | `unknown` – Copilot counts requests, not tokens |
+| Good for | the pipeline, shared use | measuring and reviewing on your own computer |
+
+Settings › **Model sources and key** sets the source – GitHub Copilot, the endpoint, or both – as in the setup
+assistant:
+
+![Settings › Model sources and key: the model source, the endpoint address with Save and Sign in to GitHub Copilot, and the API key with Store key and Clear key](images/settings-models.png)
+
+- **Endpoint** and **Save** – the address of the endpoint; the host is enough.
+- **Sign in to GitHub Copilot** – once per computer, with a code in the browser.
+- **API key** – paste it and **Store key**; **Clear key** removes it. The key is stored encrypted for your Windows
+  user, never in a repository and never shown. The line above the field says where the key comes from; an environment
+  variable `YADE_API_KEY` takes precedence over the stored key.
+
+To test the models, open the **Setup assistant** (bottom left) and go to step 3, "Model check".
+
+With **both**, the endpoint is used first. Only when an endpoint call fails – its budget is used up, the network is
+gone, a time-out – YADE asks the same model through your Copilot license. A wrong answer of a model is not retried
+elsewhere.
+
+## The same model from both sources
+
+A rule keeps the model it was released with. If that source is not set up on a computer, YADE uses the **same model
+from the other source**: `copilot/claude-sonnet-5.5` and `azure_ai/claude-sonnet-5-5` count as the same model (the
+part after the last `/`, ignoring upper/lower case and `.`, `_`, `-`). So you can measure with your Copilot license and
+the pipeline runs the rule through the endpoint.
+
+## Prices
+
+Endpoints do not tell prices. Settings › **Models and prices** › **List models** lists all models of your sources with
+their price in USD per million tokens (input and output):
+
+![Settings › Models and prices: model-a, model-b, gpt-4.1-mini and gpt-4.1 with their prices per million input and output tokens](images/settings-prices.png)
+
+**Open settings file** opens the model settings, where you enter the prices:
+
+```json
+"prices": { "model-a": { "inputPerMillion": 0.10, "outputPerMillion": 0.40 } }
+```
+
+Without a price the cost is shown as `unknown`; everything else works, but the gym cannot know which model is
+cheapest. Older gym results are computed with today's prices and marked `≈`.
+
+## Gym models and default model
+
+Which models the gym compares, and the default model for rules without a model of their own, are set per rule
+repository: see [Projects](05-projects.md#gym-models-and-default-model). Choose two or three models of different
+price.
