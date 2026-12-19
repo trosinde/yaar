@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using Yade.Core;
-using Yade.Core.Cache;
 using Yade.Core.Stats;
 
 namespace Yade.Application;
