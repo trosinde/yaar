@@ -297,13 +297,35 @@ public sealed class ReviewService : IDisposable
         return excerpts;
     }
 
+    /// <summary>Adds the wiki link of the rule (decision 46) to findings that have none, from <c>wiki.pageUrl</c> of the
+    /// rule folder as it is now: a review saved before the wiki was published then links it too (owner test 19.12.2026).
+    /// Without rule folder or link template the findings stay as they are.</summary>
+    public static IReadOnlyList<ReviewFinding> WikiLinks(IReadOnlyList<ReviewFinding> findings, string? rulesRoot)
+    {
+        ArgumentNullException.ThrowIfNull(findings);
+        if (rulesRoot is null || !Directory.Exists(rulesRoot) || findings.All(f => f.RuleUrl is not null))
+        {
+            return findings;
+        }
+
+        var loaded = RuleLoader.Load(rulesRoot);
+        if (loaded.Config.Wiki.PageUrl is null)
+        {
+            return findings;
+        }
+
+        return [.. findings.Select(f => f.RuleUrl is null && loaded.Rules.FirstOrDefault(r => r.Id == f.RuleId) is { } rule
+            ? f with { RuleUrl = loaded.Config.Wiki.UrlOf(rule) }
+            : f)];
+    }
+
     /// <summary>Posts the findings as comments on the pull request under the user's account, after checking that the
     /// pull request did not change since the review. <paramref name="posted"/> is told after each comment.</summary>
-    public void Apply(int pullRequest, IReadOnlyList<string> numbers, Action<ReviewFinding> posted)
+    public void Apply(int pullRequest, IReadOnlyList<string> numbers, Action<ReviewFinding> posted, string? rulesRoot = null)
     {
         ArgumentNullException.ThrowIfNull(posted);
         var review = Load(pullRequest);
-        var findings = SelectFindings(review, numbers);
+        var findings = WikiLinks(SelectFindings(review, numbers), rulesRoot);
         var pr = _host.GetAsync(pullRequest).GetAwaiter().GetResult();
         if (!pr.SourceCommit.Equals(review.SourceCommit, StringComparison.OrdinalIgnoreCase))
         {

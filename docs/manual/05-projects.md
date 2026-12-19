@@ -54,3 +54,20 @@ The **gym models** are the models the gym compares when it measures a rule; the 
 without a model of their own. Both live in `yade.json` of the rule repository. Choose two or three models of
 different price: the gym starts with the cheapest and tries the next only when needed. On the command line:
 `yade models select --project demo`; the default model in `yade projects edit demo`.
+
+## Rule repository settings
+
+**Edit** shows below the project the section **Rule repository settings** with everything of `yade.json` – you never
+have to open the file:
+
+| Setting | What it does |
+|---|---|
+| Default model, gym models | **List models** shows your models cheapest first; tick the gym models |
+| Minimum bad / good cases | how many synthetic cases a rule needs before it can be measured |
+| Wiki folder, page address | where the wiki pages are written, and the address review comments link (filled by **Update wiki**; enter it when the wiki lives elsewhere) |
+| Ready for released, noisy | pull requests and precision for the hint "ready for released", and the precision below which a rule counts as noisy |
+| Usage statistics | record which rules applied, and after how many reviews the marks start |
+| Levels, severities | ids, labels, definitions and examples (one per line) that the gym uses to propose level and severity |
+
+**Save rule repository settings** checks the file like every command (nothing is saved when a value is wrong), keeps
+everything the form does not show (for example thresholds per rule) and commits `yade.json`; push it on the page Rules.
