@@ -219,7 +219,8 @@ public static class Program
             }
         }
 
-        // Search.
+        // Search, over "To do" as the manual says.
+        vm.OpenToDo();
         vm.SearchOpen = true;
         vm.Search.Query = "dispose";
         await Shot(M("search.png"));

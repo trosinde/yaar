@@ -42,7 +42,7 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <TextBlock Style="{StaticResource Subtle}" FontSize="12" Margin="0,6,0,0" Text="dark: review of the group + YADE · light: YADE only · * month not over" />
+            <TextBlock Style="{StaticResource Subtle}" FontSize="12" Margin="0,6,0,0" Text="green: review of the group + YADE · blue: YADE only · * month not over" />
           </StackPanel>
         </Border>
         <StackPanel Width="560">

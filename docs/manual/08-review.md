@@ -75,7 +75,7 @@ a page for the browser (`yade review overview --open`).
 request, file and line, and what you decided – most severe first over all pull requests. The chosen finding is shown on
 the right; click another one in the list, or move with **‹ Previous** / **Next ›** (keys K and J, or ↑ and ↓):
 
-![Going through findings: finding 1 of 3, critical DEMO-003 Dispose disposable fields in src/Shop/InvoiceExport.cs line 5, the code around the line, the comment as it will appear in the pull request, and the buttons Post as comment, Wrong, Skip and Back](images/finding.png)
+![Going through findings: the list of three findings, the chosen one critical DEMO-003 Dispose disposable fields in src/Shop/InvoiceExport.cs line 5 with the code around the line and the comment as it will appear in the pull request](images/finding.png)
 
 You see the rule, file and line, the message and the fix, the code around the line with syntax colours and the line
 marked, and the comment as it will look in the pull request (its Markdown source below). Decide with a button or a

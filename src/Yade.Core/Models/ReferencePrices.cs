@@ -23,10 +23,12 @@ public static class ReferencePrices
 
     public static readonly IReadOnlyList<ReferencePrice> All =
     [
+        new("claude-fable-5-2", 8m, 40m, "Anthropic"),
         new("claude-fable-5-1", 10m, 50m, "Anthropic"),
         new("claude-opus-5-5", 4m, 20m, "Anthropic"),
         new("claude-sonnet-5-5", 2m, 10m, "Anthropic"),
         new("claude-haiku-5-5", 0.10m, 0.50m, "Anthropic"),
+        new("gpt-6-3-astra", 8m, 40m, "OpenAI"),
         new("gpt-6-2-astra", 8m, 40m, "OpenAI"),
         new("gpt-6-astra", 10m, 50m, "OpenAI"),
         new("gpt-6-2-sol", 2m, 10m, "OpenAI"),
