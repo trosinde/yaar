@@ -111,8 +111,10 @@ Done:
 - **Reports** – quality report, rule effectiveness, review coverage
 - **Pipeline** – pull request check with the released rules in Azure Pipelines
 - **Examples and wiki** – examples in every released rule, a wiki page per rule linked from every comment
+- **New rules from review comments** – Train › New rules: choose reviewers, collect their comments of a period, group
+  them into candidates, write the chosen ones as draft rules with test cases and measure them in the gym
 
-Next: new rules from review comments and architecture documents. Details: [roadmap](docs/plan/roadmap.md).
+Next: new rules from free text and architecture documents. Details: [roadmap](docs/plan/roadmap.md).
 
 Every change is first described in [`openspec/changes/`](openspec/changes) and then implemented – see
 [Development](docs/development.md).
