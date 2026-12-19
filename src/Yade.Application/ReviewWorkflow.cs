@@ -1,66 +1,9 @@
 using System.Globalization;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using Yade.Core;
-using Yade.Core.Cache;
 using Yade.Core.Review;
 
 namespace Yade.Application;
-
-/// <summary>A decision on a finding in the manager's queue.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter<TriageDecision>))]
-public enum TriageDecision
-{
-    Post,
-    Wrong,
-    Skip,
-}
-
-/// <summary>One decision: the finding's key (source commit, rule, file, line), the decision, an optional reason and the
-/// time. Never code or finding text (change add-manager-review, design D1).</summary>
-public sealed record TriageEntry(string SourceCommit, string RuleId, string? File, int? Line, TriageDecision Decision, string? Reason, DateTimeOffset At)
-{
-    public bool Matches(string sourceCommit, ReviewFinding finding)
-    {
-        ArgumentNullException.ThrowIfNull(finding);
-        return SourceCommit.Equals(sourceCommit, StringComparison.OrdinalIgnoreCase) && RuleId == finding.RuleId
-            && string.Equals(File, finding.File, StringComparison.Ordinal) && Line == finding.Line;
-    }
-}
-
-/// <summary>Decisions per pull request in a file next to the saved review.</summary>
-public static class TriageStore
-{
-    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
-
-    public static string PathOf(string reviews, string repositoryUrl, int pullRequest) =>
-        Path.Join(reviews, CacheLayout.Key(new Uri(repositoryUrl)) + "-pr" + pullRequest.ToString(CultureInfo.InvariantCulture) + "-triage.json");
-
-    public static IReadOnlyList<TriageEntry> Load(string reviews, string repositoryUrl, int pullRequest)
-    {
-        var file = PathOf(reviews, repositoryUrl, pullRequest);
-        try
-        {
-            return File.Exists(file) ? JsonSerializer.Deserialize<List<TriageEntry>>(File.ReadAllText(file), Json) ?? [] : [];
-        }
-        catch (JsonException)
-        {
-            return [];
-        }
-    }
-
-    /// <summary>Adds a decision; a decision on the same finding of the same commit replaces the older one.</summary>
-    public static void Record(string reviews, string repositoryUrl, int pullRequest, TriageEntry entry)
-    {
-        ArgumentNullException.ThrowIfNull(entry);
-        var all = Load(reviews, repositoryUrl, pullRequest)
-            .Where(e => !(e.SourceCommit == entry.SourceCommit && e.RuleId == entry.RuleId && e.File == entry.File && e.Line == entry.Line))
-            .Append(entry)
-            .ToList();
-        Directory.CreateDirectory(reviews);
-        File.WriteAllText(PathOf(reviews, repositoryUrl, pullRequest), JsonSerializer.Serialize(all, Json));
-    }
-}
 
 /// <summary>An open pull request with its last review and decisions.</summary>
 /// <param name="Changed">The source commit moved since the last review: posting is refused until it is reviewed again.</param>
@@ -72,8 +15,9 @@ public sealed record PullRequestRow(PullRequestInfo PullRequest, ReviewResult? R
     public bool Waits => Undecided > 0 && !Changed;
 }
 
-/// <summary>A finding waiting for a decision, with its review.</summary>
-public sealed record QueueItem(ReviewResult Review, ReviewFinding Finding);
+/// <summary>A finding with its review; <paramref name="State"/> is what was decided on it, null while it waits for a
+/// decision (change add-shared-triage).</summary>
+public sealed record QueueItem(ReviewResult Review, ReviewFinding Finding, TriageState? State = null);
 
 /// <summary>Result of reviewing one pull request in a run.</summary>
 public sealed record ReviewRunLine(int PullRequest, string Title, string Result, bool Skipped, bool Failed);
@@ -110,9 +54,21 @@ public sealed record ReviewEstimate(int Rules, int PullRequests, int Calls);
 /// several pull requests, the queue of undecided findings, decisions, excerpts, overview, missed problems.</summary>
 public sealed class ReviewWorkflow : IDisposable
 {
+    /// <summary>The team's decisions are read again after this time (change add-shared-triage, design D7).</summary>
+    private static readonly TimeSpan SharedFor = TimeSpan.FromMinutes(1);
+
     private readonly ReviewService _service;
     private readonly Project _project;
     private readonly YadeEnvironment _environment;
+    private readonly TriageSharing _sharing;
+    private readonly Lock _local = new();
+    private readonly Lock _sharedGate = new();
+    private readonly Lock _shareGate = new();
+    private Dictionary<int, List<TriageEntry>> _shared = [];
+    private DateTimeOffset? _synced;
+    private Task _sharingTask = Task.CompletedTask;
+    private SignedInUser? _me;
+    private string? _sharingProblem;
 
     public ReviewWorkflow(YadeEnvironment environment, Project project, string? apiVersion = null, string? reviewsFolder = null)
     {
@@ -121,6 +77,7 @@ public sealed class ReviewWorkflow : IDisposable
         _project = project;
         _environment = environment;
         _service = new ReviewService(environment, project.Repository, apiVersion, reviewsFolder);
+        _sharing = new TriageSharing(environment, project.Rules);
     }
 
     public string Reviews => _service.Reviews;
@@ -132,10 +89,13 @@ public sealed class ReviewWorkflow : IDisposable
     /// <summary>Open pull requests into the target branch with their saved review and decisions, newest first.</summary>
     public IReadOnlyList<PullRequestRow> PullRequests()
     {
-        return [.. _service.OpenPullRequests(_project.Branch).OrderByDescending(p => p.Id).Select(Row)];
+        var open = _service.OpenPullRequests(_project.Branch);
+        Sync();
+        var tolerance = Tolerance();
+        return [.. open.OrderByDescending(p => p.Id).Select(p => Row(p, tolerance))];
     }
 
-    private PullRequestRow Row(PullRequestInfo pr)
+    private PullRequestRow Row(PullRequestInfo pr, int tolerance)
     {
         var review = SavedReview(pr.Id);
         if (review is null)
@@ -143,8 +103,8 @@ public sealed class ReviewWorkflow : IDisposable
             return new PullRequestRow(pr, null, false, 0, 0);
         }
 
-        var decisions = TriageStore.Load(Reviews, _project.Repository, pr.Id);
-        var undecided = review.Findings.Count(f => !decisions.Any(d => d.Matches(review.SourceCommit, f)));
+        var decided = TriageMatch.Assign(review.SourceCommit, review.Findings, Decisions(pr.Id), tolerance);
+        var undecided = review.Findings.Count(f => !decided.ContainsKey(f.Number));
         return new PullRequestRow(pr, review, !pr.SourceCommit.Equals(review.SourceCommit, StringComparison.OrdinalIgnoreCase),
             review.Findings.Count, undecided);
     }
@@ -251,9 +211,16 @@ public sealed class ReviewWorkflow : IDisposable
 
     /// <summary>Undecided findings of the saved reviews of <paramref name="pullRequests"/>: critical first, then by
     /// level (higher first), pull request and number.</summary>
-    public IReadOnlyList<QueueItem> Queue(IEnumerable<int> pullRequests)
+    public IReadOnlyList<QueueItem> Queue(IEnumerable<int> pullRequests) => [.. Findings(pullRequests).Where(i => i.State is null)];
+
+    /// <summary>All findings of the saved reviews of <paramref name="pullRequests"/>, in the order of <see cref="Queue"/>,
+    /// each with what the team decided on it (change add-shared-triage): the decisions on this computer and on the branch
+    /// <c>yade-stats</c>, and YADE comments already on the pull request.</summary>
+    public IReadOnlyList<QueueItem> Findings(IEnumerable<int> pullRequests)
     {
         ArgumentNullException.ThrowIfNull(pullRequests);
+        Sync();
+        var tolerance = Tolerance();
         var items = new List<QueueItem>();
         foreach (var id in pullRequests.Distinct())
         {
@@ -262,9 +229,16 @@ public sealed class ReviewWorkflow : IDisposable
                 continue;
             }
 
-            var decisions = TriageStore.Load(Reviews, _project.Repository, id);
+            var decisions = Decisions(id).ToList();
+            if (review.Findings.Count > 0)
+            {
+                decisions.AddRange(Commented(review, review.Findings));
+            }
+
+            var decided = TriageMatch.Assign(review.SourceCommit, review.Findings, decisions, tolerance);
             var findings = ReviewService.WikiLinks(review.Findings, _project.Rules);
-            items.AddRange(findings.Where(f => !decisions.Any(d => d.Matches(review.SourceCommit, f))).Select(f => new QueueItem(review, f)));
+            items.AddRange(findings.Select(f => new QueueItem(review, f,
+                decided.TryGetValue(f.Number, out var list) ? TriageMatch.State(list, IsMe) : null)));
         }
 
         return [.. items
@@ -289,7 +263,8 @@ public sealed class ReviewWorkflow : IDisposable
     }
 
     /// <summary>Posts (after the check that the pull request did not change), turns into a good case, or skips; then
-    /// records the decision. Returns what happened, for the user.</summary>
+    /// records the decision with the signed-in person and shares it in the background (change add-shared-triage). A finding
+    /// that a YADE comment already covers is not posted again. Returns what happened, for the user.</summary>
     public string Decide(QueueItem item, TriageDecision decision, string? reason)
     {
         ArgumentNullException.ThrowIfNull(item);
@@ -297,17 +272,31 @@ public sealed class ReviewWorkflow : IDisposable
         var pr = item.Review.PullRequest;
         var text = decision switch
         {
-            TriageDecision.Post => PostOne(pr, number),
+            TriageDecision.Post => PostOne(item, number),
             TriageDecision.Wrong => WrongOne(pr, number, reason),
             _ => "Skipped.",
         };
-        TriageStore.Record(Reviews, _project.Repository, pr,
-            new TriageEntry(item.Review.SourceCommit, item.Finding.RuleId, item.Finding.File, item.Finding.Line, decision, reason, DateTimeOffset.UtcNow));
+        var me = Me();
+        lock (_local)
+        {
+            TriageStore.Record(Reviews, _project.Repository, pr,
+                new TriageEntry(item.Review.SourceCommit, item.Finding.RuleId, item.Finding.File, item.Finding.Line, decision, reason,
+                    DateTimeOffset.UtcNow, me.Name, me.Id, TriageRecord.NewId()));
+        }
+
+        ShareInBackground();
         return text;
     }
 
-    private string PostOne(int pr, string number)
+    private string PostOne(QueueItem item, string number)
     {
+        var pr = item.Review.PullRequest;
+        var comments = Commented(item.Review, [item.Finding]);
+        if (comments.Count > 0 && TriageMatch.Assign(item.Review.SourceCommit, [item.Finding], comments, Tolerance()).Count > 0)
+        {
+            return string.Create(CultureInfo.InvariantCulture, $"Already on pull request {pr}.");
+        }
+
         var posted = 0;
         _service.Apply(pr, [number], _ => posted++, _project.Rules, Wiki().Settings);
         return posted == 1 ? string.Create(CultureInfo.InvariantCulture, $"Posted on pull request {pr}.") : "Nothing posted.";
@@ -315,6 +304,212 @@ public sealed class ReviewWorkflow : IDisposable
 
     private string WrongOne(int pr, string number, string? reason) =>
         _service.FalsePositive(_project.Rules, pr, [number], reason) is [var added, ..] ? $"{added.RuleId}: test case '{added.Name}' added." : "No test case added.";
+
+    /// <summary>YADE comments on the pull request for <paramref name="findings"/> as "posted" decisions (design D5); none
+    /// when Azure DevOps does not answer.</summary>
+    private IReadOnlyList<TriageEntry> Commented(ReviewResult review, IReadOnlyList<ReviewFinding> findings)
+    {
+        try
+        {
+            return TriageMatch.FromComments(review.SourceCommit, _service.Threads(review.PullRequest), findings);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or IOException)
+        {
+            return [];
+        }
+    }
+
+    /// <summary>The lines a shared decision may be off, from <c>triage.lineTolerance</c>.</summary>
+    private int Tolerance() => Directory.Exists(_project.Rules) ? RuleConfigFile.Load(_project.Rules).Triage.LineTolerance : TriageSettings.Default.LineTolerance;
+
+    /// <summary>The person signed in to Azure DevOps; the Windows user when the server names none (design D6).</summary>
+    public SignedInUser Me()
+    {
+        if (_me is { } known)
+        {
+            return known;
+        }
+
+        SignedInUser? user = null;
+        try
+        {
+            user = _service.CurrentUser();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or IOException)
+        {
+            // The name of the computer's user is enough to show who decided.
+        }
+
+        return _me = user ?? new SignedInUser(System.Environment.UserName, null);
+    }
+
+    private bool IsMe(TriageEntry entry)
+    {
+        if (entry.By is null && entry.ById is null)
+        {
+            return true;
+        }
+
+        var me = Me();
+        return (entry.ById is not null && me.Id is not null && entry.ById.Equals(me.Id, StringComparison.OrdinalIgnoreCase))
+            || string.Equals(entry.By, me.Name, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Why decisions are not shared right now (no answer from the rule repository, no rights); null when they are,
+    /// or when they stay on the computer by choice.</summary>
+    public string? SharingProblem
+    {
+        get
+        {
+            lock (_sharedGate)
+            {
+                return _sharingProblem;
+            }
+        }
+    }
+
+    /// <summary>Decisions made on this computer that are not on the branch <c>yade-stats</c> yet; 0 when decisions are not
+    /// shared at all.</summary>
+    public int NotShared()
+    {
+        if (_sharing.Remote() is null)
+        {
+            return 0;
+        }
+
+        lock (_local)
+        {
+            return TriageStore.PullRequests(Reviews, _project.Repository)
+                .Sum(pr => TriageStore.Load(Reviews, _project.Repository, pr).Count(e => !e.Shared));
+        }
+    }
+
+    /// <summary>The sharing that runs after the last decision; tests and the scheduled run wait for it.</summary>
+    public Task Sharing
+    {
+        get
+        {
+            lock (_shareGate)
+            {
+                return _sharingTask;
+            }
+        }
+    }
+
+    private void ShareInBackground()
+    {
+        lock (_shareGate)
+        {
+            _sharingTask = _sharingTask.ContinueWith(_ => Share(), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+        }
+    }
+
+    /// <summary>Pushes the decisions not shared yet and reads the team's decisions of this repository, at most once a minute
+    /// unless <paramref name="force"/> (design D7). Never throws; a problem is kept in <see cref="SharingProblem"/>.</summary>
+    public void Sync(bool force = false)
+    {
+        lock (_sharedGate)
+        {
+            if (!force && _synced is { } at && DateTimeOffset.UtcNow - at < SharedFor)
+            {
+                return;
+            }
+
+            _synced = DateTimeOffset.UtcNow;
+        }
+
+        var remote = _sharing.Remote();
+        if (remote is null)
+        {
+            lock (_sharedGate)
+            {
+                _shared = [];
+                _sharingProblem = null;
+            }
+
+            return;
+        }
+
+        try
+        {
+            Push(remote);
+            var problems = new List<string>();
+            var shared = _sharing.Read(remote, _project.Repository, problems)
+                .GroupBy(r => r.PullRequest)
+                .ToDictionary(g => g.Key, g => g.Select(r => r.ToEntry()).ToList());
+            lock (_sharedGate)
+            {
+                _shared = shared;
+                _sharingProblem = null;
+            }
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            lock (_sharedGate)
+            {
+                _sharingProblem = ex.Message;
+            }
+        }
+    }
+
+    /// <summary>Pushes the decisions not shared yet; never throws.</summary>
+    private void Share()
+    {
+        var remote = _sharing.Remote();
+        if (remote is null)
+        {
+            return;
+        }
+
+        try
+        {
+            Push(remote);
+            lock (_sharedGate)
+            {
+                _sharingProblem = null;
+            }
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            lock (_sharedGate)
+            {
+                _sharingProblem = ex.Message;
+            }
+        }
+    }
+
+    /// <summary>Gives the local decisions not shared yet an id and a person (decisions from before change add-shared-triage
+    /// are this computer's user's), pushes them and marks them shared (design D3).</summary>
+    private void Push(string remote)
+    {
+        foreach (var pr in TriageStore.PullRequests(Reviews, _project.Repository))
+        {
+            List<TriageEntry> pending;
+            lock (_local)
+            {
+                var entries = TriageStore.Load(Reviews, _project.Repository, pr);
+                if (entries.All(e => e.Shared))
+                {
+                    continue;
+                }
+
+                var me = Me();
+                var complete = entries
+                    .Select(e => e.Shared ? e : e with { Id = e.Id ?? TriageRecord.NewId(), By = e.By ?? me.Name, ById = e.ById ?? me.Id })
+                    .ToList();
+                TriageStore.Save(Reviews, _project.Repository, pr, complete);
+                pending = [.. complete.Where(e => !e.Shared)];
+            }
+
+            _sharing.Push(remote, [.. pending.Select(e => TriageRecord.From(_project.Repository, pr, e))]);
+            var pushed = pending.Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
+            lock (_local)
+            {
+                var now = TriageStore.Load(Reviews, _project.Repository, pr);
+                TriageStore.Save(Reviews, _project.Repository, pr, [.. now.Select(e => e.Id is not null && pushed.Contains(e.Id) ? e with { Shared = true } : e)]);
+            }
+        }
+    }
 
     /// <summary>The code around the finding's line, read from the repository cache.</summary>
     public FindingExcerpt Excerpt(QueueItem item, int context = 3)
@@ -371,8 +566,28 @@ public sealed class ReviewWorkflow : IDisposable
         return list;
     }
 
-    /// <summary>The triage decisions of a pull request.</summary>
-    public IReadOnlyList<TriageEntry> Decisions(int pullRequest) => TriageStore.Load(Reviews, _project.Repository, pullRequest);
+    /// <summary>The decisions on a pull request: those made on this computer and those of the team on the branch
+    /// <c>yade-stats</c> (read by <see cref="Sync"/>); per finding and commit only the newest of each person, line for
+    /// line, so a report does not count a decision twice.</summary>
+    public IReadOnlyList<TriageEntry> Decisions(int pullRequest)
+    {
+        IReadOnlyList<TriageEntry> local;
+        lock (_local)
+        {
+            local = TriageStore.Load(Reviews, _project.Repository, pullRequest);
+        }
+
+        List<TriageEntry> shared;
+        lock (_sharedGate)
+        {
+            shared = _shared.TryGetValue(pullRequest, out var list) ? list : [];
+        }
+
+        var ids = local.Select(e => e.Id).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        return [.. local.Concat(shared.Where(e => e.Id is null || !ids.Contains(e.Id)))
+            .GroupBy(e => (Commit: e.SourceCommit.ToUpperInvariant(), e.RuleId, e.File, e.Line, Person: (e.ById ?? e.By ?? "").ToUpperInvariant()))
+            .Select(g => g.MaxBy(e => e.At)!)];
+    }
 
     /// <summary>A problem the rule did not find becomes a bad case of the pull request.</summary>
     public string Missed(int pullRequest, string ruleId, string file, int? line) => _service.Missed(_project.Rules, pullRequest, ruleId, file, line).Name;

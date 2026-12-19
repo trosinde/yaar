@@ -7,6 +7,9 @@ namespace Yade.Core.Stats;
 /// number of new ones.</summary>
 public sealed record CollectResult(IReadOnlyList<UsageRecord> Stored, int Added);
 
+/// <summary>A file on the branch: its path from the branch root (with <c>/</c>) and its text.</summary>
+public sealed record BranchFile(string Path, string Text);
+
 /// <summary>The branch <c>yade-stats</c> of a rule repository, written and read through a clone of its own below the
 /// statistics folder, so the rule branch and the user's working copy stay untouched (change add-rule-usage-stats,
 /// design D3).</summary>
@@ -21,41 +24,54 @@ public sealed class StatsBranch(GitRunner git, string statsFolder)
     public CollectResult Collect(string url, IReadOnlyList<UsageRecord> records)
     {
         ArgumentNullException.ThrowIfNull(records);
+        var added = Store(url, "records", [.. records.Select(r => new BranchFile(r.BranchPath, r.ToJson()))],
+            n => string.Create(CultureInfo.InvariantCulture, $"yade stats: {n} records"));
+        return new CollectResult(records, added);
+    }
+
+    /// <summary>Stores <paramref name="files"/> below <paramref name="folder"/> of the branch and pushes; returns how many
+    /// were new. A file already on the branch is never changed, so two people storing at the same time cannot conflict
+    /// (change add-shared-triage, design D2). A failed push is tried again on top of the branch's new state, at most three
+    /// times; <paramref name="message"/> gets the number of new files.</summary>
+    public int Store(string url, string folder, IReadOnlyList<BranchFile> files, Func<int, string> message)
+    {
+        ArgumentNullException.ThrowIfNull(files);
+        ArgumentNullException.ThrowIfNull(message);
+        ArgumentException.ThrowIfNullOrWhiteSpace(folder);
         var clone = Prepare(url);
         for (var attempt = 1; ; attempt++)
         {
             var remote = Fetch(clone);
             CheckOut(clone, remote);
             var added = 0;
-            foreach (var record in records)
+            foreach (var entry in files)
             {
-                var file = Path.Join(clone, record.BranchPath);
+                var file = Path.Join(clone, entry.Path);
                 if (File.Exists(file))
                 {
                     continue;
                 }
 
                 Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-                File.WriteAllText(file, record.ToJson());
+                File.WriteAllText(file, entry.Text);
                 added++;
             }
 
             if (added == 0)
             {
-                return new CollectResult(records, 0);
+                return 0;
             }
 
-            git.Check(clone, "add", "--all", "--", "records");
-            git.Check(clone, [.. Identity(clone), "-c", "commit.gpgsign=false", "commit", "--quiet", "-m",
-                string.Create(CultureInfo.InvariantCulture, $"yade stats: {added} records")]);
+            git.Check(clone, "add", "--all", "--", folder);
+            git.Check(clone, [.. Identity(clone), "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", message(added)]);
             var push = git.Run(clone, "push", "--quiet", "origin", "HEAD:refs/heads/" + Branch);
             if (push.Succeeded)
             {
-                return new CollectResult(records, added);
+                return added;
             }
 
-            // Usually someone else pushed in between: start again from their state (records are new files, so this
-            // cannot conflict). A lasting problem, such as missing rights, ends after the last attempt.
+            // Usually someone else pushed in between: start again from their state (files are new, so this cannot
+            // conflict). A lasting problem, such as missing rights, ends after the last attempt.
             if (attempt == Attempts)
             {
                 throw new InvalidOperationException("push to " + Branch + " failed: " + LastLine(push.Error));
@@ -67,25 +83,12 @@ public sealed class StatsBranch(GitRunner git, string statsFolder)
     /// <paramref name="problems"/>.</summary>
     public IReadOnlyList<UsageRecord> Read(string url, ICollection<string>? problems = null)
     {
-        var clone = Prepare(url);
-        if (!Fetch(clone))
-        {
-            return [];
-        }
-
-        CheckOut(clone, remote: true);
-        var folder = Path.Join(clone, "records");
-        if (!Directory.Exists(folder))
-        {
-            return [];
-        }
-
         var records = new List<UsageRecord>();
-        foreach (var file in Directory.EnumerateFiles(folder, "*.json", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
+        foreach (var file in ReadFolder(url, "records"))
         {
             try
             {
-                records.Add(UsageRecord.Parse(File.ReadAllText(file), Path.GetRelativePath(clone, file).Replace('\\', '/')));
+                records.Add(UsageRecord.Parse(file.Text, file.Path));
             }
             catch (InvalidOperationException ex)
             {
@@ -94,6 +97,29 @@ public sealed class StatsBranch(GitRunner git, string statsFolder)
         }
 
         return records;
+    }
+
+    /// <summary>The JSON files below <paramref name="folder"/> of the branch, ordered by path; empty when the branch or the
+    /// folder does not exist yet.</summary>
+    public IReadOnlyList<BranchFile> ReadFolder(string url, string folder)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(folder);
+        var clone = Prepare(url);
+        if (!Fetch(clone))
+        {
+            return [];
+        }
+
+        CheckOut(clone, remote: true);
+        var root = Path.Join(clone, folder);
+        if (!Directory.Exists(root))
+        {
+            return [];
+        }
+
+        return [.. Directory.EnumerateFiles(root, "*.json", SearchOption.AllDirectories)
+            .Select(f => new BranchFile(Path.GetRelativePath(clone, f).Replace('\\', '/'), File.ReadAllText(f)))
+            .OrderBy(f => f.Path, StringComparer.Ordinal)];
     }
 
     /// <summary>The clone for <paramref name="url"/>, created on first use with only <c>origin</c>.</summary>

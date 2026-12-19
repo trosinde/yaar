@@ -70,6 +70,19 @@ internal sealed class ReviewFixture : IDisposable
 
     public YadeEnvironment Environment() => new(Variables.GetValueOrDefault, null, new Routing(Azure));
 
+    /// <summary>A second computer: its own reviews, cache and statistics folders, the same Azure DevOps and models
+    /// (change add-shared-triage).</summary>
+    public YadeEnvironment OtherComputer()
+    {
+        var variables = new Dictionary<string, string?>(Variables)
+        {
+            ["YADE_CACHE"] = Path.Join(Root, "other", "cache"),
+            ["YADE_REVIEWS"] = Path.Join(Root, "other", "reviews"),
+            ["YADE_STATS"] = Path.Join(Root, "other", "stats"),
+        };
+        return new(variables.GetValueOrDefault, null, new Routing(Azure));
+    }
+
     /// <summary>Turns the rule folder into a clone of a new local bare repository (rule branch <c>main</c>) and returns
     /// the bare repository; its <c>origin</c> is a file URI, as the statistics need a URL (change add-direct-push).</summary>
     public string RulesWithRemote()
@@ -133,6 +146,18 @@ internal sealed class ReviewFixture : IDisposable
         /// <summary>Also list completed pull requests 40 (no review vote) and 41 (approved by "[Demo]\Architecture").</summary>
         public bool Completed { get; set; }
 
+        /// <summary>The person Azure DevOps names as signed in (change add-shared-triage); null: none.</summary>
+        public string? User { get; set; }
+
+        /// <summary>A YADE comment of "Carla Reviewer" for DEMO-001 at src/Demo/OrderWorker.cs line 12 (change add-shared-triage).</summary>
+        public bool YadeComment { get; set; }
+
+        private const string YadeThreads = """
+            {"value":[
+              {"id":21,"status":"active","threadContext":{"filePath":"/src/Demo/OrderWorker.cs","rightFileStart":{"line":12}},"comments":[{"content":"🔴 **[critical | L1] DEMO-001 Swallowed exception**\n\nException is swallowed.\n\n_YADE · rule DEMO-001_","commentType":"text","publishedDate":"2026-12-20T08:00:00Z","author":{"displayName":"Carla Reviewer","uniqueName":"carla@example.local"}}]}
+            ]}
+            """;
+
         /// <summary>Threads with invented authors for rule discovery: two reviewers (English and German), the author, a bot,
         /// a short remark and a YADE comment (change add-rule-discovery).</summary>
         public bool ReviewThreads { get; set; }
@@ -190,7 +215,11 @@ internal sealed class ReviewFixture : IDisposable
             var path = request.RequestUri!.AbsolutePath;
             var query = request.RequestUri!.Query;
             var id = int.TryParse(path.Split('/').Reverse().FirstOrDefault(p => p.All(char.IsDigit) && p.Length > 0), out var n) ? n : 42;
-            var json = path.EndsWith("/threads", StringComparison.Ordinal) && request.Method == HttpMethod.Get && ReviewThreads
+            var json = path.EndsWith("/_apis/connectionData", StringComparison.Ordinal)
+                    ? (User is null ? "{}" : new JsonObject { ["authenticatedUser"] = new JsonObject { ["id"] = "id-" + User.Replace(' ', '-'), ["providerDisplayName"] = User } }.ToJsonString())
+                : path.EndsWith("/threads", StringComparison.Ordinal) && request.Method == HttpMethod.Get && YadeComment
+                    ? YadeThreads
+                : path.EndsWith("/threads", StringComparison.Ordinal) && request.Method == HttpMethod.Get && ReviewThreads
                     ? DiscoveryThreads
                 : path.EndsWith("/threads", StringComparison.Ordinal) && request.Method == HttpMethod.Get
                     ? """{"value":[{"id":1,"status":"fixed","comments":[{"content":"🟡 **[minor | L2] DEMO-004 Public summary**"}]},{"id":2,"status":"active","comments":[{"content":"Please rename."}]}]}"""

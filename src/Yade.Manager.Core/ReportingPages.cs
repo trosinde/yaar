@@ -413,7 +413,7 @@ public sealed class EffectivenessViewModel : ReportPageViewModel
 
         Problem = problem;
         Summary = report is { } r ? string.Create(CultureInfo.InvariantCulture,
-            $"From {r.Reviews} reviews and your decisions on this computer since {From} · marks from {r.MinReviews} reviews on") : "";
+            $"From {r.Reviews} reviews and {(r.Shared ? "the decisions of the team" : "your decisions on this computer")} since {From} · marks from {r.MinReviews} reviews on") : "";
         Selected = Rows.FirstOrDefault(x => x.Row.RuleId == keep) ?? Rows.FirstOrDefault(x => x.IsReady) ?? Rows.FirstOrDefault(x => x.Row.Status == RuleStatus.Observe) ?? Rows.FirstOrDefault();
     }
 }

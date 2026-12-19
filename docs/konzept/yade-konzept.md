@@ -159,6 +159,13 @@ UI-Design: Artefakt „YADE Fat Client – durchgängiges UI-Design“.
 - Reporting (Entscheidung 56): Qualitätsbericht (nur released, abgeschlossene PRs am letzten Merge-Stand), Regelwirkung
   aus eigenen Reviews und Triage-Entscheiden mit Marken «ready for released» und «noisy» (Schwellen in `yade.json`
   unter `release`), Review-Abdeckung nach Reviewer-Gruppe und Pfad, ohne Rangliste nach Personen.
+- Geteilte Triage (Entscheidung 83, Change `add-shared-triage`): Jeder Entscheid zu einem Befund (posted, wrong, skip)
+  geht mit Grund, Person (Azure-DevOps-Name) und Zeitpunkt als eigene Datei nach `triage/` im Branch `yade-stats`, ohne
+  Code und Befundtext. Wer die Befunde eines PRs durchgeht, sieht die Entscheide der anderen; ein Entscheid passt zum
+  nächstgelegenen Befund derselben Regel und Datei im selben Commit, höchstens `triage.lineTolerance` Zeilen daneben.
+  Ein YADE-Kommentar, der schon im PR steht, gilt als gepostet; nichts wird doppelt gepostet. Erst lokal, dann im
+  Hintergrund geteilt; `triage.shared: false` lässt die Entscheide auf dem Rechner. YADE Web hält dieselben Entscheide
+  in seiner Datenbank.
 
 ## 7. Umsetzungsreihenfolge
 

@@ -42,7 +42,14 @@
               </DataTemplate>
             </DataGridTemplateColumn.CellTemplate>
           </DataGridTemplateColumn>
-          <DataGridTextColumn Header="State" Binding="{Binding Decision, Mode=OneWay}" Width="76" />
+          <!-- Who decided, when someone else did (change add-shared-triage); the tooltip says when and why. -->
+          <DataGridTemplateColumn Header="State" Width="110" SortMemberPath="Decision">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate DataType="{x:Type vm:FindingRow}">
+                <TextBlock Text="{Binding Decision}" ToolTip="{Binding DecisionDetail}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="4,0" />
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
         </DataGrid.Columns>
       </DataGrid>
 
@@ -59,6 +66,7 @@
               <TextBlock Text="{Binding Rule}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
             </DockPanel>
             <TextBlock Style="{StaticResource Subtle}" Text="{Binding Location}" Margin="0,6,0,8" />
+            <TextBlock Text="{Binding DecisionNote}" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="{Binding DecisionNote, Converter={StaticResource Visible}}" />
             <WrapPanel>
               <Button Content="{Binding WikiLabel}" Command="{Binding OpenWikiCommand}" Margin="0,0,8,8"
                       ToolTip="Opens the wiki page of the rule in the browser; without a wiki address the rule in the manager" />
@@ -115,6 +123,7 @@
         </StackPanel>
         <TextBlock Text="{Binding Message}" Margin="0,8,0,0" TextWrapping="Wrap" Visibility="{Binding Message, Converter={StaticResource Visible}}" />
         <TextBlock Text="{Binding PublishText}" Style="{StaticResource Subtle}" Margin="0,4,0,0" TextWrapping="Wrap" Visibility="{Binding PublishText, Converter={StaticResource Visible}}" />
+        <TextBlock Text="{Binding SharingNote}" Style="{StaticResource Subtle}" Margin="0,4,0,0" TextWrapping="Wrap" Visibility="{Binding SharingNote, Converter={StaticResource Visible}}" />
         <Button Content="{Binding MeasureAgainLabel}" Command="{Binding MeasureAgainCommand}" HorizontalAlignment="Left" Margin="0,8,0,0"
                 Visibility="{Binding MeasureAgainLabel, Converter={StaticResource Visible}}" />
 

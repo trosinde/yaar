@@ -26,6 +26,9 @@ public sealed record PullRequestThread(
     int Id, string Status, string FirstComment, string? File = null, int? Line = null,
     string? Author = null, string? AuthorId = null, DateTimeOffset? Published = null, bool IsText = true);
 
+/// <summary>The person signed in to Azure DevOps: display name and identity id (null when unknown).</summary>
+public sealed record SignedInUser(string Name, string? Id);
+
 /// <summary>A pull request YADE created: its id, the identity that created it (sets auto-complete) and the project id
 /// (reads the policy evaluations) (change add-direct-push).</summary>
 public sealed record CreatedPullRequest(int Id, string? CreatedById, string? ProjectId);
@@ -66,6 +69,8 @@ public sealed record AzureDevOpsRepo(Uri CollectionUrl, string Project, string R
     public string GitUrl => CollectionUrl + Uri.EscapeDataString(Project) + "/_git/" + Uri.EscapeDataString(Repository);
 
     internal Uri ProjectApi(string relative) => new(CollectionUrl, Uri.EscapeDataString(Project) + "/_apis/" + relative);
+
+    internal Uri CollectionApi(string relative) => new(CollectionUrl, "_apis/" + relative);
 
     internal Uri RepositoryApi(string query) => new(CollectionUrl,
         Uri.EscapeDataString(Project) + "/_apis/git/repositories/" + Uri.EscapeDataString(Repository) + "?" + query);
@@ -172,6 +177,16 @@ public sealed class AzureDevOpsHost(HttpClient http, AzureDevOpsRepo repo, strin
         {
             return false;
         }
+    }
+
+    /// <summary>The signed-in identity, token or Windows sign-in: display name and id (change add-shared-triage, design
+    /// D6); null when the server names none.</summary>
+    public async Task<SignedInUser?> CurrentUserAsync(CancellationToken cancellationToken = default)
+    {
+        var json = await SendAsync(HttpMethod.Get, repo.CollectionApi("connectionData"), null, cancellationToken).ConfigureAwait(false);
+        var user = json["authenticatedUser"];
+        var name = Value(user?["providerDisplayName"]) ?? Value(user?["customDisplayName"]);
+        return string.IsNullOrWhiteSpace(name) ? null : new SignedInUser(name.Trim(), Value(user?["id"]));
     }
 
     /// <summary>The comment threads of a pull request.</summary>

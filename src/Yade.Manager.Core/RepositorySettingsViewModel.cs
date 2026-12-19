@@ -72,6 +72,8 @@ public sealed class RepositorySettingsViewModel : BusyViewModel
     private string _noisyPrecision = "0.7";
     private bool _statsEnabled = true;
     private string _minReviews = "20";
+    private bool _shareDecisions = true;
+    private string _lineTolerance = "3";
     private string? _message;
     private string? _stored;
 
@@ -136,6 +138,20 @@ public sealed class RepositorySettingsViewModel : BusyViewModel
         set => Set(ref _minReviews, value ?? "");
     }
 
+    /// <summary>Decisions on findings go to the team through the rule repository (change add-shared-triage).</summary>
+    public bool ShareDecisions
+    {
+        get => _shareDecisions;
+        set => Set(ref _shareDecisions, value);
+    }
+
+    /// <summary>Lines a shared decision may be off from the finding of another review of the same commit.</summary>
+    public string LineTolerance
+    {
+        get => _lineTolerance;
+        set => Set(ref _lineTolerance, value ?? "");
+    }
+
     public string? Message
     {
         get => _message;
@@ -172,12 +188,20 @@ public sealed class RepositorySettingsViewModel : BusyViewModel
             Share(NoisyPrecision, "Precision below which a rule is noisy"),
             StatsEnabled, Whole(MinReviews, "Reviews before statistics marks"),
             [.. Levels.Select(l => new LevelSetting(l.Id, l.Label, l.Definition, l.Examples))],
-            [.. Severities.Select(s => new SeveritySetting(s.Id, s.Definition, s.Examples))]);
+            [.. Severities.Select(s => new SeveritySetting(s.Id, s.Definition, s.Examples))],
+            ShareDecisions, Tolerance(LineTolerance));
     }
+
+    /// <summary>A whole number from 0 to 50 lines.</summary>
+    private static int Tolerance(string text) =>
+        int.TryParse(text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var value) && value <= 50
+            ? value
+            : throw new ArgumentException("Lines a shared decision may be off: a whole number from 0 to 50.");
 
     private string Snapshot()
     {
-        List<string> parts = [WikiFolder, WikiPageUrl, MinPullRequests, MinPrecision, NoisyPrecision, StatsEnabled ? "1" : "0", MinReviews];
+        List<string> parts = [WikiFolder, WikiPageUrl, MinPullRequests, MinPrecision, NoisyPrecision, StatsEnabled ? "1" : "0", MinReviews,
+            ShareDecisions ? "1" : "0", LineTolerance];
         parts.AddRange(Levels.SelectMany(l => new[] { l.Id, l.Label, l.Definition, l.Examples }));
         parts.AddRange(Severities.SelectMany(s => new[] { s.Id, s.Definition, s.Examples }));
         return string.Join('\u001f', parts);
@@ -194,6 +218,8 @@ public sealed class RepositorySettingsViewModel : BusyViewModel
         NoisyPrecision = settings.NoisyPrecision.ToString("0.##", CultureInfo.InvariantCulture);
         StatsEnabled = settings.StatsEnabled;
         MinReviews = Text(settings.MinReviews);
+        ShareDecisions = settings.ShareDecisions;
+        LineTolerance = Text(settings.LineTolerance);
         Levels.Clear();
         foreach (var level in settings.Levels)
         {

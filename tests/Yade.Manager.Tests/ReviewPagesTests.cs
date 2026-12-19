@@ -95,6 +95,28 @@ public sealed class ReviewPagesTests : IDisposable
     }
 
     [Fact]
+    public async Task Findings_decided_before_are_marked_and_the_queue_starts_at_an_open_one()
+    {
+        var (main, _) = await Reviewed();
+        var workflow = main.Session().Workflow;
+        var first = workflow.Queue([42])[0];
+        workflow.Decide(first, TriageDecision.Skip, null);
+        await workflow.Sharing;
+
+        main.OpenQueue([42]);
+        var queue = Assert.IsType<FindingQueueViewModel>(main.Page);
+        await queue.Loading;
+
+        var decided = Assert.Single(queue.Items, i => i.Decision != "open");
+        Assert.Equal("skipped", decided.Decision);
+        Assert.StartsWith("Skipped by you on ", decided.DecisionDetail, StringComparison.Ordinal);
+        Assert.True(queue.IsDone || queue.Current!.State is null);
+        queue.Selected = decided;
+        Assert.StartsWith("Skipped by you on ", queue.DecisionNote, StringComparison.Ordinal);
+        Assert.False(queue.SkipCommand.CanExecute(null));
+    }
+
+    [Fact]
     public async Task Review_run_brings_the_number_of_findings_without_opening_to_do()
     {
         var (main, _) = await Reviewed();

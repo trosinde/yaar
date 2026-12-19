@@ -1,0 +1,349 @@
+using System.Globalization;
+using System.Reflection;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
+using Yade.Core.Cache;
+using Yade.Core.Review;
+using Yade.Core.Stats;
+
+namespace Yade.Application;
+
+/// <summary>A decision on a finding in the manager's queue.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<TriageDecision>))]
+public enum TriageDecision
+{
+    Post,
+    Wrong,
+    Skip,
+}
+
+/// <summary>One decision: the finding's key (source commit, rule, file, line), the decision, an optional reason and the
+/// time. Never code or finding text (change add-manager-review, design D1). Since change add-shared-triage also who decided
+/// (display name and id), an id of its own and whether it is on the branch <c>yade-stats</c> already.</summary>
+public sealed record TriageEntry(
+    string SourceCommit, string RuleId, string? File, int? Line, TriageDecision Decision, string? Reason, DateTimeOffset At,
+    string? By = null, string? ById = null, string? Id = null, bool Shared = false)
+{
+    public bool Matches(string sourceCommit, ReviewFinding finding)
+    {
+        ArgumentNullException.ThrowIfNull(finding);
+        return SourceCommit.Equals(sourceCommit, StringComparison.OrdinalIgnoreCase) && RuleId == finding.RuleId
+            && string.Equals(File, finding.File, StringComparison.Ordinal) && Line == finding.Line;
+    }
+
+    /// <summary>Same finding of the same commit, line for line.</summary>
+    internal bool SameFinding(TriageEntry other) =>
+        SourceCommit.Equals(other.SourceCommit, StringComparison.OrdinalIgnoreCase) && RuleId == other.RuleId
+        && string.Equals(File, other.File, StringComparison.Ordinal) && Line == other.Line;
+}
+
+/// <summary>What counts for a finding: the newest decision, whether people decided it differently, and whether someone
+/// other than the signed-in person made the newest one (change add-shared-triage).</summary>
+public sealed record TriageState(TriageEntry Latest, bool Conflict, bool ByOther)
+{
+    /// <summary>"posted", "wrong", "skipped".</summary>
+    public string Word => Latest.Decision switch
+    {
+        TriageDecision.Post => "posted",
+        TriageDecision.Wrong => "wrong",
+        _ => "skipped",
+    };
+
+    /// <summary>The column State of the findings list: "posted", "wrong · Demo Reviewer", "⚠ different decisions".</summary>
+    public string Text => Conflict ? "⚠ different decisions"
+        : ByOther && Latest.By is { Length: > 0 } by ? Word + " · " + by
+        : Word;
+
+    /// <summary>"Marked wrong by Demo Reviewer on 2026-12-21 14:02: The caller logs it." – who decided what and when.</summary>
+    public string Note
+    {
+        get
+        {
+            var what = Latest.Decision switch
+            {
+                TriageDecision.Post => "Posted",
+                TriageDecision.Wrong => "Marked wrong",
+                _ => "Skipped",
+            };
+            var who = Latest.By is { Length: > 0 } by ? (ByOther ? " by " + by : " by you") : "";
+            var when = Latest.At > DateTimeOffset.UnixEpoch
+                ? " on " + Latest.At.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
+                : "";
+            var why = string.IsNullOrWhiteSpace(Latest.Reason) ? "." : ": " + Latest.Reason.Trim();
+            return what + who + when + why + (Conflict ? " Others decided this finding differently." : "");
+        }
+    }
+}
+
+/// <summary>Decisions per pull request in a file next to the saved review: the decisions made on this computer, also the
+/// outbox of those not shared yet (change add-shared-triage, design D3).</summary>
+public static class TriageStore
+{
+    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
+
+    public static string PathOf(string reviews, string repositoryUrl, int pullRequest) =>
+        Path.Join(reviews, CacheLayout.Key(new Uri(repositoryUrl)) + "-pr" + pullRequest.ToString(CultureInfo.InvariantCulture) + "-triage.json");
+
+    public static IReadOnlyList<TriageEntry> Load(string reviews, string repositoryUrl, int pullRequest)
+    {
+        var file = PathOf(reviews, repositoryUrl, pullRequest);
+        try
+        {
+            return File.Exists(file) ? JsonSerializer.Deserialize<List<TriageEntry>>(File.ReadAllText(file), Json) ?? [] : [];
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
+    }
+
+    /// <summary>Adds a decision; a decision on the same finding of the same commit replaces the older one.</summary>
+    public static void Record(string reviews, string repositoryUrl, int pullRequest, TriageEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        var all = Load(reviews, repositoryUrl, pullRequest)
+            .Where(e => !e.SameFinding(entry))
+            .Append(entry)
+            .ToList();
+        Save(reviews, repositoryUrl, pullRequest, all);
+    }
+
+    /// <summary>Writes the decisions of a pull request as they are.</summary>
+    public static void Save(string reviews, string repositoryUrl, int pullRequest, IReadOnlyList<TriageEntry> entries)
+    {
+        ArgumentNullException.ThrowIfNull(entries);
+        Directory.CreateDirectory(reviews);
+        File.WriteAllText(PathOf(reviews, repositoryUrl, pullRequest), JsonSerializer.Serialize(entries, Json));
+    }
+
+    /// <summary>The pull requests of the repository that have a decision file on this computer.</summary>
+    public static IReadOnlyList<int> PullRequests(string reviews, string repositoryUrl)
+    {
+        if (!Directory.Exists(reviews))
+        {
+            return [];
+        }
+
+        var prefix = CacheLayout.Key(new Uri(repositoryUrl)) + "-pr";
+        var list = new List<int>();
+        foreach (var file in Directory.EnumerateFiles(reviews, prefix + "*-triage.json"))
+        {
+            var name = Path.GetFileName(file);
+            var number = name[prefix.Length..^"-triage.json".Length];
+            if (int.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out var pr))
+            {
+                list.Add(pr);
+            }
+        }
+
+        return [.. list.Order()];
+    }
+}
+
+/// <summary>A decision as it is shared on the branch <c>yade-stats</c>, folder <c>triage/</c> (change add-shared-triage,
+/// design D2): ids, place, decision, reason, person and time. No code, no finding text.</summary>
+public sealed record TriageRecord(
+    string Id, DateTimeOffset At, string Repository, int PullRequest, string SourceCommit, string RuleId, string? File, int? Line,
+    TriageDecision Decision, string? Reason, string? By, string? ById, string Yade)
+{
+    private static readonly JsonSerializerOptions Options = new()
+    {
+        WriteIndented = true,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.KebabCaseLower) },
+    };
+
+    /// <summary>The folder of the decisions of one repository on the branch.</summary>
+    public static string FolderOf(string repositoryUrl) => "triage/" + CacheLayout.Key(new Uri(repositoryUrl));
+
+    /// <summary><c>triage/&lt;repository key&gt;/pr&lt;N&gt;/&lt;time&gt;-&lt;id&gt;.json</c>.</summary>
+    public string BranchPath => string.Create(CultureInfo.InvariantCulture,
+        $"{FolderOf(Repository)}/pr{PullRequest}/{At.UtcDateTime:yyyyMMdd'T'HHmmss'Z'}-{Id}.json");
+
+    /// <summary>The record of a local decision; the entry needs its id.</summary>
+    public static TriageRecord From(string repositoryUrl, int pullRequest, TriageEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        ArgumentException.ThrowIfNullOrWhiteSpace(entry.Id);
+        return new TriageRecord(entry.Id, entry.At.ToUniversalTime(), repositoryUrl, pullRequest, entry.SourceCommit, entry.RuleId, entry.File,
+            entry.Line, entry.Decision, entry.Reason, entry.By, entry.ById, Version);
+    }
+
+    /// <summary>The decision as the workflow reads it.</summary>
+    public TriageEntry ToEntry() => new(SourceCommit, RuleId, File, Line, Decision, Reason, At, By, ById, Id, Shared: true);
+
+    public string ToJson() => JsonSerializer.Serialize(this, Options);
+
+    /// <summary>Reads a record; null for a file that is none.</summary>
+    public static TriageRecord? TryParse(string json)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<TriageRecord>(json, Options) is { Id.Length: > 0, RuleId.Length: > 0, SourceCommit.Length: > 0, Repository.Length: > 0 } record
+                ? record
+                : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>A new id for a decision.</summary>
+    public static string NewId() => Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture);
+
+    private static string Version { get; } =
+        typeof(TriageRecord).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0-dev";
+}
+
+/// <summary>Which decisions belong to which finding (change add-shared-triage, design D4 and D5).</summary>
+public static partial class TriageMatch
+{
+    /// <summary>The decisions of each finding, by finding number: a decision of the same source commit, rule and file
+    /// belongs to the finding whose line is nearest and at most <paramref name="tolerance"/> lines away (on a tie the lower
+    /// number). A decision of another commit belongs to none.</summary>
+    public static IReadOnlyDictionary<int, IReadOnlyList<TriageEntry>> Assign(
+        string sourceCommit, IReadOnlyList<ReviewFinding> findings, IEnumerable<TriageEntry> entries, int tolerance)
+    {
+        ArgumentNullException.ThrowIfNull(sourceCommit);
+        ArgumentNullException.ThrowIfNull(findings);
+        ArgumentNullException.ThrowIfNull(entries);
+        var ordered = findings.OrderBy(f => f.Number).ToList();
+        var result = new Dictionary<int, List<TriageEntry>>();
+        foreach (var entry in entries)
+        {
+            if (!entry.SourceCommit.Equals(sourceCommit, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            ReviewFinding? best = null;
+            var nearest = int.MaxValue;
+            foreach (var finding in ordered)
+            {
+                if (finding.RuleId != entry.RuleId || !SameFile(finding.File, entry.File))
+                {
+                    continue;
+                }
+
+                var distance = Distance(finding.Line, entry.Line);
+                if (distance <= tolerance && distance < nearest)
+                {
+                    best = finding;
+                    nearest = distance;
+                }
+            }
+
+            if (best is not null)
+            {
+                (result.TryGetValue(best.Number, out var list) ? list : result[best.Number] = []).Add(entry);
+            }
+        }
+
+        return result.ToDictionary(r => r.Key, r => (IReadOnlyList<TriageEntry>)r.Value);
+    }
+
+    /// <summary>YADE comments already on the pull request as "posted" decisions: a thread with YADE's mark whose first line
+    /// names the rule of one of <paramref name="findings"/>. They hold the commenter and the time of the comment.</summary>
+    public static IReadOnlyList<TriageEntry> FromComments(string sourceCommit, IReadOnlyList<PullRequestThread> threads, IReadOnlyList<ReviewFinding> findings)
+    {
+        ArgumentNullException.ThrowIfNull(threads);
+        ArgumentNullException.ThrowIfNull(findings);
+        var rules = findings.Select(f => f.RuleId).Distinct(StringComparer.Ordinal).ToList();
+        var list = new List<TriageEntry>();
+        foreach (var thread in threads.Where(t => ReviewComments.IsYade(t.FirstComment)))
+        {
+            var first = thread.FirstComment.Split('\n', 2)[0];
+            var rule = rules.FirstOrDefault(id => NamesRule(first, id));
+            if (rule is not null)
+            {
+                list.Add(new TriageEntry(sourceCommit, rule, thread.File, thread.Line, TriageDecision.Post, null,
+                    thread.Published ?? DateTimeOffset.UnixEpoch, thread.Author, thread.AuthorId,
+                    "comment-" + thread.Id.ToString(CultureInfo.InvariantCulture), Shared: true));
+            }
+        }
+
+        return list;
+    }
+
+    /// <summary>What counts for a finding from its decisions; <paramref name="isMe"/> tells the signed-in person's own.</summary>
+    public static TriageState State(IReadOnlyList<TriageEntry> decisions, Func<TriageEntry, bool> isMe)
+    {
+        ArgumentNullException.ThrowIfNull(decisions);
+        ArgumentNullException.ThrowIfNull(isMe);
+        var latest = decisions.MaxBy(d => d.At) ?? throw new ArgumentException("no decision", nameof(decisions));
+        var people = decisions.Select(d => (d.ById ?? d.By ?? "").ToUpperInvariant()).Distinct(StringComparer.Ordinal).Count();
+        var conflict = people > 1 && decisions.Select(d => d.Decision).Distinct().Count() > 1;
+        return new TriageState(latest, conflict, !isMe(latest));
+    }
+
+    private static bool SameFile(string? a, string? b) => string.Equals(Normal(a), Normal(b), StringComparison.Ordinal);
+
+    private static string? Normal(string? file) => file?.Replace('\\', '/').TrimStart('/');
+
+    private static int Distance(int? a, int? b) => a is { } x && b is { } y ? Math.Abs(x - y) : a is null && b is null ? 0 : int.MaxValue;
+
+    private static bool NamesRule(string line, string ruleId) =>
+        RuleWord().Matches(line).Any(m => m.Value.Equals(ruleId, StringComparison.Ordinal));
+
+    [GeneratedRegex(@"[\p{L}\p{N}_.-]+", RegexOptions.CultureInvariant)]
+    private static partial Regex RuleWord();
+}
+
+/// <summary>The decisions of the team on the branch <c>yade-stats</c> of the rule repository, through a clone of its own
+/// below the statistics folder (change add-shared-triage, design D1). One push or read at a time per process.</summary>
+public sealed class TriageSharing(YadeEnvironment environment, string rulesRoot, string? statsFolder = null)
+{
+    private static readonly Lock Gate = new();
+
+    /// <summary>The rule repository's <c>origin</c>, or null when decisions stay on the computer: <c>triage.shared</c> is
+    /// false, or the rule folder has no remote.</summary>
+    public string? Remote()
+    {
+        ArgumentNullException.ThrowIfNull(environment);
+        if (!Directory.Exists(rulesRoot) || !RuleConfigFile.Load(rulesRoot).Triage.Shared)
+        {
+            return null;
+        }
+
+        var remote = environment.Git.Run(rulesRoot, "remote", "get-url", "origin");
+        return remote.Succeeded && remote.Output.Length > 0 ? remote.Output : null;
+    }
+
+    /// <summary>The shared decisions of <paramref name="repositoryUrl"/>; files that are no decision go to
+    /// <paramref name="problems"/>.</summary>
+    public IReadOnlyList<TriageRecord> Read(string remote, string repositoryUrl, ICollection<string>? problems = null)
+    {
+        lock (Gate)
+        {
+            var list = new List<TriageRecord>();
+            foreach (var file in Branch().ReadFolder(remote, TriageRecord.FolderOf(repositoryUrl)))
+            {
+                if (TriageRecord.TryParse(file.Text) is { } record)
+                {
+                    list.Add(record);
+                }
+                else
+                {
+                    problems?.Add(file.Path + ": not a decision");
+                }
+            }
+
+            return list;
+        }
+    }
+
+    /// <summary>Pushes the records; returns how many were new on the branch.</summary>
+    public int Push(string remote, IReadOnlyList<TriageRecord> records)
+    {
+        ArgumentNullException.ThrowIfNull(records);
+        lock (Gate)
+        {
+            return Branch().Store(remote, "triage", [.. records.Select(r => new BranchFile(r.BranchPath, r.ToJson()))],
+                n => string.Create(CultureInfo.InvariantCulture, $"yade triage: {n} decisions"));
+        }
+    }
+
+    private StatsBranch Branch() => new(environment.Git, Path.Join(UsageOutbox.ResolveFolder(statsFolder, environment.Variables), "triage"));
+}
