@@ -299,33 +299,35 @@ public sealed class ReviewService : IDisposable
 
     /// <summary>Adds the wiki link of the rule (decision 46) to findings that have none, from <c>wiki.pageUrl</c> of the
     /// rule folder as it is now: a review saved before the wiki was published then links it too (owner test 19.12.2026).
-    /// Without rule folder or link template the findings stay as they are.</summary>
-    public static IReadOnlyList<ReviewFinding> WikiLinks(IReadOnlyList<ReviewFinding> findings, string? rulesRoot)
+    /// With <paramref name="address"/> every finding gets the link of that address. Without rule folder or link template the
+    /// findings stay as they are.</summary>
+    public static IReadOnlyList<ReviewFinding> WikiLinks(IReadOnlyList<ReviewFinding> findings, string? rulesRoot, WikiSettings? address = null)
     {
         ArgumentNullException.ThrowIfNull(findings);
-        if (rulesRoot is null || !Directory.Exists(rulesRoot) || findings.All(f => f.RuleUrl is not null))
+        if (rulesRoot is null || !Directory.Exists(rulesRoot) || (address is null && findings.All(f => f.RuleUrl is not null)))
         {
             return findings;
         }
 
         var loaded = RuleLoader.Load(rulesRoot);
-        if (loaded.Config.Wiki.PageUrl is null)
+        var wiki = address ?? loaded.Config.Wiki;
+        if (wiki.PageUrl is null)
         {
             return findings;
         }
 
-        return [.. findings.Select(f => f.RuleUrl is null && loaded.Rules.FirstOrDefault(r => r.Id == f.RuleId) is { } rule
-            ? f with { RuleUrl = loaded.Config.Wiki.UrlOf(rule) }
+        return [.. findings.Select(f => (address is not null || f.RuleUrl is null) && loaded.Rules.FirstOrDefault(r => r.Id == f.RuleId) is { } rule
+            ? f with { RuleUrl = wiki.UrlOf(rule) }
             : f)];
     }
 
     /// <summary>Posts the findings as comments on the pull request under the user's account, after checking that the
     /// pull request did not change since the review. <paramref name="posted"/> is told after each comment.</summary>
-    public void Apply(int pullRequest, IReadOnlyList<string> numbers, Action<ReviewFinding> posted, string? rulesRoot = null)
+    public void Apply(int pullRequest, IReadOnlyList<string> numbers, Action<ReviewFinding> posted, string? rulesRoot = null, WikiSettings? address = null)
     {
         ArgumentNullException.ThrowIfNull(posted);
         var review = Load(pullRequest);
-        var findings = WikiLinks(SelectFindings(review, numbers), rulesRoot);
+        var findings = WikiLinks(SelectFindings(review, numbers), rulesRoot, address);
         var pr = _host.GetAsync(pullRequest).GetAwaiter().GetResult();
         if (!pr.SourceCommit.Equals(review.SourceCommit, StringComparison.OrdinalIgnoreCase))
         {

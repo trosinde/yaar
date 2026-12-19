@@ -94,6 +94,44 @@ public sealed class ReviewPagesTests : IDisposable
     }
 
     [Fact]
+    public async Task Finding_opens_the_wiki_page_of_its_rule_also_without_an_address_in_yade_json()
+    {
+        var (main, azure) = await Reviewed();
+        TestManager.Git(main.Picker.Current!.Rules, "remote", "add", "origin", "https://devops.example.local/tfs/DefaultCollection/Demo/_git/rules");
+        azure.CodeWiki = true;
+        main.OpenQueue([42]);
+        var queue = (FindingQueueViewModel)main.Page;
+        await queue.Loading;
+        await queue.Linking;
+        var rule = queue.Current!.Finding.RuleId;
+        Assert.Equal($"Rule {rule} in the wiki ↗  (W)", queue.WikiLabel);
+        Assert.Null(queue.WikiNote);
+
+        queue.OpenWikiCommand.Execute(null);
+
+        var page = Assert.Single(_manager.Shell.Opened);
+        var category = RuleLoader.Load(main.Picker.Current!.Rules).Rules.Single(r => r.Id == rule).Category;
+        Assert.Equal($"https://devops.example.local/tfs/DefaultCollection/Demo/_wiki/wikis/Rules?pagePath=/{category}/{rule}", page);
+        Assert.Contains($"[Rule {rule} in the wiki]({page})", queue.Comment, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Finding_without_a_wiki_says_why_and_opens_the_rule_in_the_manager()
+    {
+        var (main, _) = await Reviewed();
+        main.OpenQueue([42]);
+        var queue = (FindingQueueViewModel)main.Page;
+        await queue.Loading;
+        await queue.Linking;
+        Assert.StartsWith("No wiki page for this rule: The rule folder has no remote 'origin'.", queue.WikiNote, StringComparison.Ordinal);
+
+        queue.OpenWikiCommand.Execute(null);
+
+        Assert.Empty(_manager.Shell.Opened);
+        Assert.IsType<RuleDetailViewModel>(main.Page);
+    }
+
+    [Fact]
     public async Task Wrong_finding_becomes_a_good_case_and_offers_to_measure_again()
     {
         var (main, _) = await Reviewed();

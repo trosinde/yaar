@@ -13,7 +13,7 @@
       </DockPanel>
       <views:BusyBar />
       <TextBlock Style="{StaticResource PageTitle}" Text="{Binding PullRequest}" Margin="0,6,0,0" TextTrimming="CharacterEllipsis" />
-      <TextBlock Style="{StaticResource Subtle}" Margin="0,2,0,10"><Run Text="Findings · " /><Run Text="{Binding Position, Mode=OneWay}" /><Run Text=" · most severe first · J / K or ↓ / ↑ to move, P / F / S to decide, O opens the pull request" /></TextBlock>
+      <TextBlock Style="{StaticResource Subtle}" Margin="0,2,0,10"><Run Text="Findings · " /><Run Text="{Binding Position, Mode=OneWay}" /><Run Text=" · most severe first · J / K or ↓ / ↑ to move, P / F / S to decide, O opens the pull request, W the rule in the wiki" /></TextBlock>
     </StackPanel>
 
     <Grid>
@@ -56,11 +56,14 @@
               <Button DockPanel.Dock="Right" Content="‹ Previous" Command="{Binding BackCommand}" ToolTip="Previous finding (K or ↑)" />
               <TextBlock Text="{Binding Rule}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
             </DockPanel>
-            <DockPanel Margin="0,8,0,8">
-              <Button DockPanel.Dock="Right" Content="{Binding OpenInAzureLabel}" Command="{Binding OpenInAzureCommand}" Margin="8,0,0,0"
+            <TextBlock Style="{StaticResource Subtle}" Text="{Binding Location}" Margin="0,6,0,8" />
+            <WrapPanel>
+              <Button Content="{Binding WikiLabel}" Command="{Binding OpenWikiCommand}" Margin="0,0,8,8"
+                      ToolTip="Opens the wiki page of the rule in the browser; without a wiki address the rule in the manager" />
+              <Button Content="{Binding OpenInAzureLabel}" Command="{Binding OpenInAzureCommand}" Margin="0,0,0,8"
                       ToolTip="Opens the pull request in the browser, at the file of this finding" />
-              <TextBlock Style="{StaticResource Subtle}" Text="{Binding Location}" VerticalAlignment="Center" />
-            </DockPanel>
+            </WrapPanel>
+            <TextBlock Style="{StaticResource Subtle}" Text="{Binding WikiNote}" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="{Binding WikiNote, Converter={StaticResource Visible}}" />
             <views:MarkdownView Markdown="{Binding FindingMarkdown}" />
             <views:CodeView Code="{Binding CodeText}" FileName="{Binding CodeFile}" FirstLine="{Binding CodeFirstLine}" MarkedLine="{Binding CodeMarkedLine}"
                             Margin="0,4,0,0" Visibility="{Binding HasCode, Converter={StaticResource Visible}}" />

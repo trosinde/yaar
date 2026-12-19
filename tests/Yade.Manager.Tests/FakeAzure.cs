@@ -25,6 +25,11 @@ internal sealed class FakeAzure(string cloneUrl, string sourceCommit, string tar
     /// <summary>Lists pull request 42 also as completed, with review threads of invented people (change add-rule-discovery).</summary>
     public bool ReviewThreads { get; set; }
 
+    /// <summary>The rule repository is published as a code wiki.</summary>
+    public bool CodeWiki { get; set; }
+
+    private const string Wikis = """{"value":[{"id":"w1","type":"codeWiki","repositoryId":"r1","mappedPath":"/wiki","remoteUrl":"https://devops.example.local/tfs/DefaultCollection/Demo/_wiki/wikis/Rules"}]}""";
+
     private const string Threads = """
         {"value":[
           {"id":11,"status":"fixed","comments":[{"content":"The catch block swallows the exception; log it at least.","commentType":"text","author":{"displayName":"Zoe Reviewer","uniqueName":"zoe@example.local"}}]},
@@ -65,6 +70,8 @@ internal sealed class FakeAzure(string cloneUrl, string sourceCommit, string tar
             && request.RequestUri!.Query.Contains("status=completed", StringComparison.Ordinal);
         var json = ReviewThreads && request.Method == HttpMethod.Get && path.EndsWith("/threads", StringComparison.Ordinal) ? Threads
             : completed ? "{\"value\":[" + CompletedPullRequest() + "]}"
+            : CodeWiki && path.EndsWith("/wiki/wikis", StringComparison.Ordinal) ? Wikis
+            : CodeWiki && path.EndsWith("/repositories/rules", StringComparison.Ordinal) ? """{"id":"r1"}"""
             : path.EndsWith("/threads", StringComparison.Ordinal) ? """{"id":1}"""
             : path.EndsWith("/pullrequests", StringComparison.OrdinalIgnoreCase) ? "{\"value\":[" + PullRequest + "]}"
             : path.Contains("/pullrequests/", StringComparison.OrdinalIgnoreCase) ? PullRequest

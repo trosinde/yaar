@@ -128,7 +128,8 @@ Wiki pages of the rules (decision 45, 46), optional:
 
 `yade rules wiki` writes one page per rule (not deprecated) to `<folder>/<category>/<id>.md` and the index
 `<folder>/README.md`; the folder is published as a code wiki. `pageUrl` is the address of a rule's page with `{id}` and
-optionally `{category}`; with it, every review comment links the rule's page. Without it, comments carry no link.
+optionally `{category}`; with it, every review comment links the rule's page. Without it, comments carry no link. `hyphensAsSpaces: true` writes the hyphens in both as spaces, because Azure
+DevOps shows the file `DEMO-001.md` as the page "DEMO 001"; "Update wiki" sets it when the wiki says so.
 
 ## Errors
 

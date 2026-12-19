@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Yade.Core;
 using Yade.Core.Docs;
 using Yade.Core.Gym;
+using Yade.Core.Review;
 
 namespace Yade.Application;
 
@@ -176,19 +177,25 @@ public static class RuleDocsService
         var config = RuleLoader.Load(root).Config;
         var link = WikiLink.Kept;
         var url = config.Wiki.PageUrl;
+        var spaces = config.Wiki.HyphensAsSpaces;
         string? hint = null;
         if (pageUrl is not null)
         {
-            (link, url) = (WikiLink.Given, pageUrl.Trim());
+            (link, url, spaces) = (WikiLink.Given, pageUrl.Trim(), false);
         }
         else if (url is null)
         {
-            (link, url, hint) = FindCodeWiki(environment, root, config.Wiki.Folder, branch);
+            (link, url, spaces, hint) = FindCodeWiki(environment, root, config, branch);
+        }
+        else if (!spaces && FindWiki(environment, root).Settings.HyphensAsSpaces)
+        {
+            // An address written before YADE knew how the wiki names its pages (change show-wiki-link-in-findings).
+            spaces = true;
         }
 
-        if (link is WikiLink.Given or WikiLink.Found)
+        if (link is WikiLink.Given or WikiLink.Found || spaces != config.Wiki.HyphensAsSpaces)
         {
-            SetPageUrl(root, url!);
+            SetPageUrl(root, url!, spaces);
         }
 
         var paths = new[] { config.Wiki.Folder, YadeConfig.FileName }
@@ -206,36 +213,98 @@ public static class RuleDocsService
         return new WikiPublishResult(pages, url, link, committed, pushed, hint, examples);
     }
 
-    private static (WikiLink Link, string? Url, string? Hint) FindCodeWiki(YadeEnvironment environment, string root, string folder, string branch)
+    /// <summary>The address of the rules' wiki pages as it is now, for the review (change show-wiki-link-in-findings): from
+    /// <c>yade.json</c>; else the code wiki that Azure DevOps publishes from the wiki folder; else the generated pages in the
+    /// rule repository itself. Writes nothing. Without an address <see cref="WikiAddress.Problem"/> says why.</summary>
+    public static WikiAddress FindWiki(YadeEnvironment environment, string root)
     {
+        ArgumentNullException.ThrowIfNull(environment);
+        if (!Directory.Exists(root))
+        {
+            return new WikiAddress(WikiSettings.Default, "rule folder not found: " + root);
+        }
+
+        var config = RuleLoader.Load(root).Config;
+        var known = config.Wiki;
+        if (known.PageUrl is not null && (known.HyphensAsSpaces || !known.PageUrl.Contains("pagePath=", StringComparison.Ordinal)))
+        {
+            return new WikiAddress(known, null);
+        }
+
+        var branch = new RuleRepository(environment.Git).CurrentBranch(root) ?? "main";
+        var (link, url, spaces, hint) = FindCodeWiki(environment, root, config, branch);
+        if (known.PageUrl is not null)
+        {
+            return new WikiAddress(known with { HyphensAsSpaces = spaces }, null);
+        }
+
+        return link == WikiLink.Found ? new WikiAddress(known with { PageUrl = url, HyphensAsSpaces = spaces }, null)
+            : RepositoryPages(environment, root, known.Folder, branch) is { } pages ? new WikiAddress(known with { PageUrl = pages }, null)
+            : new WikiAddress(known, hint);
+    }
+
+    /// <summary>The generated pages as files in the Azure DevOps web page of the rule repository, rendered; null when there
+    /// are none or the repository is elsewhere.</summary>
+    private static string? RepositoryPages(YadeEnvironment environment, string root, string folder, string branch)
+    {
+        if (!File.Exists(Path.Join(root, folder, RuleWiki.IndexPage)))
+        {
+            return null;
+        }
+
+        try
+        {
+            var origin = environment.Git.Run(root, "remote", "get-url", "origin");
+            return origin.Succeeded
+                ? AzureDevOpsRepo.Parse(origin.Output.Trim()).GitUrl + "?path=/" + folder + "/{category}/{id}.md&version=GB" + Uri.EscapeDataString(branch) + "&_a=preview"
+                : null;
+        }
+        catch (ArgumentException)
+        {
+            return null;
+        }
+    }
+
+    private static (WikiLink Link, string? Url, bool HyphensAsSpaces, string? Hint) FindCodeWiki(YadeEnvironment environment, string root, YadeConfig config, string branch)
+    {
+        var folder = config.Wiki.Folder;
         var origin = environment.Git.Run(root, "remote", "get-url", "origin");
         var publish = $"Publish it once in Azure DevOps: Overview › Wiki › Publish code as wiki, rule repository, branch {branch}, folder /{folder}; then run this again, or give the page address with --page-url.";
         if (!origin.Succeeded || origin.Output.Length == 0)
         {
-            return (WikiLink.NotPublished, null, "The rule folder has no remote 'origin'. " + publish);
+            return (WikiLink.NotPublished, null, false, "The rule folder has no remote 'origin'. " + publish);
         }
 
         try
         {
             using var azure = environment.ConnectAzure();
-            var wiki = azure.Host(origin.Output.Trim()).CodeWikiAsync(folder).GetAwaiter().GetResult();
-            return wiki is not { } found
-                ? (WikiLink.NotPublished, null, $"No code wiki of this repository covers the folder /{folder}. " + publish)
-                : (WikiLink.Found, found.Url + (found.Url.Contains('?', StringComparison.Ordinal) ? "&" : "?") + "pagePath=" + found.PagePrefix + "/{category}/{id}", null);
+            var host = azure.Host(origin.Output.Trim());
+            if (host.CodeWikiAsync(folder).GetAwaiter().GetResult() is not { } found)
+            {
+                return (WikiLink.NotPublished, null, false, $"No code wiki of this repository covers the folder /{folder}. " + publish);
+            }
+
+            // Azure DevOps reads a hyphen in a file name as a space: DEMO-001.md is the page "DEMO 001". Ask the wiki
+            // itself instead of trusting that, with the first generated page that has a hyphen.
+            var sample = RuleLoader.Load(root).Rules.FirstOrDefault(r => RuleWiki.PathOf(r).Contains('-', StringComparison.Ordinal)
+                && File.Exists(Path.Join(root, folder, RuleWiki.PathOf(r))));
+            var spaces = sample is not null
+                && host.WikiPageExistsAsync(found.Id, $"{found.PagePrefix}/{sample.Category}/{sample.Id}".Replace('-', ' ')).GetAwaiter().GetResult();
+            return (WikiLink.Found, found.Url + (found.Url.Contains('?', StringComparison.Ordinal) ? "&" : "?") + "pagePath=" + found.PagePrefix + "/{category}/{id}", spaces, null);
         }
         catch (ArgumentException)
         {
-            return (WikiLink.NotPublished, null, "The rule repository is not in Azure DevOps; give the page address with --page-url.");
+            return (WikiLink.NotPublished, null, false, "The rule repository is not in Azure DevOps; give the page address with --page-url.");
         }
         catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or TaskCanceledException)
         {
-            return (WikiLink.NotPublished, null, $"Azure DevOps could not be asked for the wiki ({ex.Message}). " + publish);
+            return (WikiLink.NotPublished, null, false, $"Azure DevOps could not be asked for the wiki ({ex.Message}). " + publish);
         }
     }
 
     /// <summary>Puts <paramref name="url"/> into <c>wiki.pageUrl</c> of <c>yade.json</c>; restores the file when the
     /// value is not valid.</summary>
-    private static void SetPageUrl(string root, string url)
+    private static void SetPageUrl(string root, string url, bool hyphensAsSpaces)
     {
         var file = Path.Join(root, YadeConfig.FileName);
         var original = File.Exists(file) ? File.ReadAllText(file) : null;
@@ -247,6 +316,15 @@ public static class RuleDocsService
         }
 
         wiki["pageUrl"] = url;
+        if (hyphensAsSpaces)
+        {
+            wiki["hyphensAsSpaces"] = true;
+        }
+        else
+        {
+            wiki.Remove("hyphensAsSpaces");
+        }
+
         File.WriteAllText(file, json.ToJsonString(ConfigJson) + "\n");
         var errors = new List<RuleError>();
         YadeConfig.Load(root, errors);
@@ -265,6 +343,10 @@ public static class RuleDocsService
         }
     }
 }
+
+/// <summary>The address of the rules' wiki pages (<see cref="WikiSettings.PageUrl"/> is null without one) and, then, why there
+/// is none.</summary>
+public sealed record WikiAddress(WikiSettings Settings, string? Problem);
 
 /// <summary>Where <c>wiki.pageUrl</c> came from.</summary>
 public enum WikiLink

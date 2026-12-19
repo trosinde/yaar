@@ -34,6 +34,7 @@ public partial class FindingQueueView : UserControl
             Key.K => vm.BackCommand,
             Key.J => vm.NextCommand,
             Key.O => vm.OpenInAzureCommand,
+            Key.W => vm.OpenWikiCommand,
             _ => null,
         };
         if (command is not null && command.CanExecute(null))
