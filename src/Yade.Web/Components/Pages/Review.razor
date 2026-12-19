@@ -25,10 +25,6 @@
                             <div class="actions"><button type="submit" class="btn primary">Review selected</button></div>
                         }
                     </div>
-                    @if (_message is not null)
-                    {
-                        <div class="notice ok" role="status">@_message</div>
-                    }
                     @if (_error is not null)
                     {
                         <div class="notice error" role="alert">@_error</div>
@@ -108,7 +104,6 @@
     private IReadOnlyList<BoardRow> _rows = [];
     private IReadOnlyList<string> _problems = [];
     private bool _canStart;
-    private string? _message;
     private string? _error;
 
     [SupplyParameterFromForm]
