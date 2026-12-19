@@ -12,3 +12,6 @@
 
 ## 3. Docs
 - [x] 3.1 Manual: jobs list and which steps are long. Verify: review in the pull request.
+
+## 4. Code scanning
+- [x] 4.1 CodeQL notes of pull request #55 fixed instead of only resolved: two plain asserts instead of a tuple with a cast in `JobsTests`; the notes on `JobRegistry` and `UpdateViewModel` are the ones of #52, fixed there and kept when main was merged in. Verify: CodeQL check shows no open note for these files; build and tests green.

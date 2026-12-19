@@ -16,9 +16,8 @@ public sealed class WindowsScheduledTasks(string managerExe) : IScheduledTasks
     {
         ArgumentNullException.ThrowIfNull(times);
         Remove();
-        foreach (var time in times)
+        foreach (var at in times.Select(time => time.ToString("HH:mm", CultureInfo.InvariantCulture)))
         {
-            var at = time.ToString("HH:mm", CultureInfo.InvariantCulture);
             Run("/Create", "/F", "/SC", "WEEKLY", "/D", "MON,TUE,WED,THU,FRI", "/ST", at,
                 "/TN", Prefix + " " + at.Replace(':', '-'), "/TR", $"\"{managerExe}\" --run-scheduled");
         }
@@ -26,13 +25,13 @@ public sealed class WindowsScheduledTasks(string managerExe) : IScheduledTasks
 
     public void Remove()
     {
-        foreach (var line in Run("/Query", "/FO", "CSV", "/NH").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        var names = Run("/Query", "/FO", "CSV", "/NH")
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(line => line.Split(',')[0].Trim('"'))
+            .Where(name => name.TrimStart('\\').StartsWith(Prefix, StringComparison.OrdinalIgnoreCase));
+        foreach (var name in names)
         {
-            var name = line.Split(',')[0].Trim('"');
-            if (name.TrimStart('\\').StartsWith(Prefix, StringComparison.OrdinalIgnoreCase))
-            {
-                Run("/Delete", "/F", "/TN", name);
-            }
+            Run("/Delete", "/F", "/TN", name);
         }
     }
 

@@ -97,7 +97,7 @@ public sealed class RuleDocsTests : IDisposable
             "Swallowed.", "Log it.", "https://wiki.example.local/code/DEMO-001");
 
         Assert.Equal(
-            "**[major | L2] DEMO-001 No silent catch**\n\nSwallowed.\n\n**Fix:** Log it.\n\n[Rule DEMO-001 in the wiki](https://wiki.example.local/code/DEMO-001) · _YADE · rules at 0123456789ab_",
+            "🟠 **[major | L2] DEMO-001 No silent catch**\n\nSwallowed.\n\n**Fix:** Log it.\n\n[Rule DEMO-001 in the wiki](https://wiki.example.local/code/DEMO-001) · _YADE · rules at 0123456789ab_",
             Core.Review.Reviewer.Comment(finding, "0123456789abcdef"));
     }
 }

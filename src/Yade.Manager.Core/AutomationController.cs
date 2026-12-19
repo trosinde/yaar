@@ -89,6 +89,7 @@ public sealed class AutomationController : ObservableObject
     private bool _running;
     private string? _lastSummary;
 
+    /// <summary>Creates the controller for the automatic and scheduled runs of the given projects.</summary>
     /// <param name="showFindings">Opens the finding queue of a project for some pull requests (click on a notification).</param>
     public AutomationController(ManagerContext context, Func<IReadOnlyList<Project>> projects, Action<string, IReadOnlyList<int>>? showFindings = null)
     {

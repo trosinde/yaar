@@ -33,7 +33,8 @@ public sealed class JobsTests : IDisposable
         job.StopCommand.Execute(null);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
 
-        Assert.Equal(("stopped", (string?)null), (job.Status, job.Error));
+        Assert.Equal("stopped", job.Status);
+        Assert.Null(job.Error);
         Assert.False(job.StopCommand.CanExecute(null));
         Assert.Equal(0, jobs.Running);
     }

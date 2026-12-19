@@ -177,13 +177,17 @@ public sealed class ManagerSupportTests : IDisposable
             var path = request.RequestUri!.AbsolutePath;
             if (path.EndsWith("/pullrequests", StringComparison.OrdinalIgnoreCase) && failPullRequests)
             {
-                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError) { Content = new StringContent("broken list") });
+                return Task.FromResult(Reply(HttpStatusCode.InternalServerError, new StringContent("broken list")));
             }
 
             var json = path.EndsWith("/refs", StringComparison.Ordinal) ? """{"value":[{"name":"refs/heads/develop"},{"name":"refs/heads/main"}]}"""
                 : path.EndsWith("/pullrequests", StringComparison.OrdinalIgnoreCase) ? """{"value":[]}"""
                 : """{"defaultBranch":"refs/heads/main"}""";
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") });
+            return Task.FromResult(Reply(HttpStatusCode.OK, new StringContent(json, Encoding.UTF8, "application/json")));
         }
+
+        /// <summary>The response goes to the caller, which disposes it.</summary>
+        private static HttpResponseMessage Reply(HttpStatusCode status, HttpContent content) =>
+            new(status) { Content = content };
     }
 }
