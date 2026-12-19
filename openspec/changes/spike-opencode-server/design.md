@@ -17,14 +17,14 @@ Read on 19.12.2026, **not tried**. The spike confirms or corrects each line.
 | Variables | – | `opencode service set env NAME value` passes variables to the service | [9] |
 | Files outside the folder | asks | allowed unless a rule says `ask` | [5] |
 
-[1] https://opencode.ai/docs/migrate-v1/ · [2] https://caprock.dev/guides/opencode-desktop-app/ ·
+[1] https://vibeide.dev/blog/install-opencode/ · [2] https://caprock.dev/guides/opencode-desktop-app/ ·
 [3] https://kimaki.dev/blog/opencode-v2-migration · [4] https://everpod.ai/guides/opencode-server-api ·
 [5] https://opencode.ai/docs/migrate-v1/ ·
 [6] https://github.com/verseles/codewalk/blob/main/ai-docs-for-opencode-v2/opencode_v2_server.md ·
 [7] https://github.com/anomalyco/opencode/pull/57246 · [8] https://github.com/anomalyco/opencode/pull/67170 ·
 [9] https://opencode.ai/docs/cli/commands/
 
-Only [1], [5] and [9] are official documentation; the others are third parties or pull requests.
+Only [5] and [9] are official documentation; the others are third parties or pull requests.
 
 ## D1 How YADE depends on OpenCode
 
@@ -32,7 +32,7 @@ Only [1], [5] and [9] are official documentation; the others are third parties o
 |---|---|---|
 | **A Join the user's background service** | nothing to start twice; the session is visible in Desktop, so the user can go on there; the user's models and sign-ins apply | a service the user owns: YADE must never stop or reconfigure it; its variables and rules apply to everything |
 | **B Own `opencode serve` per manager** | own password, variables and end; nothing of the user's is touched | second server on the same data; sessions perhaps not visible in Desktop |
-| C Ship OpenCode with YADE | known version | 100+ MB more, updates and security fixes become YADE's job, against decision 48 |
+| C Ship OpenCode with YADE | known version | a much larger setup; updates and security fixes become YADE's job, against decision 48 |
 | D JavaScript package of OpenCode | official client | Node.js as a new dependency next to .NET |
 
 **Starting point: A, with B as the second choice; C and D are out.** The spike tries A and B and decides by the questions
