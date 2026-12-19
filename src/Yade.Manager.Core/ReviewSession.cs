@@ -60,11 +60,11 @@ public sealed class ReviewSession(ManagerContext context, Project project) : IDi
     public static ReviewSelection Selection(ReviewFilter filter)
     {
         ArgumentNullException.ThrowIfNull(filter);
-        var status = filter.Status switch
+        RuleStatus? status = filter.Status switch
         {
             "released only" => RuleStatus.Released,
             "observe only" => RuleStatus.Observe,
-            _ => (RuleStatus?)null,
+            _ => null,
         };
         return new ReviewSelection(Category: filter.Category, Status: status);
     }

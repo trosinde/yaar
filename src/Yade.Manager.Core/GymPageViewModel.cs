@@ -225,9 +225,9 @@ public sealed class MeasurementViewModel : ObservableObject, IDisposable
             State = MeasurementState.Stopped;
             Ending = "Stopped · nothing saved";
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            // The job registry logged it with the stack; the page shows the reason.
+            // Any other failure of the run: the job registry logged it with the stack; the page shows the reason.
             State = MeasurementState.Failed;
             Ending = "Not measured · " + ex.Message;
         }
