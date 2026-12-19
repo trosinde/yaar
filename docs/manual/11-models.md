@@ -10,20 +10,20 @@
 | Cost shown | in USD, from the prices in the settings | `unknown` – Copilot counts requests, not tokens |
 | Good for | the pipeline, shared use | measuring and reviewing on your own computer |
 
-Settings › **Model sources and key** sets the source – GitHub Copilot, the endpoint, or both – as in the setup
+Settings › **Model source** sets the source – GitHub Copilot, the endpoint, or both – with the same form as the setup
 assistant:
 
-![Settings › Model sources and key: the model source, the endpoint address with Save and Sign in to GitHub Copilot, and the API key with Store key and Clear key](images/settings-models.png)
+![Settings › Model source: the model source, the endpoint address and the API key with Save, and below the line the key variable and Clear key](images/settings-models.png)
 
-- **Endpoint** and **Save** – the address of the endpoint; the host is enough.
+- **Endpoint** – the address of the endpoint; the host is enough.
+- **API key** – paste it; **Save** stores it encrypted for your Windows user, never in a repository, and it is never shown.
+  The line below the field says where the key comes from; an environment variable with the key variable's name takes
+  precedence over the stored key. **Clear key** removes the stored key.
 - **Key variable** – the name of the environment variable that may hold the key (default `YADE_API_KEY`, saved with
-  **Save** as `apiKeyEnv` in `models.json`). A key stored for the old name is not moved: store it again.
-- **Sign in to GitHub Copilot** – once per computer, with a code in the browser.
-- **API key** – paste it and **Store key**; **Clear key** removes it. The key is stored encrypted for your Windows
-  user, never in a repository and never shown. The line above the field says where the key comes from; an environment
-  variable with the key variable's name takes precedence over the stored key.
+  **Save** as `apiKeyEnv` in `models.json`). A key stored for the old name is not moved: enter it again.
 
-To test the models, open the **Setup assistant** (bottom left) and go to step 3, "Model check".
+Settings › **Models** tests the models: **Check models** lists them and sends each endpoint model a tiny question. With GitHub
+Copilot, **Sign in to GitHub Copilot** signs you in once per computer, with a code in the browser.
 
 With **both**, the endpoint is used first. Only when an endpoint call fails – its budget is used up, the network is
 gone, a time-out – YADE asks the same model through your Copilot license. A wrong answer of a model is not retried
@@ -38,10 +38,10 @@ the pipeline runs the rule through the endpoint.
 
 ## Prices
 
-Endpoints do not tell prices. Settings › **Models and prices** › **List models** lists all models of your sources with
+Endpoints do not tell prices. Settings › **Models** › **List models** (below the line) lists all models of your sources with
 their price in USD per million tokens (input and output):
 
-![Settings › Models and prices: model-a, model-b, gpt-4.1-mini and gpt-4.1 with their prices per million input and output tokens](images/settings-prices.png)
+![Settings › Models: the model check and below the line the prices of model-a, model-b, gpt-4.1-mini and gpt-4.1 per million input and output tokens](images/settings-prices.png)
 
 **Update pricing** fills the public list price of every model YADE knows (Anthropic and OpenAI models, also behind a
 provider prefix such as `azure_ai/`), as of the date in the column **Source**. These are list prices of the standard

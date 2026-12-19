@@ -6,9 +6,10 @@ using Yade.Manager.Core.Mvvm;
 
 namespace Yade.Manager.Core;
 
-/// <summary>"Models" on the gym page (decision 69): which models the gym measures each rule with and the default model of
-/// rules without their own. The same keys of <c>yade.json</c> as Settings › Projects › Edit, where the owner did not find
-/// them (owner test 19.12.2026). "Choose models" lists the models of the model sources by itself.</summary>
+/// <summary>The gym models: a card on the gym page (decision 69), the step "Gym models" of the setup assistant and the
+/// settings section (decision 71). Which models the gym measures each rule with and the default model of rules without their
+/// own, keys of <c>yade.json</c>. "Choose models" lists the models of the model sources by itself. The settings add how many
+/// synthetic cases a rule needs.</summary>
 public sealed class GymModelSettingsViewModel : ObservableObject
 {
     private readonly ManagerContext _context;
@@ -20,6 +21,11 @@ public sealed class GymModelSettingsViewModel : ObservableObject
     private string _defaultText = "";
     private string _defaultModel = "";
     private string? _message;
+    private string _storedChoice = "";
+    private string _minBadCases = "1";
+    private string _minGoodCases = "1";
+    private (string, string) _storedCases = ("1", "1");
+    private string? _casesMessage;
 
     /// <summary>The card for the current project of <paramref name="project"/>.</summary>
     /// <param name="saved">Called after a save, so the page reads its data again; without it the card reads its own.</param>
@@ -30,8 +36,10 @@ public sealed class GymModelSettingsViewModel : ObservableObject
         _project = project;
         _saved = saved;
         OpenCommand = new AsyncCommand(OpenAsync, () => _project() is not null);
-        SaveCommand = new AsyncCommand(SaveAsync, () => Choices.Any(c => c.IsSelected));
+        SaveCommand = new AsyncCommand(SaveAsync, () => HasChosen);
         CancelCommand = new RelayCommand(Close);
+        SaveCasesCommand = new AsyncCommand(SaveCasesAsync, () => _project() is not null);
+        SaveCasesCommand.Failed += (_, ex) => CasesMessage = ex.Message;
         OpenCommand.Failed += (_, ex) => Message = ex.Message;
         SaveCommand.Failed += (_, ex) => Message = ex.Message;
     }
@@ -48,6 +56,9 @@ public sealed class GymModelSettingsViewModel : ObservableObject
         get => _gymText;
         private set => Set(ref _gymText, value);
     }
+
+    /// <summary>Number of gym models in <c>yade.json</c>.</summary>
+    public int Count { get; private set; }
 
     /// <summary>"Default model: model-a".</summary>
     public string DefaultText
@@ -72,7 +83,38 @@ public sealed class GymModelSettingsViewModel : ObservableObject
     public string DefaultModel
     {
         get => _defaultModel;
-        set => Set(ref _defaultModel, value ?? "");
+        set
+        {
+            if (Set(ref _defaultModel, value ?? ""))
+            {
+                OnPropertyChanged(nameof(HasChanges));
+            }
+        }
+    }
+
+    /// <summary>The open choice differs from <c>yade.json</c>.</summary>
+    public bool HasChanges => IsOpen && Choice() != _storedChoice;
+
+    /// <summary>At least one model is ticked.</summary>
+    public bool HasChosen => Choices.Any(c => c.IsSelected);
+
+    /// <summary>How many synthetic bad and good cases a rule needs before it can be measured; only in the settings.</summary>
+    public string MinBadCases
+    {
+        get => _minBadCases;
+        set => Set(ref _minBadCases, value ?? "");
+    }
+
+    public string MinGoodCases
+    {
+        get => _minGoodCases;
+        set => Set(ref _minGoodCases, value ?? "");
+    }
+
+    public string? CasesMessage
+    {
+        get => _casesMessage;
+        private set => Set(ref _casesMessage, value);
     }
 
     public bool IsOpen
@@ -95,6 +137,12 @@ public sealed class GymModelSettingsViewModel : ObservableObject
 
     public RelayCommand CancelCommand { get; }
 
+    /// <summary>Writes the minimum cases into <c>yade.json</c> and commits it.</summary>
+    public AsyncCommand SaveCasesCommand { get; }
+
+    /// <summary>The models were saved.</summary>
+    public event EventHandler? Saved;
+
     /// <summary>What <c>yade.json</c> of the current project says; another project closes an open choice.</summary>
     public void Show(string rulesFolder, IReadOnlyList<string> gymModels, string? defaultModel)
     {
@@ -106,6 +154,7 @@ public sealed class GymModelSettingsViewModel : ObservableObject
         }
 
         _root = rulesFolder;
+        Count = gymModels.Count;
         GymText = gymModels.Count == 0
             ? "Gym models: none chosen yet – the gym measures a rule only with its own model."
             : string.Create(CultureInfo.InvariantCulture, $"Gym models ({gymModels.Count}): ") + string.Join(" · ", gymModels);
@@ -123,7 +172,17 @@ public sealed class GymModelSettingsViewModel : ObservableObject
         }
 
         var config = RuleConfigFile.Load(project.Rules);
+        var other = _root != project.Rules;
         Show(project.Rules, config.Gym.Models, config.DefaultModel);
+        if (other || (_minBadCases, _minGoodCases) == _storedCases)
+        {
+            MinBadCases = RepositorySettingsViewModel.Text(config.Gym.MinBadCases);
+            MinGoodCases = RepositorySettingsViewModel.Text(config.Gym.MinGoodCases);
+            _storedCases = (_minBadCases, _minGoodCases);
+            CasesMessage = other ? null : CasesMessage;
+        }
+
+        SaveCasesCommand.Refresh();
     }
 
     /// <summary>No project: nothing to choose.</summary>
@@ -131,10 +190,13 @@ public sealed class GymModelSettingsViewModel : ObservableObject
     {
         Close();
         _root = null;
+        Count = 0;
         GymText = "";
         DefaultText = "";
         Message = null;
+        CasesMessage = null;
         OpenCommand.Refresh();
+        SaveCasesCommand.Refresh();
     }
 
     private void Close()
@@ -158,7 +220,7 @@ public sealed class GymModelSettingsViewModel : ObservableObject
 
         if (catalog is null)
         {
-            Message = "No model source set up yet (Settings › Model sources and key).";
+            Message = "No model source set up yet (Settings › Model source).";
             return;
         }
 
@@ -177,13 +239,18 @@ public sealed class GymModelSettingsViewModel : ObservableObject
         }
 
         DefaultModel = settings.DefaultModel ?? "";
+        _storedChoice = Choice();
         IsOpen = true;
         ChoiceChanged();
     }
 
+    private string Choice() =>
+        string.Join('\n', Choices.Where(c => c.IsSelected).Select(c => c.Model).Order(StringComparer.Ordinal)) + "\n\n" + DefaultModel.Trim();
+
     private void ChoiceChanged()
     {
         OnPropertyChanged(nameof(ChosenText));
+        OnPropertyChanged(nameof(HasChanges));
         SaveCommand.Refresh();
     }
 
@@ -208,5 +275,32 @@ public sealed class GymModelSettingsViewModel : ObservableObject
         {
             _saved();
         }
+
+        Saved?.Invoke(this, EventArgs.Empty);
+    }
+
+    private async Task SaveCasesAsync()
+    {
+        var root = _project()!.Rules;
+        var git = _context.Environment.Git;
+        CasesMessage = null;
+        int bad, good;
+        try
+        {
+            bad = RepositorySettingsViewModel.Whole(MinBadCases, "Minimum bad cases");
+            good = RepositorySettingsViewModel.Whole(MinGoodCases, "Minimum good cases");
+        }
+        catch (ArgumentException ex)
+        {
+            CasesMessage = ex.Message;
+            return;
+        }
+
+        var commit = await _context.Jobs.Run("Save minimum cases", (_, _) =>
+            RuleConfigFile.Save(root, RuleConfigFile.Settings(root) with { MinBadCases = bad, MinGoodCases = good }, git));
+        _storedCases = (_minBadCases, _minGoodCases);
+        CasesMessage = commit is null
+            ? "Saved in yade.json."
+            : "Saved in yade.json and committed (" + commit[..Math.Min(7, commit.Length)] + "). Push it on the Rules page.";
     }
 }

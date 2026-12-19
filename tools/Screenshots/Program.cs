@@ -193,14 +193,14 @@ public static class Program
         // Settings.
         foreach (var (section, file) in new[]
         {
-            ("Projects", "settings-projects.png"),
-            ("Model sources and key", "settings-models.png"),
-            ("Models and prices", "settings-prices.png"),
+            ("Project", "settings-projects.png"),
+            ("Model source", "settings-models.png"),
+            ("Models", "settings-prices.png"),
             ("Automation and posting", "settings-automation.png"),
         })
         {
             vm.OpenSettings(section);
-            if (section == "Models and prices" && vm.Page is SettingsViewModel settings)
+            if (section == "Models" && vm.Page is SettingsViewModel settings)
             {
                 await settings.Prices.LoadCommand.ExecuteAsync(null);
             }

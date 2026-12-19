@@ -3,18 +3,18 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Yade.Manager.Core;assembly=Yade.Manager.Core"
              xmlns:views="clr-namespace:Yade.Manager.Views">
-  <!-- The model source, shared by the setup assistant and Settings › Model sources and key. -->
+  <!-- The model source, part of the model source form. -->
   <StackPanel>
     <RadioButton GroupName="{Binding RelativeSource={RelativeSource AncestorType=UserControl}, Path=Name}" Margin="0,4"
-                 IsChecked="{Binding Source, Converter={StaticResource EqualsTo}, ConverterParameter={x:Static vm:SetupAssistantViewModel.CopilotSource}}">
+                 IsChecked="{Binding Source, Converter={StaticResource EqualsTo}, ConverterParameter={x:Static vm:ModelSourceFormViewModel.CopilotSource}}">
       <TextBlock><Run Text="GitHub Copilot" FontWeight="SemiBold" /><Run Text=" – your own license; YADE signs you in with a code in the browser" /></TextBlock>
     </RadioButton>
     <RadioButton GroupName="{Binding RelativeSource={RelativeSource AncestorType=UserControl}, Path=Name}" Margin="0,4"
-                 IsChecked="{Binding Source, Converter={StaticResource EqualsTo}, ConverterParameter={x:Static vm:SetupAssistantViewModel.EndpointSource}}">
+                 IsChecked="{Binding Source, Converter={StaticResource EqualsTo}, ConverterParameter={x:Static vm:ModelSourceFormViewModel.EndpointSource}}">
       <TextBlock><Run Text="API key and model endpoint" FontWeight="SemiBold" /><Run Text=" – OpenAI format; your team gives you the key" /></TextBlock>
     </RadioButton>
     <RadioButton GroupName="{Binding RelativeSource={RelativeSource AncestorType=UserControl}, Path=Name}" Margin="0,4"
-                 IsChecked="{Binding Source, Converter={StaticResource EqualsTo}, ConverterParameter={x:Static vm:SetupAssistantViewModel.BothSources}}">
+                 IsChecked="{Binding Source, Converter={StaticResource EqualsTo}, ConverterParameter={x:Static vm:ModelSourceFormViewModel.BothSources}}">
       <TextBlock><Run Text="Both" FontWeight="SemiBold" /><Run Text=" – the endpoint first, Copilot only when an endpoint call fails" /></TextBlock>
     </RadioButton>
   </StackPanel>

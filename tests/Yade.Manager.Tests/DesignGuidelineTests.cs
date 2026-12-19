@@ -196,7 +196,7 @@ public sealed partial class DesignGuidelineTests
     {
         var problems = XamlFiles()
             .SelectMany(f => Load(f).Descendants().Where(e => e.Name.LocalName == "DataGridTextColumn"
-                    && PlainMark().IsMatch((string?)e.Attribute("Binding") ?? "") && f != "Views/SetupAssistantView.xaml")
+                    && PlainMark().IsMatch((string?)e.Attribute("Binding") ?? ""))
                 .Select(e => string.Create(CultureInfo.InvariantCulture, $"{f} line {((IXmlLineInfo)e).LineNumber}")))
             .ToList();
 

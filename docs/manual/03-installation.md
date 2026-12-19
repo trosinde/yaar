@@ -9,7 +9,7 @@ install it, because OpenCode is a program of its own with its own updates and li
 2. Run its installer and start OpenCode once, so it can sign you in.
 
 Without OpenCode everything except "Add cases" and "Improve in OpenCode" works. If you install it later, the manager
-finds it by itself (Settings › Assistant).
+finds it by itself (Settings › OpenCode).
 
 ## 2. Run the setup
 
@@ -25,7 +25,9 @@ anyway". If a company policy blocks it, ask your IT to allow `Yade-win-Setup.exe
 
 ## 3. The setup assistant
 
-On the first start the manager opens its **setup assistant**. It has four steps; "Back" and "Next" move between them.
+On the first start the manager opens its **setup assistant**. It has five steps; "Next" saves a step
+and opens the next one, "Back" goes back. The row at the top shows all steps with ✓ (done) or ! (something missing); click one
+to open it.
 
 ![Step 1 of the setup assistant: Model source with the choices GitHub Copilot, API key and model endpoint, and Both](images/setup.png)
 
@@ -35,20 +37,23 @@ On the first start the manager opens its **setup assistant**. It has four steps;
    - **Both** – the endpoint first, GitHub Copilot only when an endpoint call fails.
 
    Not sure? Take GitHub Copilot if you have a license.
-2. **API key and endpoint** – only with an endpoint. Paste the key (it is stored encrypted and never shown again) and
-   the address of the endpoint; the host is enough, for example `https://llm.example.local`.
-3. **Model check** – lists your models and sends each endpoint model a tiny test question; each line says OK or why
-   not ([Updates, log and troubleshooting](12-troubleshooting.md) explains the messages). With GitHub Copilot and
+   With an endpoint, the fields for its address and the key appear below: the host is enough, for example
+   `https://llm.example.local`; the key is stored encrypted and never shown again.
+2. **Models** – **Check models** lists your models and sends each endpoint model a tiny test question; each line says OK or
+   why not ([Updates, log and troubleshooting](12-troubleshooting.md) explains the messages). With GitHub Copilot and
    nobody signed in, **Sign in to GitHub Copilot** shows a code; enter it on the page that opens in the browser.
-4. **First project** – the code repository and its target branch, the rule repository and its branch (or a local
-   folder). **Check** next to each field reads the branches and the open pull requests, so you see at once whether
-   the address and your access are right. **Save** stores the project. Details: [Projects](05-projects.md).
+3. **Project** – the code repository and its target branch, the rule repository and its branch (or a local
+   folder). **Check** next to a field reads the branches and the open pull requests, so you see at once whether
+   the address and your access are right. "Next" checks everything again and stores the project. Details:
+   [Projects](05-projects.md).
+4. **Gym models** – the models the gym compares, cheapest first; tick two or three of different price and choose the
+   **default model**. "Next" writes them into `yade.json` of the rule folder and commits it; push it later on the Rules page.
+5. **OpenCode** – whether OpenCode and the YADE skills are found. When OpenCode is missing,
+   **Download OpenCode Desktop** opens <https://opencode.ai/download>; YADE downloads nothing itself. "Done" opens the
+   page "To do".
 
-After "Save" the assistant offers the **gym models** of the project: **List models** shows your models cheapest first;
-tick two or three of different price and **Save gym models** (written into `yade.json` of the rule folder, not committed
-– push it later on the Rules page). It also shows whether it found OpenCode and the YADE skills. When OpenCode is missing,
-**Download OpenCode Desktop** opens <https://opencode.ai/download>; YADE downloads nothing itself. "Done" opens the
-page "To do".
+Every step is also a section of the settings with the same name and the same form; **More in Settings › …** at the bottom opens
+it. There you find what the assistant does not ask for, for example prices or the wiki. What you typed stays.
 
 You can open the assistant again at any time: the gear at the bottom left, then **Setup assistant**.
 
@@ -62,7 +67,7 @@ Open **Rules** in the navigation. You should see the rules of your rule reposito
 
 The release zip `yade-<version>-win-x64.zip` contains a synthetic rule repository in the folder `demo`. To try every
 step without touching real rules, unpack it, copy the folder `demo` to `C:\yade-try\rules`, and in the setup assistant
-(or Settings › Projects › **Add project**) choose a local rule folder and give `C:\yade-try\rules`. The rules
+(or Settings › Project › **Add project**) choose a local rule folder and give `C:\yade-try\rules`. The rules
 `DEMO-001` to `DEMO-005` then appear on the page Rules.
 
 ## Updates

@@ -22,7 +22,7 @@ public interface IShell
 /// manager writes this file.</summary>
 public sealed record ManagerSettings(string? LastProject = null, string? LastWorkPage = null, string? LastReportingPage = null,
     IReadOnlyDictionary<string, ReviewFilter>? ReviewFilters = null, AutomationSettings? Automation = null,
-    IReadOnlyDictionary<string, string>? CoverageGroups = null, string? OpenCodePath = null)
+    IReadOnlyDictionary<string, string>? CoverageGroups = null, string? OpenCodePath = null, string? LastModelCheck = null)
 {
     public const string FileName = "manager.json";
 

@@ -1,138 +1,78 @@
-using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Globalization;
-using Yade.Application;
 using Yade.Manager.Core.Mvvm;
 
 namespace Yade.Manager.Core;
 
-/// <summary>A model as the model check shows it: id, OK or the problem, and the time.</summary>
-public sealed record ModelCheckRow(string Model, bool Ok, string Status, string Time);
-
-/// <summary>The setup assistant (requirement "Setup assistant"): four steps on the same files as <c>yade setup</c>.
-/// With GitHub Copilot only the key step is skipped. Skills and PATH are not part of it; the installer does them.</summary>
+/// <summary>The setup assistant (requirement "Setup assistant"): the first five settings sections one after the other, in the
+/// same order and with the same forms (decision 71). It asks only for what is needed; "More in Settings" opens the section of
+/// the step. Skills and PATH are not part of it; the installer does them.</summary>
 public sealed class SetupAssistantViewModel : ObservableObject
 {
-    public const int EndpointSource = 1;
-    public const int CopilotSource = 2;
-    public const int BothSources = 3;
+    public static readonly IReadOnlyList<string> StepTitles = SettingsViewModel.StepSections;
 
-    public static readonly IReadOnlyList<string> StepTitles = ["Model source", "API key and endpoint", "Model check", "First project"];
+    private const int ModelSourceStep = 0;
+    private const int ProjectStep = 2;
+    private const int GymModelsStep = 3;
 
     private readonly ManagerContext _context;
+    private ProjectFormViewModel? _form;
     private int _step;
-    private int _source;
-    private string _endpoint;
-    private string _key = "";
-    private string _keyState = "";
-    private string? _checkSummary;
+    private string? _note;
     private string? _problem;
-    private string? _hint;
-    private string? _signInCode;
-    private bool _needsSignIn;
-    private AssistantViewModel? _assistant;
-    private GymModelPickerViewModel? _gymModels;
 
-    public SetupAssistantViewModel(ManagerContext context)
+    public SetupAssistantViewModel(ManagerContext context, SettingsViewModel settings)
     {
         ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(settings);
         _context = context;
-        var file = context.ModelsFile;
-        var source = SetupService.CurrentModelSource(file);
-        _source = source.Choice;
-        _endpoint = SetupService.CurrentEndpoint(file) ?? "";
-        Project = new ProjectFormViewModel(context);
-        Project.Saved += (_, saved) =>
-        {
-            GymModels = new GymModelPickerViewModel(context, saved.Rules);
-            Assistant = new AssistantViewModel(context);
-        };
-        FinishCommand = new RelayCommand(() => Finished?.Invoke(this, EventArgs.Empty), () => _assistant is not null);
-        NextCommand = new RelayCommand(Next, CanGoNext);
-        BackCommand = new RelayCommand(Back, () => _step > 0);
-        CheckCommand = new AsyncCommand(() => CheckAsync(signIn: false));
-        SignInCommand = new AsyncCommand(() => CheckAsync(signIn: true), () => _needsSignIn);
-        foreach (var command in new[] { CheckCommand, SignInCommand })
-        {
-            command.Failed += (_, ex) => Problem = ex.Message;
-        }
+        Settings = settings;
+        NextCommand = new AsyncCommand(NextAsync, CanGoNext);
+        NextCommand.Failed += (_, ex) => Problem = ex.Message;
+        BackCommand = new RelayCommand(() => Open(_step - 1), () => _step > 0);
+        GoToCommand = new RelayCommand(s => Open(IndexOf(s)), s => CanOpen(IndexOf(s)));
+        DetailsCommand = new RelayCommand(() => DetailsRequested?.Invoke(this, StepTitle));
 
-        RefreshKeyState();
+        settings.ModelSource.PropertyChanged += OnFormChanged;
+        settings.GymModels.PropertyChanged += OnFormChanged;
+        settings.Projects.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ProjectsSettingsViewModel.Form))
+            {
+                FollowForm();
+                RefreshCommands();
+            }
+        };
+        settings.StepsRefreshed += (_, _) => RefreshCommands();
+        FollowForm();
+        Open(0);
     }
+
+    /// <summary>The forms, shared with the settings sections: typed values stay when the user changes between the two.</summary>
+    public SettingsViewModel Settings { get; }
+
+    /// <summary>The steps with their state, for the row at the top.</summary>
+    public IReadOnlyList<SetupStepViewModel> Steps => Settings.Steps;
 
     /// <summary>Index into <see cref="StepTitles"/>.</summary>
-    public int Step
-    {
-        get => _step;
-        private set
-        {
-            if (Set(ref _step, value))
-            {
-                OnPropertyChanged(nameof(StepTitle));
-                OnPropertyChanged(nameof(StepText));
-                NextCommand.Refresh();
-                BackCommand.Refresh();
-            }
-        }
-    }
+    public int Step => _step;
 
     public string StepTitle => StepTitles[_step];
 
-    /// <summary>"Step 2 of 4"; 3 steps with Copilot only.</summary>
-    public string StepText => UsesEndpoint
-        ? string.Create(CultureInfo.InvariantCulture, $"Step {_step + 1} of 4")
-        : string.Create(CultureInfo.InvariantCulture, $"Step {(_step == 0 ? 1 : _step)} of 3");
+    /// <summary>"Step 2 of 5".</summary>
+    public string StepText => string.Create(CultureInfo.InvariantCulture, $"Step {_step + 1} of {StepTitles.Count}");
 
-    /// <summary>1 endpoint with API key, 2 GitHub Copilot only, 3 both.</summary>
-    public int Source
+    /// <summary>"More in Settings › Models: prices".</summary>
+    public string DetailsText => $"More in Settings › {StepTitle}: {Steps[_step].Details}";
+
+    /// <summary>"Next", on the last step "Done".</summary>
+    public string NextLabel => IsLast ? "Done" : "Next";
+
+    /// <summary>What the step before stored, for example the saved project with its rules.</summary>
+    public string? Note
     {
-        get => _source;
-        set
-        {
-            if (Set(ref _source, value))
-            {
-                OnPropertyChanged(nameof(UsesEndpoint));
-                OnPropertyChanged(nameof(StepText));
-            }
-        }
-    }
-
-    public bool UsesEndpoint => _source != CopilotSource;
-
-    public string Endpoint
-    {
-        get => _endpoint;
-        set
-        {
-            Set(ref _endpoint, value?.Trim() ?? "");
-            NextCommand.Refresh();
-        }
-    }
-
-    /// <summary>The key typed in; stored encrypted on "Next", never shown again.</summary>
-    public string Key
-    {
-        get => _key;
-        set
-        {
-            Set(ref _key, value ?? "");
-            NextCommand.Refresh();
-        }
-    }
-
-    /// <summary>"Key stored", "Key from variable X", "No key yet".</summary>
-    public string KeyState
-    {
-        get => _keyState;
-        private set => Set(ref _keyState, value);
-    }
-
-    public ObservableCollection<ModelCheckRow> Models { get; } = [];
-
-    /// <summary>"5 of 6 models available · GitHub Copilot: 12 models (not probed)".</summary>
-    public string? CheckSummary
-    {
-        get => _checkSummary;
-        private set => Set(ref _checkSummary, value);
+        get => _note;
+        private set => Set(ref _note, value);
     }
 
     public string? Problem
@@ -141,168 +81,125 @@ public sealed class SetupAssistantViewModel : ObservableObject
         private set => Set(ref _problem, value);
     }
 
-    public string? Hint
-    {
-        get => _hint;
-        private set => Set(ref _hint, value);
-    }
-
-    /// <summary>"Open https://github.com/login/device and enter ABCD-1234" while the Copilot sign-in waits.</summary>
-    public string? SignInCode
-    {
-        get => _signInCode;
-        private set => Set(ref _signInCode, value);
-    }
-
-    public ProjectFormViewModel Project { get; }
-
-    /// <summary>OpenCode and skills, shown after the first project was saved; null before.</summary>
-    public AssistantViewModel? Assistant
-    {
-        get => _assistant;
-        private set
-        {
-            Set(ref _assistant, value);
-            FinishCommand.Refresh();
-        }
-    }
-
-    /// <summary>Gym models of the first project's <c>yade.json</c>, shown after it was saved; null before.</summary>
-    public GymModelPickerViewModel? GymModels
-    {
-        get => _gymModels;
-        private set => Set(ref _gymModels, value);
-    }
-
-    /// <summary>"Done": leaves the assistant for "To do".</summary>
-    public RelayCommand FinishCommand { get; }
-
-    public RelayCommand NextCommand { get; }
+    /// <summary>Stores the step and goes on; on the last step leaves the assistant for "To do".</summary>
+    public AsyncCommand NextCommand { get; }
 
     public RelayCommand BackCommand { get; }
 
-    public AsyncCommand CheckCommand { get; }
+    /// <summary>A click on a step (<see cref="SetupStepViewModel"/>); open while the steps before it have what it needs.</summary>
+    public RelayCommand GoToCommand { get; }
 
-    public AsyncCommand SignInCommand { get; }
+    public RelayCommand DetailsCommand { get; }
 
-    /// <summary>The user clicked "Done" after saving the first project; the shell opens "To do".</summary>
+    /// <summary>The user clicked "Done".</summary>
     public event EventHandler? Finished;
+
+    /// <summary>The user wants the settings section of the step.</summary>
+    public event EventHandler<string>? DetailsRequested;
+
+    private bool IsLast => _step == StepTitles.Count - 1;
+
+    /// <summary>Shows a step with what the files say now.</summary>
+    public void Open(int step)
+    {
+        _step = Math.Clamp(step, 0, StepTitles.Count - 1);
+        Note = null;
+        Problem = null;
+        Settings.Show(StepTitle);
+        for (var i = 0; i < Steps.Count; i++)
+        {
+            Steps[i].IsCurrent = i == _step;
+        }
+
+        // The models are listed at once: on this step there is nothing else to do (owner test 19.12.2026: the choice behind
+        // a button was not found).
+        if (_step == GymModelsStep && !Settings.GymModels.IsOpen)
+        {
+            Settings.GymModels.OpenCommand.Execute(null);
+        }
+
+        OnPropertyChanged(nameof(Step));
+        OnPropertyChanged(nameof(StepTitle));
+        OnPropertyChanged(nameof(StepText));
+        OnPropertyChanged(nameof(DetailsText));
+        OnPropertyChanged(nameof(NextLabel));
+        RefreshCommands();
+    }
+
+    private int IndexOf(object? step) => step is SetupStepViewModel s ? Steps.ToList().IndexOf(s) : -1;
+
+    private bool CanOpen(int step) =>
+        step >= 0 && (step <= _step || Steps.Take(step).All(s => !s.Required || s.State == StepState.Done));
 
     private bool CanGoNext() => _step switch
     {
-        1 => _endpoint.Length > 0 && (_key.Length > 0 || !KeyState.StartsWith("No key", StringComparison.Ordinal)),
-        3 => false,
+        ModelSourceStep => Settings.ModelSource.IsComplete,
+        ProjectStep => _form is { } form && (!NeedsSave(form) || form.IsComplete),
+        GymModelsStep => !Settings.GymModels.HasChanges || Settings.GymModels.HasChosen,
         _ => true,
     };
 
-    private void Next()
+    private static bool NeedsSave(ProjectFormViewModel form) => !form.IsEdit || form.HasChanges;
+
+    private async Task NextAsync()
     {
         Problem = null;
-        Hint = null;
+        string? note = null;
         switch (_step)
         {
-            case 0:
-                SetupService.SetModelSource(_context.ModelsFile, _source);
-                Step = UsesEndpoint ? 1 : 2;
-                break;
-            case 1:
-                try
+            case ModelSourceStep when !Settings.ModelSource.Save():
+                return;
+            case ProjectStep when _form is { } form && NeedsSave(form):
+                await form.SaveCommand.ExecuteAsync();
+                if (form.Result is null)
                 {
-                    Endpoint = SetupService.SetEndpoint(_context.ModelsFile, _endpoint);
-                    SetupService.SetModelSource(_context.ModelsFile, _source);
-                    if (_key.Length > 0)
-                    {
-                        _context.Setup.StoreKey(SetupService.KeyVariable(_context.ModelsFile), _key);
-                        Key = "";
-                    }
-                }
-                catch (Exception ex) when (ex is ArgumentException or PlatformNotSupportedException or InvalidOperationException)
-                {
-                    _context.Log.Warning("setup", "endpoint or key not saved", ex);
-                    Problem = ex.Message;
-                    return;
+                    return; // the form says what is wrong
                 }
 
-                RefreshKeyState();
-                Step = 2;
+                note = Settings.Projects.Message;
                 break;
-            case 2:
-                Step = 3;
+            case GymModelsStep when Settings.GymModels.HasChanges:
+                await Settings.GymModels.SaveCommand.ExecuteAsync();
+                if (Settings.GymModels.IsOpen)
+                {
+                    return; // the card says what is wrong
+                }
+
+                note = Settings.GymModels.Message;
                 break;
         }
-    }
 
-    private void Back()
-    {
-        Problem = null;
-        Hint = null;
-        Step = _step == 2 && !UsesEndpoint ? 0 : _step - 1;
-    }
-
-    private void RefreshKeyState()
-    {
-        var state = _context.Setup.KeyState(SetupService.KeyVariable(_context.ModelsFile));
-        KeyState = state.Stored ? "Key stored (encrypted)"
-            : state.FromEnvironment ? "Key from variable " + SetupService.KeyVariable(_context.ModelsFile)
-            : "No key yet";
-        NextCommand.Refresh();
-    }
-
-    private async Task CheckAsync(bool signIn)
-    {
-        Problem = null;
-        Hint = null;
-        Models.Clear();
-        CheckSummary = null;
-        var file = _context.ModelsFile;
-        var dispatcher = _context.Dispatcher;
-        var outcome = await _context.Jobs.Run("Model check", (step, _) =>
+        if (IsLast)
         {
-            step.Report("checking the models …");
-            Action<string, string>? showCode = signIn
-                ? (page, code) =>
-                {
-                    step.Report("waiting for the sign-in …");
-                    dispatcher.Post(() => SignInCode = $"Open {page} and enter {code}");
-                }
-                : null;
-            return _context.Setup.RunModelCheck(file, showCode);
-        });
-        SignInCode = null;
-        _needsSignIn = outcome.NeedsCopilotSignIn;
-        SignInCommand.Refresh();
-        if (outcome.Check is not { } check)
-        {
-            _context.Log.Warning("setup", $"model check: {outcome.Problem} {outcome.Hint}");
-            Problem = outcome.Problem;
-            Hint = outcome.Hint;
+            _context.Log.Info("setup", "setup assistant finished");
+            Finished?.Invoke(this, EventArgs.Empty);
             return;
         }
 
-        foreach (var probe in check.Probes)
+        Open(_step + 1);
+        Note = note;
+    }
+
+    private void FollowForm()
+    {
+        if (_form is not null)
         {
-            Models.Add(new ModelCheckRow(
-                probe.Model.Id, probe.Problem is null, probe.Problem ?? "OK",
-                string.Create(CultureInfo.InvariantCulture, $"{probe.Seconds:0.0} s")));
+            _form.PropertyChanged -= OnFormChanged;
         }
 
-        var parts = new List<string>();
-        if (check.EndpointModels > 0 || UsesEndpoint)
+        _form = Settings.Projects.Form;
+        if (_form is not null)
         {
-            parts.Add(string.Create(CultureInfo.InvariantCulture, $"{check.Probes.Count(p => p.Problem is null)} of {check.EndpointModels} models available"));
+            _form.PropertyChanged += OnFormChanged;
         }
+    }
 
-        if (check.CopilotModels > 0)
-        {
-            parts.Add(string.Create(CultureInfo.InvariantCulture, $"GitHub Copilot: {check.CopilotModels} models (not probed)"));
-        }
+    private void OnFormChanged(object? sender, PropertyChangedEventArgs e) => NextCommand.Refresh();
 
-        CheckSummary = string.Join(" · ", parts);
-        foreach (var failed in check.Probes.Where(p => p.Problem is not null))
-        {
-            _context.Log.Warning("setup", $"model check: {failed.Model.Id}: {failed.Problem}");
-        }
-
-        _context.Log.Info("setup", "model check: " + CheckSummary);
+    private void RefreshCommands()
+    {
+        NextCommand.Refresh();
+        BackCommand.Refresh();
+        GoToCommand.Refresh();
     }
 }

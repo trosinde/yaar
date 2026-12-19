@@ -93,6 +93,8 @@ manager uses the Windows fonts above with the same roles.
 | Pill | `Pill` with `Tag` Green / Yellow / Red / Grey / Info, always with a frame in the text colour |
 | Status of a rule | `StatusPill`: released green, observe info, draft grey, deprecated red. In the status ladder the current status is filled, the ones before have a ✓, the ones after an outline |
 | Severity | `SeverityMark` or `Marks.Text`: square in `CriticalBrush` / `MajorBrush` / `MinorBrush` plus the word. WPF shows colour emoji in grey, so marks of the core are drawn as squares |
+| State of a setup step | `StepMark`: ✓ in `GreenFgBrush`, ! in `YellowFgBrush`, nothing while unknown; the reason stands next to it or in the tooltip |
+| Settings section | a step of the setup assistant shows the same part as the assistant; what only the settings have stands below a line in `CardBorderBrush` (decision 71) |
 | Link | `AccentBrush`, also in code and Markdown; in a table `CellLink` |
 | Table | `DataGrid` style: monospace upper-case headers in `SubtleTextBrush`, rows 34 px, horizontal lines only, sorted column with ▲ ▼; a header may hold a filter or a check box; the main text column is wide (`*`) with a `MinWidth`, cut text (`CellText`) has a tooltip |
 | Gym boxes | filled accent square = did what it should, red outline = did not, dashed = not run, grey outline = waiting |
@@ -127,10 +129,14 @@ to this list in the same pull request; the test fails for a screen that is not l
 | `Views/EffectivenessView.xaml` | Reporting · rule effectiveness |
 | `Views/CoverageView.xaml` | Reporting · review coverage |
 | `Views/CostsPageView.xaml` | Reporting · costs (boards "Reporting · Costs" and "Reporting · Rule development cost and training budget", change add-direct-push) |
-| `Views/SetupAssistantView.xaml` | Setup · steps 1–4 |
-| `Views/GymModelsView.xaml` | part: gym models and default model on the gym page and in Settings › Models and prices |
-| `Views/SourceChoice.xaml` | part: model source choice of setup step 1 and Settings |
-| `Views/ProjectFormView.xaml` | part: project form of setup step 4 and Settings › Projects |
+| `Views/SetupAssistantView.xaml` | Setup · steps 1–5, the first five settings sections one after the other (decision 71) |
+| `Views/ModelSourceFormView.xaml` | part: setup step 1 and Settings › Model source |
+| `Views/SourceChoice.xaml` | part: model source choice in `ModelSourceFormView` |
+| `Views/ModelCheckView.xaml` | part: setup step 2 and Settings › Models |
+| `Views/ProjectFormView.xaml` | part: setup step 3 and Settings › Project |
+| `Views/RepositorySettingsView.xaml` | part: rule repository settings in Settings › Project |
+| `Views/GymModelsView.xaml` | part: gym models and default model on the gym page, setup step 4 and Settings › Gym models |
+| `Views/OpenCodeView.xaml` | part: setup step 5 and Settings › OpenCode |
 | `Views/SettingsView.xaml` | Settings · all sections |
 | `Views/BusyBar.xaml` | component: wait indicator of a page |
 | `Views/JobRing.xaml` | component: jobs ring |

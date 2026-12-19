@@ -85,7 +85,7 @@ public sealed class TrainPagesTests : IDisposable
         Assert.Equal("model-b", saved.DefaultModel);
 
         // The same choice in the settings, without opening a project form.
-        main.OpenSettings("Models and prices");
+        main.OpenSettings("Gym models");
         var settings = ((SettingsViewModel)main.Page).GymModels;
         Assert.Equal("Gym models (1): model-b", settings.GymText);
         await settings.OpenCommand.ExecuteAsync(null);
@@ -119,6 +119,22 @@ public sealed class TrainPagesTests : IDisposable
         Assert.Equal(new[] { "DEMO-001", "DEMO-002", "DEMO-003" }, page.Rows.Select(r => r.Row.Id).Order(StringComparer.Ordinal));
         page.View = "All";
         page.Status = "released";
+        Assert.Equal("DEMO-004", Assert.Single(page.Rows).Row.Id);
+
+        // The drop-down of a filter loses its choice while the list is refilled; the filter stays and is shown again.
+        var shown = new List<string?>();
+        page.Statuses.CollectionChanged += (_, e) =>
+        {
+            if (e.Action == System.Collections.Specialized.NotifyCollectionChangedAction.Reset)
+            {
+                page.Status = null!;
+            }
+        };
+        page.PropertyChanged += (_, e) => shown.Add(e.PropertyName);
+        page.Reload();
+        await page.Loading;
+        Assert.Equal("released", page.Status);
+        Assert.Contains(nameof(page.Category), shown);
         Assert.Equal("DEMO-004", Assert.Single(page.Rows).Row.Id);
     }
 
@@ -155,7 +171,7 @@ public sealed class TrainPagesTests : IDisposable
         var demo002 = page.Rows.Single(r => r.Row.Id == "DEMO-002");
 
         await page.ActionCommand.ExecuteAsync(demo002);
-        Assert.Equal("OpenCode not found – Settings › Assistant has the download link.", page.Message);
+        Assert.Equal("OpenCode not found – Settings › OpenCode has the download link.", page.Message);
         Assert.Empty(_manager.Shell.Copied);
 
         _manager.InstalledPrograms.Add("OpenCode 1.2.3");

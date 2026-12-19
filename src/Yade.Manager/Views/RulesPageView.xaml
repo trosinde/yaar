@@ -38,9 +38,10 @@
     <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Subtle}" FontSize="12" Margin="0,8,0,0"
                Text="Status, model, level and severity change only through a release, never by editing here." />
     <DataGrid ItemsSource="{Binding Rows}" AutomationProperties.Name="Rules">
+      <!-- A table without room shrinks every column; MinWidth keeps ids, filters and buttons readable (918 px, window of 1280). -->
       <DataGrid.Columns>
-        <DataGridTextColumn Header="#" Binding="{Binding Number}" Width="36" />
-        <DataGridTemplateColumn Header="Rule" Width="100">
+        <DataGridTextColumn Header="#" Binding="{Binding Number}" Width="44" MinWidth="44" />
+        <DataGridTemplateColumn Header="Rule" Width="104" MinWidth="104">
           <DataGridTemplateColumn.CellTemplate>
             <DataTemplate>
               <Button Style="{StaticResource CellLink}" Content="{Binding Row.Id}"
@@ -48,7 +49,7 @@
             </DataTemplate>
           </DataGridTemplateColumn.CellTemplate>
         </DataGridTemplateColumn>
-        <DataGridTextColumn Binding="{Binding Row.Category}" Width="120" SortMemberPath="Row.Category">
+        <DataGridTextColumn Binding="{Binding Row.Category}" Width="110" MinWidth="110" SortMemberPath="Row.Category">
           <DataGridTextColumn.Header>
             <StackPanel>
               <TextBlock Text="Category" Foreground="{DynamicResource SubtleTextBrush}" />
@@ -58,8 +59,8 @@
             </StackPanel>
           </DataGridTextColumn.Header>
         </DataGridTextColumn>
-        <DataGridTextColumn Header="Title" Binding="{Binding Row.Title}" Width="3*" MinWidth="180" ElementStyle="{StaticResource CellText}" />
-        <DataGridTemplateColumn Width="124" SortMemberPath="Row.Status">
+        <DataGridTextColumn Header="Title" Binding="{Binding Row.Title}" Width="3*" MinWidth="120" ElementStyle="{StaticResource CellText}" />
+        <DataGridTemplateColumn Width="116" MinWidth="116" SortMemberPath="Row.Status">
           <DataGridTemplateColumn.Header>
             <StackPanel>
               <TextBlock Text="Status" Foreground="{DynamicResource SubtleTextBrush}" />
@@ -70,7 +71,7 @@
           </DataGridTemplateColumn.Header>
           <DataGridTemplateColumn.CellTemplate><DataTemplate><views:StatusPill Status="{Binding Row.Status}" /></DataTemplate></DataGridTemplateColumn.CellTemplate>
         </DataGridTemplateColumn>
-        <DataGridTextColumn Binding="{Binding Row.Level}" Width="92" SortMemberPath="Row.Level">
+        <DataGridTextColumn Binding="{Binding Row.Level}" Width="92" MinWidth="92" SortMemberPath="Row.Level">
           <DataGridTextColumn.Header>
             <StackPanel>
               <TextBlock Text="Level" Foreground="{DynamicResource SubtleTextBrush}" />
@@ -80,12 +81,12 @@
             </StackPanel>
           </DataGridTextColumn.Header>
         </DataGridTextColumn>
-        <DataGridTemplateColumn Header="Severity" Width="92" SortMemberPath="Row.Severity">
+        <DataGridTemplateColumn Header="Severity" Width="88" MinWidth="88" SortMemberPath="Row.Severity">
           <DataGridTemplateColumn.CellTemplate><DataTemplate><views:SeverityMark Severity="{Binding Row.Severity}" /></DataTemplate></DataGridTemplateColumn.CellTemplate>
         </DataGridTemplateColumn>
-        <DataGridTextColumn Header="Cases" Binding="{Binding Cases}" Width="66" />
-        <DataGridTextColumn Header="Measured" Binding="{Binding Measured}" Width="2*" MinWidth="110" ElementStyle="{StaticResource CellText}" />
-        <DataGridTemplateColumn Header="Next" Width="116">
+        <DataGridTextColumn Header="Cases" Binding="{Binding Cases}" Width="64" MinWidth="64" />
+        <DataGridTextColumn Header="Measured" Binding="{Binding Measured}" Width="2*" MinWidth="60" ElementStyle="{StaticResource CellText}" />
+        <DataGridTemplateColumn Header="Next" Width="120" MinWidth="120">
           <DataGridTemplateColumn.CellTemplate>
             <DataTemplate>
               <Button Content="{Binding ActionLabel}" Visibility="{Binding HasAction, Converter={StaticResource Visible}}" Padding="8,2"

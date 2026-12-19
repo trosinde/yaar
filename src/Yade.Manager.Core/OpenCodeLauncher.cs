@@ -19,7 +19,7 @@ public static class OpenCodeLauncher
         if (!start.Possible)
         {
             context.Log.Warning("opencode", "OpenCode not found; prompt not sent: " + prompt);
-            return "OpenCode not found – Settings › Assistant has the download link.";
+            return "OpenCode not found – Settings › OpenCode has the download link.";
         }
 
         context.Shell.CopyText(prompt);

@@ -192,7 +192,7 @@ public sealed class ProjectService(YadeEnvironment environment)
     }
 
     /// <summary>Same checks as <see cref="Add"/> for a changed project; removes the old entry when the name changed
-    /// (manager, Settings › Projects).</summary>
+    /// (manager, Settings › Project).</summary>
     public Project Replace(string file, ProjectRequest request, Project existing)
     {
         ArgumentNullException.ThrowIfNull(existing);

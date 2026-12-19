@@ -11,119 +11,273 @@ public sealed class SetupAndSettingsTests : IDisposable
 
     public void Dispose() => _manager.Dispose();
 
-    [Fact]
-    public void Assistant_has_four_steps_with_an_endpoint()
+    /// <summary>The settings of a window on the test data; the setup assistant works on their forms.</summary>
+    private SettingsViewModel Settings()
     {
-        var setup = new SetupAssistantViewModel(_manager.Context()) { Source = SetupAssistantViewModel.EndpointSource };
+        var context = _manager.Context();
+        var picker = new ProjectPickerViewModel(context);
+        return new SettingsViewModel(context, picker, new UpdateViewModel(new FakeUpdates("0.4.0", installed: false), _manager.Shell, () => 0),
+            new AutomationController(context, () => [.. picker.Projects], (_, _) => { }));
+    }
 
-        Assert.Equal(new[] { "Model source", "API key and endpoint", "Model check", "First project" }, SetupAssistantViewModel.StepTitles);
-        Assert.Equal("Step 1 of 4", setup.StepText);
-        setup.NextCommand.Execute(null);
-        Assert.Equal("API key and endpoint", setup.StepTitle);
-        Assert.False(setup.NextCommand.CanExecute(null));
+    private SetupAssistantViewModel Assistant(SettingsViewModel? settings = null) => new(_manager.Context(), settings ?? Settings());
 
-        setup.Endpoint = "https://llm.example.local/";
-        setup.Key = "synthetic-test-key";
-        setup.NextCommand.Execute(null);
+    private string ModelsFile => _manager.Variables["YADE_MODELS"]!;
 
-        Assert.Equal("Model check", setup.StepTitle);
-        Assert.Equal("Step 3 of 4", setup.StepText);
-        Assert.Equal("Key stored (encrypted)", setup.KeyState);
-        Assert.Equal("", setup.Key);
-        Assert.Equal("https://llm.example.local/v1", SetupService.CurrentEndpoint(_manager.Variables["YADE_MODELS"]!));
+    [Fact]
+    public void Assistant_steps_are_the_first_settings_sections()
+    {
+        Assert.Equal(new[] { "Model source", "Models", "Project", "Gym models", "OpenCode" }, SetupAssistantViewModel.StepTitles);
+        Assert.Equal(SetupAssistantViewModel.StepTitles, SettingsViewModel.Sections.Take(5));
+        Assert.Equal(new[] { "Automation and posting", "Notifications", "Repository cache", "About and updates" }, SettingsViewModel.Sections.Skip(5));
     }
 
     [Fact]
-    public void Assistant_skips_the_key_step_for_copilot_only()
+    public async Task Model_source_step_asks_for_endpoint_and_key_and_stores_them_on_next()
     {
-        var setup = new SetupAssistantViewModel(_manager.Context()) { Source = SetupAssistantViewModel.CopilotSource };
+        var setup = Assistant();
+        var source = setup.Settings.ModelSource;
+        source.Source = ModelSourceFormViewModel.EndpointSource;
 
-        setup.NextCommand.Execute(null);
+        Assert.Equal("Step 1 of 5", setup.StepText);
+        Assert.Equal("More in Settings › Model source: key variable, clear key", setup.DetailsText);
+        Assert.Equal((StepState.Missing, "No model source yet"), (setup.Steps[0].State, setup.Steps[0].Text));
+        Assert.False(setup.NextCommand.CanExecute(null));
+        Assert.False(setup.GoToCommand.CanExecute(setup.Steps[1]));
 
-        Assert.Equal("Model check", setup.StepTitle);
-        Assert.Equal("Step 2 of 3", setup.StepText);
-        Assert.Equal(2, SetupService.CurrentModelSource(_manager.Variables["YADE_MODELS"]!).Choice);
+        source.Endpoint = "https://llm.example.local/";
+        source.Key = "synthetic-test-key";
+        Assert.True(setup.NextCommand.CanExecute(null));
+        await setup.NextCommand.ExecuteAsync();
+
+        Assert.Equal("Models", setup.StepTitle);
+        Assert.Equal("Step 2 of 5", setup.StepText);
+        Assert.Equal("Key stored (encrypted)", source.KeyState);
+        Assert.Equal("", source.Key);
+        Assert.Equal("https://llm.example.local/v1", SetupService.CurrentEndpoint(ModelsFile));
+        Assert.Equal((StepState.Done, "Endpoint with API key"), (setup.Steps[0].State, setup.Steps[0].Text));
+        Assert.True(setup.GoToCommand.CanExecute(setup.Steps[2]));
+        Assert.False(setup.GoToCommand.CanExecute(setup.Steps[3])); // the project is missing
+    }
+
+    [Fact]
+    public async Task Model_source_step_needs_nothing_else_for_copilot_only()
+    {
+        var setup = Assistant();
+        setup.Settings.ModelSource.Source = ModelSourceFormViewModel.CopilotSource;
+        Assert.False(setup.Settings.ModelSource.UsesEndpoint);
+
+        await setup.NextCommand.ExecuteAsync();
+
+        Assert.Equal("Models", setup.StepTitle);
+        Assert.Equal(2, SetupService.CurrentModelSource(ModelsFile).Choice);
+        Assert.True(setup.Settings.ModelCheck.UsesCopilot);
         setup.BackCommand.Execute(null);
         Assert.Equal("Model source", setup.StepTitle);
     }
 
     [Fact]
-    public void Assistant_rejects_an_endpoint_with_credentials()
+    public async Task Model_source_step_rejects_an_endpoint_with_credentials()
     {
-        var setup = new SetupAssistantViewModel(_manager.Context()) { Source = SetupAssistantViewModel.EndpointSource };
-        setup.NextCommand.Execute(null);
-        setup.Endpoint = "https://user:secret@llm.example.local";
-        setup.Key = "synthetic-test-key";
+        var setup = Assistant();
+        var source = setup.Settings.ModelSource;
+        source.Source = ModelSourceFormViewModel.EndpointSource;
+        source.Endpoint = "https://user:secret@llm.example.local";
+        source.Key = "synthetic-test-key";
 
-        setup.NextCommand.Execute(null);
+        await setup.NextCommand.ExecuteAsync();
 
-        Assert.Equal("API key and endpoint", setup.StepTitle);
-        Assert.Contains("without credentials", setup.Problem, StringComparison.Ordinal);
+        Assert.Equal("Model source", setup.StepTitle);
+        Assert.Contains("without credentials", source.Problem, StringComparison.Ordinal);
+        Assert.False(File.Exists(ModelsFile));
     }
 
     [Fact]
     public async Task Model_check_without_key_names_the_problem()
     {
         _manager.WithModels();
-        var setup = new SetupAssistantViewModel(_manager.Context());
+        var check = new ModelCheckViewModel(_manager.Context());
+        Assert.Equal((StepState.Unknown, "Not checked yet"), (check.State, check.StateText));
 
-        await setup.CheckCommand.ExecuteAsync(null);
+        await check.CheckCommand.ExecuteAsync();
 
-        Assert.Equal("No API key.", setup.Problem);
-        Assert.Contains("YADE_API_KEY", setup.Hint, StringComparison.Ordinal);
+        Assert.Equal("No API key.", check.Problem);
+        Assert.Contains("YADE_API_KEY", check.Hint, StringComparison.Ordinal);
+        Assert.Equal((StepState.Missing, "No API key."), (check.State, check.StateText));
     }
 
     [Fact]
-    public async Task First_project_is_saved_with_the_project_checks_and_shows_the_opencode_hint()
+    public async Task Model_check_is_remembered_until_the_source_changes()
     {
-        _manager.WithModels();
-        var setup = new SetupAssistantViewModel(_manager.Context());
+        _manager.WithEndpoint(FakeEndpoint.Correct());
+        var settings = Settings();
+
+        await settings.ModelCheck.CheckCommand.ExecuteAsync();
+
+        Assert.Equal(4, settings.ModelCheck.Models.Count);
+        Assert.Equal(StepState.Done, settings.Steps[1].State);
+        Assert.EndsWith("of 4 models available", settings.Steps[1].Text, StringComparison.Ordinal);
+        var again = Settings();
+        Assert.Equal(settings.Steps[1].Text, again.Steps[1].Text);
+
+        again.ModelSource.Endpoint = "https://other.example.local";
+        again.ModelSource.SaveCommand.Execute(null);
+        Assert.Equal((StepState.Unknown, "Not checked yet"), (again.Steps[1].State, again.Steps[1].Text));
+    }
+
+    [Fact]
+    public async Task Assistant_goes_from_the_project_over_the_gym_models_to_done()
+    {
+        _manager.WithEndpoint(FakeEndpoint.Correct());
+        var rules = _manager.DemoCopy();
+        var settings = Settings();
+        var setup = Assistant(settings);
         var finished = false;
         setup.Finished += (_, _) => finished = true;
+        setup.Open(2);
+        Assert.Equal("New project", settings.Projects.Form!.Title);
+        Assert.False(setup.NextCommand.CanExecute(null));
 
-        setup.Project.Name = "app";
-        setup.Project.Repository = TestManager.CodeRepository;
-        setup.Project.Folder = TestManager.DemoRules();
-        await setup.Project.SaveCommand.ExecuteAsync(null);
+        settings.Projects.Form.Name = "app";
+        settings.Projects.Form.Repository = TestManager.CodeRepository;
+        settings.Projects.Form.Folder = Path.Join(_manager.Root, "missing");
+        await setup.NextCommand.ExecuteAsync();
+        Assert.Equal("Project", setup.StepTitle);
+        Assert.Contains("rule repository folder not found", settings.Projects.Form.Problem, StringComparison.Ordinal);
 
-        Assert.Null(setup.Project.Problem);
-        Assert.StartsWith("Saved. ", setup.Project.Result, StringComparison.Ordinal);
-        Assert.NotNull(setup.GymModels);
-        await setup.Assistant!.Loading;
-        Assert.Equal("OpenCode not found – rules are improved in OpenCode.", setup.Assistant?.OpenCodeText);
+        settings.Projects.Form.Folder = rules;
+        await setup.NextCommand.ExecuteAsync();
+        Assert.Equal("Gym models", setup.StepTitle);
+        Assert.StartsWith("Project 'app' saved and selected. Saved. 5 rules", setup.Note, StringComparison.Ordinal);
+        Assert.Equal((StepState.Done, "app"), (setup.Steps[2].State, setup.Steps[2].Text));
         Assert.Single(ProjectService.List(_manager.Variables[ProjectSettings.EnvironmentVariable]!));
-        setup.FinishCommand.Execute(null);
+
+        // The models are listed without a click, ticked as in yade.json.
+        await settings.GymModels.OpenCommand.LastRun;
+        Assert.True(settings.GymModels.IsOpen);
+        Assert.Equal(new[] { "model-a", "model-b" }, settings.GymModels.Choices.Where(c => c.IsSelected).Select(c => c.Model).Order(StringComparer.Ordinal));
+        Assert.True(setup.NextCommand.CanExecute(null)); // nothing changed: nothing to save
+        settings.GymModels.Choices.Single(c => c.Model == "model-a").IsSelected = false;
+        settings.GymModels.Choices.Single(c => c.Model == "model-b").IsSelected = false;
+        Assert.False(setup.NextCommand.CanExecute(null));
+        settings.GymModels.Choices.Single(c => c.Model == "gpt-4.1-mini").IsSelected = true;
+        await setup.NextCommand.ExecuteAsync();
+
+        Assert.Equal("OpenCode", setup.StepTitle);
+        Assert.Equal("gpt-4.1-mini", Assert.Single(RuleConfigFile.Settings(rules).GymModels));
+        Assert.Equal("1 gym model", setup.Steps[3].Text);
+        await settings.OpenCode.Loading;
+        Assert.Equal((StepState.Missing, "OpenCode not found"), (setup.Steps[4].State, setup.Steps[4].Text));
+        Assert.Equal("Done", setup.NextLabel);
+        Assert.False(finished);
+        await setup.NextCommand.ExecuteAsync();
         Assert.True(finished);
     }
 
     [Fact]
-    public async Task Gym_models_of_the_first_project_are_ticked_and_saved()
+    public async Task Assistant_shows_the_current_project_and_goes_on_without_saving_it_again()
     {
-        _manager.WithEndpoint(FakeEndpoint.Correct());
+        _manager.WithModels().WithProject("app");
+        var settings = Settings();
+        var setup = Assistant(settings);
+
+        setup.Open(2);
+        Assert.Equal("Project 'app'", settings.Projects.Form!.Title);
+        await settings.Projects.Form.RepositorySettings!.Loading;
+        await setup.NextCommand.ExecuteAsync();
+
+        Assert.Equal("Gym models", setup.StepTitle);
+        Assert.Null(setup.Note);
+        await settings.GymModels.OpenCommand.LastRun;
+    }
+
+    [Fact]
+    public void Typed_values_stay_between_assistant_and_settings()
+    {
+        _manager.WithModels().WithProject("app");
+        var main = new MainViewModel(_manager.Context(), new UpdateViewModel(new FakeUpdates("0.4.0", installed: false), _manager.Shell, () => 0));
+        main.Navigate("setup");
+        var setup = Assert.IsType<SetupAssistantViewModel>(main.Page);
+        setup.Settings.ModelSource.Endpoint = "https://typed.example.local";
+
+        setup.DetailsCommand.Execute(null);
+
+        var settings = Assert.IsType<SettingsViewModel>(main.Page);
+        Assert.Equal("Model source", settings.Section);
+        Assert.Equal("https://typed.example.local", settings.ModelSource.Endpoint);
+        Assert.Equal("https://llm.example.local/v1", SetupService.CurrentEndpoint(ModelsFile));
+
+        main.OpenSettings("Project");
+        Assert.Equal("Project 'app'", settings.Projects.Form!.Title);
+        settings.OpenAssistantCommand.Execute(null);
+        Assert.Same(setup, main.Page);
+        Assert.Equal("Project", setup.StepTitle);
+        Assert.Same(settings.Projects.Form, setup.Settings.Projects.Form);
+
+        main.OpenSettings("Repository cache");
+        Assert.Null(settings.Step);
+        Assert.False(settings.OpenAssistantCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task Minimum_cases_are_saved_with_the_gym_models_and_kept_by_the_project_settings()
+    {
         var rules = _manager.DemoCopy();
-        var picker = new GymModelPickerViewModel(_manager.Context(), rules);
-        Assert.False(picker.SaveCommand.CanExecute(null));
+        _manager.WithModels().WithProject("app", rules);
+        var settings = Settings();
+        settings.Show("Project");
+        var project = settings.Projects.Form!.RepositorySettings!;
+        await project.Loading;
+        settings.Show("Gym models");
 
-        await picker.LoadCommand.ExecuteAsync(null);
+        settings.GymModels.MinBadCases = "x";
+        await settings.GymModels.SaveCasesCommand.ExecuteAsync();
+        Assert.StartsWith("Minimum bad cases: expected a whole number", settings.GymModels.CasesMessage, StringComparison.Ordinal);
+        settings.GymModels.MinBadCases = "3";
+        await settings.GymModels.SaveCasesCommand.ExecuteAsync();
+        Assert.StartsWith("Saved in yade.json and committed (", settings.GymModels.CasesMessage, StringComparison.Ordinal);
 
-        Assert.Equal(4, picker.Choices.Count);
-        Assert.Equal(new[] { "model-a", "model-b" }, picker.Choices.Where(c => c.IsSelected).Select(c => c.Model).Order(StringComparer.Ordinal));
-        picker.Choices.Single(c => c.Model == "model-b").IsSelected = false;
-        picker.Choices.Single(c => c.Model == "gpt-4.1-mini").IsSelected = true;
-        picker.SaveCommand.Execute(null);
+        // The project form was opened before; saving it must not bring the old number back.
+        project.WikiFolder = "docs/wiki";
+        Assert.True(project.HasChanges);
+        await project.SaveCommand.ExecuteAsync();
 
-        Assert.Equal(new[] { "gpt-4.1-mini", "model-a" }, RuleConfigFile.Settings(rules).GymModels.Order(StringComparer.Ordinal));
-        Assert.StartsWith("Gym models saved in yade.json: ", picker.Message, StringComparison.Ordinal);
+        var saved = RuleConfigFile.Settings(rules);
+        Assert.Equal(3, saved.MinBadCases);
+        Assert.Equal("docs/wiki", saved.WikiFolder);
+        Assert.Equal(2, saved.GymModels.Count);
+        Assert.False(project.HasChanges);
+    }
+
+    [Fact]
+    public void Another_project_form_asks_before_typed_values_go()
+    {
+        _manager.WithModels().WithProject("app").WithProject("web");
+        var context = _manager.Context();
+        var picker = new ProjectPickerViewModel(context);
+        var projects = new ProjectsSettingsViewModel(context, picker);
+        projects.ShowCurrent();
+        projects.Form!.Name = "renamed";
+
+        _manager.Shell.Answer = false;
+        projects.AddCommand.Execute(null);
+        Assert.Equal("renamed", projects.Form.Name);
+        Assert.Equal(ProjectsSettingsViewModel.DiscardQuestion, _manager.Shell.Questions[^1]);
+
+        projects.CancelCommand.Execute(null);
+        Assert.Equal(picker.Current!.Name, projects.Form.Name);
+        projects.AddCommand.Execute(null);
+        Assert.Equal("New project", projects.Form.Title);
     }
 
     [Fact]
     public async Task Opencode_missing_offers_the_download_page_only()
     {
-        var assistant = new AssistantViewModel(_manager.Context());
-        await assistant.Loading;
+        var openCode = new OpenCodeViewModel(_manager.Context());
+        await openCode.Loading;
 
-        Assert.True(assistant.OpenCodeMissing);
-        assistant.DownloadCommand.Execute(null);
+        Assert.True(openCode.OpenCodeMissing);
+        openCode.DownloadCommand.Execute(null);
 
         Assert.Equal(new[] { "https://opencode.ai/download" }, _manager.Shell.Opened);
         Assert.False(Directory.Exists(_manager.Skills));
@@ -139,12 +293,12 @@ public sealed class SetupAndSettingsTests : IDisposable
             File.WriteAllText(Path.Join(_manager.Skills, name, "SKILL.md"), "synthetic");
         }
 
-        var assistant = new AssistantViewModel(_manager.Context());
-        await assistant.Loading;
+        var openCode = new OpenCodeViewModel(_manager.Context());
+        await openCode.Loading;
 
-        Assert.Equal("OpenCode Desktop found", assistant.OpenCodeText);
-        Assert.Equal("YADE skills installed (2)", assistant.SkillsText);
-        Assert.False(assistant.OpenCodeMissing);
+        Assert.Equal("OpenCode Desktop found", openCode.OpenCodeText);
+        Assert.Equal("YADE skills installed (2)", openCode.SkillsText);
+        Assert.False(openCode.OpenCodeMissing);
     }
 
     [Fact]
@@ -203,40 +357,42 @@ public sealed class SetupAndSettingsTests : IDisposable
         await form.SaveCommand.ExecuteAsync(null);
 
         Assert.Equal("app2", Assert.Single(picker.Projects).Name);
+        Assert.Equal("Project 'app2'", projects.Form!.Title);
     }
 
     [Fact]
     public void Model_source_settings_never_show_the_key()
     {
         _manager.WithModels();
-        var settings = new ModelSourceSettingsViewModel(_manager.Context());
-        Assert.Equal("No key", settings.KeyState);
+        var settings = new ModelSourceFormViewModel(_manager.Context());
+        Assert.Equal("No key yet", settings.KeyState);
 
         settings.Key = "synthetic-test-key";
-        settings.SetKeyCommand.Execute(null);
+        settings.SaveCommand.Execute(null);
         Assert.Equal("Key stored (encrypted)", settings.KeyState);
         Assert.Equal("", settings.Key);
 
         settings.ClearKeyCommand.Execute(null);
-        Assert.Equal("No key", settings.KeyState);
+        Assert.Equal("No key yet", settings.KeyState);
+        Assert.Equal("Key removed.", settings.Message);
     }
 
     [Fact]
     public void Key_variable_is_editable_and_checked()
     {
         _manager.WithModels();
-        var settings = new ModelSourceSettingsViewModel(_manager.Context());
+        var settings = new ModelSourceFormViewModel(_manager.Context());
         Assert.Equal("YADE_API_KEY", settings.KeyVariable);
 
         settings.KeyVariable = "1BAD-NAME";
         settings.SaveCommand.Execute(null);
-        Assert.StartsWith("key variable: expected", settings.Message, StringComparison.Ordinal);
-        Assert.Equal("YADE_API_KEY", SetupService.KeyVariable(_manager.Variables["YADE_MODELS"]!));
+        Assert.StartsWith("key variable: expected", settings.Problem, StringComparison.Ordinal);
+        Assert.Equal("YADE_API_KEY", SetupService.KeyVariable(ModelsFile));
 
         settings.KeyVariable = "TEAM_GATEWAY_KEY";
         settings.SaveCommand.Execute(null);
-        Assert.Equal("TEAM_GATEWAY_KEY", SetupService.KeyVariable(_manager.Variables["YADE_MODELS"]!));
-        Assert.Contains("set it again", settings.Message, StringComparison.Ordinal);
+        Assert.Equal("TEAM_GATEWAY_KEY", SetupService.KeyVariable(ModelsFile));
+        Assert.Contains("enter it again", settings.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -258,13 +414,5 @@ public sealed class SetupAndSettingsTests : IDisposable
         prices.OpenFileCommand.Execute(null);
 
         Assert.Equal(new[] { _manager.Variables["YADE_MODELS"] }, _manager.Shell.Opened);
-    }
-
-    [Fact]
-    public void Settings_offer_the_six_sections()
-    {
-        Assert.Equal(
-            new[] { "Projects", "Model sources and key", "Models and prices", "Automation and posting", "Notifications", "Repository cache", "Assistant", "About and updates" },
-            SettingsViewModel.Sections);
     }
 }

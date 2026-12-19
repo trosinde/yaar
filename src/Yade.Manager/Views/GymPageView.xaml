@@ -9,7 +9,7 @@
       <TextBlock Style="{StaticResource Lead}" Margin="0,2,0,10"
                  Text="Does a rule find what it should, only that, reliably – and with which model is it cheapest?" />
       <Button Style="{StaticResource Primary}" Content="Measure untested" Command="{Binding MeasureUntestedCommand}" HorizontalAlignment="Left" Margin="0,0,0,12" />
-      <!-- The same card as in Settings › Models and prices (decision 69). -->
+      <!-- The same card as in Settings › Gym models (decision 69). -->
       <views:GymModelsView DataContext="{Binding ModelSettings}" />
       <views:BusyBar />
       <TextBlock Text="{Binding Message}" Style="{StaticResource Subtle}" Margin="0,0,0,10" Visibility="{Binding Message, Converter={StaticResource Visible}}" />
@@ -78,33 +78,33 @@
           <TextBlock Text="{Binding Progress}" />
         </StackPanel>
 
-        <!-- Header: model, one column per case, status, result. -->
+        <!-- Header: model and one column per case; gate 1 and the result stand below the boxes, where they have room. -->
         <StackPanel Orientation="Horizontal">
-          <TextBlock Text="Model" Width="140" Style="{StaticResource Label}" />
+          <TextBlock Text="Model" Width="160" Style="{StaticResource Label}" />
           <ItemsControl ItemsSource="{Binding Cases}">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
-              <DataTemplate><TextBlock Text="{Binding}" Width="130" Style="{StaticResource Label}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" /></DataTemplate>
+              <DataTemplate><TextBlock Text="{Binding}" Width="130" Padding="0,0,8,0" Style="{StaticResource Label}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{Binding}" /></DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
-          <TextBlock Text="Gate 1" Width="160" Style="{StaticResource Label}" />
-          <TextBlock Text="Result" Style="{StaticResource Label}" />
         </StackPanel>
         <ItemsControl ItemsSource="{Binding Models}">
           <ItemsControl.ItemTemplate>
             <DataTemplate DataType="{x:Type vm:ModelRowViewModel}">
-              <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-                <TextBlock Text="{Binding Model}" Width="140" FontWeight="SemiBold" />
-                <ItemsControl ItemsSource="{Binding Cells}">
-                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate DataType="{x:Type vm:CaseCell}">
-                      <TextBlock Text="{Binding Boxes}" Width="130" FontFamily="{StaticResource MonoFont}" />
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-                <TextBlock Text="{Binding Status}" Width="160" />
-                <TextBlock Text="{Binding Result}" Style="{StaticResource Subtle}" />
+              <StackPanel Margin="0,4,0,4">
+                <StackPanel Orientation="Horizontal">
+                  <TextBlock Text="{Binding Model}" Width="160" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{Binding Model}" />
+                  <ItemsControl ItemsSource="{Binding Cells}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate DataType="{x:Type vm:CaseCell}">
+                        <TextBlock Text="{Binding Boxes}" Width="130" FontFamily="{StaticResource MonoFont}" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+                <TextBlock Text="{Binding Status}" Margin="160,2,0,0" />
+                <TextBlock Text="{Binding Result}" Style="{StaticResource Subtle}" Margin="160,0,0,0" Visibility="{Binding Result, Converter={StaticResource Visible}}" />
               </StackPanel>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
@@ -114,7 +114,7 @@
 
         <ItemsControl ItemsSource="{Binding Log}" Margin="0,10,0,0">
           <ItemsControl.ItemTemplate>
-            <DataTemplate><TextBlock Text="{Binding}" FontFamily="{StaticResource MonoFont}" FontSize="12" Foreground="{DynamicResource SubtleTextBrush}" TextWrapping="NoWrap" /></DataTemplate>
+            <DataTemplate><TextBlock Text="{Binding}" FontFamily="{StaticResource MonoFont}" FontSize="12" Foreground="{DynamicResource SubtleTextBrush}" TextWrapping="Wrap" /></DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
 

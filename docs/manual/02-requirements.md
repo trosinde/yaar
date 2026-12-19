@@ -7,7 +7,7 @@
 | Azure DevOps | Azure DevOps Server (on-prem) or Services; read access to the code repository, "Contribute to pull requests" to post comments | open the repository in the browser |
 | Rule repository | A git repository of your team with the rules, or a local folder to try things | – |
 | Model source | An API key for a model endpoint in the OpenAI format, **or** a GitHub Copilot license, or both | see [Models and costs](11-models.md) |
-| OpenCode | OpenCode Desktop, only to write and improve rules with the AI assistant; install it yourself from <https://opencode.ai/download> | Settings › Assistant in the manager |
+| OpenCode | OpenCode Desktop, only to write and improve rules with the AI assistant; install it yourself from <https://opencode.ai/download> | Settings › OpenCode in the manager |
 
 Everything else – measuring, releasing, reviewing, reports – works without OpenCode.
 

@@ -15,7 +15,7 @@ installing or updating, so it reads both.
 | In the manager | Ask your assistant | Command |
 |---|---|---|
 | Setup assistant | – | `yade setup` |
-| Settings › Projects | – | `yade projects add`, `yade projects edit demo`, `yade projects sync demo` |
+| Settings › Project | – | `yade projects add`, `yade projects edit demo`, `yade projects sync demo` |
 | Rules | "show the rules of demo" | `yade rules list --project demo` |
 | Rules › Refresh | – | `yade projects sync demo`, `yade rules validate --project demo` |
 | Rules › Update wiki | "publish the wiki of demo" | `yade rules wiki --project demo --publish` (writes the examples too) |
@@ -32,8 +32,8 @@ installing or updating, so it reads both.
 | Last run | "show the overview" | `yade review overview --project demo --pr 42,43,44` |
 | Going through findings | "go through #42" | `yade review show`, `yade review apply`, `yade review false-positive` |
 | Report a missed problem | – | `yade review missed --project demo --pr 42 --rule DEMO-001 --file src/Shop/OrderWorker.cs --line 11` |
-| Settings › Models and prices | – | `yade models list` |
-| Settings › Model sources and key | – | `yade models key set`, `yade models copilot on`, `yade models copilot login` |
+| Settings › Models | – | `yade models list` |
+| Settings › Model source | – | `yade models key set`, `yade models copilot on`, `yade models copilot login` |
 | Settings › Repository cache | – | `yade cache list`, `yade cache prune` |
 | Automation › usage statistics | – | `yade stats collect --project demo`, `yade stats show --project demo` |
 
@@ -212,4 +212,4 @@ The assistant answers in its own words, says it does not know `yade`, or reports
    Windows Settings › Apps; with the zip, run `yade setup` again and answer `y` to the PATH question.
 2. Close OpenCode or Copilot CLI **completely** and start it again: it reads the PATH and the skills only at start.
 3. Still not? Check that the skills are in `%USERPROFILE%\.agents\skills` (folders `yade-rules`, `yade-review`, …;
-   the manager shows it in Settings › Assistant).
+   the manager shows it in Settings › OpenCode).

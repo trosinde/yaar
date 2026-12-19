@@ -4,13 +4,71 @@
              xmlns:vm="clr-namespace:Yade.Manager.Core;assembly=Yade.Manager.Core"
              xmlns:views="clr-namespace:Yade.Manager.Views">
   <DockPanel>
-    <!-- One section at a time; the side bar lists them. -->
-    <TextBlock DockPanel.Dock="Top" Style="{StaticResource PageTitle}" Text="{Binding Section}" Margin="0,0,0,12" />
+    <!-- One section at a time; the side bar lists them. The first five are the steps of the setup assistant with the same
+         forms (decision 71); below the line stands what only the settings show. -->
+    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Open in the setup assistant" Command="{Binding OpenAssistantCommand}" VerticalAlignment="Center"
+                ToolTip="The same form as a step of the setup assistant; typed values stay"
+                Visibility="{Binding Step, Converter={StaticResource Visible}}" />
+        <TextBlock Style="{StaticResource PageTitle}" Text="{Binding Section}" />
+      </DockPanel>
+      <StackPanel Orientation="Horizontal" DataContext="{Binding Step}" Visibility="{Binding Converter={StaticResource Visible}}">
+        <views:StepMark State="{Binding State}" Margin="0,0,6,0" />
+        <TextBlock Style="{StaticResource Subtle}" Text="{Binding Text}" />
+      </StackPanel>
+    </StackPanel>
     <Grid>
 
-      <!-- Projects -->
+      <!-- Model source -->
+      <StackPanel DataContext="{Binding ModelSource}"
+                  Visibility="{Binding DataContext.Section, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource EqualsTo}, ConverterParameter='Model source'}">
+        <views:ModelSourceFormView />
+        <Button Style="{StaticResource Primary}" Content="Save" Command="{Binding SaveCommand}" HorizontalAlignment="Left" Margin="0,12,0,0" />
+        <TextBlock Text="{Binding Message}" Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="{Binding Message, Converter={StaticResource Visible}}" />
+        <Border BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="0,1,0,0" Margin="0,24,0,0" Padding="0,16,0,0"
+                Visibility="{Binding UsesEndpoint, Converter={StaticResource Visible}}">
+          <StackPanel MaxWidth="680" HorizontalAlignment="Left">
+            <TextBlock Style="{StaticResource SectionTitle}" Text="Key" />
+            <TextBlock Style="{StaticResource Label}" Text="Key variable (environment variable that may hold the key; Save stores it)" Margin="0,0,0,4" />
+            <TextBox Text="{Binding KeyVariable, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Key variable"
+                     ToolTip="Environment variable that may hold the API key (apiKeyEnv). A stored key belongs to this name." />
+            <Button Content="Clear key" Command="{Binding ClearKeyCommand}" HorizontalAlignment="Left" Margin="0,12,0,0" ToolTip="Removes the stored key from this computer" />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+
+      <!-- Models -->
+      <StackPanel Visibility="{Binding Section, Converter={StaticResource EqualsTo}, ConverterParameter=Models}">
+        <views:ModelCheckView DataContext="{Binding ModelCheck}" />
+        <Border DataContext="{Binding Prices}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="0,1,0,0" Margin="0,24,0,0" Padding="0,16,0,0">
+          <StackPanel>
+            <TextBlock Style="{StaticResource SectionTitle}" Text="Prices" />
+            <StackPanel Orientation="Horizontal">
+              <Button Content="List models" Command="{Binding LoadCommand}" ToolTip="Lists the models of your model sources with their prices." />
+              <Button Style="{StaticResource Primary}" Content="Update pricing" Margin="8,0,0,0" Command="{Binding UpdatePricingCommand}"
+                      ToolTip="Sets the public list price (USD per million tokens, standard tier) for every model that has one and no own price. An order of magnitude: company agreements differ. Own prices are never changed." />
+              <Button Content="Open settings file" Margin="8,0,0,0" Command="{Binding OpenFileCommand}" />
+            </StackPanel>
+            <TextBlock Text="{Binding Message}" Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,8,0,8" />
+            <!-- Prices can be edited (owner request 19.12.2026): an edited price is stored as own price and wins over the list
+                 price; both fields empty removes it. -->
+            <DataGrid ItemsSource="{Binding Models}" IsReadOnly="False"
+                      MaxHeight="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}, Converter={StaticResource Remaining}, ConverterParameter=330}">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Model" Binding="{Binding Model, Mode=OneWay}" Width="*" IsReadOnly="True" />
+                <DataGridTextColumn Header="Input (USD)" Binding="{Binding Input, UpdateSourceTrigger=LostFocus}" Width="130" MinWidth="130" />
+                <DataGridTextColumn Header="Output (USD)" Binding="{Binding Output, UpdateSourceTrigger=LostFocus}" Width="130" MinWidth="130" />
+                <DataGridTextColumn Header="Source" Binding="{Binding Source, Mode=OneWay}" Width="200" IsReadOnly="True" />
+              </DataGrid.Columns>
+            </DataGrid>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+
+      <!-- Project -->
       <StackPanel DataContext="{Binding Projects}"
-                  Visibility="{Binding DataContext.Section, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource EqualsTo}, ConverterParameter=Projects}">
+                  Visibility="{Binding DataContext.Section, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource EqualsTo}, ConverterParameter=Project}">
         <DataGrid ItemsSource="{Binding Projects}" x:Name="ProjectGrid">
           <DataGrid.Columns>
             <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="140" />
@@ -25,62 +83,56 @@
           <Button Content="Refresh" ToolTip="Same as Refresh on the Rules page: fetch and fast-forward the rule branch, then validate the rules" Margin="8,0,0,0" Command="{Binding SyncCommand}" CommandParameter="{Binding SelectedItem, ElementName=ProjectGrid}" />
           <Button Content="Remove" Margin="8,0,0,0" Command="{Binding RemoveCommand}" CommandParameter="{Binding SelectedItem, ElementName=ProjectGrid}" />
         </StackPanel>
-        <TextBlock Text="{Binding Message}" Style="{StaticResource Subtle}" Margin="0,8,0,0" />
-        <StackPanel Margin="0,16,0,0" Visibility="{Binding Form, Converter={StaticResource Visible}}">
-          <views:ProjectFormView DataContext="{Binding Form}" />
-          <Button Style="{StaticResource Link}" Content="Cancel" ToolTip="Closes the form without saving" Command="{Binding CloseFormCommand}" HorizontalAlignment="Left" Margin="-4,8,0,0" />
+        <TextBlock Text="{Binding Message}" Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="{Binding Message, Converter={StaticResource Visible}}" />
+        <views:ProjectFormView DataContext="{Binding Form}" Margin="0,20,0,0" />
+        <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+          <Button Style="{StaticResource Primary}" Content="Save" Command="{Binding Form.SaveCommand}" />
+          <Button Style="{StaticResource Link}" Content="Cancel" ToolTip="Forgets what was typed and shows the current project" Command="{Binding CancelCommand}" VerticalAlignment="Center" />
         </StackPanel>
+        <Border BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="0,1,0,0" Margin="0,24,0,0" Padding="0,16,0,0"
+                DataContext="{Binding Form.RepositorySettings}" Visibility="{Binding Converter={StaticResource Visible}}">
+          <views:RepositorySettingsView />
+        </Border>
       </StackPanel>
 
-      <!-- Model sources and key -->
-      <StackPanel DataContext="{Binding ModelSource}" MaxWidth="680" HorizontalAlignment="Left"
-                  Visibility="{Binding DataContext.Section, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource EqualsTo}, ConverterParameter='Model sources and key'}">
-        <views:SourceChoice x:Name="SettingsSource" />
-        <TextBlock Style="{StaticResource Label}" Text="Endpoint" Margin="0,12,0,4" />
-        <TextBox Text="{Binding Endpoint, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Endpoint" />
-        <TextBlock Style="{StaticResource Label}" Text="Key variable" Margin="0,12,0,4" />
-        <TextBox Text="{Binding KeyVariable, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Key variable"
-                 ToolTip="Environment variable that may hold the API key (apiKeyEnv). A stored key belongs to this name." />
-        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-          <Button Style="{StaticResource Primary}" Content="Save" Command="{Binding SaveCommand}" />
-          <Button Content="Sign in to GitHub Copilot" Margin="8,0,0,0" Command="{Binding SignInCommand}" />
-        </StackPanel>
-        <TextBlock Text="{Binding SignInCode}" FontWeight="SemiBold" Margin="0,8,0,0" Visibility="{Binding SignInCode, Converter={StaticResource Visible}}" />
-        <TextBlock Text="{Binding SignInStatus}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,8,0,0"
-                   Visibility="{Binding SignInStatus, Converter={StaticResource Visible}}" />
-        <TextBlock Style="{StaticResource Label}" Text="API key" Margin="0,16,0,4" />
-        <TextBlock Text="{Binding KeyState}" Margin="0,0,0,6" />
-        <DockPanel>
-          <Button DockPanel.Dock="Right" Content="Clear key" Margin="8,0,0,0" Command="{Binding ClearKeyCommand}" />
-          <Button DockPanel.Dock="Right" Content="Store key" Margin="8,0,0,0" Command="{Binding SetKeyCommand}" />
-          <PasswordBox x:Name="SettingsKey" PasswordChanged="OnKeyChanged" AutomationProperties.Name="New API key" />
-        </DockPanel>
-        <TextBlock Text="{Binding Message}" Style="{StaticResource Subtle}" Margin="0,8,0,0" />
+      <!-- Gym models -->
+      <StackPanel DataContext="{Binding GymModels}"
+                  Visibility="{Binding DataContext.Section, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource EqualsTo}, ConverterParameter='Gym models'}">
+        <views:GymModelsView />
+        <Border BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="0,1,0,0" Margin="0,12,0,0" Padding="0,16,0,0">
+          <StackPanel>
+            <TextBlock Style="{StaticResource SectionTitle}" Text="Minimum cases" />
+            <TextBlock Style="{StaticResource Subtle}" TextWrapping="Wrap" Text="How many synthetic cases a rule needs before the gym measures it." Margin="0,0,0,8" />
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Style="{StaticResource Subtle}" Text="Bad cases" VerticalAlignment="Center" Margin="0,0,6,0" />
+              <TextBox Text="{Binding MinBadCases, UpdateSourceTrigger=PropertyChanged}" Width="50" Margin="0,0,16,0" AutomationProperties.Name="Minimum bad cases" />
+              <TextBlock Style="{StaticResource Subtle}" Text="Good cases" VerticalAlignment="Center" Margin="0,0,6,0" />
+              <TextBox Text="{Binding MinGoodCases, UpdateSourceTrigger=PropertyChanged}" Width="50" Margin="0,0,16,0" AutomationProperties.Name="Minimum good cases" />
+              <Button Content="Save minimum cases" Command="{Binding SaveCasesCommand}" />
+            </StackPanel>
+            <TextBlock Text="{Binding CasesMessage}" Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="{Binding CasesMessage, Converter={StaticResource Visible}}" />
+          </StackPanel>
+        </Border>
       </StackPanel>
 
-      <!-- Models and prices -->
-      <StackPanel DataContext="{Binding Prices}"
-                  Visibility="{Binding DataContext.Section, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource EqualsTo}, ConverterParameter='Models and prices'}">
-        <views:GymModelsView DataContext="{Binding DataContext.GymModels, RelativeSource={RelativeSource AncestorType=UserControl}}" />
-        <TextBlock Style="{StaticResource SectionTitle}" Text="Prices" Margin="0,8,0,8" />
-        <StackPanel Orientation="Horizontal">
-          <Button Content="List models" Command="{Binding LoadCommand}" ToolTip="Lists the models of your model sources with their prices." />
-          <Button Style="{StaticResource Primary}" Content="Update pricing" Margin="8,0,0,0" Command="{Binding UpdatePricingCommand}"
-                  ToolTip="Sets the public list price (USD per million tokens, standard tier) for every model that has one and no own price. An order of magnitude: company agreements differ. Own prices are never changed." />
-          <Button Content="Open settings file" Margin="8,0,0,0" Command="{Binding OpenFileCommand}" />
-        </StackPanel>
-        <TextBlock Text="{Binding Message}" Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,8,0,8" />
-        <!-- Prices can be edited (owner request 19.12.2026): an edited price is stored as own price and wins over the list
-             price; both fields empty removes it. -->
-        <DataGrid ItemsSource="{Binding Models}" IsReadOnly="False"
-                  MaxHeight="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}, Converter={StaticResource Remaining}, ConverterParameter=330}">
-          <DataGrid.Columns>
-            <DataGridTextColumn Header="Model" Binding="{Binding Model, Mode=OneWay}" Width="*" IsReadOnly="True" />
-            <DataGridTextColumn Header="Input / 1M tokens (USD)" Binding="{Binding Input, UpdateSourceTrigger=LostFocus}" Width="150" />
-            <DataGridTextColumn Header="Output / 1M tokens (USD)" Binding="{Binding Output, UpdateSourceTrigger=LostFocus}" Width="150" />
-            <DataGridTextColumn Header="Source" Binding="{Binding Source, Mode=OneWay}" Width="200" IsReadOnly="True" />
-          </DataGrid.Columns>
-        </DataGrid>
+      <!-- OpenCode -->
+      <StackPanel DataContext="{Binding OpenCode}"
+                  Visibility="{Binding DataContext.Section, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource EqualsTo}, ConverterParameter=OpenCode}">
+        <views:OpenCodeView />
+        <Border BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="0,1,0,0" Margin="0,24,0,0" Padding="0,16,0,0">
+          <StackPanel MaxWidth="680" HorizontalAlignment="Left">
+            <TextBlock Style="{StaticResource SectionTitle}" Text="Own path" />
+            <TextBlock Style="{StaticResource Label}" Text="Only when the search finds nothing: OpenCode.exe of OpenCode Desktop, or opencode.exe of the command line" Margin="0,0,0,4" />
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Content="Remove" Margin="8,0,0,0" Command="{Binding ClearPathCommand}" ToolTip="Forget the path and search again" />
+              <Button DockPanel.Dock="Right" Content="Use this path" Margin="8,0,0,0" Command="{Binding SetPathCommand}" />
+              <TextBox Text="{Binding OwnPath, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Path to OpenCode"
+                       ToolTip="For example C:\Users\you\AppData\Local\Programs\OpenCode\OpenCode.exe – in Explorer: Shift + right click › Copy as path" />
+            </DockPanel>
+            <TextBlock Text="{Binding PathProblem}" Foreground="{DynamicResource RedFgBrush}" Margin="0,4,0,0"
+                       Visibility="{Binding PathProblem, Converter={StaticResource Visible}}" />
+          </StackPanel>
+        </Border>
       </StackPanel>
 
       <!-- Automation and posting (change add-manager-automation) -->
@@ -195,35 +247,6 @@
             <DataGridTextColumn Header="Last used" Binding="{Binding LastUsed}" Width="140" />
           </DataGrid.Columns>
         </DataGrid>
-      </StackPanel>
-
-      <!-- Assistant -->
-      <StackPanel DataContext="{Binding Assistant}"
-                  Visibility="{Binding DataContext.Section, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource EqualsTo}, ConverterParameter=Assistant}">
-        <views:BusyBar />
-        <TextBlock Text="{Binding OpenCodeText}" FontWeight="SemiBold" />
-        <TextBlock Text="{Binding OpenCodeHint}" Style="{StaticResource Subtle}" TextWrapping="Wrap" MaxWidth="680" HorizontalAlignment="Left" Margin="0,4,0,0"
-                   Visibility="{Binding OpenCodeMissing, Converter={StaticResource Visible}}" />
-        <TextBlock Text="{Binding SkillsText}" Style="{StaticResource Subtle}" Margin="0,4,0,0" />
-        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-          <Button Style="{StaticResource Primary}" Content="Download OpenCode Desktop" Command="{Binding DownloadCommand}"
-                  Visibility="{Binding OpenCodeMissing, Converter={StaticResource Visible}}" Margin="0,0,8,0" />
-          <Button Content="Check again" Command="{Binding RefreshCommand}" />
-        </StackPanel>
-        <!-- Own path when the search finds nothing (owner test 19.12.2026). -->
-        <StackPanel Margin="0,14,0,0" MaxWidth="680" HorizontalAlignment="Left" Visibility="{Binding ShowPath, Converter={StaticResource Visible}}">
-          <TextBlock Style="{StaticResource Label}" Text="Path to OpenCode (OpenCode.exe of OpenCode Desktop, or opencode.exe of the command line)" Margin="0,0,0,4" />
-          <DockPanel>
-            <Button DockPanel.Dock="Right" Content="Remove" Margin="8,0,0,0" Command="{Binding ClearPathCommand}" ToolTip="Forget the path and search again" />
-            <Button DockPanel.Dock="Right" Content="Use this path" Margin="8,0,0,0" Command="{Binding SetPathCommand}" />
-            <TextBox Text="{Binding OwnPath, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Path to OpenCode"
-                     ToolTip="For example C:\Users\you\AppData\Local\Programs\OpenCode\OpenCode.exe – in Explorer: Shift + right click › Copy as path" />
-          </DockPanel>
-          <TextBlock Text="{Binding PathProblem}" Foreground="{DynamicResource RedFgBrush}" Margin="0,4,0,0"
-                     Visibility="{Binding PathProblem, Converter={StaticResource Visible}}" />
-        </StackPanel>
-        <TextBlock Style="{StaticResource Subtle}" Margin="0,10,0,0"
-                   Text="YADE does not install OpenCode. The setup installs only YADE, the command line yade and the skills." />
       </StackPanel>
 
       <!-- About and updates -->

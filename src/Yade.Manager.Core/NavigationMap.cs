@@ -43,20 +43,18 @@ public static class NavigationMap
         new(Effectiveness, "Rule effectiveness", null, Area.Reporting, "Which rules earn their tokens on real pull requests.", null),
         new(Coverage, "Review coverage", null, Area.Reporting, "Human reviews and YADE side by side.", null),
         new(Costs, "Costs", null, Area.Reporting, "Execution and training of the whole team, per month and year, with projections.", null),
-        // The assistant first: it goes through the settings a project needs step by step; below it each section by itself.
+        // The assistant first; below it its steps as sections of the same name and order, then what it does not ask for
+        // (decision 71).
         new(Setup, "Setup assistant", null, Area.Settings),
-        new(Section("Projects"), "Projects", "Project and models", Area.Settings),
-        new(Section("Model sources and key"), "Model sources and key", "Project and models", Area.Settings),
-        new(Section("Models and prices"), "Models and prices", "Project and models", Area.Settings),
+        .. SettingsViewModel.StepSections.Select(s => new NavEntry(Section(s), s, "Setup", Area.Settings)),
         new(Section("Automation and posting"), "Automation and posting", "Automation", Area.Settings),
         new(Section("Notifications"), "Notifications", "Automation", Area.Settings),
         new(Section("Repository cache"), "Repository cache", "This computer", Area.Settings),
-        new(Section("Assistant"), "Assistant", "This computer", Area.Settings),
         new(Section("About and updates"), "About and updates", "This computer", Area.Settings),
     ];
 
     /// <summary>The key of a settings section; the first one is "settings".</summary>
-    public static string Section(string section) => section == "Projects" ? Settings : Settings + ":" + section;
+    public static string Section(string section) => section == SettingsViewModel.Sections[0] ? Settings : Settings + ":" + section;
 
     public static NavEntry Find(string key) =>
         Entries.FirstOrDefault(e => e.Key == key) ?? throw new ArgumentException("unknown page: " + key, nameof(key));
@@ -74,10 +72,18 @@ public static class NavigationMap
 public sealed class NavItemViewModel(NavEntry entry) : ObservableObject
 {
     private bool _isSelected;
+    private SetupStepViewModel? _step;
 
     public NavEntry Entry { get; } = entry;
 
     public string Label => Entry.Label;
+
+    /// <summary>The setup step of a settings section with its mark (✓ or !), or null.</summary>
+    public SetupStepViewModel? Step
+    {
+        get => _step;
+        internal set => Set(ref _step, value);
+    }
 
     public bool IsSelected
     {
