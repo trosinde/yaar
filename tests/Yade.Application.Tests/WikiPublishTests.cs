@@ -75,7 +75,8 @@ public sealed class WikiPublishTests : IDisposable
         Assert.Contains("yade.json", _git.Check(_bare, "show", "--name-only", "--format=", "main"), StringComparison.Ordinal);
 
         var again = RuleDocsService.PublishWiki(Environment(), _rules, null);
-        Assert.Equal((WikiLink.Kept, (string?)null), (again.Link, again.Committed));
+        Assert.Equal(WikiLink.Kept, again.Link);
+        Assert.Null(again.Committed);
     }
 
     [Fact]
@@ -144,7 +145,11 @@ public sealed class WikiPublishTests : IDisposable
                     ? "{\"value\":[{\"type\":\"projectWiki\",\"remoteUrl\":\"https://x.example.local/other\"},{\"type\":\"codeWiki\",\"repositoryId\":\"r1\",\"mappedPath\":\"/wiki\",\"remoteUrl\":\"" + WikiUrl + "\"}]}"
                     : "{\"value\":[]}"
                 : "{\"id\":\"r1\",\"name\":\"rules\"}";
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") });
+            return Task.FromResult(Json(json));
         }
+
+        /// <summary>The response goes to the caller, which disposes it.</summary>
+        private static HttpResponseMessage Json(string json) =>
+            new(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
     }
 }

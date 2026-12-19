@@ -8,3 +8,6 @@
 
 ## 2. Docs
 - [x] 2.1 Manual 05, skill `yade-wiki`, decision 58, roadmap. Verify: review in the pull request.
+
+## 3. Code scanning
+- [x] 3.1 CodeQL notes of pull request #63 fixed instead of only resolved: plain declarations instead of a tuple with a cast in `PublishWiki`, two asserts instead of a tuple with a cast, response helper in the fake wiki handler. Verify: CodeQL check shows no open note for these files; build and tests green.

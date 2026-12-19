@@ -158,7 +158,9 @@ public static class RuleDocsService
         var branch = repository.CurrentBranch(root) ?? throw new InvalidOperationException($"{root} is on no branch; check out the rule branch first");
         var pages = WriteWiki(root);
         var config = RuleLoader.Load(root).Config;
-        var (link, url, hint) = (WikiLink.Kept, config.Wiki.PageUrl, (string?)null);
+        var link = WikiLink.Kept;
+        var url = config.Wiki.PageUrl;
+        string? hint = null;
         if (pageUrl is not null)
         {
             (link, url) = (WikiLink.Given, pageUrl.Trim());
