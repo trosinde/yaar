@@ -10,9 +10,9 @@ Two things must be known before that is built, and both were assumed wrongly so 
 
 - The idea of 19.12.2026 was written for the server of OpenCode 1. OpenCode 2 has another API and one background service per
   user instead of a server per program (design, "What the documentation says").
-- OpenCode often does not open directly. The manager uses the link `opencode://open-project`, which OpenCode 2 Desktop seems
-  not to handle any more; the owner could not find where to configure it either: an own path exists only in Settings ›
-  OpenCode, not in the setup assistant.
+- OpenCode Desktop did not open from the manager. The change `add-opencode-settings` repairs that and makes opening, path and
+  variables configurable in the setup assistant and the settings. The spike confirms it with the installed version and finds
+  out which settings a server needs.
 
 ## What Changes
 
@@ -21,8 +21,8 @@ Two things must be known before that is built, and both were assumed wrongly so 
 - **No product code.** Manager, command line and setup stay as they are.
 - The report ends with go or no-go and the decision text for `docs/decisions.md`.
 
-Expected after a go, as changes of their own: `add-opencode-settings` (configure OpenCode in the setup assistant and the
-settings, see design D5) and `add-gym-assistant` (prompt field, progress and questions on the gym card, measure again).
+Expected after a go, as changes of their own: `add-opencode-server-settings` (the settings a server
+needs, see design D5) and `add-gym-assistant` (prompt field, progress and questions on the gym card, measure again).
 
 ## Impact
 

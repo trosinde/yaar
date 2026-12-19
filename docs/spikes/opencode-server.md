@@ -27,8 +27,8 @@ opencode://new-session?directory=C%3A%5CTemp%5Cdemo&prompt=Hello
 
 | Link | Desktop closed | Desktop open |
 |---|---|---|
-| `open-project` (used by the manager today) | open | open |
-| `new-session` | open | open |
+| `open-project` ("only the folder" in Settings › OpenCode) | open | open |
+| `new-session` (what the manager uses) | open | open |
 
 ## Questions
 

@@ -9,4 +9,4 @@ Product code that talks to an OpenCode server SHALL only be written after `docs/
 
 #### Scenario: No-go
 - **WHEN** the report ends with no-go
-- **THEN** "Improve in OpenCode" stays as it is, and only the settings for opening OpenCode follow
+- **THEN** "Improve in OpenCode" stays as it is

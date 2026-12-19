@@ -62,20 +62,17 @@ what it sent, what came back and how long it took: `info`, `ask`, `permission`, 
 
 **Go** when all of these hold on the owner's computer: questions 2 to 7 answered with yes for A or for B, the skill improved the
 demo rule with at least one question answered from the program, and no command ran without its question. Otherwise no-go: the
-report says what is missing, and only `add-opencode-settings` follows.
+report says what is missing, and "Improve in OpenCode" stays as it is.
 
-## D5 Configuring OpenCode (input for `add-opencode-settings`)
+## D5 Configuring OpenCode
 
-Requirement of the owner: what makes OpenCode work is set in the setup assistant **and** in the settings – Desktop, server, and
-where nothing else helps environment variables. The step and the section already share one form (decision 71), so one form is
-enough. Sketch, to be confirmed by questions 1, 8 and 9:
+Requirement of the owner: what makes OpenCode work is set in the setup assistant **and** in the settings. `add-opencode-settings` covers
+opening it: way, path, environment variables of the Windows user, and "Open OpenCode" as a try. Open is only what a server needs:
 
-| Setting | Meaning |
+| Setting | Question |
 |---|---|
-| Program | found by itself, or an own path with "Choose …"; today only in the settings |
-| Open with | OpenCode Desktop · terminal |
-| Connection | automatic (D1) · address of a running server |
-| Environment variables | name and value, given only to an OpenCode that YADE starts; a value that is a secret goes to the Windows credential store, never into the settings file |
-| "Test" | opens OpenCode with a harmless prompt and shows version and connection, so the user sees at once whether it works |
+| Connection: automatic (D1), or the address of a running server | 2, 9 |
+| Password of a server the user runs; goes to the Windows credential store, never into a file or a variable | 3 |
+| Model for the session | 10 |
 
-A link starts Desktop without YADE being able to pass variables. Question 9 finds out which way reaches Desktop at all.
+They go into the same form (decision 78). Nothing is offered that the manager does not use.
