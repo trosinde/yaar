@@ -537,7 +537,7 @@ public sealed class RunReviewViewModel : BusyViewModel
                 return (_session.Workflow.Estimate(ReviewSession.Selection(filter), targets.Count - skipped), skipped);
             }).ConfigureAwait(true);
             EstimateText = string.Create(CultureInfo.InvariantCulture,
-                $"At most {estimate.Calls} model calls · {estimate.PullRequests} pull requests × {estimate.Rules} rules{(unchanged > 0 ? $" · {unchanged} unchanged skipped" : "")} · rules without a matching file cost nothing");
+                $"At most {estimate.Calls} model calls · {estimate.PullRequests} pull requests × {estimate.Rules} rules{(unchanged > 0 ? $" · {unchanged} unchanged skipped" : "")} · rules without a matching file cost nothing · an incomplete finding costs one more");
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or IOException or HttpRequestException)
         {
