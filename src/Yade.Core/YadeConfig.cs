@@ -554,8 +554,6 @@ public sealed record WikiSettings(string Folder, string? PageUrl)
     }
 }
 
-/// <summary>Usage statistics of the rule repository (change add-rule-usage-stats): reviews record which rules applied;
-/// marks in <c>yade stats show</c> start at <paramref name="MinReviews"/> reviews.</summary>
 /// <summary>A person whose review comments rule discovery reads: display name and identity (unique name) from Azure DevOps.</summary>
 public sealed record DiscoveryReviewer(string Name, string Id);
 
@@ -566,6 +564,8 @@ public sealed record DiscoverySettings(IReadOnlyList<DiscoveryReviewer> Reviewer
     public static DiscoverySettings Default { get; } = new([], 3, 2);
 }
 
+/// <summary>Usage statistics of the rule repository (change add-rule-usage-stats): reviews record which rules applied;
+/// marks in <c>yade stats show</c> start at <paramref name="MinReviews"/> reviews.</summary>
 public sealed record StatsSettings(bool Enabled, int MinReviews)
 {
     public static StatsSettings Default { get; } = new(true, 20);
