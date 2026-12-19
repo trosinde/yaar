@@ -1,7 +1,6 @@
 using System.Globalization;
 using Yade.Application;
 using Yade.Core;
-using Yade.Core.Gym;
 using Yade.Core.Models;
 using Yade.Core.Review;
 
