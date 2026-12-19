@@ -121,20 +121,14 @@ public sealed class TrainPagesTests : IDisposable
         page.Status = "released";
         Assert.Equal("DEMO-004", Assert.Single(page.Rows).Row.Id);
 
-        // The drop-down of a filter loses its choice while the list is refilled; the filter stays and is shown again.
-        var shown = new List<string?>();
-        page.Statuses.CollectionChanged += (_, e) =>
-        {
-            if (e.Action == System.Collections.Specialized.NotifyCollectionChangedAction.Reset)
-            {
-                page.Status = null!;
-            }
-        };
-        page.PropertyChanged += (_, e) => shown.Add(e.PropertyName);
+        // A drop-down loses its choice when its entry leaves the list, even for a moment: a refresh must not touch it.
+        var changes = 0;
+        page.Statuses.CollectionChanged += (_, _) => changes++;
         page.Reload();
         await page.Loading;
+        Assert.Equal(0, changes);
         Assert.Equal("released", page.Status);
-        Assert.Contains(nameof(page.Category), shown);
+        Assert.Equal(new[] { "All", "deprecated", "draft", "released" }, page.Statuses);
         Assert.Equal("DEMO-004", Assert.Single(page.Rows).Row.Id);
     }
 
