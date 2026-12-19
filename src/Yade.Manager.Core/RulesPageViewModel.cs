@@ -230,7 +230,6 @@ public sealed class RulesPageViewModel : BusyViewModel
         _errors = loaded.overview.Errors.Count;
         _all = [.. loaded.overview.Rows.Select((r, i) => new RuleRowViewModel(r, i + 1))];
         Untested = loaded.untested;
-        // An emptied list takes the choice of its drop-down with it: keep the filters and show them again.
         var (category, status, level) = (_category, _status, _level);
         _category = Fill(Categories, _all.Select(r => r.Row.Category), category);
         _status = Fill(Statuses, _all.Select(r => r.Row.Status), status);
@@ -291,17 +290,28 @@ public sealed class RulesPageViewModel : BusyViewModel
 
     private static bool Is(string filter, string value) => filter == All || value == filter;
 
-    /// <summary>Refills the list of a filter; returns <paramref name="chosen"/>, or "All" when it is gone.</summary>
+    /// <summary>Brings the list of a filter up to date in place: an emptied list would take the choice of its drop-down with
+    /// it. Returns <paramref name="chosen"/>, or "All" when it is gone.</summary>
     private static string Fill(ObservableCollection<string> target, IEnumerable<string> values, string chosen)
     {
-        target.Clear();
-        target.Add(All);
-        foreach (var value in values.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))
+        List<string> wanted = [All, .. values.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
+        for (var i = target.Count - 1; i >= 0; i--)
         {
-            target.Add(value);
+            if (!wanted.Contains(target[i]))
+            {
+                target.RemoveAt(i);
+            }
         }
 
-        return target.Contains(chosen) ? chosen : All;
+        for (var i = 0; i < wanted.Count; i++)
+        {
+            if (i >= target.Count || target[i] != wanted[i])
+            {
+                target.Insert(i, wanted[i]);
+            }
+        }
+
+        return wanted.Contains(chosen) ? chosen : All;
     }
 
     private IReadOnlyList<string> SafeWithoutInstructions()

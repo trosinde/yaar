@@ -49,7 +49,7 @@
             </DataTemplate>
           </DataGridTemplateColumn.CellTemplate>
         </DataGridTemplateColumn>
-        <DataGridTextColumn Binding="{Binding Row.Category}" Width="110" MinWidth="110" SortMemberPath="Row.Category">
+        <DataGridTextColumn Binding="{Binding Row.Category}" Width="104" MinWidth="104" SortMemberPath="Row.Category">
           <DataGridTextColumn.Header>
             <StackPanel>
               <TextBlock Text="Category" Foreground="{DynamicResource SubtleTextBrush}" />
@@ -59,7 +59,7 @@
             </StackPanel>
           </DataGridTextColumn.Header>
         </DataGridTextColumn>
-        <DataGridTextColumn Header="Title" Binding="{Binding Row.Title}" Width="3*" MinWidth="120" ElementStyle="{StaticResource CellText}" />
+        <DataGridTextColumn Header="Title" Binding="{Binding Row.Title}" Width="3*" MinWidth="102" ElementStyle="{StaticResource CellText}" />
         <DataGridTemplateColumn Width="116" MinWidth="116" SortMemberPath="Row.Status">
           <DataGridTemplateColumn.Header>
             <StackPanel>
@@ -85,7 +85,7 @@
           <DataGridTemplateColumn.CellTemplate><DataTemplate><views:SeverityMark Severity="{Binding Row.Severity}" /></DataTemplate></DataGridTemplateColumn.CellTemplate>
         </DataGridTemplateColumn>
         <DataGridTextColumn Header="Cases" Binding="{Binding Cases}" Width="64" MinWidth="64" />
-        <DataGridTextColumn Header="Measured" Binding="{Binding Measured}" Width="2*" MinWidth="60" ElementStyle="{StaticResource CellText}" />
+        <DataGridTextColumn Header="Measured" Binding="{Binding Measured}" Width="2*" MinWidth="82" ElementStyle="{StaticResource CellText}" />
         <DataGridTemplateColumn Header="Next" Width="120" MinWidth="120">
           <DataGridTemplateColumn.CellTemplate>
             <DataTemplate>

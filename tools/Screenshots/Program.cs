@@ -137,6 +137,15 @@ public static class Program
         // Train: rules, a measurement in the gym, the release.
         vm.Navigate(NavigationMap.Rules);
         await Shot(M("rules.png"));
+        foreach (var name in new[] { "Filter Category", "Filter Status", "Filter Level" })
+        {
+            // The filters were empty twice (19.12.2026); only a real window shows it.
+            var filter = Find<ComboBox>(host, name);
+            if (filter.SelectedItem as string != "All" || filter.SelectionBoxItem as string != "All")
+            {
+                throw new InvalidOperationException($"Screenshot: {name} shows '{filter.SelectionBoxItem}', chosen '{filter.SelectedItem}', {filter.Items.Count} entries, view model '{((RulesPageViewModel)vm.Page).Category}'.");
+            }
+        }
 
         vm.Measure(["DEMO-001"]);
         await vm.Measuring;
