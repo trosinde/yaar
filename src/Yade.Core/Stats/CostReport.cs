@@ -123,8 +123,8 @@ public sealed record CostReport(
             Add((run.Started.Year, run.Started.Month), run.RuleId, run.Model, new CostLine(0m, run.CostUsd, 0, run.CallsWithoutPrice));
         }
 
-        var created = lives.Where(l => l.Created is not null).GroupBy(l => (l.Created!.Value.Year, l.Created.Value.Month)).ToDictionary(g => g.Key, g => g.Count());
-        var released = lives.Where(l => l.Released is not null).GroupBy(l => (l.Released!.Value.Year, l.Released.Value.Month)).ToDictionary(g => g.Key, g => g.Count());
+        var created = lives.Select(l => l.Created).OfType<DateTimeOffset>().GroupBy(d => (d.Year, d.Month)).ToDictionary(g => g.Key, g => g.Count());
+        var released = lives.Select(l => l.Released).OfType<DateTimeOffset>().GroupBy(d => (d.Year, d.Month)).ToDictionary(g => g.Key, g => g.Count());
 
         var first = reviews.Select(r => r.Time).Concat(runs.Select(r => r.Started)).DefaultIfEmpty(today).Min();
         var enough = (today - first).TotalDays >= 14;

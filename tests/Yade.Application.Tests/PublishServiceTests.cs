@@ -61,7 +61,8 @@ public sealed class PublishServiceTests : IDisposable
         var outcome = Service().Publish(Project, PublishService.ResultFiles(_rules, ["DEMO-001"]), "yade gym: DEMO-001", "Gym result",
             cancel: TestContext.Current.CancellationToken);
 
-        Assert.Equal((418, true, (string?)null), (outcome.PullRequest, outcome.Completed, outcome.Problem));
+        Assert.Equal((418, true), (outcome.PullRequest, outcome.Completed));
+        Assert.Null(outcome.Problem);
         Assert.Equal("Result published to main (pull request 418).", outcome.Text);
         Assert.Contains(Branches(), b => b.StartsWith("yade-gym/", StringComparison.Ordinal));
         Assert.Contains(_azure.Requests, r => r.Method == HttpMethod.Patch && r.Body!.Contains("autoCompleteSetBy", StringComparison.Ordinal));
