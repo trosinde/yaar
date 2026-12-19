@@ -16,9 +16,9 @@ the `yade` command line. Pushes only with the user's yes, through `--publish` (d
 2. **Examples first.** Pages show the rule's `## Examples`. If rules lack them, offer `yade-examples` first.
 3. **Generate.** `yade rules wiki --project <name>`. Show its output unchanged: written, removed, unchanged pages.
 4. **Look.** Show one written page (for example the first rule) so the user sees the result.
-5. **Publish.** Only when the user says so: `yade rules wiki --project <name> --publish`. It commits only the wiki folder
-   and `yade.json`, pushes the rule branch and sets `wiki.pageUrl` when it is missing. Show its output unchanged. Never
-   commit or push with git yourself.
+5. **Publish.** Only when the user says so: `yade rules wiki --project <name> --publish`. It writes the examples first,
+   commits the rule files whose examples changed, the wiki folder and `yade.json` (decision 59), pushes the rule branch
+   and sets `wiki.pageUrl` when it is missing. Show its output unchanged. Never commit or push with git yourself.
 
 ## First time in a rule repository
 

@@ -13,6 +13,7 @@ the number of errors in rule files. The buttons:
 |---|---|
 | **Refresh** | fetch the rule repository, take new commits of the rule branch when no merge is needed (else it says why), check all rule files and test cases and read the rules again; errors are listed with file and line. Commits nothing |
 | **Update wiki** | after one question: write the examples into the rules and one wiki page per rule, commit rule files, wiki folder and link template, push the rule branch; names every rule without examples and why ([below](#examples-and-wiki)) |
+| **Update template** | after one question: bring the rule template in `templates/` to the current rule format and add a section per category to `templates/categories.md`; commit and push ([below](#template-and-categories)) |
 | **Push** | only while local commits of the rule branch are not pushed: push them (fast-forward only, never forced) |
 | **Measure untested (n)** | only when there is something to measure: measure all rules that have test cases and no measurement yet, after one question that names the rules and the most model calls; otherwise the page says "All rules with test cases are measured." |
 
@@ -73,6 +74,24 @@ A rule is a Markdown file `rules/<category>/<name>.md` in the rule repository: a
 model, level, severity and the files it applies to, then the sections Objective, Instructions, Pass when, Fail when and
 Do not flag. You write and change the text like any other file – best together with OpenCode and the YADE skills. The
 full format: [rules.md](../rules.md).
+
+## Template and categories
+
+The folder `templates/` of the rule repository holds two files that YADE never reads as rules:
+
+- **`rule.md`** – the template for a new rule in the current format: every header field with a hint, the levels of
+  `yade.json`, every section. Write your team's own hints between `<!-- own -->` and `<!-- /own -->`; they stay on
+  every update. A template you wrote by hand keeps its name and is kept as `<name>.previous.md` before it is replaced.
+- **`categories.md`** – one section per category (folder below `rules/`) with **ID prefix**, **Belongs here**, **Does
+  not belong here**, **Typical level** and **Examples**. Write the instructions in any language.
+
+**Update template** writes both after one question, commits the folder and pushes the rule branch. For a new category
+it adds an empty section with the id prefix of its rules; it never changes a section you wrote. Above the table the
+page names every category without instructions.
+
+When you ask OpenCode for a new rule, the skill `yade-new-rule` reads both files, chooses the category whose "Belongs
+here" fits, takes the next free id of its prefix and writes the rule in English as a draft; if no category fits, it
+proposes a new one and waits for your yes. Command line: `yade rules template --project demo [--write | --publish]`.
 
 ## Examples and wiki
 

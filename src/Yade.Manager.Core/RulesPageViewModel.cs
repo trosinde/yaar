@@ -64,6 +64,7 @@ public sealed class RulesPageViewModel : BusyViewModel
     private string? _message;
     private int _errors;
     private int _ahead;
+    private string _categoriesNote = "";
 
     public RulesPageViewModel(ManagerContext context, Project project, ITrainNavigator navigator)
     {
@@ -82,7 +83,8 @@ public sealed class RulesPageViewModel : BusyViewModel
         RefreshCommand = new AsyncCommand(() => RefreshStateAsync(fetch: true));
         RefreshAllCommand = new AsyncCommand(RefreshAllAsync);
         PushCommand = new AsyncCommand(PushAsync, () => _ahead > 0);
-        foreach (var command in new[] { SyncCommand, ValidateCommand, DocsCommand, PublishWikiCommand, RefreshCommand, RefreshAllCommand, PushCommand })
+        TemplateCommand = new AsyncCommand(TemplateAsync);
+        foreach (var command in new[] { SyncCommand, ValidateCommand, DocsCommand, PublishWikiCommand, RefreshCommand, RefreshAllCommand, PushCommand, TemplateCommand })
         {
             command.Failed += (_, ex) => Message = ex.Message;
         }
@@ -202,6 +204,17 @@ public sealed class RulesPageViewModel : BusyViewModel
     /// <summary>"Push": the rule branch as a fast-forward; only while local commits are not pushed.</summary>
     public AsyncCommand PushCommand { get; }
 
+    /// <summary>"Update template": <c>templates/rule.md</c> in the current rule format and a section per category in
+    /// <c>templates/categories.md</c>, after one question; commits and pushes (change add-rule-templates).</summary>
+    public AsyncCommand TemplateCommand { get; }
+
+    /// <summary>"Categories without instructions: api, code – …", or empty.</summary>
+    public string CategoriesNote
+    {
+        get => _categoriesNote;
+        private set => Set(ref _categoriesNote, value);
+    }
+
     /// <summary>Reads the rules again in the background (after a release, a measurement, a sync).</summary>
     public void Reload() => Loading = ReloadAsync();
 
@@ -211,7 +224,7 @@ public sealed class RulesPageViewModel : BusyViewModel
             ? ProjectService.Overview(_project.Rules, activeOnly: false)
             : new RulesOverview([], [$"rule folder not found: {_project.Rules}"], false);
         var untested = overview.Rows.Count > 0 ? SafeUntested() : [];
-        return (overview, untested, state: _context.Train.State(_project, fetch: false));
+        return (overview, untested, state: _context.Train.State(_project, fetch: false), without: SafeWithoutInstructions());
     }, loaded =>
     {
         _errors = loaded.overview.Errors.Count;
@@ -222,6 +235,9 @@ public sealed class RulesPageViewModel : BusyViewModel
         Fill(Levels, _all.Select(r => r.Row.Level));
         Filter();
         RefreshStateText(loaded.state);
+        CategoriesNote = loaded.without.Count == 0 ? ""
+            : "Categories without instructions for new rules: " + string.Join(", ", loaded.without)
+                + " – \"Update template\" adds them to templates/categories.md; fill in what belongs there.";
         OnPropertyChanged(nameof(Untested));
         OnPropertyChanged(nameof(MeasureUntestedLabel));
         OnPropertyChanged(nameof(HasUntested));
@@ -278,6 +294,69 @@ public sealed class RulesPageViewModel : BusyViewModel
         {
             target.Add(value);
         }
+    }
+
+    private IReadOnlyList<string> SafeWithoutInstructions()
+    {
+        try
+        {
+            return Directory.Exists(_project.Rules) ? RuleTemplateService.WithoutInstructions(_project.Rules) : [];
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException)
+        {
+            _context.Log.Warning("rules", "templates not readable", ex);
+            return [];
+        }
+    }
+
+    private async Task TemplateAsync()
+    {
+        var root = _project.Rules;
+        var plan = await InBackground("Checking the templates …", () => RuleTemplateService.Plan(root));
+        if (!plan.Changed)
+        {
+            Message = "Templates are up to date." + (plan.WithoutInstructions.Count > 0 ? " Categories without instructions: " + string.Join(", ", plan.WithoutInstructions) + "." : "");
+            return;
+        }
+
+        var parts = new List<string>();
+        if (plan.RuleChanged)
+        {
+            parts.Add($"bring {plan.RuleFile} to the current rule format" + (plan.Backup is not null ? $" (your template has no own markers; it is kept as {plan.Backup})" : plan.OwnKept ? " (your own text is kept)" : ""));
+        }
+
+        if (plan.CategoriesAdded.Count > 0)
+        {
+            parts.Add("add sections for " + string.Join(", ", plan.CategoriesAdded) + " to templates/categories.md");
+        }
+        else if (plan.CategoriesChanged)
+        {
+            parts.Add("create templates/categories.md");
+        }
+
+        if (!_context.Shell.Confirm($"Update the templates of {_project.Name}: {string.Join("; ", parts)}. Then commit the folder templates and push the rule branch?"))
+        {
+            return;
+        }
+
+        var environment = _context.Environment;
+        try
+        {
+            var result = await _context.Jobs.Run("Update template of " + _project.Name, (step, _) =>
+            {
+                step.Report("writing templates, committing, pushing …");
+                return RuleTemplateService.Publish(environment, root);
+            }, open: _navigator.OpenRules);
+            Message = "Templates updated. " + (result.Committed is null ? "Nothing to commit. " : "Committed. ") + result.Pushed + "."
+                + (result.Templates.WithoutInstructions.Count > 0 ? " Fill in the instructions for: " + string.Join(", ", result.Templates.WithoutInstructions) + " (templates/categories.md)." : "");
+            _context.Log.Info("templates", $"{_project.Name}: {Message}");
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or IOException)
+        {
+            Message = "Templates not updated: " + ex.Message;
+        }
+
+        await ReloadAsync();
     }
 
     private IReadOnlyList<UntestedRule> SafeUntested()

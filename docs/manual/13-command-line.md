@@ -19,6 +19,7 @@ installing or updating, so it reads both.
 | Rules | "show the rules of demo" | `yade rules list --project demo` |
 | Rules › Refresh | – | `yade projects sync demo`, `yade rules validate --project demo` |
 | Rules › Update wiki | "publish the wiki of demo" | `yade rules wiki --project demo --publish` (writes the examples too) |
+| Rules › Update template | "write a new rule for demo" (skill `yade-new-rule` uses the templates) | `yade rules template --project demo --publish` |
 | Measure (gym) | "measure DEMO-001 in demo" | `yade gym measure --project demo DEMO-001` |
 | Gym › results | "show the gym results of DEMO-001" | `yade gym show --project demo DEMO-001` |
 | Measure untested | "work through the untested rules of demo" | skill `yade-gym-batch` |

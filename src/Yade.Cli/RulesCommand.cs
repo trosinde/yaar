@@ -1,4 +1,5 @@
 using Yade.Application;
+using Yade.Core.Docs;
 using Yade.Core.Models;
 
 namespace Yade.Cli;
@@ -96,6 +97,62 @@ internal static class RulesCommand
             });
             output.WriteLine(result.Committed is null ? "Nothing to commit." : "Committed " + result.Committed + ".");
             output.WriteLine(result.Pushed + ".");
+            return 0;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or IOException or UnauthorizedAccessException)
+        {
+            output.WriteLine("error: " + ex.Message);
+            return 1;
+        }
+    }
+
+    /// <summary><c>yade rules template &lt;root&gt; [--write | --publish]</c>: the rule template and the category
+    /// instructions in <c>templates/</c> (change add-rule-templates). Without a flag it only shows what would change.</summary>
+    public static int Template(string root, IReadOnlyList<string> flags, TextWriter output, Func<string, string?> environment,
+        IKeyStore? store = null, HttpMessageHandler? handler = null)
+    {
+        ArgumentNullException.ThrowIfNull(flags);
+        ArgumentNullException.ThrowIfNull(output);
+        if (flags.Count > 1 || flags.Any(f => f is not ("--write" or "--publish")))
+        {
+            output.WriteLine("usage: yade rules template <root> [--write | --publish]");
+            return 1;
+        }
+
+        try
+        {
+            TemplateResult result;
+            TemplatePublishResult? published = null;
+            if (flags.Contains("--publish"))
+            {
+                published = RuleTemplateService.Publish(new YadeEnvironment(environment, store, handler), root);
+                result = published.Templates;
+            }
+            else
+            {
+                result = flags.Contains("--write") ? RuleTemplateService.Write(root) : RuleTemplateService.Plan(root);
+            }
+
+            var done = flags.Count > 0;
+            output.WriteLine(result.RuleChanged
+                ? $"{result.RuleFile}  {(done ? "updated" : "would be updated")} to the current rule format{(result.OwnKept ? ", own text kept" : "")}"
+                : $"{result.RuleFile}  up to date");
+            if (result.Backup is not null)
+            {
+                output.WriteLine($"{result.Backup}  {(done ? "keeps" : "would keep")} the hand-written template (no own markers)");
+            }
+
+            foreach (var category in result.CategoriesAdded)
+            {
+                output.WriteLine($"{RuleTemplates.Folder}/{RuleTemplates.CategoriesFile}  {(done ? "section added" : "section would be added")}: {category}");
+            }
+
+            output.WriteLine(result.WithoutInstructions.Count == 0
+                ? "Every category has instructions."
+                : "Categories without instructions: " + string.Join(", ", result.WithoutInstructions));
+            output.WriteLine(published is not null
+                ? (published.Committed is null ? "Nothing to commit. " : "Committed " + published.Committed + ". ") + published.Pushed + "."
+                : done ? "Not committed." : "Nothing written; --write writes, --publish also commits and pushes.");
             return 0;
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or IOException or UnauthorizedAccessException)
