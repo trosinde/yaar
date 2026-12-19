@@ -598,6 +598,9 @@ public sealed class RunReviewViewModel : BusyViewModel
 /// <summary>"Review › Last run" (requirement "Last run").</summary>
 public sealed class LastRunPageViewModel : BusyViewModel
 {
+    /// <summary>Name of the first tab, with the tables of every category.</summary>
+    public const string AllCategories = "All categories";
+
     private readonly ManagerContext _context;
     private readonly ReviewSession _session;
     private readonly IReviewNavigator _navigator;
@@ -605,7 +608,14 @@ public sealed class LastRunPageViewModel : BusyViewModel
     private string _markdown = "";
     private string? _page;
     private string? _problem;
+    private string _header = "";
+    private string? _status;
+    private string _legend = "";
+    private bool _fullMatrix;
+    private OverviewTab? _selectedTab;
+    private string? _cellTitle;
     private List<int> _withFindings = [];
+    private int? _cellPullRequest;
 
     public LastRunPageViewModel(ManagerContext context, ReviewSession session, IReviewNavigator navigator)
     {
@@ -616,7 +626,8 @@ public sealed class LastRunPageViewModel : BusyViewModel
         OpenPageCommand = new RelayCommand(() => _context.Shell.OpenUrl(_page!), () => _page is not null);
         GoThroughCommand = new RelayCommand(() => _navigator.OpenQueue(_withFindings), () => _withFindings.Count > 0);
         RunAgainCommand = new RelayCommand(() => _navigator.OpenRunReview(null, start: false));
-        AllCommand = new RelayCommand(() => Reload(all: true));
+        AllCommand = new RelayCommand(() => FullMatrix = true);
+        OpenCellCommand = new RelayCommand(() => _navigator.OpenQueue([_cellPullRequest!.Value]), () => _cellPullRequest is not null);
         Reload(all: false);
     }
 
@@ -627,12 +638,67 @@ public sealed class LastRunPageViewModel : BusyViewModel
         private set => Set(ref _text, value);
     }
 
-    /// <summary>The same overview as Markdown from the core; the window renders it as tables (owner test 19.12.2026).</summary>
+    /// <summary>The same overview as Markdown from the core (decision 43).</summary>
     public string Markdown
     {
         get => _markdown;
         private set => Set(ref _markdown, value);
     }
+
+    /// <summary>"Review overview · app · 3 pull requests · …" of the core.</summary>
+    public string Header
+    {
+        get => _header;
+        private set => Set(ref _header, value);
+    }
+
+    public string? Status
+    {
+        get => _status;
+        private set => Set(ref _status, value);
+    }
+
+    public string Legend
+    {
+        get => _legend;
+        private set => Set(ref _legend, value);
+    }
+
+    /// <summary>"All categories" first, then one tab per category, as on the board "Overview".</summary>
+    public ObservableCollection<OverviewTab> Tabs { get; } = [];
+
+    public OverviewTab? SelectedTab
+    {
+        get => _selectedTab;
+        set => Set(ref _selectedTab, value);
+    }
+
+    /// <summary>Clean, no rule applies, errors, not reviewed and rules without a hit, one line each.</summary>
+    public ObservableCollection<string> Notes { get; } = [];
+
+    /// <summary>Every pull request and every rule (chip "Full matrix"): one wide table per category.</summary>
+    public bool FullMatrix
+    {
+        get => _fullMatrix;
+        set
+        {
+            if (_fullMatrix != value)
+            {
+                Set(ref _fullMatrix, value);
+                Reload(value);
+            }
+        }
+    }
+
+    /// <summary>Title of the side panel: the pull request and the rule of the chosen cell.</summary>
+    public string? CellTitle
+    {
+        get => _cellTitle;
+        private set => Set(ref _cellTitle, value);
+    }
+
+    /// <summary>The findings of the chosen cell, shown in the side panel.</summary>
+    public ObservableCollection<CellFinding> CellFindings { get; } = [];
 
     public string? Problem
     {
@@ -648,31 +714,95 @@ public sealed class LastRunPageViewModel : BusyViewModel
 
     public RelayCommand AllCommand { get; }
 
+    /// <summary>Opens the findings of the pull request of the chosen cell.</summary>
+    public RelayCommand OpenCellCommand { get; }
+
     public void Reload(bool all) => Loading = LoadLatest("Building the overview …", () =>
     {
         try
         {
             var rows = _session.Workflow.PullRequests();
             var reviewed = rows.Where(r => r.Reviewed).Select(r => r.PullRequest.Id).ToList();
-            var overview = _session.Workflow.Overview(reviewed, all);
-            return (text: Render(overview.View), markdown: OverviewMarkdown.Render(overview.View), page: overview.Page, problem: overview.PageProblem,
+            var overview = _session.Workflow.Overview(reviewed, all, wide: true);
+            return (view: (OverviewView?)overview.View, page: overview.Page, problem: overview.PageProblem,
                 withFindings: rows.Where(r => r.Undecided > 0 && !r.Changed).Select(r => r.PullRequest.Id).ToList());
         }
         catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or IOException or ArgumentException or TaskCanceledException)
         {
             _context.Log.Warning("review", "overview not built", ex);
-            return (text: "", markdown: "", page: Loaded.None, problem: Loaded.Problem(ex.Message), withFindings: new List<int>());
+            return (view: (OverviewView?)null, page: Loaded.None, problem: Loaded.Problem(ex.Message), withFindings: new List<int>());
         }
     }, loaded =>
     {
-        Text = loaded.text;
-        Markdown = loaded.markdown;
+        Show(loaded.view);
         _page = loaded.page;
         Problem = loaded.problem;
         _withFindings = loaded.withFindings;
         OpenPageCommand.Refresh();
         GoThroughCommand.Refresh();
     });
+
+    /// <summary>Shows the findings of a cell in the side panel: the row names the pull request, the column the rule; a
+    /// cell outside the rule columns shows every finding of the pull request.</summary>
+    public void SelectCell(OverviewGrid table, int row, int column)
+    {
+        ArgumentNullException.ThrowIfNull(table);
+        CellFindings.Clear();
+        _cellPullRequest = null;
+        CellTitle = null;
+        if (row < 0 || row >= table.Rows.Count || table.PullRequestColumn is not { } prColumn
+            || !int.TryParse(table.Rows[row][prColumn].TrimStart('#'), NumberStyles.None, CultureInfo.InvariantCulture, out var pullRequest))
+        {
+            OpenCellCommand.Refresh();
+            return;
+        }
+
+        var rule = column >= 0 && column < table.Columns.Count && table.IsRuleColumn(column) ? ReviewOverview.RuleOfColumn(table.Columns[column]) : null;
+        var findings = _session.Workflow.SavedReview(pullRequest)?.Findings ?? [];
+        foreach (var finding in findings.Where(f => rule is null || f.RuleId == rule).OrderBy(f => f.Severity).ThenBy(f => f.File, StringComparer.Ordinal))
+        {
+            CellFindings.Add(new CellFinding(finding));
+        }
+
+        _cellPullRequest = pullRequest;
+        CellTitle = string.Create(CultureInfo.InvariantCulture, $"#{pullRequest}{(rule is null ? "" : " · " + rule)} · {CellFindings.Count} finding{(CellFindings.Count == 1 ? "" : "s")}");
+        OpenCellCommand.Refresh();
+    }
+
+    private void Show(OverviewView? view)
+    {
+        Text = view is null ? "" : Render(view);
+        Markdown = view is null ? "" : OverviewMarkdown.Render(view);
+        Header = view?.Header ?? "";
+        Status = view?.Status;
+        Legend = view?.Legend.Replace(" · full matrix: --all", "", StringComparison.Ordinal) ?? "";
+        var chosen = SelectedTab?.Name;
+        Tabs.Clear();
+        Notes.Clear();
+        CellFindings.Clear();
+        CellTitle = null;
+        _cellPullRequest = null;
+        OpenCellCommand.Refresh();
+        if (view is null)
+        {
+            SelectedTab = null;
+            return;
+        }
+
+        var grids = view.Tables.Select(OverviewGrid.From).ToList();
+        Tabs.Add(new OverviewTab(AllCategories, grids));
+        foreach (var grid in grids)
+        {
+            Tabs.Add(new OverviewTab(grid.Category, [grid]));
+        }
+
+        foreach (var note in view.Notes)
+        {
+            Notes.Add(note);
+        }
+
+        SelectedTab = Tabs.FirstOrDefault(t => t.Name == chosen) ?? Tabs[0];
+    }
 
     /// <summary>The overview as text: header, status, tables per category with their notes, notes, legend.</summary>
     public static string Render(OverviewView view)
@@ -711,6 +841,49 @@ public sealed class LastRunPageViewModel : BusyViewModel
 
         return text.AppendLine().Append(view.Legend).ToString().TrimEnd();
     }
+}
+
+/// <summary>A tab of "Last run": its name and the tables it shows.</summary>
+public sealed record OverviewTab(string Name, IReadOnlyList<OverviewGrid> Tables);
+
+/// <summary>One table of the overview for a data grid: title, column titles and rows as the core made them (decision 43).
+/// <see cref="Category"/> is the category name from the title.</summary>
+public sealed record OverviewGrid(string Title, string Category, IReadOnlyList<string> Columns, IReadOnlyList<string[]> Rows, string? Note)
+{
+    /// <summary>Columns that stay in place while a wide table scrolls: up to "Author".</summary>
+    public int Frozen => Columns.ToList().IndexOf("Author") + 1;
+
+    /// <summary>Index of the column "PR", or null.</summary>
+    public int? PullRequestColumn => Columns.ToList().IndexOf("PR") is var i and >= 0 ? i : null;
+
+    public static OverviewGrid From(OverviewTable table)
+    {
+        ArgumentNullException.ThrowIfNull(table);
+        var category = table.Title.Split(" · ")[0];
+        return new OverviewGrid(table.Title, category.Length > 0 ? category : "more", table.Columns, table.Rows, table.Note);
+    }
+
+    /// <summary>A column of a rule: between "Author" and "Findings" in a matrix.</summary>
+    public bool IsRuleColumn(int column)
+    {
+        var author = Columns.ToList().IndexOf("Author");
+        var findings = Columns.ToList().IndexOf("Findings");
+        return author >= 0 && column > author && (findings < 0 || column < findings);
+    }
+}
+
+/// <summary>A finding in the side panel of "Last run".</summary>
+public sealed record CellFinding(ReviewFinding Finding)
+{
+    public string Mark => Reviewer.Mark(Finding.Severity);
+
+    public string Severity => GymClassify.Name(Finding.Severity) + " · " + Finding.Level;
+
+    public string Rule => Finding.RuleId;
+
+    public string Place => Finding.File is null ? "" : Finding.Line is { } line ? string.Create(CultureInfo.InvariantCulture, $"{Finding.File}:{line}") : Finding.File;
+
+    public string Message => Finding.Message;
 }
 
 /// <summary>A finding in the list of the findings page: severity, rule, place and what was decided.</summary>

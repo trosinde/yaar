@@ -34,6 +34,7 @@ public sealed class RuleDetailViewModel : BusyViewModel
     private string _tab = Tabs[0];
     private string? _message;
     private string _lastTable = "";
+    private GymReport.ResultTable? _lastMeasurementTable;
     private ReleaseViewModel? _release;
 
     public RuleDetailViewModel(ManagerContext context, Project project, string ruleId, ITrainNavigator navigator)
@@ -115,6 +116,14 @@ public sealed class RuleDetailViewModel : BusyViewModel
 
     public ObservableCollection<MeasurementRow> Measurements { get; } = [];
 
+    /// <summary>The newest measurement as the core made it (lines above, columns, rows, lines below); the window shows it
+    /// as a data grid (change change-review-pages-to-design).</summary>
+    public GymReport.ResultTable? LastMeasurementTable
+    {
+        get => _lastMeasurementTable;
+        private set => Set(ref _lastMeasurementTable, value);
+    }
+
     /// <summary>The newest measurement as a text table (boxes per case and model).</summary>
     public string LastMeasurement
     {
@@ -171,7 +180,7 @@ public sealed class RuleDetailViewModel : BusyViewModel
     /// <summary>Reads rule, cases, measurements and history again, in the background.</summary>
     public void Load() => Loading = LoadAsync();
 
-    private sealed record Loaded(RuleDetail? Detail, string? Problem, GymShowResult? List, string Table, IReadOnlyList<RuleCommit> History,
+    private sealed record Loaded(RuleDetail? Detail, string? Problem, GymShowResult? List, GymReport.ResultTable? Table, IReadOnlyList<RuleCommit> History,
         string WikiPage = "", string? WikiUrl = null);
 
     /// <summary>The wiki page of the rule as it is published (owner test 19.12.2026: the tab showed only buttons).</summary>
@@ -204,11 +213,11 @@ public sealed class RuleDetailViewModel : BusyViewModel
             catch (Exception ex) when (ex is InvalidOperationException or IOException)
             {
                 _context.Log.Warning("rules", id + " not readable", ex);
-                return new Loaded(null, ex.Message, null, "", []);
+                return new Loaded(null, ex.Message, null, null, []);
             }
 
             var list = _context.Gym.Show(root, id, list: true, modelsFile: null);
-            var table = list.Files.Count > 0 && _context.Gym.Show(root, id, list: false, modelsFile: null).Table is { } t ? Render(t) : "";
+            var table = list.Files.Count > 0 ? _context.Gym.Show(root, id, list: false, modelsFile: null).Table : null;
             var config = YadeConfig.Load(root, new List<RuleError>());
             return new Loaded(detail, null, list, table, _context.Train.History(root, detail.Rule),
                 RuleWiki.Page(detail.Rule, config), config.Wiki.UrlOf(detail.Rule));
@@ -238,7 +247,8 @@ public sealed class RuleDetailViewModel : BusyViewModel
             }
         }
 
-        LastMeasurement = loaded.Table;
+        LastMeasurement = loaded.Table is { } table ? Render(table) : "";
+        LastMeasurementTable = loaded.Table;
         WikiPage = loaded.WikiPage;
         WikiUrl = loaded.WikiUrl;
         OpenWikiCommand.Refresh();

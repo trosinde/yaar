@@ -3,18 +3,80 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Yade.Manager.Core;assembly=Yade.Manager.Core"
              xmlns:views="clr-namespace:Yade.Manager.Views">
+  <!-- Board "Overview" (change change-review-pages-to-design): tabs per category, one data grid per table from the core,
+       a click on a cell shows its findings in the side panel. -->
   <StackPanel>
     <TextBlock Style="{StaticResource PageTitle}" Text="Last run" />
-    <StackPanel Orientation="Horizontal" Margin="0,8,0,10">
-      <Button Style="{StaticResource Primary}" Content="Go through all findings" Command="{Binding GoThroughCommand}" />
-      <Button Content="Run again" Command="{Binding RunAgainCommand}" Margin="8,0,0,0" />
-      <Button Content="Full matrix" Command="{Binding AllCommand}" Margin="8,0,0,0" />
-    </StackPanel>
+    <TextBlock Text="{Binding Header}" Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,4,0,0" />
+    <TextBlock Text="{Binding Status}" TextWrapping="Wrap" Margin="0,2,0,0" Visibility="{Binding Status, Converter={StaticResource Visible}}" />
+    <WrapPanel Margin="0,8,0,10">
+      <Button Style="{StaticResource Primary}" Content="Go through all findings" Command="{Binding GoThroughCommand}" Margin="0,0,8,4"
+              ToolTip="Opens the findings that wait for a decision, one after the other. Nothing is posted without your decision." />
+      <Button Content="Run again" Command="{Binding RunAgainCommand}" Margin="0,0,8,4"
+              ToolTip="Opens Run review for the open pull requests; it starts when you confirm the cost." />
+      <ToggleButton Content="Full matrix" IsChecked="{Binding FullMatrix, Mode=TwoWay}" Margin="0,0,8,4" Padding="12,4"
+                    ToolTip="Every pull request and every rule, one wide table per category. Off: only what needs attention." />
+    </WrapPanel>
     <views:BusyBar />
     <TextBlock Text="{Binding Problem}" Foreground="{DynamicResource RedFgBrush}" Margin="0,0,0,10" Visibility="{Binding Problem, Converter={StaticResource Visible}}" />
-    <!-- The overview as tables (owner test 19.12.2026: it was the console text); "Open as page" is gone in the manager. -->
-    <Border Style="{StaticResource Card}">
-      <views:MarkdownView Markdown="{Binding Markdown}" />
-    </Border>
+    <Grid>
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="Auto" />
+      </Grid.ColumnDefinitions>
+      <TabControl ItemsSource="{Binding Tabs}" SelectedItem="{Binding SelectedTab, Mode=TwoWay}" MinHeight="200"
+                  Visibility="{Binding SelectedTab, Converter={StaticResource Visible}}">
+        <TabControl.ItemTemplate>
+          <DataTemplate DataType="{x:Type vm:OverviewTab}">
+            <TextBlock Text="{Binding Name}" />
+          </DataTemplate>
+        </TabControl.ItemTemplate>
+        <TabControl.ContentTemplate>
+          <DataTemplate DataType="{x:Type vm:OverviewTab}">
+            <ItemsControl ItemsSource="{Binding Tables}" Margin="8">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type vm:OverviewGrid}">
+                  <StackPanel Margin="0,0,0,14">
+                    <TextBlock Text="{Binding Title}" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
+                    <views:TextTableGrid Headers="{Binding Columns}" Cells="{Binding Rows}" FrozenColumns="{Binding Frozen}" MaxHeight="520"
+                                         CellChosen="OnCellChosen" ToolTip="Click a cell to see its findings on the right" />
+                    <TextBlock Text="{Binding Note}" Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,4,0,0"
+                               Visibility="{Binding Note, Converter={StaticResource Visible}}" />
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </DataTemplate>
+        </TabControl.ContentTemplate>
+      </TabControl>
+      <!-- Side panel: the findings of the chosen cell. -->
+      <Border Grid.Column="1" Style="{StaticResource Card}" Width="320" Margin="12,0,0,0" VerticalAlignment="Top"
+              Visibility="{Binding CellTitle, Converter={StaticResource Visible}}">
+        <StackPanel>
+          <TextBlock Text="{Binding CellTitle}" FontWeight="SemiBold" TextWrapping="Wrap" />
+          <ItemsControl ItemsSource="{Binding CellFindings}" Margin="0,8,0,0">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="{x:Type vm:CellFinding}">
+                <StackPanel Margin="0,0,0,10">
+                  <TextBlock TextWrapping="Wrap"><Run Text="{Binding Mark, Mode=OneWay}" /> <Run Text="{Binding Severity, Mode=OneWay}" FontWeight="SemiBold" /> <Run Text="{Binding Rule, Mode=OneWay}" /></TextBlock>
+                  <TextBlock Text="{Binding Place}" Style="{StaticResource Subtle}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Place}" />
+                  <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Button Content="Open findings" Command="{Binding OpenCellCommand}" HorizontalAlignment="Left" Margin="0,4,0,0"
+                  ToolTip="Opens the findings of this pull request one by one, to post, mark wrong or skip." />
+        </StackPanel>
+      </Border>
+    </Grid>
+    <ItemsControl ItemsSource="{Binding Notes}" Margin="0,10,0,0">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate>
+          <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,0,0,2" />
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <TextBlock Text="{Binding Legend}" Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,8,0,0" />
   </StackPanel>
 </UserControl>

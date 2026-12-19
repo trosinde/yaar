@@ -135,6 +135,35 @@ public sealed class ReviewPagesTests : IDisposable
     }
 
     [Fact]
+    public async Task Last_run_has_a_tab_per_category_and_a_cell_shows_its_findings()
+    {
+        var (main, _) = await Reviewed();
+        main.OpenLastRun();
+        var last = Assert.IsType<LastRunPageViewModel>(main.Page);
+        await last.Loading;
+        Assert.Equal(LastRunPageViewModel.AllCategories, last.Tabs[0].Name);
+        Assert.Same(last.Tabs[0], last.SelectedTab);
+        Assert.StartsWith("Review overview", last.Header, StringComparison.Ordinal);
+
+        last.FullMatrix = true;
+        await last.Loading;
+        var grid = last.Tabs[0].Tables[0];
+        Assert.Equal(last.Tabs.Count - 1, last.Tabs[0].Tables.Count);
+        var rule = Enumerable.Range(0, grid.Columns.Count).First(grid.IsRuleColumn);
+        var row = grid.Rows.ToList().FindIndex(r => r[grid.PullRequestColumn!.Value] == "#42");
+
+        last.SelectCell(grid, row, rule);
+        var ruleId = Yade.Core.Review.ReviewOverview.RuleOfColumn(grid.Columns[rule]);
+        Assert.StartsWith("#42 · " + ruleId, last.CellTitle, StringComparison.Ordinal);
+        Assert.All(last.CellFindings, f => Assert.Equal(ruleId, f.Rule));
+        Assert.True(last.OpenCellCommand.CanExecute(null));
+
+        last.SelectCell(grid, row, grid.PullRequestColumn!.Value);
+        Assert.StartsWith("#42 · ", last.CellTitle, StringComparison.Ordinal);
+        Assert.True(last.CellFindings.Count > 0);
+    }
+
+    [Fact]
     public async Task Pages_without_azure_devops_show_the_problem_and_stay_usable()
     {
         _manager.WithModels().WithProject("app");

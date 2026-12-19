@@ -171,7 +171,9 @@ public sealed class ReviewService : IDisposable
     /// <summary>Matrix of the saved reviews of the pull requests, one table per rule category, no model call (changes
     /// add-review-batch-skill and change-overview-by-category), and the same overview as an HTML page next to the saved
     /// reviews. Keeps a snapshot so the next overview shows what is new.</summary>
-    public OverviewResult Overview(string root, IReadOnlyList<int> pullRequests, bool all)
+    /// <param name="wide">One table per category with every rule as a column, for a window that scrolls sideways;
+    /// a chat gets blocks of <see cref="ReviewOverview.RuleColumnsPerTable"/> columns.</param>
+    public OverviewResult Overview(string root, IReadOnlyList<int> pullRequests, bool all, bool wide = false)
     {
         ArgumentNullException.ThrowIfNull(pullRequests);
         var saved = pullRequests.Select(id => (PullRequest: id,
@@ -181,7 +183,7 @@ public sealed class ReviewService : IDisposable
         var previous = OverviewStore.Load(Reviews, _repository, selection);
         var name = AzureDevOpsRepo.Parse(_repository).Repository;
         var now = DateTimeOffset.Now;
-        var (view, snapshot) = ReviewOverview.Build(name, saved, rules, previous, all, now);
+        var (view, snapshot) = ReviewOverview.Build(name, saved, rules, previous, all, now, wide ? int.MaxValue : ReviewOverview.RuleColumnsPerTable);
         string? page = null;
         string? problem = null;
         try

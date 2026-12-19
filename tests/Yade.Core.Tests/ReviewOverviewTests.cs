@@ -193,6 +193,19 @@ public sealed class ReviewOverviewTests
     }
 
     [Fact]
+    public void Full_matrix_for_a_window_is_one_wide_table()
+    {
+        var reviews = Wide(out var rules);
+
+        var (view, _) = ReviewOverview.Build("app", reviews, rules, null, all: true, Now, columnsPerTable: int.MaxValue);
+
+        var table = Assert.Single(view.Tables);
+        Assert.Equal(15, table.Columns.Count);
+        Assert.Equal("API-10", ReviewOverview.RuleOfColumn(table.Columns[12]));
+        Assert.Equal(new[] { "Findings", "USD" }, table.Columns.TakeLast(2));
+    }
+
+    [Fact]
     public void Page_shows_every_rule_as_a_column_and_links_the_pull_request()
     {
         var reviews = Wide(out var rules);

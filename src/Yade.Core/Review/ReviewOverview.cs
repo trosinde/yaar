@@ -129,15 +129,17 @@ public static class ReviewOverview
         IReadOnlyDictionary<string, OverviewRule> rules,
         OverviewSnapshot? previous,
         bool all,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        int columnsPerTable = RuleColumnsPerTable)
     {
+        ArgumentOutOfRangeException.ThrowIfLessThan(columnsPerTable, 1);
         var data = Read(repositoryName, reviews, rules, previous, now);
         var rows = data.Rows;
         var snapshot = new OverviewSnapshot(
             rows.Where(r => r.Review is not null).Select(r => r.Id).Order().ToList(),
             rows.SelectMany(r => r.Findings.Select(f => Key(r.Id, f))).Order(StringComparer.Ordinal).ToList());
 
-        var tables = data.Categories.SelectMany(c => Tables(c, rules, all)).ToList();
+        var tables = data.Categories.SelectMany(c => Tables(c, rules, all, columnsPerTable)).ToList();
         var notes = new List<string>();
         string? status = null;
         if (!all)
@@ -256,6 +258,13 @@ public static class ReviewOverview
             : "";
     }
 
+    /// <summary>A rule id from a column title of the matrix: the title without the observe mark.</summary>
+    public static string RuleOfColumn(string column)
+    {
+        ArgumentNullException.ThrowIfNull(column);
+        return column.Replace("ᵒ", "", StringComparison.Ordinal).Trim();
+    }
+
     /// <param name="every"><paramref name="ruleIds"/> are all rules of the overview, so the cost is the review's.</param>
     private static Row ToRow(int id, ReviewResult? review, List<string> ruleIds, bool every, HashSet<string>? knownFindings, HashSet<int>? knownPrs)
     {
@@ -317,7 +326,7 @@ public static class ReviewOverview
         return new Cell(kind, findings, fresh);
     }
 
-    private static List<OverviewTable> Tables(CategoryData category, IReadOnlyDictionary<string, OverviewRule> rules, bool all)
+    private static List<OverviewTable> Tables(CategoryData category, IReadOnlyDictionary<string, OverviewRule> rules, bool all, int columnsPerTable)
     {
         var rows = all ? category.Rows : category.Rows.Where(r => r.Group <= Group.Minor).ToList();
         if (rows.Count == 0 || (!all && category.RulesWithHit.Count == 0))
@@ -327,7 +336,7 @@ public static class ReviewOverview
 
         return !all && category.RulesWithHit.Count > RuleColumnsPerTable
             ? [Narrow(category, rows, rules)]
-            : Matrix(category, rows, all ? category.Rules : category.RulesWithHit, rules, all);
+            : Matrix(category, rows, all ? category.Rules : category.RulesWithHit, rules, all, columnsPerTable);
     }
 
     /// <summary>Six columns however many rules there are: the rules with the most severe findings are named in the last
@@ -365,10 +374,10 @@ public static class ReviewOverview
     }
 
     private static List<OverviewTable> Matrix(
-        CategoryData category, IReadOnlyList<Row> rows, IReadOnlyList<string> ruleIds, IReadOnlyDictionary<string, OverviewRule> rules, bool all)
+        CategoryData category, IReadOnlyList<Row> rows, IReadOnlyList<string> ruleIds, IReadOnlyDictionary<string, OverviewRule> rules, bool all, int columnsPerTable)
     {
         var tables = new List<OverviewTable>();
-        List<string[]> blocks = [.. ruleIds.Chunk(RuleColumnsPerTable)];
+        List<string[]> blocks = [.. ruleIds.Chunk(columnsPerTable)];
         for (var b = 0; b < blocks.Count; b++)
         {
             var last = b == blocks.Count - 1;
