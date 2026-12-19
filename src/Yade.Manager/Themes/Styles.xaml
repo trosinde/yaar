@@ -123,7 +123,7 @@
               <Setter TargetName="Bd" Property="BorderThickness" Value="2" />
             </Trigger>
             <Trigger Property="IsEnabled" Value="False">
-              <Setter TargetName="Bd" Property="Opacity" Value="0.45" />
+              <Setter TargetName="Bd" Property="Opacity" Value="0.55" />
             </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>

@@ -31,7 +31,7 @@
               <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
             </Trigger>
             <Trigger Property="IsEnabled" Value="False">
-              <Setter TargetName="Bd" Property="Opacity" Value="0.45" />
+              <Setter TargetName="Bd" Property="Opacity" Value="0.55" />
             </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
@@ -64,7 +64,7 @@
               <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
             </Trigger>
             <Trigger Property="IsEnabled" Value="False">
-              <Setter TargetName="Bd" Property="Opacity" Value="0.45" />
+              <Setter TargetName="Bd" Property="Opacity" Value="0.55" />
             </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
@@ -129,7 +129,7 @@
               <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
             </Trigger>
             <Trigger Property="IsEnabled" Value="False">
-              <Setter TargetName="Bd" Property="Opacity" Value="0.45" />
+              <Setter TargetName="Bd" Property="Opacity" Value="0.55" />
             </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
@@ -198,7 +198,7 @@
               <Setter TargetName="DropDown" Property="MinHeight" Value="32" />
             </Trigger>
             <Trigger Property="IsEnabled" Value="False">
-              <Setter TargetName="Root" Property="Opacity" Value="0.45" />
+              <Setter TargetName="Root" Property="Opacity" Value="0.55" />
             </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
@@ -255,7 +255,7 @@
               <Setter TargetName="Box" Property="BorderThickness" Value="2" />
             </Trigger>
             <Trigger Property="IsEnabled" Value="False">
-              <Setter TargetName="Root" Property="Opacity" Value="0.45" />
+              <Setter TargetName="Root" Property="Opacity" Value="0.55" />
             </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
@@ -300,7 +300,7 @@
               <Setter TargetName="Ring" Property="StrokeThickness" Value="2" />
             </Trigger>
             <Trigger Property="IsEnabled" Value="False">
-              <Setter TargetName="Root" Property="Opacity" Value="0.45" />
+              <Setter TargetName="Root" Property="Opacity" Value="0.55" />
             </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
@@ -366,7 +366,7 @@
               <Setter TargetName="Bd" Property="BorderThickness" Value="1" />
             </Trigger>
             <Trigger Property="IsEnabled" Value="False">
-              <Setter Property="Opacity" Value="0.45" />
+              <Setter Property="Opacity" Value="0.55" />
             </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
@@ -650,7 +650,7 @@
               <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
             </Trigger>
             <Trigger Property="IsEnabled" Value="False">
-              <Setter TargetName="Bd" Property="Opacity" Value="0.45" />
+              <Setter TargetName="Bd" Property="Opacity" Value="0.55" />
             </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
@@ -676,7 +676,7 @@
           </Border>
           <ControlTemplate.Triggers>
             <Trigger Property="IsInactive" Value="True">
-              <Setter TargetName="Day" Property="Opacity" Value="0.45" />
+              <Setter TargetName="Day" Property="Opacity" Value="0.55" />
             </Trigger>
             <Trigger Property="IsMouseOver" Value="True">
               <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ButtonHoverBrush}" />
@@ -694,7 +694,7 @@
               <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource TextBrush}" />
             </Trigger>
             <Trigger Property="IsBlackedOut" Value="True">
-              <Setter TargetName="Day" Property="Opacity" Value="0.45" />
+              <Setter TargetName="Day" Property="Opacity" Value="0.55" />
             </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
@@ -720,7 +720,7 @@
           </Border>
           <ControlTemplate.Triggers>
             <Trigger Property="IsInactive" Value="True">
-              <Setter TargetName="Text" Property="Opacity" Value="0.45" />
+              <Setter TargetName="Text" Property="Opacity" Value="0.55" />
             </Trigger>
             <Trigger Property="IsMouseOver" Value="True">
               <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ButtonHoverBrush}" />
@@ -893,7 +893,7 @@
               <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
             </Trigger>
             <Trigger Property="IsEnabled" Value="False">
-              <Setter TargetName="Bd" Property="Opacity" Value="0.45" />
+              <Setter TargetName="Bd" Property="Opacity" Value="0.55" />
             </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>

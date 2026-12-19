@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
+using Yade.Manager.Core;
 
 namespace Yade.Manager.Tests;
 
@@ -177,6 +178,51 @@ public sealed partial class DesignGuidelineTests
         }
 
         Assert.True(problems.Count == 0, "Contrast too low in docs/design/tokens.json: " + string.Join("; ", problems));
+    }
+
+    /// <summary>The syntax colours of AvalonEdit are made for white paper; on the marked line, the lightest ground of the code, they
+    /// must be as readable as text (owner request 19.12.2026).</summary>
+    [Theory]
+    [InlineData(0, 0, 0)]
+    [InlineData(0, 0, 255)]
+    [InlineData(0, 0, 139)]
+    [InlineData(0, 128, 0)]
+    [InlineData(139, 0, 0)]
+    [InlineData(25, 25, 112)]
+    [InlineData(128, 128, 128)]
+    [InlineData(255, 0, 255)]
+    public void Syntax_colours_are_readable_on_code_and_marked_line(int r, int g, int b)
+    {
+        var (code, marked) = (Token("CodeBgBrush"), Token("RedBgBrush"));
+        var shown = Contrast.Readable(new Rgb((byte)r, (byte)g, (byte)b), Contrast.Lighter(code, marked));
+
+        Assert.True(Contrast.Ratio(shown, code) >= Contrast.Text, $"{shown} on code");
+        Assert.True(Contrast.Ratio(shown, marked) >= Contrast.Text, $"{shown} on the marked line");
+    }
+
+    /// <summary>Every colour of text must be measured on every surface a view can put it on, so a new colour cannot slip through.</summary>
+    [Fact]
+    public void Contrast_list_covers_text_on_every_surface()
+    {
+        var pairs = _tokens.GetProperty("contrast").EnumerateArray().Select(p => (p.GetProperty("text").GetString(), p.GetProperty("on").GetString())).ToHashSet();
+        string[] surfaces =
+        [
+            "ContentBgBrush", "WindowBgBrush", "CardBgBrush", "ButtonBgBrush", "ButtonHoverBrush", "NavSelectedBrush", "NavHoverBrush", "InputBgBrush",
+            "CodeBgBrush", "InfoBgBrush",
+        ];
+        var missing = _tokens.GetProperty("colors").EnumerateObject().Select(c => c.Name)
+            .Where(n => n.EndsWith("TextBrush", StringComparison.Ordinal) || n.EndsWith("FgBrush", StringComparison.Ordinal) || n == "AccentBrush")
+            .SelectMany(text => surfaces.Where(on => !pairs.Contains((text, on))).Select(on => $"{text} on {on}"))
+            .ToList();
+
+        Assert.True(missing.Count == 0, "Not measured in tokens.json: " + string.Join(", ", missing));
+    }
+
+    private static Rgb Token(string key)
+    {
+        var digits = _tokens.GetProperty("colors").GetProperty(key).GetString()!.TrimStart('#');
+        byte At(int i) => byte.Parse(digits.AsSpan(i, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+        return new Rgb(At(0), At(2), At(4));
     }
 
     private static double Luminance(string hex)

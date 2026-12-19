@@ -6,6 +6,7 @@ using ICSharpCode.AvalonEdit;
 using ICSharpCode.AvalonEdit.Document;
 using ICSharpCode.AvalonEdit.Highlighting;
 using ICSharpCode.AvalonEdit.Rendering;
+using Yade.Manager.Core;
 
 namespace Yade.Manager.Views;
 
@@ -56,7 +57,7 @@ public sealed class CodeView : Border
         _editor.TextArea.TextView.BackgroundRenderers.Add(_marker);
         // AvalonEdit's syntax colours are made for a light ground; Night Ops is dark (decision 65), so dark colours
         // are lightened after the highlighting has run.
-        _editor.TextArea.TextView.LineTransformers.Add(new DarkGroundColorizer());
+        _editor.TextArea.TextView.LineTransformers.Add(new DarkGroundColorizer(Ground));
         // The page scrolls, not the excerpt: the lines before the excerpt only make the numbers right.
         _editor.PreviewMouseWheel += (_, e) =>
         {
@@ -147,39 +148,39 @@ public sealed class CodeView : Border
         };
     }
 
-    /// <summary>Lightens syntax colours that are too dark for the Night Ops code ground (at least about 4.5:1).</summary>
-    private sealed class DarkGroundColorizer : DocumentColorizingTransformer
+    /// <summary>The lightest ground of the code: the marked line. Colours readable there are readable on every line.</summary>
+    private Rgb Ground() => Contrast.Lighter(Token("CodeBgBrush"), Token("RedBgBrush"));
+
+    private Rgb Token(string key) => TryFindResource(key) is SolidColorBrush { Color: var color } ? new Rgb(color.R, color.G, color.B) : default;
+
+    /// <summary>Lightens every syntax colour until it has the contrast of text (4.5 : 1) on <paramref name="ground"/>.</summary>
+    private sealed class DarkGroundColorizer(Func<Rgb> ground) : DocumentColorizingTransformer
     {
-        private readonly Dictionary<Color, Brush> _lightened = [];
+        private readonly Dictionary<Color, Brush> _readable = [];
 
         protected override void ColorizeLine(DocumentLine line)
         {
             ChangeLinePart(line.Offset, line.EndOffset, element =>
             {
-                if (element.TextRunProperties.ForegroundBrush is SolidColorBrush brush && Luminance(brush.Color) < 0.35)
+                if (element.TextRunProperties.ForegroundBrush is SolidColorBrush brush)
                 {
-                    element.TextRunProperties.SetForegroundBrush(Lighten(brush.Color));
+                    element.TextRunProperties.SetForegroundBrush(Readable(brush.Color));
                 }
             });
         }
 
-        private Brush Lighten(Color color)
+        private Brush Readable(Color color)
         {
-            if (!_lightened.TryGetValue(color, out var brush))
+            if (!_readable.TryGetValue(color, out var brush))
             {
-                // Halfway to white keeps the hue of the highlighting and lifts it onto the dark ground.
-                var lighter = Color.FromRgb(Mix(color.R), Mix(color.G), Mix(color.B));
-                brush = new SolidColorBrush(lighter);
+                var lighter = Contrast.Readable(new Rgb(color.R, color.G, color.B), ground());
+                brush = new SolidColorBrush(Color.FromRgb(lighter.R, lighter.G, lighter.B));
                 brush.Freeze();
-                _lightened[color] = brush;
+                _readable[color] = brush;
             }
 
             return brush;
         }
-
-        private static byte Mix(byte channel) => (byte)(channel + ((255 - channel) * 55 / 100));
-
-        private static double Luminance(Color color) => ((0.2126 * color.R) + (0.7152 * color.G) + (0.0722 * color.B)) / 255.0;
     }
 
     /// <summary>Draws a background behind the marked line in the token colour RedBgBrush.</summary>
