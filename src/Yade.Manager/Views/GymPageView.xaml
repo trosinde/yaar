@@ -43,6 +43,7 @@
     <StackPanel Visibility="{Binding Current, Converter={StaticResource Visible}, ConverterParameter=invert}">
       <TextBlock Style="{StaticResource SectionTitle}" Text="Last measurement per rule" />
       <TextBlock Style="{StaticResource Subtle}" Text="{Binding MeasuredText}" Margin="0,2,0,8" />
+      <TextBlock Style="{StaticResource Subtle}" Text="{Binding OpenPullRequests}" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="{Binding OpenPullRequests, Converter={StaticResource Visible}}" />
       <DataGrid ItemsSource="{Binding Measured}" AutomationProperties.Name="Measured rules">
         <DataGrid.Columns>
           <DataGridTemplateColumn Header="Rule" Width="90" SortMemberPath="Row.Id">

@@ -147,7 +147,7 @@ internal static class StatsCommand
 
     private static void Table(IReadOnlyList<RuleUsage> rows, TextWriter output)
     {
-        string[] header = ["Rule", "Reviews", "Applicable", "No finding", "Finding", "Findings", "Errors", "Tokens", "Cost USD", "Last applied", "Mark"];
+        string[] header = ["Rule", "Reviews", "Applicable", "No finding", "Finding", "Findings", "Errors", "Tokens", "Cost USD", "Training USD", "Last applied", "Mark"];
         var cells = rows.Select(r => new[]
         {
             r.RuleId,
@@ -159,6 +159,7 @@ internal static class StatsCommand
             Number(r.Errors),
             (r.InputTokens + r.OutputTokens).ToString("N0", CultureInfo.InvariantCulture),
             r.CostUsd is { } cost ? cost.ToString("0.000", CultureInfo.InvariantCulture) + (r.CostComplete ? "" : "+") : "unknown",
+            r.TrainingUsd.ToString("0.000", CultureInfo.InvariantCulture),
             r.LastApplied is { } last ? last.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "never",
             r.Mark ?? "",
         }).ToList();

@@ -298,6 +298,7 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
             NavigationMap.QualityReport when Picker.Current is not null => new QualityReportViewModel(_context, Picker.Current, this),
             NavigationMap.Effectiveness when Picker.Current is not null => new EffectivenessViewModel(_context, Picker.Current, this),
             NavigationMap.Coverage when Picker.Current is not null => new CoverageViewModel(_context, Picker.Current),
+            NavigationMap.Costs when Picker.Current is not null => new CostsPageViewModel(_context, Picker.Current),
             _ when Picker.Current is null => new PlannedPageViewModel(entry, setup: ShowSetup),
             _ => new PlannedPageViewModel(entry),
         };

@@ -23,6 +23,7 @@
     <DataTemplate DataType="{x:Type vm:QualityReportViewModel}"><views:QualityReportView /></DataTemplate>
     <DataTemplate DataType="{x:Type vm:EffectivenessViewModel}"><views:EffectivenessView /></DataTemplate>
     <DataTemplate DataType="{x:Type vm:CoverageViewModel}"><views:CoverageView /></DataTemplate>
+    <DataTemplate DataType="{x:Type vm:CostsPageViewModel}"><views:CostsPageView /></DataTemplate>
     <DataTemplate DataType="{x:Type vm:FindingQueueViewModel}"><views:FindingQueueView /></DataTemplate>
     <!-- Activity bar (Night Ops, decision 65): icon buttons with an accent bar on the active one. -->
     <Style x:Key="ActivityButton" TargetType="Button">

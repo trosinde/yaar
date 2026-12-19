@@ -50,15 +50,26 @@ started on the command line. **Stop** ends a measurement; nothing is saved. Seve
 time; Settings › Automation and posting › "Model calls at the same time" sets how many calls run at once. The result is
 saved in the rule repository, so your team sees it too.
 
+**Published through a pull request.** When a measurement ends, YADE puts its result on a new branch `yade-gym/…` of
+the rule repository, opens a pull request into the rule branch and sets it to complete by itself (squash, the branch
+is deleted). Your rule folder stays as it is: unpushed commits and edits are not sent along. "Measure untested" sends
+all its results in one pull request. When the branch policies allow it, the pull request completes within seconds and
+the gym says `Result published to main (pull request …)`. When a policy holds it, for example a required reviewer, the
+gym names it, the pull request waits with auto-complete on, and the gym page lists it under "Waiting to complete" until
+it is done. YADE never bypasses a policy; ask your Azure DevOps administrators for an exception for the branches
+`yade-gym/*` or the folder `evaluation/results/`. Without rights to create a branch the result stays local and goes
+with the next measurement of the rule. **Sync rules** later takes the same file from the rule branch without stopping.
+
 ## Release
 
 **Release as observe** (in the gym, on the page Rules or in the rule detail) opens the release panel:
 
-![The release panel of DEMO-001: release as observe with model-b, level L2 Convention, severity major, Propose level and severity, Push the rule repository afterwards, Release and commit](images/release.png)
+![The release panel of DEMO-001: release as observe with model-b, level L2 Convention, severity major, Propose level and severity, Publish to the rule branch through a pull request, Release and commit](images/release.png)
 
 - **Level** and **Severity** – set them yourself, or **Propose level and severity** asks the model once.
-- **Push the rule repository afterwards** – pushes the rule branch after the commit, so your team gets the rule
-  (never forced). Without it the commit stays on your computer until you push.
+- **Publish to the rule branch through a pull request** – the changed rule file and its newest result go to the rule
+  branch through a pull request that completes by itself, as the gym results do; your rule folder is not committed.
+  Without it YADE makes a local commit that stays on your computer until you push.
 - **Release and commit** checks both gates on the newest measurement, writes the status, the model, level and severity
   into the rule file and makes a commit in the rule repository.
 

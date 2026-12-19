@@ -117,6 +117,7 @@ public sealed class RuleRepository(GitRunner git)
     {
         EnsureBranch(folder, branch);
         git.Check(folder, "fetch", "--quiet", "origin");
+        DropArrivingCopies(folder, "origin/" + branch);
         var before = Head(folder);
         var merge = git.Run(folder, "merge", "--ff-only", "--quiet", "origin/" + branch);
         if (!merge.Succeeded)
@@ -126,6 +127,44 @@ public sealed class RuleRepository(GitRunner git)
 
         var after = Head(folder);
         return before == after ? $"up to date ({after})" : $"updated {before} -> {after}";
+    }
+
+    /// <summary>A gym result or a released rule that YADE published through a pull request is still in the folder as an
+    /// untracked or changed file; once the rule branch brings the same content, the local copy is dropped so the
+    /// fast-forward is not stopped by it (change add-direct-push, design D5). Every other change stays and still stops
+    /// the sync.</summary>
+    private void DropArrivingCopies(string folder, string incoming)
+    {
+        var status = git.RunUntrimmed(folder, "status", "--porcelain", "--untracked-files=all");
+        if (!status.Succeeded)
+        {
+            return;
+        }
+
+        foreach (var line in status.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.TrimEnd('\r')))
+        {
+            if (line.Length < 4 || line[3] == '"' || !(line.StartsWith("?? ", StringComparison.Ordinal) || line.StartsWith(" M ", StringComparison.Ordinal)))
+            {
+                continue;
+            }
+
+            var path = line[3..].Trim();
+            var arriving = git.Run(folder, "rev-parse", "--verify", "--quiet", incoming + ":" + path);
+            var local = git.Run(folder, "hash-object", "--", path);
+            if (!arriving.Succeeded || !local.Succeeded || arriving.Output != local.Output)
+            {
+                continue;
+            }
+
+            if (line[0] == '?')
+            {
+                File.Delete(Path.Join(folder, path));
+            }
+            else
+            {
+                git.Check(folder, "checkout", "--quiet", "--", path);
+            }
+        }
     }
 
     /// <summary>Branch, head, commits not pushed (<c>Ahead</c>) and not pulled (<c>Behind</c>) against

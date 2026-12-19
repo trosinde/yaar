@@ -21,7 +21,7 @@ shows what waits for you: findings to decide, a review to start, rules waiting i
 What YADE does not do:
 
 - It never changes your code and never pushes code. Releasing a rule makes a commit in the rule repository; pushing
-  it is your choice ("Push the rule repository afterwards").
+  it is your choice ("Publish to the rule branch through a pull request").
 - It never posts a comment without your decision – or, if you want that, only the findings of released rules for the
   authors you allow ([chapter 9](09-automation.md)).
 - It does not decide for you whether a rule is good. It measures and shows the result; you release.

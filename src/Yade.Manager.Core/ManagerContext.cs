@@ -72,6 +72,8 @@ public sealed class ManagerContext
         Reporting = new ReportingService(environment);
         Stats = new StatsService(environment);
         Discovery = new DiscoveryService(environment);
+        Publish = new PublishService(environment);
+        Costs = new CostService(environment);
         Assistant = assistant ?? AssistantService.ForCurrentUser();
         Log = log ?? new DiagnosticLog(DiagnosticLog.ResolveFolder(environment.Variables), "manager");
         Jobs = new JobRegistry(dispatcher, Log);
@@ -109,6 +111,12 @@ public sealed class ManagerContext
 
     /// <summary>Rule discovery from review comments (change add-rule-discovery).</summary>
     public DiscoveryService Discovery { get; }
+
+    /// <summary>Gym results and releases through a pull request into the rule branch (change add-direct-push).</summary>
+    public PublishService Publish { get; set; }
+
+    /// <summary>Costs of the whole team from the rule repository (change add-direct-push).</summary>
+    public CostService Costs { get; }
 
     /// <summary>Tray notifications; none by default (tests, command line).</summary>
     public INotifier Notifier { get; set; } = NoNotifier.Instance;

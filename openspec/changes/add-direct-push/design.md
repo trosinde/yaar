@@ -9,8 +9,8 @@ the rule folder; `GymRelease` commits locally. The rule branch is protected: cha
 ## Decisions
 
 ### D1 Review usage: collect at the end of each review run
-`ReviewWorkflow` calls `StatsService.Collect(projectRules, null)` once when a run ends (by hand, scheduled, batch), in
-the background, after the run is reported as done. A failure is a warning in the log and on the run, never a failed
+`ReviewWorkflow.CollectUsage()` runs `StatsService.Collect(projectRules, null)`; the manager's review run job and the
+automatic run call it once at their end (by hand, scheduled, batch), as the last step of the same job. A failure is a warning in the log and on the run, never a failed
 run; the records stay in the outbox. The daily collection of the automation stays as the catch-up. Single-rule runs
 write no record (unchanged), so they push nothing.
 Alternatives: push per pull request (one commit per review, many pushes in a batch of 50 pull requests); push only

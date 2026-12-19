@@ -1,5 +1,6 @@
 using Yade.Core;
 using Yade.Core.Cache;
+using Yade.Core.Gym;
 using Yade.Core.Stats;
 
 namespace Yade.Application;
@@ -82,7 +83,15 @@ public sealed class StatsService(YadeEnvironment environment)
         var local = new UsageOutbox(folder).Pending(problems).Where(p => p.Record.RulesRepository == url).Select(p => p.Record).ToList();
         records.AddRange(local);
         var minReviews = loaded.Config.Stats.MinReviews;
-        return new StatsReport(UsageStats.Aggregate(records, inReview, since, minReviews), problems, local.Count, minReviews);
+        var report = UsageStats.Aggregate(records, inReview, since, minReviews);
+        // Training cost per rule from the gym results of the rule folder (change add-direct-push).
+        var training = inReview.ToDictionary(id => id, id => GymReport.ResultFiles(root, id)
+            .Select(f => CostReport.ParseResult(File.ReadAllText(Path.Join(root, f))) ?? [])
+            .SelectMany(runs => runs)
+            .Where(r => since is null || r.Started >= since)
+            .Sum(r => r.CostUsd), StringComparer.Ordinal);
+        report = report with { Rules = [.. report.Rules.Select(r => r with { TrainingUsd = training.GetValueOrDefault(r.RuleId) })] };
+        return new StatsReport(report, problems, local.Count, minReviews);
     }
 
     private static string RemoteOf(string root, GitRunner git)

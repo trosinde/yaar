@@ -86,6 +86,20 @@ public sealed class AutomationServiceTests : IDisposable
     }
 
     [Fact]
+    public void Run_pushes_usage_once_and_a_run_without_review_pushes_nothing()
+    {
+        var bare = _fixture.RulesWithRemote();
+
+        var first = Service().Run(_fixture.Project, Posting, new AutomationOptions(), cancel: TestContext.Current.CancellationToken);
+        var second = Service().Run(_fixture.Project, Posting, new AutomationOptions(), cancel: TestContext.Current.CancellationToken);
+
+        Assert.Equal(new UsagePush(1, null), first.Usage);
+        Assert.Null(second.Usage);
+        var files = new Yade.Core.Cache.GitRunner().Check(bare, "ls-tree", "-r", "--name-only", "yade-stats");
+        Assert.Single(files.Split('\n', StringSplitOptions.RemoveEmptyEntries));
+    }
+
+    [Fact]
     public void Released_only_runs_no_observe_rule()
     {
         var result = Service().Run(_fixture.Project, Posting, new AutomationOptions(Status: RuleStatus.Released), cancel: TestContext.Current.CancellationToken);

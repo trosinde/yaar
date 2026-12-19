@@ -21,11 +21,11 @@
 | `yade models key set\|clear` | store or remove the API key |
 | `yade models copilot on\|off` | GitHub Copilot as model source |
 | `yade models copilot login` | sign in to GitHub Copilot with a code in the browser |
-| `yade gym measure <root> <rule> [--models <id,id>] [--runs <n>] [--parallel <n>] [--max-measurements <n>] [--all]` | measure a rule (chapter 7) |
+| `yade gym measure <root> <rule> [--models <id,id>] [--runs <n>] [--parallel <n>] [--max-measurements <n>] [--all] [--no-push]` | measure a rule; the result goes to the rule branch through a pull request (chapter 7) |
 | `yade gym status [<root>]` | running and recent measurements |
 | `yade gym show <root> <rule> [--list]` | last or all results |
 | `yade gym classify <root> <rule> [--model <id>]` | propose level and severity |
-| `yade gym release <root> <rule> [--status observe\|released] [--model <id>] [--level <id>] [--severity critical\|major\|minor] [--no-commit]` | release or demote |
+| `yade gym release <root> <rule> [--status observe\|released] [--model <id>] [--level <id>] [--severity critical\|major\|minor] [--no-commit] [--no-push]` | release or demote; through a pull request into the rule branch unless `--no-push` (then a local commit) |
 | `yade gym add-case <root> <rule> --name <n> --expect finding\|clean --file <path> --from <file> [--line <n>]` | add a test case from a local file |
 | `yade review prs --repo <url>` | open pull requests into the target branch |
 | `yade review run <root> --repo <url> --pr <id> [--rule <id> \| [--category <name>] [--status observe\|released] [--set <name>]]` | run the rules (chapter 8) |

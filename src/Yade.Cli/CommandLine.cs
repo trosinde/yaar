@@ -33,13 +33,13 @@ internal static class CommandLine
                 yade models key set|clear [--models <file>]   (set reads the key from standard input; Windows only)
                 yade models copilot on|off [--models <file>]   (also offer the models of your GitHub Copilot license as copilot/<id>)
                 yade models copilot login [--models <file>]   (sign in to GitHub Copilot with a code in the browser)
-                yade gym measure <root> <rule-id> [--models <id,id>] [--runs <n>] [--parallel <n>] [--max-measurements <n>] [--all]
+                yade gym measure <root> <rule-id> [--models <id,id>] [--runs <n>] [--parallel <n>] [--max-measurements <n>] [--all] [--no-push]
                 yade gym status [<root>]
                 yade gym show <root> <rule-id> [--list]
                                  [--models-file <file>] [--cache <dir>]
                 yade gym classify <root> <rule-id> [--model <id>] [--models-file <file>]
                 yade gym release <root> <rule-id> [--status observe|released] [--model <id>] [--level <id>]
-                                 [--severity critical|major|minor] [--no-commit]
+                                 [--severity critical|major|minor] [--no-commit] [--no-push]
                 yade gym add-case <root> <rule-id> --name <name> --expect finding|clean --file <path in case>
                                  --from <local file> [--line <n>]
                 yade review prs --repo <url> [--target-branch <b>]

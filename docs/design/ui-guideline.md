@@ -107,6 +107,7 @@ to this list in the same pull request; the test fails for a screen that is not l
 | `Views/QualityReportView.xaml` | Reporting · quality report |
 | `Views/EffectivenessView.xaml` | Reporting · rule effectiveness |
 | `Views/CoverageView.xaml` | Reporting · review coverage |
+| `Views/CostsPageView.xaml` | Reporting · costs (boards "Reporting · Costs" and "Reporting · Rule development cost and training budget", change add-direct-push) |
 | `Views/SetupAssistantView.xaml` | Setup · steps 1–4 |
 | `Views/SourceChoice.xaml` | part: model source choice of setup step 1 and Settings |
 | `Views/ProjectFormView.xaml` | part: project form of setup step 4 and Settings › Projects |

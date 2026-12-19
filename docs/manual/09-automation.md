@@ -15,7 +15,7 @@ posting** and Settings › **Notifications**, and is stored on your computer onl
 | **Skip pull requests without a new commit** | their saved results stay; only new and changed pull requests cost model calls |
 | **Model calls at the same time (1–16)** | how many rules of one pull request, or calls of a measurement, run at once; for reviews by hand, automatic runs and the gym. Pull requests run one after the other. Lower it when the endpoint limits requests |
 | **Look for new pull requests every n minutes** | while the manager runs; the same run, so only new and changed pull requests cost |
-| **Collect usage statistics into the rule repository daily at** | moves the notes which rules were applicable and found something into the rule repository, for the team ([chapter 13](13-command-line.md#usage-statistics)) |
+| **Collect usage statistics into the rule repository daily at** | every review run already pushes its notes at its end; this daily collection only catches up what could not be pushed then, for example without network ([chapter 13](13-command-line.md#usage-statistics)) |
 
 **Save** applies the settings. **Pause automation** (also in the tray menu) stops all of it; the tray icon turns grey.
 **Run automation now** starts a run at once. Below the buttons: when the last automatic run was and what it found.

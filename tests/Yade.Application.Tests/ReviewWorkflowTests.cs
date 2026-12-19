@@ -42,6 +42,44 @@ public sealed class ReviewWorkflowTests : IDisposable
     }
 
     [Fact]
+    public void Run_end_collects_into_yade_stats()
+    {
+        var bare = _fixture.RulesWithRemote();
+        using var workflow = Workflow();
+        var pr = Assert.Single(workflow.PullRequests()).PullRequest;
+        Assert.Equal(new UsagePush(0, null), workflow.CollectUsage());
+
+        workflow.Run([pr], new ReviewSelection(), skipUnchanged: false, "0.0.0-test", cancel: TestContext.Current.CancellationToken);
+        var usage = workflow.CollectUsage();
+
+        Assert.Equal(new UsagePush(1, null), usage);
+        Assert.Contains("1 records pushed", usage.Text, StringComparison.Ordinal);
+        var git = new Yade.Core.Cache.GitRunner();
+        Assert.StartsWith("records/", git.Check(bare, "ls-tree", "-r", "--name-only", "yade-stats"), StringComparison.Ordinal);
+        Assert.Empty(Directory.EnumerateFiles(Path.Join(_fixture.Root, "stats", "outbox"), "*.json"));
+        Assert.Equal(new UsagePush(0, null), workflow.CollectUsage());
+    }
+
+    [Fact]
+    public void Collect_failure_keeps_run_done()
+    {
+        _fixture.RulesWithRemote();
+        var git = new Yade.Core.Cache.GitRunner();
+        git.Check(_fixture.Rules, "remote", "set-url", "origin", new Uri(Path.Join(_fixture.Root, "missing.git")).AbsoluteUri);
+        using var workflow = Workflow();
+        var pr = Assert.Single(workflow.PullRequests()).PullRequest;
+
+        var line = Assert.Single(workflow.Run([pr], new ReviewSelection(), skipUnchanged: false, "0.0.0-test", cancel: TestContext.Current.CancellationToken));
+        var usage = workflow.CollectUsage();
+
+        Assert.False(line.Failed);
+        Assert.Equal(0, usage.Pushed);
+        Assert.NotNull(usage.Problem);
+        Assert.StartsWith("usage statistics stay local", usage.Text, StringComparison.Ordinal);
+        Assert.Single(Directory.EnumerateFiles(Path.Join(_fixture.Root, "stats", "outbox"), "*.json"));
+    }
+
+    [Fact]
     public void Run_reports_steps_per_pull_request()
     {
         using var workflow = Workflow();

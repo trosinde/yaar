@@ -83,6 +83,9 @@ with `error:`. The most common ones:
 | `pull request changed since the review …` | new commits since the review; posting is refused | **Run again** |
 | `Usage statistics: not recorded, the rule folder has no remote 'origin' …` | the rule folder is not a clone of a shared rule repository | statistics need a shared rule repository; the review itself is fine |
 | `… push to yade-stats failed …; … records stay in the outbox` | no write access to the rule repository, or no network | get write access, the next daily collection tries again |
+| `Results stay local: push of branch 'yade-gym/…' refused …` | no right to create branches in the rule repository | ask for "Create branch" and "Contribute to pull requests"; the next measurement sends the result along |
+| `Pull request … waits for: Minimum number of reviewers …` | a branch policy of the rule branch needs a reviewer | the pull request completes once it is approved; or ask the Azure DevOps administrators for an exception for `yade-gym/*` |
+| `Rule repository not reachable, data of …` (Costs) | no network or no access when the page read the rule repository | the page shows the last data; **Refresh** when the connection is back |
 
 ## Still stuck?
 

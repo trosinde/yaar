@@ -70,6 +70,23 @@ internal sealed class ReviewFixture : IDisposable
 
     public YadeEnvironment Environment() => new(Variables.GetValueOrDefault, null, new Routing(Azure));
 
+    /// <summary>Turns the rule folder into a clone of a new local bare repository (rule branch <c>main</c>) and returns
+    /// the bare repository; its <c>origin</c> is a file URI, as the statistics need a URL (change add-direct-push).</summary>
+    public string RulesWithRemote()
+    {
+        var bare = Path.Join(Root, "rules.git");
+        _git.Check(null, "init", "--quiet", "--bare", "-b", "main", bare);
+        _git.Check(Rules, "init", "--quiet", "-b", "main");
+        _git.Check(Rules, "config", "user.name", "YADE Test");
+        _git.Check(Rules, "config", "user.email", "test@example.local");
+        _git.Check(Rules, "config", "commit.gpgsign", "false");
+        _git.Check(Rules, "add", "--all");
+        _git.Check(Rules, "commit", "--quiet", "-m", "rules");
+        _git.Check(Rules, "remote", "add", "origin", new Uri(bare).AbsoluteUri);
+        _git.Check(Rules, "push", "--quiet", "origin", "HEAD:refs/heads/main");
+        return bare;
+    }
+
     public static ReviewSelection DemoRule => new(RuleId: "DEMO-001");
 
     public void Dispose()

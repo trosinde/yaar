@@ -26,6 +26,10 @@ public sealed record PullRequestThread(
     int Id, string Status, string FirstComment, string? File = null, int? Line = null,
     string? Author = null, string? AuthorId = null, DateTimeOffset? Published = null, bool IsText = true);
 
+/// <summary>A pull request YADE created: its id, the identity that created it (sets auto-complete) and the project id
+/// (reads the policy evaluations) (change add-direct-push).</summary>
+public sealed record CreatedPullRequest(int Id, string? CreatedById, string? ProjectId);
+
 /// <summary>Collection, project and repository of an Azure DevOps (Server) repository URL.</summary>
 public sealed record AzureDevOpsRepo(Uri CollectionUrl, string Project, string Repository)
 {
@@ -252,6 +256,70 @@ public sealed class AzureDevOpsHost(HttpClient http, AzureDevOpsRepo repo, strin
         await SendAsync(HttpMethod.Post,
             string.Create(CultureInfo.InvariantCulture, $"pullRequests/{id}/threads?api-version={apiVersion}"), thread, cancellationToken)
             .ConfigureAwait(false);
+    }
+
+    /// <summary>Opens a pull request from <paramref name="sourceBranch"/> into <paramref name="targetBranch"/> with the
+    /// label <c>yade</c> (change add-direct-push, design D2).</summary>
+    public async Task<CreatedPullRequest> CreatePullRequestAsync(
+        string sourceBranch, string targetBranch, string title, string description, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sourceBranch);
+        ArgumentException.ThrowIfNullOrWhiteSpace(targetBranch);
+        var body = new JsonObject
+        {
+            ["sourceRefName"] = BranchRef(sourceBranch),
+            ["targetRefName"] = BranchRef(targetBranch),
+            ["title"] = title,
+            ["description"] = description,
+            ["labels"] = new JsonArray(new JsonObject { ["name"] = "yade" }),
+        };
+        var json = await SendAsync(HttpMethod.Post, "pullrequests?api-version=" + apiVersion, body, cancellationToken).ConfigureAwait(false);
+        var id = Value(json["pullRequestId"]) is { } raw && int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n)
+            ? n
+            : throw new InvalidOperationException("Azure DevOps answered a new pull request without pullRequestId");
+        return new CreatedPullRequest(id, Value(json["createdBy"]?["id"]), Value(json["repository"]?["project"]?["id"]));
+    }
+
+    /// <summary>Sets the pull request to complete by itself once its policies pass: squash merge, source branch deleted,
+    /// work items left alone. Never bypasses a policy.</summary>
+    public async Task SetAutoCompleteAsync(int id, string userId, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(userId);
+        var body = new JsonObject
+        {
+            ["autoCompleteSetBy"] = new JsonObject { ["id"] = userId },
+            ["completionOptions"] = new JsonObject
+            {
+                ["mergeStrategy"] = "squash",
+                ["deleteSourceBranch"] = true,
+                ["transitionWorkItems"] = false,
+            },
+        };
+        await SendAsync(HttpMethod.Patch, string.Create(CultureInfo.InvariantCulture, $"pullrequests/{id}?api-version={apiVersion}"), body, cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>State of a pull request: <c>active</c>, <c>completed</c> or <c>abandoned</c>.</summary>
+    public async Task<string> StatusAsync(int id, CancellationToken cancellationToken = default)
+    {
+        var json = await SendAsync(HttpMethod.Get,
+            string.Create(CultureInfo.InvariantCulture, $"pullrequests/{id}?api-version={apiVersion}"), null, cancellationToken).ConfigureAwait(false);
+        return Value(json["status"]) ?? "unknown";
+    }
+
+    /// <summary>Names of the blocking policies of a pull request that are not approved yet, such as "Minimum number of
+    /// reviewers" or "Build".</summary>
+    public async Task<IReadOnlyList<string>> BlockingPoliciesAsync(string projectId, int id, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(projectId);
+        var artifact = Uri.EscapeDataString(string.Create(CultureInfo.InvariantCulture, $"vstfs:///CodeReview/CodeReviewId/{projectId}/{id}"));
+        var json = await SendAsync(HttpMethod.Get, repo.ProjectApi($"policy/evaluations?artifactId={artifact}&api-version={apiVersion}-preview.1"), null, cancellationToken)
+            .ConfigureAwait(false);
+        return [.. (json["value"]?.AsArray().OfType<JsonNode>() ?? [])
+            .Where(e => e["configuration"]?["isBlocking"] is JsonValue b && b.TryGetValue<bool>(out var blocking) && blocking)
+            .Where(e => !string.Equals(Value(e["status"]), "approved", StringComparison.OrdinalIgnoreCase))
+            .Select(e => Value(e["configuration"]?["type"]?["displayName"]) ?? "policy")
+            .Distinct(StringComparer.Ordinal)];
     }
 
     private Task<JsonNode> SendAsync(HttpMethod method, string relative, JsonNode? body, CancellationToken cancellationToken) =>
