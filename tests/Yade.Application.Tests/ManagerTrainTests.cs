@@ -80,6 +80,31 @@ public sealed class ManagerTrainTests : IDisposable
         Assert.Equal(3 * models * GymMeasure.DefaultRuns, untested.Calls);
     }
 
+    [Theory]
+    [InlineData("", true)]
+    [InlineData("\"promptVersion\":1,", true)]
+    [InlineData("\"promptVersion\":2,", false)]
+    public void Rule_measured_with_an_older_prompt_is_offered_again(string version, bool again)
+    {
+        var root = Path.Join(_temp, "rules-" + version.Length + again);
+        foreach (var file in Directory.EnumerateFiles(Demo(), "*", SearchOption.AllDirectories))
+        {
+            var copy = Path.Join(root, Path.GetRelativePath(Demo(), file));
+            Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
+            File.Copy(file, copy, overwrite: true);
+        }
+
+        var results = Directory.CreateDirectory(Path.Join(root, "evaluation", "results", "DEMO-001")).FullName;
+        File.WriteAllText(Path.Join(results, "20261201-080000.json"),
+            "{\"rule\":\"DEMO-001\"," + version + "\"started\":\"2026-12-01T08:00:00Z\",\"runs\":5,\"requiredHits\":4,\"proposal\":\"model-a\",\"models\":[]}");
+
+        var untested = TrainService.Untested(root);
+
+        Assert.Equal(again, untested.Any(u => u is { RuleId: "DEMO-001", Again: true }));
+        var row = ProjectService.Overview(root, activeOnly: false).Rows.Single(r => r.Id == "DEMO-001");
+        Assert.Equal(again, row.Next.EndsWith(" · measure again (older prompt)", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void Detail_has_text_cases_row_and_levels()
     {

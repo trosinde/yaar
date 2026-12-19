@@ -45,7 +45,8 @@ DevOps.
 3. **Pull requests** – all open into the target branch, or the ones you selected. **Skip pull requests without a new
    commit since their last review** keeps their saved results and costs nothing.
 
-Before you start, the page shows the most model calls it can take; a rule without a changed file it applies to costs
+Before you start, the page shows the most model calls it can take, without the second question for an
+[incomplete finding](#the-comment); a rule without a changed file it applies to costs
 nothing. **Start review** runs as a job: you can leave the page. Each pull request gets one line with its result –
 clean, the number of findings, or the error; the number of the pull request opens its findings. **Stop** ends the run;
 reviews finished before stay saved. While the run goes on you can open other pages: a bar above them leads back.
@@ -77,8 +78,8 @@ the right; click another one in the list, or move with **‹ Previous** / **Next
 
 ![Going through findings: the list of three findings, the chosen one critical DEMO-003 Dispose disposable fields in src/Shop/InvoiceExport.cs line 5 with the code around the line and the comment as it will appear in the pull request](images/finding.png)
 
-You see the rule, file and line, the message and the fix, the code around the line with syntax colours and the line
-marked, and the comment as it will look in the pull request (its Markdown source below). Decide with a button or a
+You see the rule, file and line, why the code at this place breaks the rule, the concrete change, the code around the line
+with syntax colours and the line marked, and the comment as it will look in the pull request (its Markdown source below). Decide with a button or a
 key; the list shows the decision and the next open finding comes up:
 
 | Key | Button | What happens |
@@ -111,18 +112,26 @@ comments to sharpen "Do not flag". You see them in the rule detail, tab **Test c
 ## The comment
 
 A posted comment starts with a coloured mark – 🔴 critical, 🟠 major, 🟡 minor – then severity, level, rule id and title,
-a short description, the fix and a link to the rule's wiki page (when the wiki is published,
+the line of code, why it breaks the rule at this place, the concrete change and a link to the rule's wiki page, where the
+rule itself is explained (when the wiki is published,
 [chapter 6](06-rules.md#examples-and-wiki)):
 
 ```text
 🟠 **[major | L2] DEMO-001 No silent catch**
 
-The catch block swallows the exception, so a failing order is never noticed.
+catch (InvalidOperationException)
 
-**Fix:** Log the exception or rethrow it.
+The catch block swallows the InvalidOperationException of Process(), so a failing order is never noticed.
+
+**Fix:** Log the InvalidOperationException with the order, or remove the catch block.
 
 [Rule DEMO-001 in the wiki](https://…/?pagePath=/code/DEMO-001) · YADE · rules at 0123456789ab
 ```
+
+The line stands in a code block. YADE checks without a model that it really stands in the file and that the text names
+something of the code there; the line number follows the quoted line. If something is missing, the model is asked once more.
+If it still quotes no real line, the finding stays and says **"The model quoted no line that stands in the file. Check the
+place before you post."** – the comment then has no code block.
 
 ## Without a click
 

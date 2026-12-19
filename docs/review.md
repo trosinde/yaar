@@ -62,13 +62,15 @@ Repository URL `https://<server>/<collection>/<project>/_git/<repository>` (Azur
 Rules: `--rule <id>` (any status), otherwise the enabled observe and released rules, narrowed by `--category <name>`
 (folder below `rules/`), `--status observe|released` and `--set <name>` (they combine; none with `--rule`). The review
 file keeps the selection (`category code · released`) and the author for the overview. The change is the pull request's diff from the merge base, per rule limited to `applies_to`. Each rule
-gets one model call with the same prompt as in the gym. Output:
+gets one model call with the same prompt as in the gym, and one more when a finding has no complete reference to the code
+([gym.md](gym.md#reference-to-the-code)). Output:
 
 ```text
 PR 42 Add order worker (Demo Author) feature -> main
 Rules: DEMO-001
 [1] [major | L2] DEMO-001 src/Demo/OrderWorker.cs:11 Exception is swallowed.
-    Fix: Log it.
+    Code: catch (InvalidOperationException)
+    Fix: Log the InvalidOperationException.
 1 findings · 0.001 USD · saved …\reviews\…-pr42.json
 ```
 

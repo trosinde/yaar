@@ -205,6 +205,7 @@ public static class GymReport
     {
         rule = result.Rule.Id,
         ruleFingerprint,
+        promptVersion = GymMeasure.PromptVersion,
         started = result.Started.UtcDateTime.ToString("O", CultureInfo.InvariantCulture),
         runs = result.Runs,
         requiredHits = GymMeasure.RequiredHits(result.Runs),
@@ -227,13 +228,14 @@ public static class GymReport
                 runs = c.Runs.Select(r => new
                 {
                     hit = r.Hit,
-                    findings = r.Findings.Select(f => new { file = f.File, line = f.Line, message = f.Message }),
+                    findings = r.Findings.Select(f => new { file = f.File, line = f.Line, message = f.Message, codeFound = f.Code is not null }),
                     inputTokens = r.InputTokens,
                     outputTokens = r.OutputTokens,
                     costUsd = r.CostUsd,
                     seconds = Math.Round(r.Duration.TotalSeconds, 2),
                     error = r.Error,
                     unavailable = r.Unavailable,
+                    corrected = r.Corrected,
                 }),
             }),
         }),

@@ -227,5 +227,7 @@ public sealed class GymMeasureTests : IDisposable
         Assert.Contains("# Rule DEMO-001: No silent catch", prompt, StringComparison.Ordinal);
         Assert.Contains("## Fail when", prompt, StringComparison.Ordinal);
         Assert.Contains(Findings.Format, prompt, StringComparison.Ordinal);
+        Assert.Contains("\"code\":\"<text>\"", prompt, StringComparison.Ordinal);
+        Assert.True(prompt.IndexOf("# Texts of a finding", StringComparison.Ordinal) > prompt.IndexOf("## Finding", StringComparison.Ordinal));
     }
 }

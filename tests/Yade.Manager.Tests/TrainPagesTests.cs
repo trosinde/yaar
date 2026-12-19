@@ -324,6 +324,8 @@ public sealed class TrainPagesTests : IDisposable
     {
         Assert.Equal("Measure 3 rules (DEMO-001, DEMO-005, DEMO-006) with up to 60 model calls?",
             GymPageViewModel.UntestedQuestion([new("DEMO-001", "a", 30), new("DEMO-005", "b", 20), new("DEMO-006", "c", 10)]));
+        Assert.Equal("1 of these rules was measured with an older prompt of YADE.\n\nMeasure 2 rules (DEMO-001, DEMO-005) with up to 50 model calls?",
+            GymPageViewModel.UntestedQuestion([new("DEMO-001", "a", 30, Again: true), new("DEMO-005", "b", 20)]));
     }
 
     [Fact]

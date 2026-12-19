@@ -41,6 +41,10 @@ At the top the plan: cases × runs × models = the most model calls. **Cheapest 
 cheapest of the gym models and the rule's own model, and tries the next one only when a model fails. A model that can
 no longer pass is stopped early, with the reason.
 
+Every finding must quote its line of code, say what is wrong at this place and name a concrete change. YADE checks that
+without a model. When something is missing, the model is asked **once** more; this second call comes on top of the plan and
+counts in cost and time. It never adds or drops a finding, so it does not change what the gym counts.
+
 How to read the boxes – one box per run, below them the result in words, for example "0 of 5":
 
 | Box | Meaning |
@@ -76,6 +80,14 @@ gym names it, the pull request waits with auto-complete on, and the gym page lis
 it is done. YADE never bypasses a policy; ask your Azure DevOps administrators for an exception for the branches
 `yade-gym/*` or the folder `evaluation/results/`. Without rights to create a branch the result stays local and goes
 with the next measurement of the rule. **Sync rules** later takes the same file from the rule branch without stopping.
+
+## Measured with an older prompt
+
+Some updates of YADE change what it asks the models – for example since findings must quote their line of code. An older
+measurement then says little about today's reviews. You do not have to change or train the rules again, only measure them:
+**Measure untested and outdated (n)** on the page Rules takes all of them after one question, and
+`yade rules list` says `measure again (older prompt)` behind their next step. Rules in observe and released keep running
+until then. If a rule now fails a gate, improve it as usual.
 
 ## Release
 

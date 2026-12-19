@@ -10,9 +10,17 @@ namespace Yade.Core.Review;
 
 /// <summary>One finding of a review, numbered for approval.</summary>
 /// <param name="RuleUrl">Wiki page of the rule (decision 46); null without <c>wiki.pageUrl</c> and in reviews saved before.</param>
+/// <param name="Code">The line of the file the finding is about (decision 80); null when the model named none that stands in
+/// the file, and in reviews saved before.</param>
+/// <param name="CodeFound">Whether the quoted line stands in the file; null in reviews saved before.</param>
 public sealed record ReviewFinding(
     int Number, string RuleId, string RuleTitle, string Level, Severity Severity, RuleStatus Status,
-    string? File, int? Line, string Message, string? Fix, string? RuleUrl = null);
+    string? File, int? Line, string Message, string? Fix, string? RuleUrl = null, string? Code = null, bool? CodeFound = null)
+{
+    /// <summary>Shown to the person who decides, never posted; null when the finding names its place.</summary>
+    [JsonIgnore]
+    public string? CodeWarning => CodeFound == false ? "The model quoted no line that stands in the file. Check the place before you post." : null;
+}
 
 /// <summary>Result of reviewing one pull request; saved so findings can be applied one by one.</summary>
 /// <param name="BaseCommit">Merge base of target and source; the change is <c>git diff BaseCommit SourceCommit</c>.</param>
@@ -158,7 +166,8 @@ public sealed class Reviewer(ModelGateway gateway, RepoCache cache, GitRunner gi
             .ThenBy(f => f.Finding.File, StringComparer.Ordinal)
             .ThenBy(f => f.Finding.Line)
             .Select((f, i) => new ReviewFinding(i + 1, f.Rule.Id, f.Rule.Title, f.Rule.Level, f.Rule.Severity, f.Rule.Status,
-                f.Finding.File is null ? null : CaseInput.Normalize(f.Finding.File), f.Finding.Line, f.Finding.Message, f.Finding.Fix))
+                f.Finding.File is null ? null : CaseInput.Normalize(f.Finding.File), f.Finding.Line, f.Finding.Message, f.Finding.Fix,
+                Code: f.Finding.Code, CodeFound: f.Finding.Code is not null))
             .ToList();
         return new ReviewResult(repositoryUrl, pr.Id, pr.Title, pr.SourceRef, pr.SourceCommit, baseCommit, pr.CloneUrl, rulesCommit,
             rules.Select(r => r.Id).ToList(), skipped, errors, findings, cost,
@@ -169,9 +178,9 @@ public sealed class Reviewer(ModelGateway gateway, RepoCache cache, GitRunner gi
             await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
-                var answer = await gateway.RunAsync(models[rule.Id], GymMeasure.SystemPrompt(rule), "Change:\n```diff\n" + diff + "\n```\n",
-                    [tool], cancellationToken: cancellationToken).ConfigureAwait(false);
-                var parsed = Findings.Parse(answer.Json);
+                var answer = await RuleCall.AskAsync(gateway, models[rule.Id], GymMeasure.SystemPrompt(rule), "Change:\n```diff\n" + diff + "\n```\n",
+                    tool, cancellationToken).ConfigureAwait(false);
+                var parsed = answer.Findings;
                 lock (raw)
                 {
                     raw.AddRange(parsed.Select(f => (rule, f)));
@@ -207,8 +216,15 @@ public sealed class Reviewer(ModelGateway gateway, RepoCache cache, GitRunner gi
         ArgumentNullException.ThrowIfNull(finding);
         var text = new StringBuilder()
             .Append(Mark(finding.Severity)).Append(" **[").Append(GymClassify.Name(finding.Severity)).Append(" | ").Append(finding.Level).Append("] ")
-            .Append(finding.RuleId).Append(' ').Append(finding.RuleTitle).Append("**\n\n")
-            .Append(finding.Message).Append('\n');
+            .Append(finding.RuleId).Append(' ').Append(finding.RuleTitle).Append("**\n\n");
+        if (finding.Code is { Length: > 0 } code)
+        {
+            // A longer fence than any in the line, so the line cannot end the block.
+            var fence = code.Contains("```", StringComparison.Ordinal) ? "``````" : "```";
+            text.Append(fence).Append('\n').Append(code).Append('\n').Append(fence).Append("\n\n");
+        }
+
+        text.Append(finding.Message).Append('\n');
         if (!string.IsNullOrWhiteSpace(finding.Fix))
         {
             text.Append("\n**Fix:** ").Append(finding.Fix).Append('\n');

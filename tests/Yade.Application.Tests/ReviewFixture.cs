@@ -229,7 +229,7 @@ internal sealed class ReviewFixture : IDisposable
             var body = JsonNode.Parse(await request.Content!.ReadAsStringAsync(cancellationToken))!;
             var user = body["messages"]![1]!["content"]!.GetValue<string>();
             var content = user.Contains("// ignored", StringComparison.Ordinal)
-                ? JsonSerializer.Serialize(new { findings = new[] { new { file = "src/Demo/OrderWorker.cs", line = 11, message = "Exception is swallowed.", fix = "Log it." } } })
+                ? JsonSerializer.Serialize(new { findings = new[] { new { file = "src/Demo/OrderWorker.cs", line = 11, code = "catch (InvalidOperationException)", message = "Exception is swallowed.", fix = "Log the InvalidOperationException." } } })
                 : """{"findings":[]}""";
             var answer = JsonSerializer.Serialize(new
             {

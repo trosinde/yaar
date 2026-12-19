@@ -19,7 +19,7 @@
                 ToolTip="Pushes the local commits of the rule branch (fast-forward only, never forced)." />
         <Button Style="{StaticResource Primary}" Content="{Binding MeasureUntestedLabel}" Command="{Binding MeasureUntestedCommand}" Margin="0,0,8,4"
                 Visibility="{Binding HasUntested, Converter={StaticResource Visible}}"
-                ToolTip="Measures every rule that has test cases and no measurement yet, after one question with the number of model calls." />
+                ToolTip="Measures every rule that has test cases and no measurement yet, or one with an older prompt of YADE, after one question with the number of model calls." />
         <TextBlock Style="{StaticResource Subtle}" Text="All rules with test cases are measured." VerticalAlignment="Center" Margin="0,0,8,4"
                    Visibility="{Binding HasUntested, Converter={StaticResource Visible}, ConverterParameter=invert}" />
       </WrapPanel>

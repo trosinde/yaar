@@ -238,6 +238,11 @@ internal static class ReviewOverviewPage
                 html.Append("<p class=\"mono sub\">").Append(Text(finding.File + (finding.Line is { } line ? ":" + Number(line) : ""))).Append("</p>");
             }
 
+            if (finding.Code is { Length: > 0 } code)
+            {
+                html.Append("<p class=\"mono\">").Append(Text(code)).Append("</p>");
+            }
+
             html.Append("<p>").Append(Text(finding.Message)).Append("</p>");
             if (!string.IsNullOrWhiteSpace(finding.Fix))
             {

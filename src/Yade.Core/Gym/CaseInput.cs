@@ -10,7 +10,7 @@ namespace Yade.Core.Gym;
 /// <summary>What the model gets for one case: the change as a unified diff and a read tool (design D2).</summary>
 public sealed class CaseInput : IDisposable
 {
-    private CaseInput(string diff, IReadTool readTool)
+    private CaseInput(string diff, ReadFileTool readTool)
     {
         Diff = diff;
         ReadTool = readTool;
@@ -18,7 +18,7 @@ public sealed class CaseInput : IDisposable
 
     public string Diff { get; }
 
-    public IReadTool ReadTool { get; }
+    public ReadFileTool ReadTool { get; }
 
     /// <summary>Dry run: every file as a new file. Files outside <paramref name="appliesTo"/> are left out.</summary>
     public static CaseInput DryRun(TestCase testCase, IReadOnlyList<string> appliesTo)
@@ -97,6 +97,9 @@ public sealed class ReadFileTool(Func<string, string?> read) : IReadTool
     public const int MaxLines = 400;
 
     public string Name => "read_file";
+
+    /// <summary>Text of a file of the change, or null when there is none.</summary>
+    public string? Content(string path) => read(path);
 
     public string Description => "Read lines of a file of the change. Returns numbered lines.";
 

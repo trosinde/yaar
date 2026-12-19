@@ -61,7 +61,7 @@ What YADE does not do:
 | Rule | One Markdown file in the rule repository with an id such as `DEMO-001`, a status, a model, a level and a severity |
 | Rule repository | The git repository of your team that holds the rules, the test cases and the gym results |
 | Project | Your link between one code repository (with its target branch) and one rule repository (with its branch) |
-| Finding | One place where a rule is broken: file, line, message, fix |
+| Finding | One place where a rule is broken: file and line with the quoted code, why it breaks the rule there, the concrete change |
 | Test case | An example for the gym: **bad** (the rule must find something) or **good** (the rule must stay quiet) |
 | Gate 1 | Every bad case found in at least 4 of 5 runs |
 | Gate 2 | No finding on any good case |

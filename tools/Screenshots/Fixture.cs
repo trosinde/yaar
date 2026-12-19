@@ -506,16 +506,17 @@ public sealed class DemoAzure : HttpMessageHandler
 }
 
 /// <summary>In-memory models: "model-a" misses the problem in two of five runs, every other model finds what the
-/// rule asks for. The rule comes from the system prompt, the problem from a marker in the code.</summary>
+/// rule asks for. The rule comes from the system prompt, the problem from a marker in the code; the finding quotes the line with
+/// <c>Place</c>, and "{0}" in its texts is the type in the brackets of that line.</summary>
 public sealed class DemoModels : HttpMessageHandler
 {
     private readonly Dictionary<string, int> _calls = [];
 
-    private static readonly (string Rule, string Marker, string Message, string Fix)[] _problems =
+    private static readonly (string Rule, string Marker, string Place, string Message, string Fix)[] _problems =
     [
-        ("No silent catch", "// ignored", "The exception is caught and ignored; the failure is lost.", "Log the exception or let it propagate."),
-        ("Dispose disposable fields", "private readonly FileStream", "The FileStream field is never disposed; the file stays open.", "Implement IDisposable and dispose the field."),
-        ("naming guideline", "cust_", "The name uses an underscore abbreviation instead of camelCase.", "Rename it to customerName / customerCache."),
+        ("No silent catch", "// ignored", "catch (", "The catch block ignores the {0}; nobody notices that the work failed.", "Log the {0}, or remove the catch block."),
+        ("Dispose disposable fields", "private readonly FileStream", "private readonly FileStream", "The FileStream in this field is never disposed, so its file stays open and locked.", "Implement IDisposable and dispose the FileStream in Dispose()."),
+        ("naming guideline", "cust_", "cust_", "The name abbreviates Customer as cust_ and has an underscore.", "Write the name in camelCase and in full, for example customerName."),
     ];
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -541,7 +542,7 @@ public sealed class DemoModels : HttpMessageHandler
         }
 
         var findings = new JsonArray();
-        foreach (var (rule, marker, message, fix) in _problems)
+        foreach (var (rule, marker, place, message, fix) in _problems)
         {
             if (!system.Contains(rule, StringComparison.OrdinalIgnoreCase) || !user.Contains(marker, StringComparison.Ordinal))
             {
@@ -553,8 +554,10 @@ public sealed class DemoModels : HttpMessageHandler
                 continue;
             }
 
-            var (file, line) = Locate(user, marker);
-            findings.Add(new JsonObject { ["file"] = file, ["line"] = line, ["message"] = message, ["fix"] = fix });
+            var (file, line, code) = Locate(user, place);
+            var type = code.Split('(', ')') is [_, var inner, ..] ? inner.Split(' ')[0] : "";
+            findings.Add(new JsonObject { ["file"] = file, ["line"] = line, ["code"] = code, ["message"] = message.Replace("{0}", type, StringComparison.Ordinal),
+                ["fix"] = fix.Replace("{0}", type, StringComparison.Ordinal) });
         }
 
         var content = new JsonObject { ["findings"] = findings }.ToJsonString();
@@ -569,7 +572,7 @@ public sealed class DemoModels : HttpMessageHandler
 
     /// <summary>File and new line number of the first line with <paramref name="marker"/> in a unified diff; the demo
     /// worker when the text is no diff (gym cases).</summary>
-    private static (string File, int Line) Locate(string user, string marker)
+    private static (string File, int Line, string Code) Locate(string user, string marker)
     {
         string? file = null;
         var line = 0;
@@ -591,12 +594,12 @@ public sealed class DemoModels : HttpMessageHandler
                 line++;
                 if (raw.Contains(marker, StringComparison.Ordinal))
                 {
-                    return (file, line);
+                    return (file, line, raw[1..].Trim());
                 }
             }
         }
 
-        return ("src/Demo/OrderWorker.cs", 11);
+        return ("src/Demo/OrderWorker.cs", 11, "catch (InvalidOperationException)");
     }
 
     /// <summary>The response goes to the caller, which disposes it.</summary>

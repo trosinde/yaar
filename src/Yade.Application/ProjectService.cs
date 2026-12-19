@@ -54,6 +54,9 @@ public sealed record RuleRow(
     /// <summary>The next step for the manager's button; the text <see cref="Next"/> stays for the command line.</summary>
     public RuleAction Action { get; init; }
 
+    /// <summary>The last measurement was taken with an older prompt and the rule can be measured again (decision 80).</summary>
+    public bool OldPrompt { get; init; }
+
     /// <summary>The rule waits in training for its next step: measure, improve or release.</summary>
     public bool Waits => Action is RuleAction.Measure or RuleAction.Improve or RuleAction.ReleaseObserve or RuleAction.ReleaseReleased;
 }
@@ -287,11 +290,13 @@ public sealed class ProjectService(YadeEnvironment environment)
         var bad = cases.Count(c => c.Expect == Expectation.Finding);
         var good = cases.Count - bad;
         string? measured = null, model = null, quality = null;
+        var oldPrompt = false;
         try
         {
             var result = GymResults.Latest(root, rule.Id);
             measured = result.Started.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
             model = result.Proposal;
+            oldPrompt = result.PromptVersion < GymMeasure.PromptVersion && rule.Enabled && rule.Status != RuleStatus.Deprecated && bad > 0 && good > 0;
             var shown = result.Models.FirstOrDefault(m => m.Id == result.Proposal)
                 ?? result.Models.OrderByDescending(m => Passed(m, result.RequiredHits)).FirstOrDefault();
             if (shown is not null)
@@ -316,12 +321,13 @@ public sealed class ProjectService(YadeEnvironment environment)
             RuleStatus.Observe => "release when it held up",
             RuleStatus.Released => "active",
             _ => "retired",
-        };
+        } + (oldPrompt ? " · measure again (older prompt)" : "");
         var inReview = rule.Enabled && rule.Status is RuleStatus.Observe or RuleStatus.Released;
         return new RuleRow(rule.Id, rule.Title, rule.Category, StatusName(rule.Status), inReview, string.Create(CultureInfo.InvariantCulture, $"{rule.Level}"),
             GymClassify.Name(rule.Severity), bad, good, measured, model, quality, next)
         {
             Action = ActionOf(rule, bad, good, measured is not null, model is not null),
+            OldPrompt = oldPrompt,
         };
     }
 

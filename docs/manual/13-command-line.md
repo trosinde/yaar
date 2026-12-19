@@ -152,8 +152,9 @@ yade review run --project demo --pr 42
 ```text
 PR 42 Add order worker (Max Muster) feature/order-worker -> main
 Rules: DEMO-001, DEMO-003, DEMO-004
-[1] [major | L2] DEMO-001 src/Shop/OrderWorker.cs:11 The exception is caught and ignored; the failure is lost.
-    Fix: Log the exception or let it propagate.
+[1] [major | L2] DEMO-001 src/Shop/OrderWorker.cs:11 The catch block ignores the InvalidOperationException; nobody notices that the work failed.
+    Code: catch (InvalidOperationException)
+    Fix: Log the InvalidOperationException, or remove the catch block.
 1 finding · 0.003 USD · saved …\reviews\…-pr42.json
 ```
 

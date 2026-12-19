@@ -158,8 +158,9 @@ public sealed class ReviewCommandTests : IDisposable
         Assert.Equal("PR 42 Add order worker (Demo Author) feature -> main", lines[0]);
         Assert.Equal("Rules: DEMO-001", lines[1]);
         Assert.Equal("[1] [major | L2] DEMO-001 src/Demo/OrderWorker.cs:11 Exception is swallowed.", lines[2]);
-        Assert.Equal("Fix: Log it.", lines[3]);
-        Assert.StartsWith("1 findings · ", lines[4], StringComparison.Ordinal);
+        Assert.Equal("Code: catch (InvalidOperationException)", lines[3]);
+        Assert.Equal("Fix: Log the InvalidOperationException.", lines[4]);
+        Assert.StartsWith("1 findings · ", lines[5], StringComparison.Ordinal);
 
         var (applyCode, applied) = Run("apply", "--pr", "42", "--finding", "1");
 
@@ -340,7 +341,7 @@ public sealed class ReviewCommandTests : IDisposable
         Assert.Equal(0, code);
         Assert.EndsWith("· 1 findings · rules DEMO-001 · nothing is posted", lines[0], StringComparison.Ordinal);
         Assert.Equal("### [1] [major | L2] DEMO-001 src/Demo/OrderWorker.cs:11 Exception is swallowed.", lines[1]);
-        Assert.Equal("Fix: Log it.", lines[2]);
+        Assert.Equal("Fix: Log the InvalidOperationException.", lines[2]);
         Assert.Equal("```", lines[3]);
         Assert.Equal("9 |             queue.Dequeue().Process();", lines[4]);
         Assert.Equal(">>   11 |         catch (InvalidOperationException)", lines[6]);

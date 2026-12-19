@@ -108,7 +108,26 @@ Unknown fields and text between the fields are ignored. Example: `demo/evaluatio
 
 The rule (all sections) and the findings format as system prompt, the change as a unified diff (dry run: every file as
 a new file; pull request: `git diff base head`, limited to `applies_to`), and the read tool `read_file`. The answer
-must be `{"findings":[{"file":…,"line":…,"message":…,"fix":…}]}`.
+must be `{"findings":[{"file":…,"line":…,"code":…,"message":…,"fix":…}]}`.
+
+### Reference to the code
+
+The prompt ends with what each finding must say: the quoted line (`code`), why this place breaks the rule (`message`) and
+the concrete change (`fix`). It wins over the section `## Finding` of a rule, so existing rules need no edit. After the
+answer YADE checks without a model (`CodeReference`):
+
+- the quoted line stands in the file (spaces do not count; the line number follows the quote, the nearest one when the line
+  stands there more than once),
+- message and fix are there, and one of them names something of the code up to 3 lines around the line.
+
+If something is missing, the same model gets the change again with the list of gaps and sends only these findings once more
+(`RuleCall`, exactly one second call). Their number never changes: a correction with another number of findings, about another
+file or without improvement is ignored, and a failed second call costs no finding. Tokens, cost and time hold both calls.
+Gate 1 and gate 2 count as before, by file and line. The result file says `corrected` per run and `codeFound` per finding,
+never the code itself.
+
+`promptVersion` in the result file is the version of the prompt. Results of an older version are offered for measuring again
+(`yade rules list`: `measure again (older prompt)`); they do not block a release.
 
 ## Gate 1 and view
 

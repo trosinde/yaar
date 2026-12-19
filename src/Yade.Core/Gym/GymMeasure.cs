@@ -10,9 +10,11 @@ namespace Yade.Core.Gym;
 /// <param name="Unavailable">The model could not be asked even after retries (network, time-out, endpoint error): the
 /// run says nothing about the rule, it is neither a hit nor a miss and makes the measurement incomplete. A wrong or
 /// invalid answer is a miss.</param>
+/// <param name="Corrected">The model was asked once more for the reference to the code (decision 80); tokens, cost and time
+/// hold both calls.</param>
 public sealed record RunResult(
     bool Hit, IReadOnlyList<Finding> Findings, long InputTokens, long OutputTokens, decimal? CostUsd, TimeSpan Duration, string? Error,
-    bool Unavailable = false);
+    bool Unavailable = false, bool Corrected = false);
 
 /// <summary>All runs of one case with one model.</summary>
 public sealed record CaseResult(TestCase Case, IReadOnlyList<RunResult> Runs)
@@ -94,6 +96,10 @@ public sealed class GymMeasure(ModelGateway gateway, RepoCache? cache = null, Gi
     public const int DefaultRuns = 5;
     public const int DefaultParallel = 4;
 
+    /// <summary>Version of the prompt a measurement was taken with. Raise it when the prompt changes what models answer:
+    /// measurements of an older version are then offered for measuring again (decision 80).</summary>
+    public const int PromptVersion = 2;
+
     /// <summary>Waits before the retries of a call that could not reach the model; the number of entries is the number
     /// of retries (change fix-gym-transport-errors).</summary>
     public IReadOnlyList<TimeSpan> RetryDelays { get; init; } = [TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(15)];
@@ -120,7 +126,22 @@ public sealed class GymMeasure(ModelGateway gateway, RepoCache? cache = null, Gi
             : [rule.Model];
     }
 
-    /// <summary>System prompt: the rule and the findings format (design D2).</summary>
+    /// <summary>What each finding must say (decision 80). It stands after the rule and wins over its section "Finding", so
+    /// existing rules need no edit.</summary>
+    private const string FindingTexts = """
+
+        # Texts of a finding
+
+        Every finding speaks about its place in the code, not about the rule. This wins over the section "Finding" of the rule.
+
+        - "code": the one line that breaks the rule, copied unchanged from the new version of the file. "line" is its number.
+        - "message": one or two sentences. What does the code do at this place, and why does that break the rule here? Name the
+          methods, types or variables involved. Do not repeat the rule; the reader gets a link to it.
+        - "fix": the concrete change at this place, with the names of the code or the line to write. No general advice.
+
+        """;
+
+    /// <summary>System prompt: the rule, the findings format and what each finding must say (design D2, decision 80).</summary>
     public static string SystemPrompt(Rule rule)
     {
         ArgumentNullException.ThrowIfNull(rule);
@@ -128,7 +149,6 @@ public sealed class GymMeasure(ModelGateway gateway, RepoCache? cache = null, Gi
             .Append("You review a code change against one rule. Report only violations of this rule.\n")
             .Append("Answer with one JSON object: ").Append(Findings.Format).Append('\n')
             .Append("Use an empty list when the change follows the rule. Line numbers refer to the new version of the file.\n")
-            .Append("Keep each message to one or two sentences: what is wrong here and why it matters.\n")
             .Append("You may call read_file to read more of a file of the change.\n\n")
             .Append("# Rule ").Append(rule.Id).Append(": ").Append(rule.Title).Append('\n');
         foreach (var section in PromptSections.Where(rule.Sections.ContainsKey))
@@ -136,7 +156,7 @@ public sealed class GymMeasure(ModelGateway gateway, RepoCache? cache = null, Gi
             prompt.Append("\n## ").Append(section).Append('\n').Append(rule.Sections[section]).Append('\n');
         }
 
-        return prompt.ToString();
+        return prompt.Append(FindingTexts).ToString();
     }
 
     public async Task<MeasureResult> MeasureAsync(
@@ -313,7 +333,7 @@ public sealed class GymMeasure(ModelGateway gateway, RepoCache? cache = null, Gi
             git ?? new GitRunner());
 
     private async Task<RunResult> RunAsync(
-        ModelInfo model, TestCase testCase, string system, string user, IReadTool tool, SemaphoreSlim gate,
+        ModelInfo model, TestCase testCase, string system, string user, ReadFileTool tool, SemaphoreSlim gate,
         CancellationToken cancellationToken)
     {
         await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -324,10 +344,9 @@ public sealed class GymMeasure(ModelGateway gateway, RepoCache? cache = null, Gi
                 var watch = Stopwatch.StartNew();
                 try
                 {
-                    var answer = await gateway.RunAsync(model, system, user, [tool], cancellationToken: cancellationToken).ConfigureAwait(false);
-                    var findings = Findings.Parse(answer.Json);
-                    return new RunResult(Findings.IsHit(testCase, findings), findings, answer.InputTokens, answer.OutputTokens,
-                        answer.CostUsd, watch.Elapsed, null);
+                    var answer = await RuleCall.AskAsync(gateway, model, system, user, tool, cancellationToken).ConfigureAwait(false);
+                    return new RunResult(Findings.IsHit(testCase, answer.Findings), answer.Findings, answer.InputTokens, answer.OutputTokens,
+                        answer.CostUsd, watch.Elapsed, null, Corrected: answer.Corrected);
                 }
                 catch (Exception ex) when (IsUnavailable(ex) && !cancellationToken.IsCancellationRequested)
                 {

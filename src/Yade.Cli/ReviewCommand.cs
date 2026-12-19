@@ -233,9 +233,19 @@ internal static class ReviewCommand
         foreach (var finding in result.Findings)
         {
             output.WriteLine(Reviewer.Line(finding));
+            if (finding.Code is { Length: > 0 } code)
+            {
+                output.WriteLine("    Code: " + code);
+            }
+
             if (!string.IsNullOrWhiteSpace(finding.Fix))
             {
                 output.WriteLine("    Fix: " + finding.Fix);
+            }
+
+            if (finding.CodeWarning is { } warning)
+            {
+                output.WriteLine("    Note: " + warning);
             }
         }
 
@@ -378,6 +388,11 @@ internal static class ReviewCommand
             if (!string.IsNullOrWhiteSpace(finding.Fix))
             {
                 output.WriteLine("Fix: " + finding.Fix);
+            }
+
+            if (finding.CodeWarning is { } warning)
+            {
+                output.WriteLine("Note: " + warning);
             }
 
             if (excerpt.NotInPullRequest)

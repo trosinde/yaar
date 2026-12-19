@@ -1046,9 +1046,11 @@ public sealed class FindingQueueViewModel : BusyViewModel
     /// <summary>"Next ›": the next finding, decided or not.</summary>
     public RelayCommand NextCommand { get; }
 
-    /// <summary>Message and fix as Markdown, rendered by the window.</summary>
+    /// <summary>Message, fix and, when the model quoted no real line, a warning as Markdown, rendered by the window. The quoted
+    /// line itself is the marked line of the code below.</summary>
     public string FindingMarkdown => Current is not { Finding: var f } ? ""
-        : f.Message + (string.IsNullOrWhiteSpace(f.Fix) ? "" : "\n\n**Fix:** " + f.Fix);
+        : f.Message + (string.IsNullOrWhiteSpace(f.Fix) ? "" : "\n\n**Fix:** " + f.Fix)
+            + (f.CodeWarning is { } warning ? "\n\n*" + warning + "*" : "");
 
     /// <summary>The code of the excerpt, without numbers; <see cref="CodeFirstLine"/> and <see cref="CodeMarkedLine"/>
     /// place it in the file.</summary>

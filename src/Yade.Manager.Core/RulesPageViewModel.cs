@@ -102,10 +102,10 @@ public sealed class RulesPageViewModel : BusyViewModel
 
     public ObservableCollection<string> Levels { get; } = [All];
 
-    /// <summary>Rules whose next step is "measure".</summary>
+    /// <summary>Rules whose next step is "measure", and rules measured with an older prompt.</summary>
     public IReadOnlyList<UntestedRule> Untested { get; private set; } = [];
 
-    public string MeasureUntestedLabel => string.Create(CultureInfo.InvariantCulture, $"Measure untested ({Untested.Count})");
+    public string MeasureUntestedLabel => string.Create(CultureInfo.InvariantCulture, $"Measure {(Untested.Any(u => u.Again) ? "untested and outdated" : "untested")} ({Untested.Count})");
 
     /// <summary>"Measure untested" is shown only when there is something to measure (owner test 19.12.2026).</summary>
     public bool HasUntested => Untested.Count > 0;
