@@ -128,7 +128,7 @@ public sealed class TrainPagesTests : IDisposable
         await page.Loading;
         Assert.Equal(0, changes);
         Assert.Equal("released", page.Status);
-        Assert.Equal(new[] { "All", "deprecated", "draft", "released" }, page.Statuses);
+        Assert.Equal(new[] { "All", "deprecated", "draft", "observe", "released" }, page.Statuses);
         Assert.Equal("DEMO-004", Assert.Single(page.Rows).Row.Id);
     }
 
