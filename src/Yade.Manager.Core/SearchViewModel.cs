@@ -93,7 +93,7 @@ public sealed class SearchViewModel : BusyViewModel
             }
             catch (Exception ex) when (ex is InvalidOperationException or IOException or ArgumentException)
             {
-                return (IReadOnlyList<RuleRow>)[];
+                return Array.Empty<RuleRow>();
             }
         }, rows =>
         {

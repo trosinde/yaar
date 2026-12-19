@@ -168,7 +168,7 @@ public sealed class TrainPagesTests : IDisposable
         var rules = _manager.DemoCopy();
         var main = await MainOn(rules);
         var gym = main.GymPage();
-        var measurement = new MeasurementViewModel(_manager.Context(), main.Picker.Current!, "DEMO-001", main);
+        using var measurement = new MeasurementViewModel(_manager.Context(), main.Picker.Current!, "DEMO-001", main);
 
         measurement.Stop();
         await measurement.RunAsync();
@@ -178,7 +178,6 @@ public sealed class TrainPagesTests : IDisposable
         Assert.False(Directory.Exists(Path.Join(rules, "evaluation", "results")));
         Assert.True(measurement.AgainCommand.CanExecute(null));
         Assert.NotNull(gym);
-        measurement.Dispose();
     }
 
     [Fact]

@@ -135,7 +135,10 @@ public sealed class ManagerTrainTests : IDisposable
         {
             Assert.Equal(HttpMethod.Get, request.Method);
             var list = JsonSerializer.Serialize(new { data = new[] { new { id = "model-a" }, new { id = "model-b" }, new { id = "gpt-4.1-mini" } } });
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(list) });
+            return Task.FromResult(Reply(new StringContent(list)));
         }
+
+        /// <summary>The response goes to the caller, which disposes it.</summary>
+        private static HttpResponseMessage Reply(HttpContent content) => new(HttpStatusCode.OK) { Content = content };
     }
 }
