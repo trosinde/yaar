@@ -222,7 +222,8 @@ public sealed record YadeConfig(IReadOnlyList<RuleLevel> Levels, string? Default
             }
         }
 
-        return new WikiSettings(folder, pageUrl);
+        var hyphensAsSpaces = wiki.TryGetProperty("hyphensAsSpaces", out var h) && h.ValueKind == JsonValueKind.True;
+        return new WikiSettings(folder, pageUrl, hyphensAsSpaces);
     }
 
     private static StatsSettings ReadStats(JsonElement json, ICollection<RuleError> errors)
@@ -541,8 +542,10 @@ public sealed record Definitions(IReadOnlyDictionary<string, Definition> Levels,
 
 /// <summary>Wiki pages of the rules (change add-rule-wiki, decision 45): generated into <paramref name="Folder"/> of the
 /// rule repository, which is published as a code wiki. <paramref name="PageUrl"/> is the address of a rule's page with
-/// <c>{id}</c> and optionally <c>{category}</c>; null means review comments carry no link.</summary>
-public sealed record WikiSettings(string Folder, string? PageUrl)
+/// <c>{id}</c> and optionally <c>{category}</c>; null means review comments carry no link.
+/// <paramref name="HyphensAsSpaces"/>: the wiki shows the file <c>DEMO-001.md</c> as page "DEMO 001" (Azure DevOps reads a
+/// hyphen in a file name as a space), so the address has the spaces.</summary>
+public sealed record WikiSettings(string Folder, string? PageUrl, bool HyphensAsSpaces = false)
 {
     public static WikiSettings Default { get; } = new("wiki", null);
 
@@ -550,9 +553,11 @@ public sealed record WikiSettings(string Folder, string? PageUrl)
     public string? UrlOf(Rule rule)
     {
         ArgumentNullException.ThrowIfNull(rule);
-        return PageUrl?.Replace("{category}", Uri.EscapeDataString(rule.Category), StringComparison.Ordinal)
-            .Replace("{id}", Uri.EscapeDataString(rule.Id), StringComparison.Ordinal);
+        return PageUrl?.Replace("{category}", Part(rule.Category), StringComparison.Ordinal)
+            .Replace("{id}", Part(rule.Id), StringComparison.Ordinal);
     }
+
+    private string Part(string name) => Uri.EscapeDataString(HyphensAsSpaces ? name.Replace('-', ' ') : name);
 }
 
 /// <summary>A person whose review comments rule discovery reads: display name and identity (unique name) from Azure DevOps.</summary>

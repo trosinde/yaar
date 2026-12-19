@@ -106,6 +106,48 @@ public sealed class WikiPublishTests : IDisposable
     }
 
     [Fact]
+    public void The_review_finds_the_code_wiki_without_an_address_in_yade_json_and_writes_nothing()
+    {
+        _azure.Published = true;
+
+        var wiki = RuleDocsService.FindWiki(Environment(), _rules);
+
+        Assert.Null(wiki.Problem);
+        Assert.Equal(WikiUrl + "?pagePath=/{category}/{id}", wiki.Settings.PageUrl);
+        Assert.False(wiki.Settings.HyphensAsSpaces);
+        Assert.Equal("", _git.Check(_rules, "status", "--porcelain"));
+    }
+
+    [Fact]
+    public void Page_names_are_asked_from_the_wiki_and_an_older_address_is_corrected()
+    {
+        _azure.Published = true;
+        RuleDocsService.PublishWiki(Environment(), _rules, null);
+        var rule = RuleLoader.Load(_rules).Rules.First(r => r.Id == "DEMO-001");
+        Assert.EndsWith("/code/DEMO-001", RuleLoader.Load(_rules).Config.Wiki.UrlOf(rule), StringComparison.Ordinal);
+
+        _azure.HyphensAsSpaces = true;
+        Assert.EndsWith("/code/DEMO%20001", RuleDocsService.FindWiki(Environment(), _rules).Settings.UrlOf(rule), StringComparison.Ordinal);
+
+        var result = RuleDocsService.PublishWiki(Environment(), _rules, null);
+        Assert.Equal(WikiLink.Kept, result.Link);
+        Assert.NotNull(result.Committed);
+        Assert.EndsWith("/code/DEMO%20001", RuleLoader.Load(_rules).Config.Wiki.UrlOf(rule), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Without_a_code_wiki_the_pages_in_the_rule_repository_are_linked_and_without_pages_the_reason_is_given()
+    {
+        var none = RuleDocsService.FindWiki(Environment(), _rules);
+        Assert.Null(none.Settings.PageUrl);
+        Assert.Contains("No code wiki of this repository covers the folder /wiki", none.Problem, StringComparison.Ordinal);
+
+        RuleDocsService.WriteWiki(_rules);
+        var rule = RuleLoader.Load(_rules).Rules.First(r => r.Id == "DEMO-001");
+        Assert.Equal(Origin + "?path=/wiki/code/DEMO-001.md&version=GBmain&_a=preview", RuleDocsService.FindWiki(Environment(), _rules).Settings.UrlOf(rule));
+    }
+
+    [Fact]
     public void Publish_before_the_code_wiki_exists_pushes_the_pages_and_says_what_to_do()
     {
         var result = RuleDocsService.PublishWiki(Environment(), _rules, null);
@@ -163,6 +205,9 @@ public sealed class WikiPublishTests : IDisposable
         /// <summary>The folder the code wiki publishes; "/" for the whole repository.</summary>
         public string MappedPath { get; set; } = "/wiki";
 
+        /// <summary>The wiki names the page of DEMO-001.md "DEMO 001".</summary>
+        public bool HyphensAsSpaces { get; set; }
+
         public List<string> Requests { get; } = [];
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -171,8 +216,10 @@ public sealed class WikiPublishTests : IDisposable
             Requests.Add(path);
             var json = path.EndsWith("/wiki/wikis", StringComparison.Ordinal)
                 ? Published
-                    ? "{\"value\":[{\"type\":\"projectWiki\",\"remoteUrl\":\"https://x.example.local/other\"},{\"type\":\"codeWiki\",\"repositoryId\":\"r1\",\"mappedPath\":\"" + MappedPath + "\",\"remoteUrl\":\"" + WikiUrl + "\"}]}"
+                    ? "{\"value\":[{\"type\":\"projectWiki\",\"remoteUrl\":\"https://x.example.local/other\"},{\"type\":\"codeWiki\",\"id\":\"w1\",\"repositoryId\":\"r1\",\"mappedPath\":\"" + MappedPath + "\",\"remoteUrl\":\"" + WikiUrl + "\"}]}"
                     : "{\"value\":[]}"
+                : path.Contains("/wiki/wikis/w1/pages", StringComparison.Ordinal)
+                    ? HyphensAsSpaces && request.RequestUri.Query.Contains("%20", StringComparison.Ordinal) ? "{\"path\":\"/a page\"}" : "{}"
                 : "{\"id\":\"r1\",\"name\":\"rules\"}";
             return Task.FromResult(Json(json));
         }

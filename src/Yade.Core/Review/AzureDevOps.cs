@@ -128,7 +128,7 @@ public sealed class AzureDevOpsHost(HttpClient http, AzureDevOpsRepo repo, strin
     /// path of the folder inside it. A wiki of exactly that folder wins; otherwise a wiki of a parent folder (for example
     /// the whole repository) is used and the folder becomes part of the page path (owner test 19.12.2026: the wiki was
     /// published, but the link stayed empty). Null when no code wiki covers the folder.</summary>
-    public async Task<(string Url, string PagePrefix)?> CodeWikiAsync(string mappedPath, CancellationToken cancellationToken = default)
+    public async Task<(string Url, string PagePrefix, string Id)?> CodeWikiAsync(string mappedPath, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(mappedPath);
         var info = await SendAsync(HttpMethod.Get, repo.RepositoryApi("api-version=" + apiVersion), null, cancellationToken).ConfigureAwait(false);
@@ -138,19 +138,40 @@ public sealed class AzureDevOpsHost(HttpClient http, AzureDevOpsRepo repo, strin
         var candidates = (wikis["value"]?.AsArray().OfType<JsonNode>() ?? [])
             .Where(w => string.Equals(Value(w["type"]), "codeWiki", StringComparison.OrdinalIgnoreCase)
                 && string.Equals(Value(w["repositoryId"]), id, StringComparison.OrdinalIgnoreCase)
-                && Value(w["remoteUrl"]) is not null)
-            .Select(w => (Url: Value(w["remoteUrl"])!, Mapped: "/" + (Value(w["mappedPath"]) ?? "").Replace('\\', '/').Trim('/')))
+                && Value(w["id"]) is not null)
+            .Select(w => (
+                Id: Value(w["id"])!,
+                Url: Value(w["remoteUrl"]) ?? repo.CollectionUrl + Uri.EscapeDataString(repo.Project) + "/_wiki/wikis/" + Uri.EscapeDataString(Value(w["name"]) ?? Value(w["id"])!),
+                Mapped: "/" + (Value(w["mappedPath"]) ?? "").Replace('\\', '/').Trim('/')))
             .ToList();
         if (candidates.FirstOrDefault(c => string.Equals(c.Mapped, path, StringComparison.OrdinalIgnoreCase)) is { Url: not null } exact)
         {
-            return (exact.Url, "");
+            return (exact.Url, "", exact.Id);
         }
 
         var parent = candidates
             .Where(c => c.Mapped == "/" || path.StartsWith(c.Mapped + "/", StringComparison.OrdinalIgnoreCase))
             .OrderByDescending(c => c.Mapped.Length)
             .FirstOrDefault();
-        return parent.Url is null ? null : (parent.Url, path[(parent.Mapped == "/" ? 0 : parent.Mapped.Length)..]);
+        return parent.Url is null ? null : (parent.Url, path[(parent.Mapped == "/" ? 0 : parent.Mapped.Length)..], parent.Id);
+    }
+
+    /// <summary>True when the wiki has a page at <paramref name="path"/>, for example <c>/code/DEMO 001</c>; false also when
+    /// the server does not answer the question.</summary>
+    public async Task<bool> WikiPageExistsAsync(string wikiId, string path, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(wikiId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        try
+        {
+            var page = await SendAsync(HttpMethod.Get,
+                repo.ProjectApi($"wiki/wikis/{Uri.EscapeDataString(wikiId)}/pages?path={Uri.EscapeDataString(path)}&api-version={apiVersion}"), null, cancellationToken).ConfigureAwait(false);
+            return Value(page["path"]) is not null;
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
     }
 
     /// <summary>The comment threads of a pull request.</summary>

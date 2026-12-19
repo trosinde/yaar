@@ -948,6 +948,7 @@ public sealed class FindingQueueViewModel : BusyViewModel
     private string _reason = "";
     private string? _message;
     private string? _wrongRule;
+    private string? _wikiProblem;
     private string _missedRule = "";
     private string _missedFile = "";
     private string _missedLine = "";
@@ -968,6 +969,7 @@ public sealed class FindingQueueViewModel : BusyViewModel
         NextCommand = new RelayCommand(() => Move(_index + 1), () => _index < _items.Count - 1);
         MeasureAgainCommand = new RelayCommand(() => _train.Measure([_wrongRule!]), () => _wrongRule is not null);
         OpenInAzureCommand = new RelayCommand(() => _context.Shell.OpenUrl(_session.Workflow.Url(Current!.Review.PullRequest, Current.Finding.File)), () => Current is not null);
+        OpenWikiCommand = new RelayCommand(OpenWiki, () => Current is not null);
         RunAgainCommand = new RelayCommand(() => _review.OpenRunReview([Current!.Review.PullRequest], start: false), () => Current is not null);
         ToDoCommand = new RelayCommand(() => _review.OpenToDo());
         MissedCommand = new AsyncCommand(MissedAsync, () => Current is not null && _missedRule.Length > 0 && _missedFile.Length > 0);
@@ -985,6 +987,7 @@ public sealed class FindingQueueViewModel : BusyViewModel
             }
 
             Move(0);
+            Linking = LinkAsync();
         });
     }
 
@@ -1051,6 +1054,16 @@ public sealed class FindingQueueViewModel : BusyViewModel
     /// <summary>"Open PR #42 in Azure DevOps ↗  (O)", next to the finding (owner test 19.12.2026: the small link above the
     /// title was not seen).</summary>
     public string OpenInAzureLabel => Current is not { } item ? "" : string.Create(CultureInfo.InvariantCulture, $"Open PR #{item.Review.PullRequest} in Azure DevOps ↗  (O)");
+
+    /// <summary>"Rule DEMO-001 in the wiki ↗  (W)" (owner test 19.12.2026: the link stood only in the last line of the comment,
+    /// and nowhere when yade.json had no address). Without an address the button opens the rule in the manager.</summary>
+    public string WikiLabel => Current is not { Finding: var f } ? "" : f.RuleUrl is null ? $"Rule {f.RuleId}  (W)" : $"Rule {f.RuleId} in the wiki ↗  (W)";
+
+    /// <summary>Why the button does not open the wiki; null while looking and when it does.</summary>
+    public string? WikiNote => Current is { Finding.RuleUrl: null } && _wikiProblem is not null ? "No wiki page for this rule: " + _wikiProblem : null;
+
+    /// <summary>The search for the wiki pages; tests await it.</summary>
+    public Task Linking { get; private set; } = Task.CompletedTask;
 
     public string FindingMessage => Current?.Finding.Message ?? "";
 
@@ -1120,6 +1133,8 @@ public sealed class FindingQueueViewModel : BusyViewModel
 
     public RelayCommand OpenInAzureCommand { get; }
 
+    public RelayCommand OpenWikiCommand { get; }
+
     public RelayCommand RunAgainCommand { get; }
 
     public RelayCommand ToDoCommand { get; }
@@ -1173,6 +1188,53 @@ public sealed class FindingQueueViewModel : BusyViewModel
         MeasureAgainCommand.Refresh();
     }
 
+    private void OpenWiki()
+    {
+        if (Current!.Finding.RuleUrl is { } url)
+        {
+            _context.Shell.OpenUrl(url);
+        }
+        else
+        {
+            _train.OpenRule(Current.Finding.RuleId);
+        }
+    }
+
+    /// <summary>Links the rules' wiki pages; asks Azure DevOps, so the findings are shown before.</summary>
+    private async Task LinkAsync()
+    {
+        if (_items.Count == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            var items = _items.ToList();
+            var (linked, address) = await InBackground("Looking for the wiki pages of the rules …", () => (_session.Workflow.Linked(items), _session.Workflow.Wiki())).ConfigureAwait(true);
+            for (var i = 0; i < linked.Count; i++)
+            {
+                _items[i] = linked[i];
+            }
+
+            _wikiProblem = address.Problem ?? "the rule is not in the rule folder.";
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or HttpRequestException or ArgumentException)
+        {
+            _wikiProblem = ex.Message;
+        }
+
+        if (_items.Exists(i => i.Finding.RuleUrl is null))
+        {
+            _context.Log.Warning("review", "no wiki page address: " + _wikiProblem);
+        }
+
+        foreach (var name in new[] { nameof(Current), nameof(Comment), nameof(WikiLabel), nameof(WikiNote) })
+        {
+            OnPropertyChanged(name);
+        }
+    }
+
     private void Move(int index)
     {
         _index = Math.Clamp(index, 0, Math.Max(0, _items.Count - 1));
@@ -1186,10 +1248,11 @@ public sealed class FindingQueueViewModel : BusyViewModel
 
     private async Task LoadExcerptAsync(QueueItem item)
     {
+        var index = _index;
         try
         {
             var excerpt = await InBackground("Reading the code …", () => _session.Workflow.Excerpt(item)).ConfigureAwait(true);
-            if (ReferenceEquals(Current, item))
+            if (index == _index)
             {
                 _excerpt = excerpt;
                 foreach (var name in new[] { nameof(Code), nameof(CodeText), nameof(CodeFirstLine), nameof(CodeMarkedLine), nameof(HasCode), nameof(CodeNote) })
@@ -1207,7 +1270,7 @@ public sealed class FindingQueueViewModel : BusyViewModel
     private void Refresh()
     {
         foreach (var name in new[] { nameof(Current), nameof(IsDecided), nameof(IsDone), nameof(Position), nameof(PullRequest), nameof(Rule),
-            nameof(Location), nameof(OpenInAzureLabel), nameof(FindingMessage), nameof(Fix), nameof(ObserveNote), nameof(Code), nameof(Comment),
+            nameof(Location), nameof(OpenInAzureLabel), nameof(WikiLabel), nameof(WikiNote), nameof(FindingMessage), nameof(Fix), nameof(ObserveNote), nameof(Code), nameof(Comment),
             nameof(Selected), nameof(FindingMarkdown), nameof(CodeText), nameof(CodeFirstLine), nameof(CodeMarkedLine), nameof(CodeFile),
             nameof(HasCode), nameof(CodeNote) })
         {
@@ -1222,6 +1285,7 @@ public sealed class FindingQueueViewModel : BusyViewModel
         BackCommand.Refresh();
         NextCommand.Refresh();
         OpenInAzureCommand.Refresh();
+        OpenWikiCommand.Refresh();
         RunAgainCommand.Refresh();
     }
 }

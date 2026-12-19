@@ -271,6 +271,20 @@ public sealed class ReviewWorkflow : IDisposable
             .ThenBy(i => i.Finding.Number)];
     }
 
+    private WikiAddress? _wiki;
+
+    /// <summary>Where the wiki pages of the rules are (change show-wiki-link-in-findings): from <c>yade.json</c>, else asked
+    /// from Azure DevOps. An address is kept, a missing one is looked for again.</summary>
+    public WikiAddress Wiki() => _wiki is { Settings.PageUrl: not null } known ? known : _wiki = RuleDocsService.FindWiki(_environment, _project.Rules);
+
+    /// <summary>The items with the wiki page of their rule at the address of <see cref="Wiki"/>.</summary>
+    public IReadOnlyList<QueueItem> Linked(IReadOnlyList<QueueItem> items)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        var findings = ReviewService.WikiLinks([.. items.Select(i => i.Finding)], _project.Rules, Wiki().Settings);
+        return [.. items.Select((item, i) => item with { Finding = findings[i] })];
+    }
+
     /// <summary>Posts (after the check that the pull request did not change), turns into a good case, or skips; then
     /// records the decision. Returns what happened, for the user.</summary>
     public string Decide(QueueItem item, TriageDecision decision, string? reason)
@@ -292,7 +306,7 @@ public sealed class ReviewWorkflow : IDisposable
     private string PostOne(int pr, string number)
     {
         var posted = 0;
-        _service.Apply(pr, [number], _ => posted++, _project.Rules);
+        _service.Apply(pr, [number], _ => posted++, _project.Rules, Wiki().Settings);
         return posted == 1 ? string.Create(CultureInfo.InvariantCulture, $"Posted on pull request {pr}.") : "Nothing posted.";
     }
 
