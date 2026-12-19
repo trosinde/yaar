@@ -39,7 +39,7 @@
             <Grid>
               <Border x:Name="b" CornerRadius="8" Background="Transparent" />
               <Border x:Name="bar" Width="3" Height="30" CornerRadius="2" Background="{DynamicResource AccentBrush}"
-                      HorizontalAlignment="Left" Margin="-4,0,0,0" Visibility="Collapsed" />
+                      HorizontalAlignment="Left" Visibility="Collapsed" />
               <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
             </Grid>
             <ControlTemplate.Triggers>

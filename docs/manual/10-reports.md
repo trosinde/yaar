@@ -31,7 +31,7 @@ is not measured yet.
 
 Which rules earn their tokens on real pull requests?
 
-![Rule effectiveness: per rule in review the reviews, how often it was applicable, findings, your decisions, precision and cost; on the right the checklist from observe to released with Release as released and Back to gym](images/effectiveness.png)
+![Rule effectiveness: per rule in review the reviews, how often it was applicable, findings and your decisions, further columns by scrolling; on the right the checklist from observe to released with Release as released and Back to gym](images/effectiveness.png)
 
 Per rule in review: reviews, how often it was applicable (a changed file matched the files it applies to), findings,
 your decisions (posted / wrong / skipped) with the **precision** posted ÷ (posted + wrong), and the cost. **Read comment
@@ -61,7 +61,7 @@ gym**. It is a hint, not a gate: releasing a rule that is not ready asks first. 
 
 How many completed pull requests had a human review – and what did YADE find where nobody looked?
 
-![Review coverage: 7 completed pull requests, 71 % with a review of the group Demo Architects, pull requests per month with and without a review of the group, and the pull requests merged without such a review where YADE found critical or major](images/coverage.png)
+![Review coverage: 7 completed pull requests, 57 % with a review of the group Demo Architects, pull requests per month with and without a review of the group, and the pull requests merged without such a review where YADE found critical or major](images/coverage.png)
 
 **Reviewer group** is a group of Azure DevOps, picked from the groups that voted in the period (or typed, for example
 `[Demo]\Architecture`); it is kept per project. Without a group the card says **With a human review**. A pull request counts as reviewed when the group voted, or someone voted for it; without a group, any vote but

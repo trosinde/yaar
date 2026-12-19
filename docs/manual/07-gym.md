@@ -35,7 +35,7 @@ measures it.
 with cases and no measurement yet. The page **Gym** shows it live; **Overview** goes back to the last measurement of
 every rule from the rule repository (a click on the id opens the rule with all its measurements).
 
-![The gym after measuring DEMO-001: model-a failed gate 1 with 3 of 5 runs on the bad case, model-b passed every run, gpt-4.1-mini was not measured because the cheaper model-b passed; Release as observe](images/gym.png)
+![The gym after measuring DEMO-001: model-a failed gate 1 with 3 of 5 runs on the bad case, model-b passed every run, gpt-4.1-mini was not measured because the cheaper model-b passed; below it the meaning of the boxes and the log](images/gym.png)
 
 At the top the plan: cases × runs × models = the most model calls. **Cheapest model first**: the gym starts with the
 cheapest of the gym models and the rule's own model, and tries the next one only when a model fails. A model that can

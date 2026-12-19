@@ -64,6 +64,8 @@ public sealed class PriceServiceTests : IDisposable
     [InlineData("azure_ai/GPT-6.2-Sol", "gpt-6-2-sol")]
     [InlineData("gpt-6.1-sol-2026-11", "gpt-6-1-sol")]
     [InlineData("claude-haiku-5-5", "claude-haiku-5-5")]
+    [InlineData("claude-fable-5-2", "claude-fable-5-2")]
+    [InlineData("gpt-6.3-astra", "gpt-6-3-astra")]
     public void List_prices_match_provider_prefixes_and_dated_deployments(string model, string key) =>
         Assert.Equal(key, ReferencePrices.Find(model)?.Key);
 

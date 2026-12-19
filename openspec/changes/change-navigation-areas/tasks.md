@@ -6,7 +6,7 @@
 - [x] 1.3 Numbers (D3). Verify: `ShellTests.Numbers_of_the_navigation_come_from_what_the_pages_read`, `ReviewPagesTests.To_do_counts_the_findings_and_the_queue_posts_skips_and_ends`, `Review_run_brings_the_number_of_findings_without_opening_to_do`.
 
 ## 2. Window
-- [ ] 2.1 Activity bar with names, header, status bar with the branches (D4). Built; the window renders in the workflow "Screenshots". Verify: someone looks at its pictures in the pull request.
+- [x] 2.1 Activity bar with names, header, status bar with the branches (D4). Verify: pictures of the workflow "Screenshots" after the merge, looked at one by one (what was wrong: fix-before-release).
 - [x] 2.2 To do with one block per area. Verify: `ReviewPagesTests.To_do_counts_the_findings_and_the_queue_posts_skips_and_ends` (links to the areas).
 - [x] 2.3 UI guideline. Verify: `DesignGuidelineTests`.
 - [ ] 2.4 Owner checks the window against the boards, at 960 × 600 and at 100 %, 125 % and 150 % scaling (D5). Verify: owner confirms.

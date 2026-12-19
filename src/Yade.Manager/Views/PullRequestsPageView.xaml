@@ -23,7 +23,7 @@
       <DataGrid.Columns>
         <!-- A template column with its own check box: the grid is read-only by the shared style, which also locked a
              DataGridCheckBoxColumn (owner test 19.12.2026). One click ticks it. -->
-        <DataGridTemplateColumn Width="40" CanUserSort="False">
+        <DataGridTemplateColumn Width="44" MinWidth="44" CanUserSort="False">
           <DataGridTemplateColumn.Header>
             <CheckBox IsChecked="{Binding DataContext.AllSelected, RelativeSource={RelativeSource AncestorType=DataGrid}, Mode=TwoWay}" ToolTip="Select all shown pull requests for a manual review"
                       AutomationProperties.Name="Select all" />
@@ -35,26 +35,26 @@
             </DataTemplate>
           </DataGridTemplateColumn.CellTemplate>
         </DataGridTemplateColumn>
-        <DataGridTemplateColumn Header="PR" Width="76">
+        <DataGridTemplateColumn Header="PR" Width="60" MinWidth="60">
           <DataGridTemplateColumn.CellTemplate>
             <DataTemplate>
               <Button Style="{StaticResource CellLink}" Content="{Binding Id}" Command="{Binding DataContext.OpenCommand, ElementName=Root}" CommandParameter="{Binding}" />
             </DataTemplate>
           </DataGridTemplateColumn.CellTemplate>
         </DataGridTemplateColumn>
-        <DataGridTextColumn Header="Title" Binding="{Binding Title}" Width="2*" MinWidth="200" ElementStyle="{StaticResource CellText}" />
-        <DataGridTemplateColumn Header="Created" Width="100" SortMemberPath="Created">
+        <DataGridTextColumn Header="Title" Binding="{Binding Title}" Width="2*" MinWidth="160" ElementStyle="{StaticResource CellText}" />
+        <DataGridTemplateColumn Header="Created" Width="104" MinWidth="104" SortMemberPath="Created">
           <DataGridTemplateColumn.CellTemplate>
             <DataTemplate>
-              <TextBlock Text="{Binding Age}" ToolTip="{Binding CreatedText}" VerticalAlignment="Center" Margin="4,0" />
+              <TextBlock Text="{Binding Age}" ToolTip="{Binding CreatedText}" VerticalAlignment="Center" TextWrapping="NoWrap" />
             </DataTemplate>
           </DataGridTemplateColumn.CellTemplate>
         </DataGridTemplateColumn>
-        <DataGridTextColumn Header="Author" Binding="{Binding Author}" Width="120" />
-        <DataGridTextColumn Header="Last review" Binding="{Binding LastReview}" Width="*" MinWidth="120" ElementStyle="{StaticResource CellText}" />
-        <DataGridTextColumn Header="State" Binding="{Binding State}" Width="120" ElementStyle="{StaticResource CellText}" />
-        <DataGridTextColumn Header="Findings" Binding="{Binding Findings}" Width="140" ElementStyle="{StaticResource CellText}" />
-        <DataGridTextColumn Header="Decided" Binding="{Binding Decided}" Width="78" />
+        <DataGridTextColumn Header="Author" Binding="{Binding Author}" Width="115" ElementStyle="{StaticResource CellText}" />
+        <DataGridTextColumn Header="Last review" Binding="{Binding LastReview}" Width="*" MinWidth="100" ElementStyle="{StaticResource CellText}" />
+        <DataGridTextColumn Header="State" Binding="{Binding State}" Width="105" ElementStyle="{StaticResource CellText}" />
+        <DataGridTextColumn Header="Findings" Binding="{Binding Findings}" Width="135" ElementStyle="{StaticResource CellText}" />
+        <DataGridTextColumn Header="Decided" Binding="{Binding Decided}" Width="78" MinWidth="78" />
       </DataGrid.Columns>
     </DataGrid>
   </DockPanel>

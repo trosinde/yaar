@@ -48,7 +48,7 @@ Status, model, level and severity change only through a release, never by editin
 A click on the id opens the rule: its title, category, level, severity, model and the files it applies to, the status
 ladder (draft → observe → released → deprecated) and the buttons for this rule.
 
-![The rule detail of DEMO-001 No silent catch with the buttons Measure, Improve in OpenCode, Release as observe and Demote to observe, the status ladder and the tabs Overview, Rule text, Test cases, Measurements, Examples and wiki, History](images/rule-detail.png)
+![The rule detail of DEMO-001 No silent catch after its release as observe, with the buttons Measure, Improve in OpenCode, Release as released and Demote to observe, the status ladder and the tabs Overview, Rule text, Test cases, Measurements, Examples and wiki, History](images/rule-detail.png)
 
 | Button | What it does |
 |---|---|

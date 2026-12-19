@@ -34,14 +34,14 @@ A rule goes to the gym first: several runs per example and model, the cheapest m
 it should. Only a model that finds every problem in at least 4 of 5 runs – and never complains about correct code – can
 be released.
 
-<img src="docs/assets/feature-gym.png" width="720" alt="The gym: model-a failed gate 1 with 3 of 5 runs, model-b passed every run, the stronger model was not needed; Release as observe">
+<img src="docs/assets/feature-gym.png" width="720" alt="The gym: model-a failed gate 1 with 3 of 5 runs, model-b passed every run, the stronger model was not needed">
 
 ### You decide what is posted
 
 Findings come one at a time, most severe first: the rule, the code around the line and the comment exactly as it will
 appear in the pull request. Post it, mark it wrong – it becomes a test case, so the rule gets better – or skip it.
 
-<img src="docs/assets/feature-review.png" width="720" alt="Going through findings: a critical finding of the rule Dispose disposable fields with the code and the comment, and the buttons Post as comment, Wrong, Skip and Back">
+<img src="docs/assets/feature-review.png" width="720" alt="Going through findings: a critical finding of the rule Dispose disposable fields with the code and the comment as it will appear in the pull request">
 
 ### Runs by itself when you trust it
 
