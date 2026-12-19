@@ -82,6 +82,39 @@ public sealed class ReviewPagesTests : IDisposable
     }
 
     [Fact]
+    public async Task Coming_back_from_the_browser_keeps_the_finding_and_the_typed_comment()
+    {
+        var (main, _) = await Reviewed();
+        main.OpenQueue([42]);
+        var queue = (FindingQueueViewModel)main.Page;
+        await queue.Loading;
+        queue.WrongCommand.Execute(null);
+        queue.WrongReason = "The caller logs it.";
+        // What the drop-down of the window does: when its entry leaves the list, it chooses nothing.
+        main.Picker.Projects.CollectionChanged += (_, e) =>
+        {
+            if (e.Action != System.Collections.Specialized.NotifyCollectionChangedAction.Add)
+            {
+                main.Picker.Current = null;
+            }
+        };
+        var session = main.Session();
+
+        main.Reload(); // the window is activated again
+
+        Assert.Same(queue, main.Page);
+        Assert.Same(session, main.Session());
+        Assert.Equal("The caller logs it.", queue.WrongReason);
+
+        // Also when the command line added a project meanwhile.
+        _manager.WithProject("another");
+        main.Reload();
+        Assert.Same(queue, main.Page);
+        Assert.Equal(2, main.Picker.Projects.Count);
+        Assert.Equal("demo", main.Picker.Current?.Name);
+    }
+
+    [Fact]
     public async Task Finding_opens_its_pull_request_at_the_file()
     {
         var (main, _) = await Reviewed();

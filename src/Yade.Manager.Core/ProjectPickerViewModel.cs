@@ -15,6 +15,7 @@ public sealed class ProjectPickerViewModel : BusyViewModel
     private string? _branchProblem;
     private string? _branchCommand;
     private string? _loadProblem;
+    private bool _reloading;
 
     public ProjectPickerViewModel(ManagerContext context)
     {
@@ -33,7 +34,8 @@ public sealed class ProjectPickerViewModel : BusyViewModel
         get => _current;
         set
         {
-            if (!Set(ref _current, value))
+            // While the list changes, the drop-down may choose nothing for a moment; Reload decides then.
+            if (_reloading || !Set(ref _current, value))
             {
                 return;
             }
@@ -71,7 +73,8 @@ public sealed class ProjectPickerViewModel : BusyViewModel
     public event EventHandler? CurrentChanged;
 
     /// <summary>Reads <c>projects.json</c> again (window activated, project saved) and keeps the current project when it
-    /// still exists, else the last one of <c>manager.json</c>, else the first.</summary>
+    /// still exists, else the last one of <c>manager.json</c>, else the first. An unchanged project raises nothing: coming
+    /// back to the window must not reset the page (owner test 19.12.2026).</summary>
     public void Reload()
     {
         IReadOnlyList<Project> list;
@@ -88,15 +91,20 @@ public sealed class ProjectPickerViewModel : BusyViewModel
         }
 
         var keep = _current?.Name ?? _context.Settings.LastProject;
-        Projects.Clear();
-        foreach (var project in list)
+        _reloading = true;
+        try
         {
-            Projects.Add(project);
+            InPlace.Update(Projects, list);
+        }
+        finally
+        {
+            _reloading = false;
         }
 
         var chosen = list.FirstOrDefault(p => p.Name == keep) ?? (list.Count > 0 ? list[0] : null);
         if (chosen is not null && chosen.Equals(_current))
         {
+            OnPropertyChanged(nameof(Current)); // the drop-down shows it again, should it have lost it
             CheckBranch();
             return;
         }

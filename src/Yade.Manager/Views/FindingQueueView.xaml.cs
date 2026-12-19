@@ -18,6 +18,16 @@ public partial class FindingQueueView : UserControl
 
     private void OnLoaded(object sender, RoutedEventArgs e) => Focus();
 
+    /// <summary>Another finding starts at its top, and its row is visible when it was chosen with a key or a button.</summary>
+    private void OnChosen(object sender, SelectionChangedEventArgs e)
+    {
+        Detail.ScrollToTop();
+        if (List.SelectedItem is { } row)
+        {
+            List.ScrollIntoView(row);
+        }
+    }
+
     /// <summary>The comment field takes the focus when it appears and gives it back for the keys when it goes.</summary>
     private void OnReasonVisible(object sender, DependencyPropertyChangedEventArgs e) =>
         Dispatcher.BeginInvoke(() => _ = e.NewValue is true ? WrongReason.Focus() : IsVisible && Focus(), System.Windows.Threading.DispatcherPriority.Input);

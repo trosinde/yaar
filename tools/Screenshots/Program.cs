@@ -193,6 +193,32 @@ public static class Program
         todo.GoThroughCommand.Execute(null);
         await Shot(M("finding.png"), A("feature-review.png"));
 
+        // Coming back to the window reads the projects again; with the real drop-down the finding was gone (19.12.2026).
+        var shown = vm.Page;
+        vm.Reload();
+        await SettleAsync();
+        if (!ReferenceEquals(shown, vm.Page) || Find<ComboBox>(host, "Project").SelectedItem is null)
+        {
+            throw new InvalidOperationException($"Screenshot: after coming back to the window the page is {vm.Page.GetType().Name} instead of the finding.");
+        }
+
+        // Choosing a finding moves neither the page nor the list: the row under the mouse jumped away (19.12.2026).
+        var queue = (FindingQueueViewModel)vm.Page;
+        var list = Find<DataGrid>(host, "Findings");
+        var page = PageScroller(list);
+        var before = list.TransformToAncestor(host).TransformBounds(new Rect(list.RenderSize));
+        foreach (var row in queue.Items.ToList())
+        {
+            list.SelectedItem = row;
+            await SettleAsync();
+            var now = list.TransformToAncestor(host).TransformBounds(new Rect(list.RenderSize));
+            if (!ReferenceEquals(queue.Selected, row) || now != before || page.ScrollableHeight > 0)
+            {
+                throw new InvalidOperationException(string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                    $"Screenshot: choosing finding {row.Index + 1} moved the list from {before} to {now}, the page scrolls by {page.ScrollableHeight}."));
+            }
+        }
+
         // Search.
         vm.SearchOpen = true;
         vm.Search.Query = "dispose";
@@ -267,6 +293,20 @@ public static class Program
         }
 
         throw new InvalidOperationException($"Screenshot: no {typeof(T).Name} '{name}' on the page.");
+    }
+
+    /// <summary>The scroll area of the page around an element.</summary>
+    private static ScrollViewer PageScroller(DependencyObject element)
+    {
+        for (var node = VisualTreeHelper.GetParent(element); node is not null; node = VisualTreeHelper.GetParent(node))
+        {
+            if (node is ScrollViewer found)
+            {
+                return found;
+            }
+        }
+
+        throw new InvalidOperationException("Screenshot: the element is not on a page.");
     }
 
     /// <summary>The content of a control's popup, which is a window of its own and not part of the page's picture.</summary>
