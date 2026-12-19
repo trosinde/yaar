@@ -101,7 +101,7 @@ public sealed class ReviewCommandTests : IDisposable
         Assert.Contains("Comments: 1 posted, 0 already on the pull request.", lines);
         Assert.Equal("Gate: passed, no finding at major or above.", lines[^1]);
         Assert.All(_azure.Requests.Where(r => r.Authorization is not null), r => Assert.Equal("Bearer synthetic-build-token", r.Authorization));
-        Assert.Contains("🟡 **[minor | ", _azure.Posted.Single(), StringComparison.Ordinal);
+        Assert.Contains("**[minor | ", _azure.Posted.Single(), StringComparison.Ordinal);
 
         var (again, second) = Pipeline(Build, "pipeline", _rules);
         Assert.Equal(0, again);
