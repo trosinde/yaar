@@ -23,6 +23,8 @@ public sealed class OpenCodeViewModel : BusyViewModel
     private string? _variableMessage;
     private string? _tryMessage;
 
+    /// <summary>The form on the settings of <paramref name="context"/>; looks for OpenCode at once, in the background.</summary>
+    /// <param name="context">Settings, shell and services of the manager.</param>
     /// <param name="folder">Rule folder of the current project for "Open OpenCode"; null for none.</param>
     public OpenCodeViewModel(ManagerContext context, Func<string?>? folder = null)
     {
