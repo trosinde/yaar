@@ -70,3 +70,14 @@ public sealed class EqualsConverter : IValueConverter
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
         value is true && parameter is not null ? parameter : Binding.DoNothing;
 }
+
+/// <summary>Part (0 to 1) × ConverterParameter (full width in pixels) → width of a bar.</summary>
+public sealed class ScaleConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        value is double part && double.TryParse(parameter as string, NumberStyles.Float, CultureInfo.InvariantCulture, out var full)
+            ? Math.Max(0, Math.Min(1, part)) * full
+            : 0d;
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
+}

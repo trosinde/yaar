@@ -141,6 +141,13 @@ public sealed class ReleaseViewModel : ObservableObject
         var root = _project.Rules;
         var id = _detail.Rule.Id;
         var (model, level, severity, target, push, project) = (Model, _level!.Id, Parse(_severity), Target, _push, _project);
+        if (target == RuleStatus.Released && _detail.Rule.Status == RuleStatus.Observe && await NotReadyAsync(project, id) is { } reason
+            && !_context.Shell.Confirm($"{id} is not ready yet ({reason}) – release anyway?"))
+        {
+            Result = "Not released.";
+            return;
+        }
+
         var text = await _context.Jobs.Run($"Release {id} as {ProjectService.StatusName(target)}", (step, _) =>
         {
             step.Report("committing …");
@@ -158,6 +165,23 @@ public sealed class ReleaseViewModel : ObservableObject
         });
         Result = text;
         Released?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Why the rule is not "ready for released" (change add-manager-reporting), or null when it is or when it
+    /// cannot be told. A hint only: the user may release anyway.</summary>
+    private async Task<string?> NotReadyAsync(Project project, string id)
+    {
+        try
+        {
+            var reporting = _context.Reporting;
+            var row = await Task.Run(() => reporting.Row(project, id)).ConfigureAwait(true);
+            return row is { Ready: false } ? string.Join("; ", row.Readiness.Take(2).Where(c => !c.Met).Select(c => c.Text)) : null;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or ArgumentException)
+        {
+            _context.Log.Warning("release", "readiness not read", ex);
+            return null;
+        }
     }
 
     private static Yade.Core.Severity Parse(string name) => name switch

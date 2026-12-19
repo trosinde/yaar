@@ -21,6 +21,9 @@ public sealed record YadeConfig(IReadOnlyList<RuleLevel> Levels, string? Default
     /// <summary>Usage statistics, key <c>stats</c> (change add-rule-usage-stats).</summary>
     public StatsSettings Stats { get; init; } = StatsSettings.Default;
 
+    /// <summary>Thresholds of the hint "ready for released" and of the mark "noisy" (change add-manager-reporting).</summary>
+    public ReleaseSettings Release { get; init; } = ReleaseSettings.Default;
+
     /// <summary>Wiki pages of the rules, key <c>wiki</c> (change add-rule-wiki, decision 45).</summary>
     public WikiSettings Wiki { get; init; } = WikiSettings.Default;
 
@@ -78,6 +81,7 @@ public sealed record YadeConfig(IReadOnlyList<RuleLevel> Levels, string? Default
                 Gym = ReadGym(json, errors),
                 Definitions = ReadDefinitions(json, errors),
                 Stats = ReadStats(json, errors),
+                Release = ReadRelease(json, errors),
                 Wiki = ReadWiki(json, errors),
             };
         }
@@ -259,6 +263,78 @@ public sealed record YadeConfig(IReadOnlyList<RuleLevel> Levels, string? Default
         return new StatsSettings(enabled, minReviews);
     }
 
+    private static ReleaseSettings ReadRelease(JsonElement json, ICollection<RuleError> errors)
+    {
+        if (!json.TryGetProperty("release", out var release) || release.ValueKind == JsonValueKind.Null)
+        {
+            return ReleaseSettings.Default;
+        }
+
+        if (release.ValueKind != JsonValueKind.Object)
+        {
+            errors.Add(new RuleError(FileName, null, "release: expected an object with minPullRequests, minPrecision, noisyPrecision and rules"));
+            return ReleaseSettings.Default;
+        }
+
+        var global = ReadThreshold(release, "release", ReleaseSettings.Default.Global, errors);
+        var noisy = ReleaseSettings.Default.NoisyPrecision;
+        if (release.TryGetProperty("noisyPrecision", out var n))
+        {
+            if (n.ValueKind == JsonValueKind.Number && n.TryGetDouble(out var value) && value is >= 0 and <= 1)
+            {
+                noisy = value;
+            }
+            else
+            {
+                errors.Add(new RuleError(FileName, null, "release.noisyPrecision: expected a number from 0 to 1"));
+            }
+        }
+
+        var rules = new Dictionary<string, ReleaseThreshold>(StringComparer.Ordinal);
+        if (release.TryGetProperty("rules", out var perRule) && perRule.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var rule in perRule.EnumerateObject())
+            {
+                rules[rule.Name] = rule.Value.ValueKind == JsonValueKind.Object
+                    ? ReadThreshold(rule.Value, "release.rules." + rule.Name, global, errors)
+                    : global;
+            }
+        }
+
+        return new ReleaseSettings(global, noisy, rules);
+    }
+
+    private static ReleaseThreshold ReadThreshold(JsonElement json, string where, ReleaseThreshold fallback, ICollection<RuleError> errors)
+    {
+        var prs = fallback.MinPullRequests;
+        if (json.TryGetProperty("minPullRequests", out var p))
+        {
+            if (p.ValueKind == JsonValueKind.Number && p.TryGetInt32(out var value) && value >= 1)
+            {
+                prs = value;
+            }
+            else
+            {
+                errors.Add(new RuleError(FileName, null, where + ".minPullRequests: expected a whole number of at least 1"));
+            }
+        }
+
+        var precision = fallback.MinPrecision;
+        if (json.TryGetProperty("minPrecision", out var q))
+        {
+            if (q.ValueKind == JsonValueKind.Number && q.TryGetDouble(out var value) && value is >= 0 and <= 1)
+            {
+                precision = value;
+            }
+            else
+            {
+                errors.Add(new RuleError(FileName, null, where + ".minPrecision: expected a number from 0 to 1"));
+            }
+        }
+
+        return new ReleaseThreshold(prs, precision);
+    }
+
     private static Definitions ReadDefinitions(JsonElement json, ICollection<RuleError> errors)
     {
         var levels = new Dictionary<string, Definition>(Definitions.BuiltIn.Levels, StringComparer.Ordinal);
@@ -410,4 +486,17 @@ public sealed record WikiSettings(string Folder, string? PageUrl)
 public sealed record StatsSettings(bool Enabled, int MinReviews)
 {
     public static StatsSettings Default { get; } = new(true, 20);
+}
+
+/// <summary>When an observe rule is "ready for released": checked on at least <paramref name="MinPullRequests"/> pull
+/// requests and a precision of at least <paramref name="MinPrecision"/> from the triage decisions.</summary>
+public sealed record ReleaseThreshold(int MinPullRequests, double MinPrecision);
+
+/// <summary>Thresholds in <c>yade.json</c> under <c>release</c> (change add-manager-reporting): global, per rule, and the
+/// precision below which a rule is marked "noisy". A hint only: releasing stays a decision of the user.</summary>
+public sealed record ReleaseSettings(ReleaseThreshold Global, double NoisyPrecision, IReadOnlyDictionary<string, ReleaseThreshold> Rules)
+{
+    public static ReleaseSettings Default { get; } = new(new ReleaseThreshold(10, 0.8), 0.7, new Dictionary<string, ReleaseThreshold>());
+
+    public ReleaseThreshold For(string ruleId) => Rules.TryGetValue(ruleId, out var threshold) ? threshold : Global;
 }

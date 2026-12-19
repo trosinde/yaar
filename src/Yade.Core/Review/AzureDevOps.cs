@@ -12,6 +12,16 @@ public sealed record PullRequestInfo(
     int Id, string Title, string Author, string SourceRef, string TargetRef, string SourceCommit, string TargetCommit,
     DateTimeOffset Created, string CloneUrl);
 
+/// <summary>A vote on a pull request: a person or a group (<paramref name="IsGroup"/>), the vote (10 approved, 5 approved
+/// with suggestions, 0 none, -5 waiting, -10 rejected) and the groups a person voted for.</summary>
+public sealed record PullRequestVote(string Name, int Vote, bool IsGroup, IReadOnlyList<string> VotedFor);
+
+/// <summary>A completed pull request with its close date and reviewers (change add-manager-reporting).</summary>
+public sealed record CompletedPullRequest(PullRequestInfo PullRequest, DateTimeOffset Closed, IReadOnlyList<PullRequestVote> Reviewers);
+
+/// <summary>A comment thread: its state (active, fixed, wontFix, closed, byDesign, pending) and its first comment.</summary>
+public sealed record PullRequestThread(int Id, string Status, string FirstComment);
+
 /// <summary>Collection, project and repository of an Azure DevOps (Server) repository URL.</summary>
 public sealed record AzureDevOpsRepo(Uri CollectionUrl, string Project, string Repository)
 {
@@ -67,6 +77,58 @@ public sealed class AzureDevOpsHost(HttpClient http, AzureDevOpsRepo repo, strin
         return json["value"]?.AsArray().OfType<JsonNode>().Select(Parse).OrderByDescending(p => p.Created).ToList()
             ?? throw new InvalidOperationException("Azure DevOps answered an unexpected pull request list");
     }
+
+    /// <summary>Completed pull requests closed since <paramref name="since"/>, into <paramref name="targetBranch"/> when it
+    /// is given; read in pages of 100, at most <paramref name="max"/>.</summary>
+    public async Task<IReadOnlyList<CompletedPullRequest>> ListCompletedAsync(
+        string? targetBranch, DateTimeOffset since, int max = 1000, CancellationToken cancellationToken = default)
+    {
+        var filter = targetBranch is null ? "" : "&searchCriteria.targetRefName=" + Uri.EscapeDataString(BranchRef(targetBranch));
+        var list = new List<CompletedPullRequest>();
+        for (var skip = 0; skip < max; skip += 100)
+        {
+            var json = await SendAsync(HttpMethod.Get, string.Create(CultureInfo.InvariantCulture,
+                $"pullrequests?searchCriteria.status=completed{filter}&$top=100&$skip={skip}&api-version={apiVersion}"), null, cancellationToken).ConfigureAwait(false);
+            var page = json["value"]?.AsArray().OfType<JsonNode>().ToList()
+                ?? throw new InvalidOperationException("Azure DevOps answered an unexpected pull request list");
+            foreach (var pr in page)
+            {
+                var closed = DateTimeOffset.TryParse(Value(pr["closedDate"]), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var c) ? c : DateTimeOffset.UnixEpoch;
+                if (closed >= since)
+                {
+                    list.Add(new CompletedPullRequest(Parse(pr), closed, Votes(pr["reviewers"])));
+                }
+            }
+
+            if (page.Count < 100)
+            {
+                break;
+            }
+        }
+
+        return [.. list.OrderByDescending(p => p.Closed)];
+    }
+
+    /// <summary>The comment threads of a pull request.</summary>
+    public async Task<IReadOnlyList<PullRequestThread>> ThreadsAsync(int id, CancellationToken cancellationToken = default)
+    {
+        var json = await SendAsync(HttpMethod.Get,
+            string.Create(CultureInfo.InvariantCulture, $"pullRequests/{id}/threads?api-version={apiVersion}"), null, cancellationToken).ConfigureAwait(false);
+        return json["value"]?.AsArray().OfType<JsonNode>()
+            .Select(t => new PullRequestThread(
+                int.TryParse(Value(t["id"]), NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : 0,
+                Value(t["status"]) ?? "unknown",
+                Value(t["comments"]?.AsArray().FirstOrDefault()?["content"]) ?? ""))
+            .ToList() ?? [];
+    }
+
+    private static List<PullRequestVote> Votes(JsonNode? reviewers) =>
+        reviewers?.AsArray().OfType<JsonNode>().Select(r => new PullRequestVote(
+            Value(r["displayName"]) ?? "",
+            int.TryParse(Value(r["vote"]), NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) ? v : 0,
+            r["isContainer"] is JsonValue container && container.TryGetValue<bool>(out var isGroup) && isGroup,
+            r["votedFor"]?.AsArray().OfType<JsonNode>().Select(g => Value(g["displayName"])).OfType<string>().ToList() ?? []))
+            .ToList() ?? [];
 
     /// <summary>Default branch (without <c>refs/heads/</c>) and all branches of the repository.</summary>
     public async Task<(string? DefaultBranch, IReadOnlyList<string> Branches)> BranchesAsync(CancellationToken cancellationToken = default)

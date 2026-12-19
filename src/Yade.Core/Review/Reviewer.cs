@@ -26,7 +26,6 @@ public sealed record ReviewResult(
     IReadOnlyList<ReviewFinding> Findings, decimal? CostUsd, IReadOnlyList<RuleRun>? Runs = null, string? Author = null,
     string? Selection = null);
 
-/// <summary>Reviews a pull request against rules: one call per rule with the gym's prompt (change add-local-review).</summary>
 /// <summary>Step of a review: <see cref="ReviewPhase.Fetching"/> before the repository is fetched, then
 /// <see cref="ReviewPhase.Rules"/> after each rule with matching files (<paramref name="Done"/> of <paramref name="Total"/>).</summary>
 public sealed record ReviewProgress(ReviewPhase Phase, int Done, int Total, string? RuleId);
@@ -37,6 +36,7 @@ public enum ReviewPhase
     Rules,
 }
 
+/// <summary>Reviews a pull request against rules: one call per rule with the gym's prompt (change add-local-review).</summary>
 public sealed class Reviewer(ModelGateway gateway, RepoCache cache, GitRunner git)
 {
     /// <summary>Rules to run: <paramref name="ruleId"/> (any status), else the enabled rules with status observe or

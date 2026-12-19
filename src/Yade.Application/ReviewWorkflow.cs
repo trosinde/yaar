@@ -280,6 +280,47 @@ public sealed class ReviewWorkflow : IDisposable
     /// <summary>The overview of the saved reviews of the pull requests; also writes its HTML page.</summary>
     public OverviewResult Overview(IReadOnlyList<int> pullRequests, bool all) => _service.Overview(_project.Rules, pullRequests, all);
 
+    /// <summary>Pull requests into the project's branch completed since <paramref name="since"/>.</summary>
+    public IReadOnlyList<CompletedPullRequest> Completed(DateTimeOffset since) => _service.CompletedPullRequests(_project.Branch, since);
+
+    /// <summary>Open pull requests into the project's branch.</summary>
+    public IReadOnlyList<PullRequestInfo> Open() => _service.OpenPullRequests(_project.Branch);
+
+    /// <summary>The comment threads of a pull request.</summary>
+    public IReadOnlyList<PullRequestThread> Threads(int pullRequest) => _service.Threads(pullRequest);
+
+    /// <summary>All saved reviews of the project's repository with the time they were saved.</summary>
+    public IReadOnlyList<(ReviewResult Review, DateTimeOffset Saved)> SavedReviews()
+    {
+        var list = new List<(ReviewResult, DateTimeOffset)>();
+        if (!Directory.Exists(Reviews))
+        {
+            return list;
+        }
+
+        var prefix = Path.GetFileName(ReviewStore.PathOf(Reviews, _project.Repository, 0)).Replace("pr0.json", "pr", StringComparison.Ordinal);
+        foreach (var file in Directory.EnumerateFiles(Reviews, prefix + "*.json"))
+        {
+            var number = Path.GetFileNameWithoutExtension(file)[prefix.Length..];
+            if (int.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out var pr))
+            {
+                try
+                {
+                    list.Add((_service.Load(pr), File.GetLastWriteTimeUtc(file)));
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or IOException or JsonException)
+                {
+                    // A broken file is left out of the reports.
+                }
+            }
+        }
+
+        return list;
+    }
+
+    /// <summary>The triage decisions of a pull request.</summary>
+    public IReadOnlyList<TriageEntry> Decisions(int pullRequest) => TriageStore.Load(Reviews, _project.Repository, pullRequest);
+
     /// <summary>A problem the rule did not find becomes a bad case of the pull request.</summary>
     public string Missed(int pullRequest, string ruleId, string file, int? line) => _service.Missed(_project.Rules, pullRequest, ruleId, file, line);
 
