@@ -66,7 +66,7 @@ records.
 
 ### Requirement: Year view for the budget
 The cost overview SHALL be cascaded: year, then its months, then rules, then models, each level with execution,
-training and total. For the running year it SHALL show the actual cost so far, the projection of the remaining months and the expected
+training and total. It SHALL list every year with data, past years with their actual cost only. For the running year it SHALL show the actual cost so far, the projection of the remaining months and the expected
 total of the year; for the next year a projection of the whole year. Both SHALL be separate for execution and
 training, end in one total, and be marked as projection.
 
@@ -75,6 +75,11 @@ training, end in one total, and be marked as projection.
 - **THEN** the running year shows the actual cost January to September, the projection October to December and the
   expected total, the next year shows its projection, each for execution, training and total, and the year opens
   into its months
+
+#### Scenario: Past years
+- **WHEN** the rule repository holds data of 2026 and 2027 and it is 2028
+- **THEN** 2026 and 2027 show their actual cost per month, rule and model without projection, 2028 shows actual plus
+  projection, and 2029 shows its projection
 
 #### Scenario: Drill down
 - **WHEN** the owner opens a month

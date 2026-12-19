@@ -73,7 +73,7 @@ lists rules released in the last 30 days next to the forecast so the jump can be
 
 ### D9 Year view and budget
 Owner: costs per year for the budget. Cascade year → month → rule → model, each with execution, training and total.
-Owner: the running year and a projection for the next year, not only the next year. Running year: actual so far +
+Owner: the running year and a projection for the next year, not only the next year. Every year with data is listed, back to the first record; past years show actual cost only. Running year: actual so far +
 projection of the remaining months = expected total. Next year: projection of twelve months. Execution projects the
 mean of the last three full months; training projects new rules × mean cost per rule (D10). Training is uneven (bursts when rules are developed); it is forecast the same way but shown apart, so a
 training burst does not hide in the review cost. Export (D7) contains the year view.
