@@ -35,11 +35,11 @@ findings), `feature-report.png` (quality report).
 
 ## Rendering the pictures again
 
-The tool needs Windows. The workflow [Screenshots](../../../.github/workflows/screenshots.yml) runs it on a GitHub
-Windows runner for every pull request that changes the manager, `tools/Screenshots` or `demo`, and uploads the pictures
-as artifact `screenshots`. Started by hand ("Run workflow") with **commit** on your branch, it also commits changed
-pictures to that branch; push once more afterwards so the checks run on the new commit. Locally on Windows, from the
-repository root:
+Nothing to do by hand: after every merge that changes the manager, `tools/Screenshots` or `demo`, the workflow
+[Screenshots](../../../.github/workflows/screenshots.yml) renders the pictures again on a GitHub Windows runner and
+brings changed ones to `main` through its own pull request from `bot/screenshots`, which it merges when the checks are
+green. On pull requests it only renders them (artifact `screenshots`). Details: [development.md](../../development.md#screenshots).
+Locally on Windows, from the repository root:
 
 ```powershell
 dotnet run -c Release --project tools/Screenshots -- .

@@ -14,4 +14,9 @@
 - No project data: only synthetic data under `demo/`. Never real repositories, URLs, code, review comments,
   people or rules.
 - Everything in English: code, specs, UI strings, messages. The concept is in German.
+- Docs follow the change: a pull request that changes what users see (manager, command line, skills, pipeline template)
+  updates `README.md` and the chapters of `docs/manual/` in the same pull request – the manual is for users, internals
+  go to `docs/architecture.md`. Otherwise the task list of the OpenSpec change says `Docs: not affected – <reason>`.
+  CI checks it (`build/check-docs.py`). Never commit screenshots by hand: the workflow "Screenshots" renders them after
+  the merge and merges them itself.
 - Repository settings and branch protection: `/setup-repository`, owner only, local session with `gh` admin rights.

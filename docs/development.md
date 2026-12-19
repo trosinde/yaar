@@ -68,7 +68,15 @@ Writing the manual:
 - Only placeholders: `https://devops.example.local`, project `demo`, rules `DEMO-001`…, pull request `42`.
 - Transcripts follow the real output; when an output or a message changes, change the chapter in the same pull request.
 - `tests/Yade.Cli.Tests/ManualTests.cs` checks that every link points to an existing file, that `index.md` lists every
-  chapter, and that every `yade …` command in the manual exists.
+  chapter, that every `yade …` command in the manual exists and that every picture is shown somewhere.
+
+### Docs follow the change
+
+Every pull request that changes what users see – `src/Yade.Manager*`, `src/Yade.Cli`, `skills/`, `templates/` – also
+changes `README.md` or `docs/manual/*.md`. The step "Docs follow the change" of the required check "OpenSpec validate"
+(`build/check-docs.py`) fails otherwise. If a change really does not touch the docs (an internal refactoring), its
+OpenSpec change says so in `tasks.md` with a line `- [x] Docs: not affected – <reason>`. Pictures do not count as a
+docs update: they come by themselves after the merge (below).
 
 ## Screenshots
 
@@ -81,10 +89,21 @@ in-memory models – really measures, releases and reviews, and renders each pag
 dotnet run -c Release --project tools/Screenshots -- .
 ```
 
-The argument is the repository root. The workflow "Screenshots" runs the same on a Windows runner for every pull
-request that changes the manager, `tools/Screenshots` or `demo/`, and uploads the pictures as artifact `screenshots`.
-Started by hand with **commit** on a branch other than `main`, it commits changed pictures to that branch (push once
-more afterwards, so the checks run on the new commit). [images/README.md](manual/images/README.md) lists the pictures.
+The argument is the repository root. Nobody needs to run it by hand – the workflow "Screenshots" keeps the pictures up
+to date:
+
+| When | What it does |
+|---|---|
+| pull request that changes the manager, `tools/Screenshots` or `demo/` | renders the pictures and uploads them as artifact `screenshots` – shows that the tool still runs with the change; commits nothing, so parallel pull requests never conflict on pictures |
+| merge of such a change into `main` | renders again; when a picture changed, puts them on the branch `bot/screenshots`, opens or updates its pull request "Screenshots: rendered again …", runs CI on it and squash-merges it when the required checks are green (main moved on meanwhile: updates the branch and checks again, up to three times) |
+| by hand on `main` | the same as a merge |
+| by hand on another branch with **commit** | commits the pictures to that branch (push once more afterwards, so the checks run on the new commit) |
+
+Pull requests made with the workflow token start no workflows by themselves, so the job starts CI on the bot branch with
+a dispatch; its checks count for the commit. The job needs the repository setting "Allow GitHub Actions to create and
+approve pull requests" (Settings › Actions › General); without it, it stops with that message. Renders differ in
+times and durations, so every merge that changes the manager brings one screenshot pull request.
+[images/README.md](manual/images/README.md) lists the pictures.
 
 ## Build a release
 
@@ -97,10 +116,10 @@ writes and scans the SBOM, and creates the GitHub release with checksums.
 
 | Workflow | When | What |
 |---|---|---|
-| `ci.yml` | pull request, push to `main` | build and test (Windows), manual (HTML), OpenSpec validate |
+| `ci.yml` | pull request, push to `main`, dispatch | build and test (Windows), manual (HTML), OpenSpec validate with "Docs follow the change" on pull requests |
 | `security.yml` | pull request, push, weekly | CodeQL, dependency scan (SCA) |
 | `release.yml` | tag `v*.*.*` | release as above |
-| `screenshots.yml` | pull request that changes the manager, `tools/Screenshots` or `demo/`; by hand | renders the screenshots with `tools/Screenshots`, uploads them as artifact `screenshots`; by hand with "commit" also commits them to the branch |
+| `screenshots.yml` | pull request or merge to `main` that changes the manager, `tools/Screenshots` or `demo/`; by hand | renders the screenshots with `tools/Screenshots`; on a pull request as artifact `screenshots`; after a merge it brings changed pictures to `main` through the pull request from `bot/screenshots` (see [Screenshots](#screenshots)) |
 
 ## Project layout
 

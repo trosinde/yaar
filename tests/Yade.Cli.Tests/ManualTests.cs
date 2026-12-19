@@ -51,6 +51,24 @@ public partial class ManualTests
         Assert.All(chapters, name => Assert.Contains($"]({name})", index, StringComparison.Ordinal));
     }
 
+    [Fact]
+    public void Every_screenshot_is_shown_somewhere()
+    {
+        // The screenshot workflow renders every picture again after a change of the manager (change-docs-automation);
+        // a picture that no page shows any more is dead weight and must leave tools/Screenshots too.
+        var texts = Directory.EnumerateFiles(ManualFolder, "*.md").Append(Path.Join(Root, "README.md"))
+            .Select(File.ReadAllText)
+            .ToList();
+        var pictures = Directory.EnumerateFiles(Path.Join(ManualFolder, "images"), "*.png")
+            .Concat(Directory.EnumerateFiles(Path.Join(Root, "docs", "assets"), "*.png"))
+            .Select(Path.GetFileName)
+            .OfType<string>()
+            .ToList();
+
+        Assert.NotEmpty(pictures);
+        Assert.All(pictures, name => Assert.Contains(texts, text => text.Contains(name, StringComparison.Ordinal)));
+    }
+
     [Theory]
     [MemberData(nameof(Documents))]
     public void Every_yade_command_exists(string document)

@@ -1,11 +1,21 @@
 name: Screenshots
 
-# Renders the real manager views with synthetic demo data (tools/Screenshots) on a Windows runner and uploads
-# docs/manual/images and docs/assets as artifact "screenshots", as in the owner's MCP servers. On a pull request
-# nothing is committed. Started by hand with "commit" on a branch other than main, it also commits changed pictures
-# to that branch (then push once more yourself, so the checks run on the new commit).
+# Renders the real manager views with synthetic demo data (tools/Screenshots) on a Windows runner, as in the owner's
+# MCP servers, so the pictures of README and manual follow every change of the manager without anyone asking:
+# - pull request that changes the manager: renders and uploads artifact "screenshots" (shows that the tool still runs),
+# - merge of such a change into main: renders again, puts changed pictures on the branch bot/screenshots, opens or
+#   updates its pull request, runs the required checks on it and squash-merges it when they are green,
+# - by hand: on main the same as a merge; on another branch with "commit" it commits the pictures to that branch.
 on:
   pull_request:
+    paths:
+      - 'src/Yade.Manager/**'
+      - 'src/Yade.Manager.Core/**'
+      - 'tools/Screenshots/**'
+      - 'demo/**'
+      - '.github/workflows/screenshots.yml'
+  push:
+    branches: [main]
     paths:
       - 'src/Yade.Manager/**'
       - 'src/Yade.Manager.Core/**'
@@ -15,7 +25,7 @@ on:
   workflow_dispatch:
     inputs:
       commit:
-        description: Commit changed pictures to the branch (not on main)
+        description: On a branch other than main, commit changed pictures to that branch
         type: boolean
         default: false
 
@@ -82,3 +92,79 @@ jobs:
           fi
           git commit -m 'Screenshots rendered by tools/Screenshots'
           git push origin "HEAD:${GITHUB_REF_NAME}"
+
+  main:
+    name: Bring the screenshots to main
+    needs: render
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+      checks: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BRANCH: bot/screenshots
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: screenshots
+          path: docs
+
+      - name: Commit changed pictures to bot/screenshots
+        id: commit
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/manual/images/*.png docs/assets/*.png
+          if git diff --cached --quiet; then
+            echo 'No picture changed.'
+            echo 'changed=false' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git switch -c "$BRANCH"
+          git commit -m "Screenshots rendered after ${GITHUB_SHA::7}"
+          git push --force origin "HEAD:refs/heads/$BRANCH"
+          echo 'changed=true' >> "$GITHUB_OUTPUT"
+
+      - name: Open or update the pull request
+        id: pr
+        if: steps.commit.outputs.changed == 'true'
+        run: |
+          number=$(gh pr list --head "$BRANCH" --base main --state open --json number --jq '.[0].number // empty')
+          if [ -z "$number" ]; then
+            body="Pictures of README and manual rendered again by \`tools/Screenshots\` after ${GITHUB_SHA::7}. Made, checked and merged by the workflow \"Screenshots\"; nothing to do."
+            if ! url=$(gh pr create --base main --head "$BRANCH" --title "Screenshots: rendered again after the latest manager change" --body "$body"); then
+              echo "::error title=No pull request for the screenshots::GitHub Actions may not create pull requests in this repository. Owner: Settings > Actions > General > 'Allow GitHub Actions to create and approve pull requests' (or open a pull request from $BRANCH by hand)."
+              exit 1
+            fi
+            number="${url##*/}"
+          fi
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+
+      - name: Run the required checks and merge
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          NUMBER: ${{ steps.pr.outputs.number }}
+        run: |
+          # Pushes and pull requests made with the workflow token start no workflows; a dispatch of CI does, and its
+          # checks count for the commit. When main moved on meanwhile, update the branch and check again.
+          for attempt in 1 2 3; do
+            gh workflow run ci.yml --ref "$BRANCH"
+            sleep 45
+            gh pr checks "$NUMBER" --required --watch --interval 30 --fail-fast
+            head=$(gh pr view "$NUMBER" --json headRefOid --jq .headRefOid)
+            if gh pr merge "$NUMBER" --squash --match-head-commit "$head"; then
+              echo "Merged #$NUMBER."
+              exit 0
+            fi
+            echo "Not mergeable yet (main moved on?); updating the branch."
+            gh api -X PUT "repos/$GITHUB_REPOSITORY/pulls/$NUMBER/update-branch" > /dev/null
+            sleep 15
+          done
+          echo "::error title=Screenshots not merged::#$NUMBER could not be merged after three attempts; see its checks."
+          exit 1
