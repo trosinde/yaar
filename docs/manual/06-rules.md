@@ -11,15 +11,14 @@ the number of errors in rule files. The buttons:
 
 | Button | What it does |
 |---|---|
-| **Sync rules** | fetch the newest rules of the rule branch (only when the server has new commits) |
-| **Check server** | look for new commits of the rule branch on the server |
-| **Validate** | check all rule files; errors are listed with file and line |
-| **Generate examples and wiki** | write the examples into the rules and one wiki page per rule ([below](#examples-and-wiki)) |
-| **Publish wiki** | commit and push the wiki pages, and link every review comment to its rule's page |
-| **Measure untested (n)** | measure all rules that have test cases and no measurement yet, after one question that names the rules and the most model calls |
+| **Refresh** | fetch the rule repository, take new commits of the rule branch when no merge is needed (else it says why), check all rule files and test cases and read the rules again; errors are listed with file and line. Commits nothing |
+| **Update wiki** | after one question: write the examples into the rules and one wiki page per rule, commit rule files, wiki folder and link template, push the rule branch; names every rule without examples and why ([below](#examples-and-wiki)) |
+| **Push** | only while local commits of the rule branch are not pushed: push them (fast-forward only, never forced) |
+| **Measure untested (n)** | only when there is something to measure: measure all rules that have test cases and no measurement yet, after one question that names the rules and the most model calls; otherwise the page says "All rules with test cases are measured." |
 
-The filters choose **All**, **In review** (rules that run in a review) or **Next step open**, and narrow by category,
-status and level.
+Every button explains itself in a tooltip. The labelled filters choose the **View** – **All**, **In review** (rules
+that run in a review) or **Next step open** – and narrow by **Category**, **Status** and **Level**. A click on a column
+header sorts the table; the arrow shows the sorted column.
 
 | Column | Meaning |
 |---|---|
@@ -59,9 +58,12 @@ ladder (draft → observe → released → deprecated) and the buttons for this 
 
 The tabs below show the rule's sections (Objective, Instructions, Pass when, Fail when, Do not flag), the rule text as
 it is, the test cases, the measurements with the newest as a table, the examples and the wiki page, and the history of
-the rule file.
+the rule file. The tab **Examples and wiki** shows the wiki page as it is published, a link to it in Azure DevOps once
+the wiki is published, and a note when the rule has no examples yet.
 
-**OpenCode**: with OpenCode Desktop the manager opens the rule folder as a project; with only the command-line
+**OpenCode**: OpenCode Desktop is found by its `opencode://` link, its installed program (also when it was installed
+without admin rights) or its folder under `%LOCALAPPDATA%\Programs`; if not, Settings › Assistant says where the manager
+looked. With OpenCode Desktop the manager opens the rule folder as a project; with only the command-line
 OpenCode it starts `opencode` in a console in that folder. The prompt is always on the clipboard – paste it into
 OpenCode. If the folder does not open, open the folder named in the message yourself.
 
@@ -78,14 +80,13 @@ Every released rule shows one bad and one good example in its section "Examples"
 synthetic test cases. The section is documentation only: the model never sees it. A rule can only be released as
 released when it has both examples.
 
-**Generate examples and wiki** writes the examples into the rules and one page per rule into the folder `wiki/` of
-the rule repository, plus an overview page with all rules. Never edit the pages by hand; change the rule and generate
-again.
-
-**Publish wiki** also commits the wiki folder, pushes the rule branch and, the first time, asks Azure DevOps for the
-code wiki of that folder. From then on every review comment links its rule's wiki page.
+**Update wiki** writes the examples into the rules and one page per rule into the folder `wiki/` of the rule
+repository, plus an overview page with all rules, commits the rule files whose examples changed, the wiki folder and the
+link template, pushes the rule branch and, the first time, asks Azure DevOps for the code wiki of that folder. From then
+on every review comment links its rule's wiki page. The message names every rule without examples and why ("no good
+case with code"). Never edit the pages by hand; change the rule and update again.
 
 One step stays with you, once per rule repository: in Azure DevOps open Overview › Wiki › **Publish code as wiki**,
 choose the rule repository, its branch and the folder `/wiki`
 ([Microsoft: publish a Git repository to a wiki](https://learn.microsoft.com/en-us/azure/devops/project/wiki/publish-repo-to-wiki)).
-Until then "Publish wiki" pushes the pages and says that this step is missing; publish again afterwards.
+Until then "Update wiki" pushes the pages and says that this step is missing; update again afterwards.

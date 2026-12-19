@@ -106,8 +106,11 @@ public sealed class ProjectsSettingsViewModel : ObservableObject
         var form = new ProjectFormViewModel(_context, project);
         form.Saved += (_, saved) =>
         {
+            // After a save the form closes and the project is selected (owner test 19.12.2026: "Close form" was unclear).
             _picker.Reload();
-            Message = $"Project '{saved.Name}' saved.";
+            _picker.Current = _picker.Projects.FirstOrDefault(p => p.Name == saved.Name) ?? _picker.Current;
+            Message = $"Project '{saved.Name}' saved and selected. {form.Result}".TrimEnd();
+            Form = null;
         };
         Form = form;
     }
@@ -138,6 +141,8 @@ public sealed class ProjectsSettingsViewModel : ObservableObject
 /// <summary>Settings › Model sources and key: source, endpoint, key set or cleared, GitHub Copilot and its sign-in.</summary>
 public sealed class ModelSourceSettingsViewModel : ObservableObject
 {
+    private string? _signInStatus;
+
     private readonly ManagerContext _context;
     private int _source;
     private string _endpoint = "";
@@ -286,7 +291,17 @@ public sealed class ModelSourceSettingsViewModel : ObservableObject
         SignInCode = null;
         Message = outcome.Check is { } check
             ? string.Create(CultureInfo.InvariantCulture, $"Signed in. GitHub Copilot: {check.CopilotModels} models.")
-            : $"{outcome.Problem} {outcome.Hint}";
+            : $"{outcome.Problem} {outcome.Hint}".Trim() is { Length: > 0 } problem ? problem
+            : "Sign-in finished, but no models were listed. Check Settings › Models and prices.";
+        // Stays next to the button (owner test 19.12.2026: after "Verifying" nothing was visible).
+        SignInStatus = (outcome.Check is { CopilotModels: > 0 } ? "✓ " : "✗ ") + Message;
+    }
+
+    /// <summary>"✓ Signed in. GitHub Copilot: 12 models." or "✗ &lt;problem&gt;", right below the sign-in button.</summary>
+    public string? SignInStatus
+    {
+        get => _signInStatus;
+        private set => Set(ref _signInStatus, value);
     }
 }
 

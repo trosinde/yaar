@@ -9,7 +9,8 @@
       <TextBlock Style="{StaticResource Subtle}" Text="{Binding Target}" Margin="0,2,0,10" />
       <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
         <Button Content="Refresh" Command="{Binding RefreshCommand}" />
-        <Button Style="{StaticResource Primary}" Content="Review selected" Command="{Binding ReviewSelectedCommand}" Margin="8,0,0,0" />
+        <Button Style="{StaticResource Primary}" Content="{Binding ReviewSelectedLabel}" Command="{Binding ReviewSelectedCommand}" Margin="8,0,0,0"
+                ToolTip="Tick pull requests in the first column, then choose categories and status for a manual review" />
         <ComboBox ItemsSource="{x:Static vm:PullRequestsPageViewModel.Views}" SelectedItem="{Binding View, Mode=TwoWay}" Width="180" Margin="16,0,0,0" AutomationProperties.Name="View" />
         <TextBlock Style="{StaticResource Subtle}" Text="{Binding Counts}" Margin="12,0,0,0" VerticalAlignment="Center" />
       </StackPanel>
@@ -20,7 +21,20 @@
                Text="Changed since review: posting is refused until the pull request is reviewed again." />
     <DataGrid ItemsSource="{Binding Rows}" AutomationProperties.Name="Pull requests">
       <DataGrid.Columns>
-        <DataGridCheckBoxColumn Binding="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" IsReadOnly="False" Width="34" />
+        <!-- A template column with its own check box: the grid is read-only by the shared style, which also locked a
+             DataGridCheckBoxColumn (owner test 19.12.2026). One click ticks it. -->
+        <DataGridTemplateColumn Width="40" CanUserSort="False">
+          <DataGridTemplateColumn.Header>
+            <CheckBox IsChecked="{Binding DataContext.AllSelected, RelativeSource={RelativeSource AncestorType=DataGrid}, Mode=TwoWay}" ToolTip="Select all shown pull requests for a manual review"
+                      AutomationProperties.Name="Select all" />
+          </DataGridTemplateColumn.Header>
+          <DataGridTemplateColumn.CellTemplate>
+            <DataTemplate>
+              <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center"
+                        ToolTip="Select for a manual review" AutomationProperties.Name="Select" />
+            </DataTemplate>
+          </DataGridTemplateColumn.CellTemplate>
+        </DataGridTemplateColumn>
         <DataGridTemplateColumn Header="PR" Width="60">
           <DataGridTemplateColumn.CellTemplate>
             <DataTemplate>
@@ -29,6 +43,13 @@
           </DataGridTemplateColumn.CellTemplate>
         </DataGridTemplateColumn>
         <DataGridTextColumn Header="Title" Binding="{Binding Title}" Width="*" />
+        <DataGridTemplateColumn Header="Created" Width="110" SortMemberPath="Created">
+          <DataGridTemplateColumn.CellTemplate>
+            <DataTemplate>
+              <TextBlock Text="{Binding Age}" ToolTip="{Binding CreatedText}" VerticalAlignment="Center" Margin="4,0" />
+            </DataTemplate>
+          </DataGridTemplateColumn.CellTemplate>
+        </DataGridTemplateColumn>
         <DataGridTextColumn Header="Author" Binding="{Binding Author}" Width="120" />
         <DataGridTextColumn Header="Last review" Binding="{Binding LastReview}" Width="200" />
         <DataGridTextColumn Header="State" Binding="{Binding State}" Width="150" />

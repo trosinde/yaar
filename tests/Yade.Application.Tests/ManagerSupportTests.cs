@@ -106,6 +106,12 @@ public sealed class ManagerSupportTests : IDisposable
         Assert.True(desktop.OpenCodeDesktop);
         Assert.True(desktop.OpenCodeFound);
 
+        // Installed without admin rights: other display names, the link or the program folder (owner test 19.12.2026).
+        foreach (var name in new[] { "@opencode-ai/desktop", "opencode", "opencode:// link", "opencode-desktop" })
+        {
+            Assert.True(new AssistantService(() => [name], _ => bin, skills).Detect().OpenCodeDesktop, name);
+        }
+
         File.WriteAllText(Path.Join(bin, "opencode.exe"), "");
         var onPath = new AssistantService(() => [], _ => bin, skills).Detect();
         Assert.Equal(Path.Join(bin, "opencode.exe"), onPath.OpenCodeOnPath);

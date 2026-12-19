@@ -38,7 +38,9 @@ error). **Save** runs all checks again; **nothing is saved before the checks pas
 | **Sync rules** | fetches the newest rules of the rule branch; it only fast-forwards and stops if you have local changes in the rule folder |
 | **Remove** | forgets the project; nothing in the repositories or the rule folder is deleted |
 
-The page **Rules** has **Sync rules** too, and shows when the server has new commits of the rule branch.
+The page **Rules** has **Refresh**, which syncs the same way and also checks the rules, and shows when the server has
+new commits of the rule branch. After **Save** the form closes and the project is selected; **Cancel** closes it
+without saving.
 
 ## The rule branch
 

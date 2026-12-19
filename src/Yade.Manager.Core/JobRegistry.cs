@@ -17,13 +17,21 @@ public sealed class Job : ObservableObject, IDisposable
     private bool _isDone;
     private string? _error;
 
-    internal Job(string name, bool canStop, DateTimeOffset started)
+    internal Job(string name, bool canStop, DateTimeOffset started, Action? open = null)
     {
         Name = name;
         CanStop = canStop;
         Started = started;
         StopCommand = new RelayCommand(Cancel, () => CanStop && !IsDone);
+        OpenCommand = new RelayCommand(() => open?.Invoke(), () => open is not null);
+        CanOpen = open is not null;
     }
+
+    /// <summary>True when the job has a page to go back to (run review, gym, rules); its name is then a link.</summary>
+    public bool CanOpen { get; }
+
+    /// <summary>Opens the page of the job (owner test 19.12.2026).</summary>
+    public RelayCommand OpenCommand { get; }
 
     public string Name { get; }
 
@@ -124,6 +132,13 @@ public sealed class JobRegistry(IUiDispatcher dispatcher, DiagnosticLog? log = n
 {
     public ObservableCollection<Job> Jobs { get; } = [];
 
+    /// <summary>The jobs as the list shows them: running first, then the ones done, newest first in each part. Running
+    /// jobs stay visible however many jobs are done (owner test 19.12.2026).</summary>
+    public ObservableCollection<Job> Display { get; } = [];
+
+    /// <summary>Raised when a job's page was opened from the list; the window closes the list.</summary>
+    public event EventHandler? Opened;
+
     /// <summary>Number of jobs not done yet.</summary>
     public int Running => Jobs.Count(j => !j.IsDone);
 
@@ -149,13 +164,18 @@ public sealed class JobRegistry(IUiDispatcher dispatcher, DiagnosticLog? log = n
     /// <summary>Runs <paramref name="work"/> as a job; progress texts become the job's step. With
     /// <paramref name="canStop"/> the jobs list offers "Stop", which cancels the token handed to the work. The result or
     /// the exception of the work is the result of the task.</summary>
-    public async Task<T> Run<T>(string name, Func<JobReporter, CancellationToken, T> work, bool canStop = false)
+    public async Task<T> Run<T>(string name, Func<JobReporter, CancellationToken, T> work, bool canStop = false, Action? open = null)
     {
         ArgumentNullException.ThrowIfNull(work);
-        using var job = new Job(name, canStop, DateTimeOffset.Now);
+        using var job = new Job(name, canStop, DateTimeOffset.Now, open is null ? null : () =>
+        {
+            open();
+            Opened?.Invoke(this, EventArgs.Empty);
+        });
         dispatcher.Post(() =>
         {
             Jobs.Add(job);
+            Order();
             Changed?.Invoke(this, EventArgs.Empty);
         });
         var progress = new JobReporter((text, fraction) => dispatcher.Post(() =>
@@ -200,6 +220,7 @@ public sealed class JobRegistry(IUiDispatcher dispatcher, DiagnosticLog? log = n
             dispatcher.Post(() =>
             {
                 job.IsDone = true;
+                Order();
                 Changed?.Invoke(this, EventArgs.Empty);
             });
         }
@@ -213,7 +234,18 @@ public sealed class JobRegistry(IUiDispatcher dispatcher, DiagnosticLog? log = n
             Jobs.Remove(job);
         }
 
+        Order();
         Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Fills <see cref="Display"/>: running jobs first, newest first.</summary>
+    private void Order()
+    {
+        Display.Clear();
+        foreach (var job in Jobs.OrderBy(j => j.IsDone).ThenByDescending(j => j.Started).ThenByDescending(Jobs.IndexOf))
+        {
+            Display.Add(job);
+        }
     }
 
 

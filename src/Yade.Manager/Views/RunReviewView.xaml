@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Yade.Manager.Core;assembly=Yade.Manager.Core"
              xmlns:views="clr-namespace:Yade.Manager.Views">
-  <StackPanel MaxWidth="860" HorizontalAlignment="Left">
+  <StackPanel MaxWidth="860" HorizontalAlignment="Left" x:Name="Root">
     <TextBlock Style="{StaticResource PageTitle}" Text="Run review" />
     <TextBlock Style="{StaticResource Lead}" Text="Opens with the filters of your last run – usually you only press Start. Nothing is posted." Margin="0,2,0,12" />
     <views:BusyBar />
@@ -33,7 +33,14 @@
     </StackPanel>
     <DataGrid ItemsSource="{Binding Lines}" Margin="0,12,0,0" MaxHeight="360" Visibility="{Binding Lines.Count, Converter={StaticResource Visible}}">
       <DataGrid.Columns>
-        <DataGridTextColumn Header="PR" Binding="{Binding PullRequest}" Width="60" />
+        <DataGridTemplateColumn Header="PR" Width="60" SortMemberPath="PullRequest">
+          <DataGridTemplateColumn.CellTemplate>
+            <DataTemplate>
+              <Button Style="{StaticResource Link}" Content="{Binding PullRequest}" HorizontalAlignment="Left" ToolTip="Open the findings of this pull request"
+                      Command="{Binding DataContext.OpenPullRequestCommand, ElementName=Root}" CommandParameter="{Binding}" />
+            </DataTemplate>
+          </DataGridTemplateColumn.CellTemplate>
+        </DataGridTemplateColumn>
         <DataGridTextColumn Header="Title" Binding="{Binding Title}" Width="*" />
         <DataGridTextColumn Header="Result" Binding="{Binding Result}" Width="2*" />
       </DataGrid.Columns>

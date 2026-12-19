@@ -63,6 +63,7 @@ public sealed class RulesPageViewModel : BusyViewModel
     private string _state = "";
     private string? _message;
     private int _errors;
+    private int _ahead;
 
     public RulesPageViewModel(ManagerContext context, Project project, ITrainNavigator navigator)
     {
@@ -79,7 +80,9 @@ public sealed class RulesPageViewModel : BusyViewModel
         PublishWikiCommand = new AsyncCommand(PublishWikiAsync);
         MeasureUntestedCommand = new RelayCommand(MeasureUntested, () => Untested.Count > 0);
         RefreshCommand = new AsyncCommand(() => RefreshStateAsync(fetch: true));
-        foreach (var command in new[] { SyncCommand, ValidateCommand, DocsCommand, PublishWikiCommand, RefreshCommand })
+        RefreshAllCommand = new AsyncCommand(RefreshAllAsync);
+        PushCommand = new AsyncCommand(PushAsync, () => _ahead > 0);
+        foreach (var command in new[] { SyncCommand, ValidateCommand, DocsCommand, PublishWikiCommand, RefreshCommand, RefreshAllCommand, PushCommand })
         {
             command.Failed += (_, ex) => Message = ex.Message;
         }
@@ -101,6 +104,12 @@ public sealed class RulesPageViewModel : BusyViewModel
     public IReadOnlyList<UntestedRule> Untested { get; private set; } = [];
 
     public string MeasureUntestedLabel => string.Create(CultureInfo.InvariantCulture, $"Measure untested ({Untested.Count})");
+
+    /// <summary>"Measure untested" is shown only when there is something to measure (owner test 19.12.2026).</summary>
+    public bool HasUntested => Untested.Count > 0;
+
+    /// <summary>"Push" is shown only while local commits are not pushed.</summary>
+    public bool CanPush => _ahead > 0;
 
     /// <summary>"All · 6", "In review · 4", "Next step open · 5".</summary>
     public IReadOnlyList<string> ViewLabels => [.. Views.Select(v => string.Create(CultureInfo.InvariantCulture, $"{v} · {Count(v)}"))];
@@ -186,6 +195,13 @@ public sealed class RulesPageViewModel : BusyViewModel
 
     public AsyncCommand RefreshCommand { get; }
 
+    /// <summary>"Refresh": fetch and fast-forward the rule branch when possible, validate, read again – one button for
+    /// "Sync rules", "Check server" and "Validate" (owner test 19.12.2026).</summary>
+    public AsyncCommand RefreshAllCommand { get; }
+
+    /// <summary>"Push": the rule branch as a fast-forward; only while local commits are not pushed.</summary>
+    public AsyncCommand PushCommand { get; }
+
     /// <summary>Reads the rules again in the background (after a release, a measurement, a sync).</summary>
     public void Reload() => Loading = ReloadAsync();
 
@@ -208,6 +224,7 @@ public sealed class RulesPageViewModel : BusyViewModel
         RefreshStateText(loaded.state);
         OnPropertyChanged(nameof(Untested));
         OnPropertyChanged(nameof(MeasureUntestedLabel));
+        OnPropertyChanged(nameof(HasUntested));
         OnPropertyChanged(nameof(ViewLabels));
         OnPropertyChanged(nameof(Counts));
         MeasureUntestedCommand.Refresh();
@@ -278,6 +295,9 @@ public sealed class RulesPageViewModel : BusyViewModel
 
     private void RefreshStateText(RuleFolderState? state)
     {
+        _ahead = state?.Ahead ?? 0;
+        OnPropertyChanged(nameof(CanPush));
+        PushCommand.Refresh();
         var parts = new List<string>();
         if (state is null)
         {
@@ -340,6 +360,44 @@ public sealed class RulesPageViewModel : BusyViewModel
         await ReloadAsync();
     }
 
+    private async Task RefreshAllAsync()
+    {
+        var notes = new List<string>();
+        if (_project.RulesBranch is not null)
+        {
+            var (file, name) = (_context.ProjectsFile, _project.Name);
+            try
+            {
+                var sync = await _context.Jobs.Run("Refresh rules of " + name, (_, _) => _context.Projects.Sync(file, name), open: _navigator.OpenRules);
+                notes.Add($"rules {sync.Result}");
+            }
+            catch (InvalidOperationException ex)
+            {
+                notes.Add("not updated: " + ex.Message);
+            }
+        }
+
+        var root = _project.Rules;
+        var check = await InBackground("Validating rules …", () => ProjectService.CheckRules(root));
+        notes.Add(check.Errors == 0
+            ? string.Create(CultureInfo.InvariantCulture, $"{check.Rules} rules, no errors")
+            : string.Create(CultureInfo.InvariantCulture, $"{check.Errors} errors: ") + string.Join(" · ", check.FirstErrors));
+        Message = string.Join(" · ", notes) + ".";
+        _context.Log.Info("rules", $"{_project.Name}: refresh · {Message}");
+        await ReloadAsync();
+        if (_project.RulesBranch is null)
+        {
+            await RefreshStateAsync(fetch: true);
+        }
+    }
+
+    private async Task PushAsync()
+    {
+        var pushed = await _context.Jobs.Run("Push rules of " + _project.Name, (_, _) => _context.Train.Push(_project), open: _navigator.OpenRules);
+        Message = "Pushed: " + pushed + ".";
+        await ReloadAsync();
+    }
+
     private async Task ValidateAsync()
     {
         var root = _project.Rules;
@@ -366,7 +424,7 @@ public sealed class RulesPageViewModel : BusyViewModel
 
     private async Task PublishWikiAsync()
     {
-        if (!_context.Shell.Confirm($"Write the wiki pages of {_project.Name}, commit the wiki folder (and the link template in yade.json) and push the rule branch?"))
+        if (!_context.Shell.Confirm($"Write the examples and wiki pages of {_project.Name}, commit them (rule files with new examples, the wiki folder and the link template in yade.json) and push the rule branch?"))
         {
             return;
         }
@@ -374,12 +432,15 @@ public sealed class RulesPageViewModel : BusyViewModel
         var (environment, root) = (_context.Environment, _project.Rules);
         try
         {
-            var result = await _context.Jobs.Run("Publish wiki of " + _project.Name, (step, _) =>
+            var result = await _context.Jobs.Run("Update wiki of " + _project.Name, (step, _) =>
             {
-                step.Report("writing pages, committing, pushing …");
+                step.Report("writing examples and pages, committing, pushing …");
                 return RuleDocsService.PublishWiki(environment, root, null);
-            });
-            Message = string.Create(CultureInfo.InvariantCulture, $"Wiki: {result.Pages.Written.Count} pages written, {result.Pages.Unchanged} unchanged. ")
+            }, open: _navigator.OpenRules);
+            var written = result.Examples.Count(e => e.Outcome == ExamplesOutcome.Written);
+            var without = result.WithoutExamples;
+            Message = string.Create(CultureInfo.InvariantCulture, $"Examples written for {written} rules. Wiki: {result.Pages.Written.Count} pages written, {result.Pages.Unchanged} unchanged. ")
+                + (without.Count > 0 ? "Without examples: " + string.Join(", ", without) + ". " : "")
                 + (result.Committed is null ? "Nothing to commit. " : "Committed. ") + result.Pushed + ". "
                 + (result.Link switch
                 {

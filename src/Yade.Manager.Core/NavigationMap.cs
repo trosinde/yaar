@@ -68,17 +68,29 @@ public sealed class NavItemViewModel(NavEntry entry) : ObservableObject
 public sealed record NavGroupViewModel(string? Title, IReadOnlyList<NavItemViewModel> Items)
 {
     public bool HasTitle => Title is not null;
+
+    /// <summary>The settings sit apart from the work pages, below a line.</summary>
+    public bool IsSettings => Items.Any(i => i.Entry.Key == NavigationMap.Settings);
 }
 
 /// <summary>A page of a later phase: what it will do and "Comes with &lt;phase name&gt;". A rule opened from the
 /// search is shown here until the rules page exists.</summary>
-public sealed class PlannedPageViewModel(NavEntry entry, RuleRow? rule = null)
+public sealed class PlannedPageViewModel(NavEntry entry, RuleRow? rule = null, Action? setup = null)
 {
+    private readonly Action? _setup = setup;
+
     public string Title => entry.Label;
 
-    public string Description => entry.Planned ?? "";
+    /// <summary>No project yet: the page leads into the setup assistant instead of staying empty (owner test 19.12.2026).</summary>
+    public bool NoProject => _setup is not null;
 
-    public string PhaseText => "Comes with " + (entry.Phase ?? "a later phase");
+    public string Description => NoProject
+        ? "No project yet. A project says where the code and the rules come from; the setup assistant asks for everything in a few steps."
+        : entry.Planned ?? "";
+
+    public string PhaseText => NoProject ? "" : "Comes with " + (entry.Phase ?? "a later phase");
+
+    public RelayCommand SetupCommand => new(() => _setup?.Invoke(), () => _setup is not null);
 
     public RuleRow? Rule { get; } = rule;
 

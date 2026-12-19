@@ -29,6 +29,26 @@ public sealed class PullRequestItem(PullRequestRow row) : ObservableObject
         ? string.Create(CultureInfo.InvariantCulture, $"{review.Rules.Count} rules · {review.Selection ?? "selection unknown"}")
         : "not reviewed";
 
+    public DateTimeOffset Created => Row.PullRequest.Created;
+
+    /// <summary>"today", "1 day ago", "12 days ago" (owner test 19.12.2026: the age of a pull request was missing).</summary>
+    public string Age => AgeText(Created, DateTimeOffset.Now);
+
+    /// <summary>"2026-12-07 14:20" for the tooltip.</summary>
+    public string CreatedText => Created.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+
+    public static string AgeText(DateTimeOffset created, DateTimeOffset now)
+    {
+        var days = (int)Math.Floor((now - created).TotalDays);
+        return days switch
+        {
+            <= 0 => "today",
+            1 => "1 day ago",
+            < 60 => string.Create(CultureInfo.InvariantCulture, $"{days} days ago"),
+            _ => string.Create(CultureInfo.InvariantCulture, $"{days / 30} months ago"),
+        };
+    }
+
     /// <summary>"up to date", "changed since review" or "".</summary>
     public string State => !Row.Reviewed ? "" : Row.Changed ? "changed since review" : "up to date";
 
@@ -209,6 +229,26 @@ public sealed class PullRequestsPageViewModel : BusyViewModel
 
     public RelayCommand ReviewSelectedCommand { get; }
 
+    /// <summary>"Review 2 selected …" or "Review selected".</summary>
+    public string ReviewSelectedLabel => _all.Count(p => p.IsSelected) is var n and > 0
+        ? string.Create(CultureInfo.InvariantCulture, $"Review {n} selected …")
+        : "Review selected";
+
+    /// <summary>The check box in the header: selects or clears every shown pull request.</summary>
+    public bool AllSelected
+    {
+        get => Rows.Count > 0 && Rows.All(p => p.IsSelected);
+        set
+        {
+            foreach (var row in Rows)
+            {
+                row.IsSelected = value;
+            }
+
+            OnPropertyChanged();
+        }
+    }
+
     public RelayCommand OpenCommand { get; }
 
     public void Reload() => Loading = LoadLatest("Reading open pull requests …", () =>
@@ -228,7 +268,12 @@ public sealed class PullRequestsPageViewModel : BusyViewModel
         _all = [.. loaded.rows.Select(r => new PullRequestItem(r))];
         foreach (var item in _all)
         {
-            item.PropertyChanged += (_, _) => ReviewSelectedCommand.Refresh();
+            item.PropertyChanged += (_, _) =>
+            {
+                ReviewSelectedCommand.Refresh();
+                OnPropertyChanged(nameof(ReviewSelectedLabel));
+                OnPropertyChanged(nameof(AllSelected));
+            };
         }
 
         Filter();
@@ -302,11 +347,13 @@ public sealed class RunReviewViewModel : BusyViewModel
         StartCommand = new AsyncCommand(StartAsync, () => _open.Count > 0);
         CancelCommand = new RelayCommand(() => _stop?.Invoke(), () => StartCommand.IsRunning);
         GoThroughCommand = new RelayCommand(() => _navigator.OpenQueue([.. Targets().Select(p => p.Id)]), () => Lines.Count > 0 && !StartCommand.IsRunning);
+        OpenPullRequestCommand = new RelayCommand(p => _navigator.OpenQueue([((ReviewRunLine)p!).PullRequest]), p => p is ReviewRunLine);
         StartCommand.Failed += (_, ex) => Result = ex is OperationCanceledException ? "Cancelled." : ex.Message;
         StartCommand.Completed += (_, _) =>
         {
             CancelCommand.Refresh();
             GoThroughCommand.Refresh();
+            OnPropertyChanged(nameof(IsRunning));
         };
         Load();
     }
@@ -391,6 +438,12 @@ public sealed class RunReviewViewModel : BusyViewModel
     public RelayCommand CancelCommand { get; }
 
     public RelayCommand GoThroughCommand { get; }
+
+    /// <summary>The pull request number of a line is a link: its findings (owner test 19.12.2026).</summary>
+    public RelayCommand OpenPullRequestCommand { get; }
+
+    /// <summary>True while the run is going; the window shows a bar to come back to it from every other page.</summary>
+    public bool IsRunning => StartCommand.IsRunning;
 
     /// <summary>Loads pull requests and categories in the background; tests await <see cref="BusyViewModel.Loading"/>.</summary>
     private void Load() => Loading = LoadLatest("Reading pull requests and rules …", () =>
@@ -478,6 +531,7 @@ public sealed class RunReviewViewModel : BusyViewModel
         using var cancel = new CancellationTokenSource();
         _stop = cancel.Cancel;
         CancelCommand.Refresh();
+        OnPropertyChanged(nameof(IsRunning));
         var dispatcher = _context.Dispatcher;
         _context.Log.Info("review", $"run: {targets.Count} pull requests · {filter.Category ?? "all categories"} · {filter.Status} · skip unchanged {skip}");
         IReadOnlyList<ReviewRunLine> lines;
@@ -501,7 +555,7 @@ public sealed class RunReviewViewModel : BusyViewModel
                         _context.Log.Info("review", $"#{line.PullRequest}: {line.Result}");
                         dispatcher.Post(() => Lines.Add(line));
                     }, steps, linked.Token);
-            }, canStop: true);
+            }, canStop: true, open: () => _navigator.ShowRun(this));
         }
         catch (OperationCanceledException)
         {

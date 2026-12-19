@@ -17,6 +17,10 @@ public interface IReviewNavigator
 
     /// <summary>"Run review" for these pull requests (null: all open), started at once when asked.</summary>
     void OpenRunReview(IReadOnlyList<int>? pullRequests, bool start);
+
+    /// <summary>Shows a run that is going or has ended again, with its lines and progress (owner test 19.12.2026: the run
+    /// was gone after another page).</summary>
+    void ShowRun(RunReviewViewModel run);
 }
 
 /// <summary>The review workflow of the current project, opened on first use and kept while the project stays; the

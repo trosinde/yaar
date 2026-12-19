@@ -38,10 +38,35 @@
       </ItemsControl>
     </StackPanel>
 
+    <Grid>
+    <!-- Overview of the rule repository while no measurement is shown (owner test 19.12.2026). -->
+    <StackPanel Visibility="{Binding Current, Converter={StaticResource Visible}, ConverterParameter=invert}">
+      <TextBlock Style="{StaticResource SectionTitle}" Text="Last measurement per rule" />
+      <TextBlock Style="{StaticResource Subtle}" Text="{Binding MeasuredText}" Margin="0,2,0,8" />
+      <DataGrid ItemsSource="{Binding Measured}" AutomationProperties.Name="Measured rules">
+        <DataGrid.Columns>
+          <DataGridTemplateColumn Header="Rule" Width="90" SortMemberPath="Row.Id">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate>
+                <Button Style="{StaticResource Link}" Content="{Binding Row.Id}" HorizontalAlignment="Left" ToolTip="Open the rule with all its measurements"
+                        Command="{Binding DataContext.OpenRuleCommand, ElementName=Root}" CommandParameter="{Binding}" />
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+          <DataGridTextColumn Header="Title" Binding="{Binding Row.Title}" Width="*" />
+          <DataGridTextColumn Header="Status" Binding="{Binding Row.Status}" Width="90" />
+          <DataGridTextColumn Header="Cases" Binding="{Binding Cases}" Width="70" />
+          <DataGridTextColumn Header="Last measurement" Binding="{Binding Measured}" Width="2*" SortMemberPath="Row.Measured" />
+        </DataGrid.Columns>
+      </DataGrid>
+    </StackPanel>
     <Border Style="{StaticResource Card}" DataContext="{Binding Current}" Visibility="{Binding Converter={StaticResource Visible}}" VerticalAlignment="Top">
       <StackPanel>
         <DockPanel>
           <Button DockPanel.Dock="Right" Content="Stop" Command="{Binding StopCommand}" />
+          <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Overview" Margin="0,0,12,0"
+                  Command="{Binding DataContext.CloseCurrentCommand, ElementName=Root}"
+                  ToolTip="Back to the last measurement of every rule; a running measurement goes on and stays in the list on the left" />
           <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding Title}" />
         </DockPanel>
         <TextBlock Style="{StaticResource Subtle}" Text="{Binding Plan}" Margin="0,2,0,4" />
@@ -105,5 +130,6 @@
         </Border>
       </StackPanel>
     </Border>
+    </Grid>
   </DockPanel>
 </UserControl>

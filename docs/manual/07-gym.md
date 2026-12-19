@@ -17,7 +17,8 @@ The cases live in the rule repository next to the rules (format: [gym.md](../gym
 ## Measure
 
 **Measure** on the page Rules or in the rule detail starts the measurement; **Measure untested** measures all rules
-with cases and no measurement yet. The page **Gym** shows it live.
+with cases and no measurement yet. The page **Gym** shows it live; **Overview** goes back to the last measurement of
+every rule from the rule repository (a click on the id opens the rule with all its measurements).
 
 ![The gym after measuring DEMO-001: model-a failed gate 1 with 3 of 5 runs on the bad case, model-b passed every run, gpt-4.1-mini was not measured because the cheaper model-b passed; Release as observe](images/gym.png)
 
