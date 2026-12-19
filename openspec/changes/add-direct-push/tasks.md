@@ -25,7 +25,7 @@
   `ReportingServiceTests.Team_report_counts_two_users_and_training`, `StatsCommandTests.Show_json_has_training_usd`.
 - [ ] 3.2 Cost overview first (D7): execution, training, total; per month, rule, model; price date and calls without price; export Markdown and CSV. Verify: `ReportingServiceTests.Cost_overview_splits_execution_and_training`, `ReportingServiceTests.Calls_without_price_are_counted_not_priced`, `ReportingServiceTests.Export_markdown_and_csv_match`.
 - [ ] 3.3 Forecast of rule execution per month (D8). Verify: `ReportingServiceTests.Forecast_extrapolates_running_month_and_averages_three_months`, `ReportingServiceTests.No_forecast_below_14_days`.
-- [ ] 3.4 Year view and budget estimate, cascade year → month → rule → model (D9). Verify: `ReportingServiceTests.Year_expected_and_next_year_budget`, `ReportingServiceTests.Cascade_sums_match_on_every_level`.
+- [ ] 3.4 Running year (actual plus projection) and projection of the next year, cascade year → month → rule → model (D9). Verify: `ReportingServiceTests.Year_expected_and_next_year_budget`, `ReportingServiceTests.Cascade_sums_match_on_every_level`.
 - [ ] 3.5 Development cost per rule and training forecast from new rules (D10), planned rules as input, expected year total. Verify: `ReportingServiceTests.Mean_training_cost_per_created_and_released_rule`, `ReportingServiceTests.Training_budget_from_planned_rules`, `ReportingServiceTests.Year_total_is_execution_plus_training`.
 - [ ] 3.6 Manager view "Costs and usage (team)". Verify: screenshot test of the view with synthetic data.
 
