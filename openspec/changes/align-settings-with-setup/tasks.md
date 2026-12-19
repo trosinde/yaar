@@ -11,5 +11,9 @@
 - [x] 2.4 Minimum cases with the gym models (D5). Verify: `Minimum_cases_are_saved_with_the_gym_models_and_kept_by_the_project_settings`.
 - [ ] 2.5 Owner goes through the assistant and the settings on his computer, including the branch drop-downs (D6, no test without a window). Verify: owner confirms.
 
-## 3. Docs
-- [x] 3.1 Decision 71, guideline section 7, manual, texts "Settings › …". Verify: `DesignGuidelineTests.Every_screen_is_listed_in_the_guideline`, `ManualTests`, docs check in CI.
+## 3. Seen on the pictures of the last change
+- [x] 3.1 Rules table: ids, filters and buttons are not cut in a window of 1280 px; filters say "All" and stay after a refresh. Verify: `TrainPagesTests.Rules_page_lists_the_demo_rules_with_one_next_step_each`; picture `rules.png` after the merge.
+- [x] 3.2 Gym: gate 1 and result below the boxes instead of cut at the right; log lines wrap. Price headers fit. Verify: pictures `gym.png`, `settings-prices.png` after the merge.
+
+## 4. Docs
+- [x] 4.1 Decision 71, guideline section 7, manual, texts "Settings › …". Verify: `DesignGuidelineTests.Every_screen_is_listed_in_the_guideline`, `ManualTests`, docs check in CI.

@@ -57,8 +57,8 @@
                       MaxHeight="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}, Converter={StaticResource Remaining}, ConverterParameter=330}">
               <DataGrid.Columns>
                 <DataGridTextColumn Header="Model" Binding="{Binding Model, Mode=OneWay}" Width="*" IsReadOnly="True" />
-                <DataGridTextColumn Header="Input / 1M tokens (USD)" Binding="{Binding Input, UpdateSourceTrigger=LostFocus}" Width="150" />
-                <DataGridTextColumn Header="Output / 1M tokens (USD)" Binding="{Binding Output, UpdateSourceTrigger=LostFocus}" Width="150" />
+                <DataGridTextColumn Header="Input (USD)" Binding="{Binding Input, UpdateSourceTrigger=LostFocus}" Width="130" MinWidth="130" />
+                <DataGridTextColumn Header="Output (USD)" Binding="{Binding Output, UpdateSourceTrigger=LostFocus}" Width="130" MinWidth="130" />
                 <DataGridTextColumn Header="Source" Binding="{Binding Source, Mode=OneWay}" Width="200" IsReadOnly="True" />
               </DataGrid.Columns>
             </DataGrid>

@@ -24,6 +24,8 @@ the detail view of that place, so that the two interlock.
   empty form. The steps are clickable once the ones before them have what they need.
 - **Settings › Project** shows the form of the current project at once, without "Edit".
 - Gym models and minimum cases left the rule repository settings; saving those no longer writes old models back.
+- **Seen on the pictures of the last change**: cut ids, filters and buttons in the rules table, empty filters there, cut "Gate 1"
+  in the gym and cut price headers.
 
 ## Impact
 

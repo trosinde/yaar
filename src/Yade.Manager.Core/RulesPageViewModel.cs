@@ -230,9 +230,14 @@ public sealed class RulesPageViewModel : BusyViewModel
         _errors = loaded.overview.Errors.Count;
         _all = [.. loaded.overview.Rows.Select((r, i) => new RuleRowViewModel(r, i + 1))];
         Untested = loaded.untested;
-        Fill(Categories, _all.Select(r => r.Row.Category));
-        Fill(Statuses, _all.Select(r => r.Row.Status));
-        Fill(Levels, _all.Select(r => r.Row.Level));
+        // An emptied list takes the choice of its drop-down with it: keep the filters and show them again.
+        var (category, status, level) = (_category, _status, _level);
+        _category = Fill(Categories, _all.Select(r => r.Row.Category), category);
+        _status = Fill(Statuses, _all.Select(r => r.Row.Status), status);
+        _level = Fill(Levels, _all.Select(r => r.Row.Level), level);
+        OnPropertyChanged(nameof(Category));
+        OnPropertyChanged(nameof(Status));
+        OnPropertyChanged(nameof(Level));
         Filter();
         RefreshStateText(loaded.state);
         CategoriesNote = loaded.without.Count == 0 ? ""
@@ -286,7 +291,8 @@ public sealed class RulesPageViewModel : BusyViewModel
 
     private static bool Is(string filter, string value) => filter == All || value == filter;
 
-    private static void Fill(ObservableCollection<string> target, IEnumerable<string> values)
+    /// <summary>Refills the list of a filter; returns <paramref name="chosen"/>, or "All" when it is gone.</summary>
+    private static string Fill(ObservableCollection<string> target, IEnumerable<string> values, string chosen)
     {
         target.Clear();
         target.Add(All);
@@ -294,6 +300,8 @@ public sealed class RulesPageViewModel : BusyViewModel
         {
             target.Add(value);
         }
+
+        return target.Contains(chosen) ? chosen : All;
     }
 
     private IReadOnlyList<string> SafeWithoutInstructions()
