@@ -1,7 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using Yade.Application;
-using Yade.Core;
 using Yade.Manager.Core.Mvvm;
 
 namespace Yade.Manager.Core;
