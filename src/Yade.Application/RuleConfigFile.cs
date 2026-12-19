@@ -28,7 +28,7 @@ public static class RuleConfigFile
         Write(rulesFolder, json);
     }
 
-    /// <summary>Writes <c>discovery.reviewers</c>: the people whose review comments rule discovery reads (decision 64);
+    /// <summary>Writes <c>discovery.reviewers</c>: the people whose review comments rule discovery reads (decision 66);
     /// keeps the thresholds of the section.</summary>
     public static void WriteDiscoveryReviewers(string rulesFolder, IReadOnlyList<DiscoveryReviewer> reviewers)
     {
