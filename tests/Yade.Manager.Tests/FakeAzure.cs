@@ -22,6 +22,17 @@ internal sealed class FakeAzure(string cloneUrl, string sourceCommit, string tar
 
     public string SourceCommit { get; set; } = sourceCommit;
 
+    /// <summary>Lists pull request 42 also as completed, with review threads of invented people (change add-rule-discovery).</summary>
+    public bool ReviewThreads { get; set; }
+
+    private const string Threads = """
+        {"value":[
+          {"id":11,"status":"fixed","comments":[{"content":"The catch block swallows the exception; log it at least.","commentType":"text","author":{"displayName":"Zoe Reviewer","uniqueName":"zoe@example.local"}}]},
+          {"id":12,"status":"fixed","comments":[{"content":"Bitte keine leeren catch-Blöcke, mindestens loggen.","commentType":"text","author":{"displayName":"Ben Reviewer","uniqueName":"ben@example.local"}}]},
+          {"id":13,"status":"active","comments":[{"content":"Answered in the description of this change.","commentType":"text","author":{"displayName":"Demo Author","uniqueName":"author@example.local"}}]}
+        ]}
+        """;
+
     private string PullRequest => new JsonObject
     {
         ["pullRequestId"] = 42,
@@ -35,6 +46,13 @@ internal sealed class FakeAzure(string cloneUrl, string sourceCommit, string tar
         ["repository"] = new JsonObject { ["remoteUrl"] = cloneUrl },
     }.ToJsonString();
 
+    private string CompletedPullRequest()
+    {
+        var pr = JsonNode.Parse(PullRequest)!.AsObject();
+        pr["closedDate"] = DateTimeOffset.UtcNow.AddDays(-1).ToString("o", System.Globalization.CultureInfo.InvariantCulture);
+        return pr.ToJsonString();
+    }
+
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var path = request.RequestUri!.AbsolutePath;
@@ -43,7 +61,11 @@ internal sealed class FakeAzure(string cloneUrl, string sourceCommit, string tar
             _requests.Add((request.Method, path));
         }
 
-        var json = path.EndsWith("/threads", StringComparison.Ordinal) ? """{"id":1}"""
+        var completed = ReviewThreads && path.EndsWith("/pullrequests", StringComparison.OrdinalIgnoreCase)
+            && request.RequestUri!.Query.Contains("status=completed", StringComparison.Ordinal);
+        var json = ReviewThreads && request.Method == HttpMethod.Get && path.EndsWith("/threads", StringComparison.Ordinal) ? Threads
+            : completed ? "{\"value\":[" + CompletedPullRequest() + "]}"
+            : path.EndsWith("/threads", StringComparison.Ordinal) ? """{"id":1}"""
             : path.EndsWith("/pullrequests", StringComparison.OrdinalIgnoreCase) ? "{\"value\":[" + PullRequest + "]}"
             : path.Contains("/pullrequests/", StringComparison.OrdinalIgnoreCase) ? PullRequest
             : """{"defaultBranch":"refs/heads/main"}""";

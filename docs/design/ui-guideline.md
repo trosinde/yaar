@@ -103,6 +103,7 @@ to this list in the same pull request; the test fails for a screen that is not l
 | `Views/RuleDetailView.xaml` | Rule detail · overview, rule text, test cases, wiki, history |
 | `Views/ReleaseView.xaml` | part: release panel of the rule detail (board "Dialog · release as released") |
 | `Views/GymPageView.xaml` | Train · gym |
+| `Views/NewRulesPageView.xaml` | Train · new rules from review comments |
 | `Views/QualityReportView.xaml` | Reporting · quality report |
 | `Views/EffectivenessView.xaml` | Reporting · rule effectiveness |
 | `Views/CoverageView.xaml` | Reporting · review coverage |

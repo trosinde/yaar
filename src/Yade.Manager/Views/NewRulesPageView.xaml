@@ -1,0 +1,76 @@
+<UserControl x:Class="Yade.Manager.Views.NewRulesPageView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Yade.Manager.Core;assembly=Yade.Manager.Core"
+             xmlns:views="clr-namespace:Yade.Manager.Views">
+  <!-- Train › New rules › Review comments (change add-rule-discovery, board "Trainieren · Neue Regeln aus Review-Kommentaren"). -->
+  <StackPanel>
+    <TextBlock Style="{StaticResource PageTitle}" Text="New rules" />
+    <TextBlock Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,2,0,12"
+               Text="From review comments: choose whose comments are read, then let the skill yade-rule-discovery in OpenCode find rule candidates. Rules are written in English as drafts." />
+    <views:BusyBar />
+    <Grid>
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" MinWidth="320" />
+        <ColumnDefinition Width="16" />
+        <ColumnDefinition Width="*" MinWidth="280" />
+      </Grid.ColumnDefinitions>
+
+      <!-- Whose comments -->
+      <Border Style="{StaticResource Card}" VerticalAlignment="Top">
+        <StackPanel>
+          <TextBlock Text="Whose comments" FontWeight="SemiBold" />
+          <StackPanel Orientation="Horizontal" Margin="0,8,0,8">
+            <TextBlock Text="Period" Style="{StaticResource Subtle}" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <RadioButton GroupName="DiscoveryPeriod" Content="3 months" Margin="0,0,12,0" VerticalAlignment="Center"
+                         IsChecked="{Binding Months, Converter={StaticResource EqualsTo}, ConverterParameter={x:Static vm:NewRulesPageViewModel.ThreeMonths}}"
+                         ToolTip="Scans the completed pull requests of the last 3 months again" />
+            <RadioButton GroupName="DiscoveryPeriod" Content="6 months" Margin="0,0,12,0" VerticalAlignment="Center"
+                         IsChecked="{Binding Months, Converter={StaticResource EqualsTo}, ConverterParameter={x:Static vm:NewRulesPageViewModel.SixMonths}}"
+                         ToolTip="Scans the completed pull requests of the last 6 months again" />
+            <RadioButton GroupName="DiscoveryPeriod" Content="12 months" Margin="0,0,12,0" VerticalAlignment="Center"
+                         IsChecked="{Binding Months, Converter={StaticResource EqualsTo}, ConverterParameter={x:Static vm:NewRulesPageViewModel.TwelveMonths}}"
+                         ToolTip="Scans the completed pull requests of the last 12 months again" />
+          </StackPanel>
+          <TextBlock Text="{Binding ScanText}" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="{Binding ScanText, Converter={StaticResource Visible}}" />
+          <DockPanel Margin="0,0,0,8">
+            <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Clear" Command="{Binding ClearCommand}" Margin="8,0,0,0" ToolTip="Unticks everyone; saved at once" />
+            <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Select all" Command="{Binding SelectAllCommand}" Margin="8,0,0,0" ToolTip="Ticks everyone shown; saved at once" />
+            <TextBox Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Filter people" ToolTip="Shows only people whose name contains this text" />
+          </DockPanel>
+          <ItemsControl ItemsSource="{Binding Rows}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <UniformGrid Columns="2" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="{x:Type vm:ReviewerRow}">
+                <StackPanel Margin="0,2,8,2">
+                  <CheckBox IsChecked="{Binding IsChosen, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Content="{Binding Name}" />
+                  <TextBlock Text="{Binding Note}" Style="{StaticResource Subtle}" Margin="20,0,0,0"
+                             Visibility="{Binding Note, Converter={StaticResource Visible}}" />
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,10,0,0"
+                     Text="Only chooses which comments are read. Saved for the project in yade.json. Results never show names or counts per person." />
+        </StackPanel>
+      </Border>
+
+      <!-- Candidates -->
+      <Border Grid.Column="2" Style="{StaticResource Card}" VerticalAlignment="Top">
+        <StackPanel>
+          <TextBlock Text="Candidates" FontWeight="SemiBold" />
+          <TextBlock Text="{Binding ChosenText}" Style="{StaticResource Subtle}" Margin="0,4,0,8" />
+          <Button Style="{StaticResource Primary}" Content="Find candidates in OpenCode" Command="{Binding FindCommand}" HorizontalAlignment="Left"
+                  ToolTip="Collects the review comments of the chosen people on this computer (no model call, nothing is committed), then opens OpenCode with the skill yade-rule-discovery; it shows the cost before it reads them." />
+          <TextBlock Text="{Binding Message}" Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="{Binding Message, Converter={StaticResource Visible}}" />
+          <TextBlock Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,10,0,0"
+                     Text="The skill groups the comments into candidates, checks them against your rules, writes the ones you choose as drafts with test cases and measures them in the gym." />
+        </StackPanel>
+      </Border>
+    </Grid>
+  </StackPanel>
+</UserControl>

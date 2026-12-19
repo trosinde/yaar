@@ -22,7 +22,7 @@ The window has four parts: the **activity bar** on the far left, the **side bar*
   from. When the rule folder is on another branch than the project expects, the manager says so and offers **Copy
   command** with the `git checkout` – it never switches the branch itself.
 - The navigation of **Work**: **To do** (the start page), **Review** with **Open pull requests** and **Last run**,
-  **Train** with **Rules** and **Gym**, and **Settings**. "New rules" shows what comes later.
+  **Train** with **Rules**, **Gym** and **New rules** (rules from review comments, see [Rules](06-rules.md)), and **Settings**.
 - The side bar shows the area at the top (WORK or REPORTING), then the project, the search and the navigation;
   **Setup assistant** is at the bottom.
 - The status bar shows the current project in the green segment, the status of the manager (for example "Ready ·
