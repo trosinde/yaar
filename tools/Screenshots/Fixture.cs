@@ -489,7 +489,7 @@ public sealed class DemoAzure : HttpMessageHandler
         return Json(json);
     }
 
-    private static JsonNode Thread(string body, int id)
+    private static JsonObject Thread(string body, int id)
     {
         var thread = JsonNode.Parse(body)!.AsObject();
         thread["id"] = id;
