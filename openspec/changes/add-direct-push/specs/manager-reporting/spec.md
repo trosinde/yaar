@@ -66,14 +66,15 @@ records.
 
 ### Requirement: Year view for the budget
 The cost overview SHALL be cascaded: year, then its months, then rules, then models, each level with execution,
-training and total. Per year it SHALL show the actual cost so far and the expected cost of the whole year (actual
-months plus the remaining months at the mean of the last three full months), and for the next year a budget estimate
-(mean of the last three full months × 12), both separate for execution and training and marked as forecast.
+training and total. For the running year it SHALL show the actual cost so far, the projection of the remaining months and the expected
+total of the year; for the next year a projection of the whole year. Both SHALL be separate for execution and
+training, end in one total, and be marked as projection.
 
 #### Scenario: Budget during the year
 - **WHEN** it is October and January to September are recorded
-- **THEN** the year row shows the actual cost January to September, the expected cost of the whole year and the
-  budget estimate of the next year, each for execution, training and total, and it opens into the months
+- **THEN** the running year shows the actual cost January to September, the projection October to December and the
+  expected total, the next year shows its projection, each for execution, training and total, and the year opens
+  into its months
 
 #### Scenario: Drill down
 - **WHEN** the owner opens a month

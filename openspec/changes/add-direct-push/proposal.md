@@ -33,7 +33,7 @@ itself. Where a branch policy still needs a reviewer, an exception is configured
   `yade-stats` and `evaluation/results/` of the rule branch (through the cache, not the user's working copy) and shows
   always the whole data (implicit fetch on opening, at most every 5 minutes, plus "Refresh"). It opens with a cost
   overview, cascaded year → month → rule → model, execution and training apart: actual cost, expected cost of the
-  running month and the year, a budget estimate for the next year, cost per reviewed pull request; export as Markdown
+  running month and the year, a projection for the next year, cost per reviewed pull request; export as Markdown
   and CSV. Costs are estimates from the price list and say so. The existing personal reports stay.
 - Command line: `yade gym measure` and `yade gym release` get `--no-push` (results stay local as today);
   `yade stats show` gets the training cost column.
