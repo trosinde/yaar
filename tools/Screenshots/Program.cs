@@ -34,7 +34,7 @@ public static class Program
         Directory.CreateDirectory(assets);
 
         var app = new System.Windows.Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-        foreach (var dictionary in new[] { "Themes/Light.xaml", "Themes/Styles.xaml" })
+        foreach (var dictionary in new[] { "Themes/Dark.xaml", "Themes/Styles.xaml" })
         {
             app.Resources.MergedDictionaries.Add(new ResourceDictionary
             {
@@ -47,10 +47,6 @@ public static class Program
         app.Resources["TrayDot"] = new TrayDotConverter();
         app.Resources["EqualsTo"] = new EqualsConverter();
         app.Resources["Scale"] = new ScaleConverter();
-        app.Resources["CriticalBrush"] = new SolidColorBrush(Color.FromRgb(0xD9, 0x2D, 0x20));
-        app.Resources["MajorBrush"] = new SolidColorBrush(Color.FromRgb(0xEA, 0xB3, 0x08));
-        app.Resources["MinorBrush"] = new SolidColorBrush(Color.FromRgb(0x98, 0xA2, 0xB3));
-        app.Resources["CleanBrush"] = new SolidColorBrush(Color.FromRgb(0xA6, 0xF4, 0xC5));
 
         // The pages run on the UI thread; when they are done or fail, the application ends and the failure is printed.
         Task? pages = null;

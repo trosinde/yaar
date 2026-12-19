@@ -7,8 +7,9 @@ using Forms = System.Windows.Forms;
 namespace Yade.Manager.Tray;
 
 /// <summary>Notification-area icon (requirement "Tray icon"): a click shows the menu, a double-click opens the manager.
-/// The glyph is the white check-Y (a "Y" whose right arm runs out into a check mark) on the YADE tile #3538CD, with a
-/// yellow or red dot for attention and error, grey when stopped. Same geometry as <c>Assets/yade.ico</c>.</summary>
+/// The glyph is the check-Y (a "Y" whose right arm runs out into a check mark, decision 63), dark on the Night Ops
+/// accent tile (tray colours of docs/design/tokens.json, decision 65), with a yellow or red dot for attention and
+/// error; a grey tile with a white glyph when stopped. Same geometry as <c>Assets/yade.ico</c>.</summary>
 public sealed class TrayIcon : IDisposable
 {
     private readonly Forms.NotifyIcon _icon = new();
@@ -67,14 +68,15 @@ public sealed class TrayIcon : IDisposable
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.Clear(Color.Transparent);
             var s = size / 24f;
-            var tile = state == ManagerState.Stopped ? Color.FromArgb(0x8A, 0x8A, 0x8A) : Color.FromArgb(0x35, 0x38, 0xCD);
+            var stopped = state == ManagerState.Stopped;
+            var tile = stopped ? Color.FromArgb(0x8A, 0x8A, 0x8A) : Color.FromArgb(0xC6, 0xF3, 0x6B);
             using (var bg = new SolidBrush(tile))
             using (var path = Rounded(1 * s, 1 * s, 22 * s, 22 * s, 5 * s))
             {
                 g.FillPath(bg, path);
             }
 
-            using (var pen = new Pen(Color.White, 2.7f * s) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+            using (var pen = new Pen(stopped ? Color.White : Color.FromArgb(0x0B, 0x0D, 0x12), 2.7f * s) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
             {
                 // The check-Y: the left arm and the long right arm form a check mark, the stem makes it a "Y".
                 g.DrawLines(pen, [new PointF(5.8f * s, 9.6f * s), new PointF(10.6f * s, 14.2f * s), new PointF(18.8f * s, 4.8f * s)]);

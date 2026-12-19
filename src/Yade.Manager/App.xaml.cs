@@ -1,7 +1,6 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Threading;
-using Microsoft.Win32;
 using Yade.Application;
 using Yade.Manager.Core;
 using Yade.Manager.Platform;
@@ -61,14 +60,7 @@ public partial class App : System.Windows.Application
             args.SetObserved();
         };
 
-        Theme.Apply(this, Theme.IsDark());
-        SystemEvents.UserPreferenceChanged += (_, args) =>
-        {
-            if (args.Category == UserPreferenceCategory.General)
-            {
-                Dispatcher.BeginInvoke(() => Theme.Apply(this, Theme.IsDark()));
-            }
-        };
+        // Night Ops is dark only (decision 65): no theme switch with the Windows app mode.
 
         var context = new ManagerContext(environment, new WindowsShell(), new WpfDispatcher(Dispatcher), log: _log);
         var updates = new UpdateViewModel(updater, context.Shell, () => context.Jobs.Running + RunningYade(), log: _log, jobs: context.Jobs);

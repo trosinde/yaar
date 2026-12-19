@@ -55,6 +55,14 @@ jobs:
         id: build
         run: dotnet build Yade.slnx -c Release --no-restore
 
+      # Night Ops UI guideline (decision 62): every screen of the manager against docs/design/tokens.json. Its own step,
+      # so a pull request that breaks the look is red here by name; the test step below runs it again with the rest.
+      - name: UI guideline (all screens)
+        if: steps.build.outcome == 'success'
+        run: >
+          dotnet test --project tests/Yade.Manager.Tests/Yade.Manager.Tests.csproj -c Release --no-build
+          --filter-class Yade.Manager.Tests.DesignGuidelineTests
+
       - name: Test
         if: (success() || failure()) && steps.build.outcome == 'success'
         run: >

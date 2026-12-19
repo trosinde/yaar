@@ -30,6 +30,7 @@ Status 2026-12-17: changes 0–4 are merged. Changes 1, 3 and 4 wait for the own
 | 11c | `add-manager-review` | To do, open pull requests, run review, last run, finding queue with post/wrong/skip and stored decisions (decision 53); jobs list with steps and stop (`add-manager-progress`, #55) | 11b, 9 | review of the demo pull requests from the manager; findings decided and posted to a fake host | in progress (#54, #55) |
 | 11d | `add-manager-automation` | Scheduled run, new pull requests by polling (decision 22), Allow/Ask/Block per user, notifications (decision 54) | 11c | scheduled run over synthetic pull requests; Ask shows a finding | in progress (#57) |
 | 11e | `add-manager-reporting` | Quality report, rule effectiveness, review coverage (by path and team, no ranking of persons) | 11c, 8b | reports over synthetic data match the design | in progress (#60) |
+| 11f | `restyle-manager-night-ops` | Night Ops look as binding guideline (decision 65): tokens, dark only, activity bar and status bar, all screens on the tokens, fixed test `DesignGuidelineTests` in every pull request | 11e | every screen passes the guideline test; owner checks the window against the design canvas | in progress |
 
 Rules for every change: English only, no project data (synthetic data under `demo/` only), every task states
 how it is verified, tests run in CI (`Build and test (Windows)`).
