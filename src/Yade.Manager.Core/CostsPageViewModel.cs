@@ -56,9 +56,9 @@ public sealed class CostsPageViewModel : BusyViewModel
     /// <summary>"Data of 2026-12-19 14:05 · all users · …", or the warning that the rule repository was not reachable.</summary>
     public string DataText => _overview is not { } o ? "" : o.Warning ?? o.DataText;
 
-    public string EstimateText => CostReport.Estimate;
+    public string EstimateText => _overview is null ? "" : CostReport.Estimate;
 
-    public string NotIncludedText => CostReport.NotIncluded;
+    public string NotIncludedText => _overview is null ? "" : CostReport.NotIncluded;
 
     /// <summary>New rules planned for the next year; empty takes the history (design D10).</summary>
     public string PlannedRules
@@ -191,6 +191,8 @@ public sealed class CostsPageViewModel : BusyViewModel
         OnPropertyChanged(nameof(ProjectionText));
         OnPropertyChanged(nameof(DevelopmentText));
         OnPropertyChanged(nameof(DataText));
+        OnPropertyChanged(nameof(EstimateText));
+        OnPropertyChanged(nameof(NotIncludedText));
         OnPropertyChanged(nameof(HasReport));
         ExportCommand.Refresh();
         SelectedYear = Years.FirstOrDefault(y => y.Source.Running) ?? Years.FirstOrDefault(y => !y.Source.Projected);
