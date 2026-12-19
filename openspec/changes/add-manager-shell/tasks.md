@@ -41,6 +41,9 @@
 ## 8. Docs
 - [ ] 8.1 Decisions 48 (manager = WPF window and tray on `Yade.Application`, replaces 20; one installer for manager, command line and skills, zip for pipelines, shared data folder) and 49 (areas Work and Reporting, click targets of the design), roadmap 11a–11e, concept section 6, manual chapters "Installation and setup" (setup for workstations, zip for pipelines) and "The manager" (first start, settings), README. Verify: review in the pull request; manual PDF builds in CI.
 
+## 9. Code scanning
+- [x] 9.1 CodeQL notes of pull request #52 fixed instead of only resolved: response helper in the test handler, `Select` in the OpenCode and program lookups (Windows-only part marked), summaries on the `DiagnosticLog` and `UpdateViewModel` constructors, `using` for the job, tray icon built as an in-memory .ico so no `DestroyIcon` call is needed. Verify: CodeQL check of the fix pull request shows no open note for these files; build and tests green; tray icon looks unchanged (manual Windows check).
+
 ## Verification notes
 - Tests are grouped by topic: `ShellTests` (3.1–3.4, 5.1), `SetupAndSettingsTests` (4.1–4.4), `UpdaterStateTests` (6.3),
   `ManagerSupportTests` and `DiagnosticLogTests` (2.x, 7.1) in `Yade.Application.Tests`, `SetupCommandTests` (6.5).

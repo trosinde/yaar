@@ -215,12 +215,12 @@ public sealed class PullRequestsPageViewModel : BusyViewModel
     {
         try
         {
-            return (rows: _session.Workflow.PullRequests(), problem: (string?)null);
+            return (rows: _session.Workflow.PullRequests(), problem: Loaded.None);
         }
         catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or IOException or ArgumentException or TaskCanceledException)
         {
             _context.Log.Warning("review", "pull requests not readable", ex);
-            return (rows: (IReadOnlyList<PullRequestRow>)[], problem: (string?)("Pull requests not readable: " + ex.Message));
+            return (rows: Loaded.NoPullRequests, problem: Loaded.Problem("Pull requests not readable: " + ex.Message));
         }
     }, loaded =>
     {
@@ -398,12 +398,12 @@ public sealed class RunReviewViewModel : BusyViewModel
         {
             return (open: _session.Workflow.PullRequests().Select(r => r.PullRequest).ToList(),
                 categories: RuleLoader.Load(_session.Project.Rules).Rules.Select(r => r.Category).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList(),
-                problem: (string?)null);
+                problem: Loaded.None);
         }
         catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or IOException or ArgumentException or TaskCanceledException)
         {
             _context.Log.Warning("review", "pull requests not readable", ex);
-            return (open: new List<PullRequestInfo>(), categories: new List<string>(), problem: (string?)("Pull requests not readable: " + ex.Message));
+            return (open: new List<PullRequestInfo>(), categories: new List<string>(), problem: Loaded.Problem("Pull requests not readable: " + ex.Message));
         }
     },
         loaded =>
@@ -587,7 +587,7 @@ public sealed class LastRunPageViewModel : BusyViewModel
         catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or IOException or ArgumentException or TaskCanceledException)
         {
             _context.Log.Warning("review", "overview not built", ex);
-            return (text: "", page: (string?)null, problem: (string?)ex.Message, withFindings: new List<int>());
+            return (text: "", page: Loaded.None, problem: Loaded.Problem(ex.Message), withFindings: new List<int>());
         }
     }, loaded =>
     {
@@ -868,4 +868,16 @@ public sealed class FindingQueueViewModel : BusyViewModel
         OpenInAzureCommand.Refresh();
         RunAgainCommand.Refresh();
     }
+}
+
+/// <summary>Typed values for the tuples that background loads of the review pages return, so no casts are needed.</summary>
+internal static class Loaded
+{
+    /// <summary>No text: no problem, or no page.</summary>
+    public static string? None => null;
+
+    public static IReadOnlyList<PullRequestRow> NoPullRequests => [];
+
+    /// <summary>A problem text, typed as optional like <see cref="None"/>.</summary>
+    public static string? Problem(string text) => text;
 }
