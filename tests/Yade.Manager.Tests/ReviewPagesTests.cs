@@ -1,3 +1,4 @@
+using Yade.Core;
 using Yade.Manager.Core;
 
 namespace Yade.Manager.Tests;
