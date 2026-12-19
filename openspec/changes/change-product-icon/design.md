@@ -19,7 +19,7 @@ Owner feedback: taskbar and start menu kept showing the default icon. So the ico
 relying on defaults:
 - `ApplicationIcon` on `YadeManager.exe` and `yade.exe`: Explorer, start menu shortcut (Velopack points it to the
   exe), task manager, terminal.
-- `Icon="/Assets/yade.ico"` (WPF resource) on every window: title bar, taskbar button, Alt+Tab.
+- `Icon` as a WPF resource with the full pack URI (`pack://application:,,,/YadeManager;component/Assets/yade.ico`, so it also resolves when another assembly loads the window, as the screenshot renderer does) on every window: title bar, taskbar button, Alt+Tab.
 - Notifications without a stock icon (`ToolTipIcon.None`), so Windows shows the tray icon in them.
 - Velopack `--icon` for `Setup.exe`, `Update.exe` and the entry under "Installed apps".
 - Explorer caches icons per path, and the start menu shortcut keeps its path across updates. After install and
