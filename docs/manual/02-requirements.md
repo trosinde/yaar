@@ -2,25 +2,28 @@
 
 | What | Needed | Check |
 |---|---|---|
-| Windows | Windows 10 or 11, 64 bit | – |
-| git | 2.44 or newer on the PATH | `git --version` |
+| Windows | Windows 10 or 11, 64 bit; no admin rights | – |
+| git | 2.44 or newer | `git --version` in a terminal |
 | Azure DevOps | Azure DevOps Server (on-prem) or Services; read access to the code repository, "Contribute to pull requests" to post comments | open the repository in the browser |
-| Rule repository | A git repository with `rules/<category>/<name>.md`, or a local folder | – |
-| Model source | An API key for an endpoint in the OpenAI format, **or** a GitHub Copilot license, or both | see [Models and costs](09-models.md) |
-| AI assistant | OpenCode Desktop (install it yourself from <https://opencode.ai/download>; the YADE setup does not include it) or GitHub Copilot CLI – needed only to improve rules | `opencode --version` or `copilot --version` |
+| Rule repository | A git repository of your team with the rules, or a local folder to try things | – |
+| Model source | An API key for a model endpoint in the OpenAI format, **or** a GitHub Copilot license, or both | see [Models and costs](11-models.md) |
+| OpenCode | OpenCode Desktop, only to write and improve rules with the AI assistant; install it yourself from <https://opencode.ai/download> | Settings › Assistant in the manager |
+
+Everything else – measuring, releasing, reviewing, reports – works without OpenCode.
 
 ## Sign-in to Azure DevOps
 
 YADE uses your Windows sign-in to Azure DevOps Server. If that does not work (for example Azure DevOps Services, or a
 server outside your domain), create a personal access token with the scope **Code (Read)** – plus **Code (Read &
-write)** if you want to post comments – and put it into the environment variable `YADE_AZDO_TOKEN`.
+write)** if you want to post comments – and put it into the user environment variable `YADE_AZDO_TOKEN`
+(Windows Settings › System › About › Advanced system settings › Environment Variables). Start the manager again
+afterwards.
 
 Git itself signs in through its credential helper (Git Credential Manager), as for every other repository.
 
 ## Sign-in for the models
 
-- **API key endpoint**: you get the key from whoever runs the endpoint. `yade setup` stores it encrypted for your
-  Windows user.
-- **GitHub Copilot**: `yade setup` signs you in once with a code in the browser (or later `yade models copilot login`).
-  A sign-in of the GitHub Copilot CLI works too.
-  Alternatively a GitHub token in `YADE_COPILOT_TOKEN`.
+- **API key endpoint**: you get the key and the address from whoever runs the endpoint. The setup assistant stores the
+  key encrypted for your Windows user.
+- **GitHub Copilot**: the setup assistant signs you in once with a code in the browser. A sign-in of the GitHub
+  Copilot CLI works too.

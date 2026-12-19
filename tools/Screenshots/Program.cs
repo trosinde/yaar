@@ -189,6 +189,11 @@ public static class Program
         })
         {
             vm.OpenSettings(section);
+            if (section == "Models and prices" && vm.Page is SettingsViewModel settings)
+            {
+                await settings.Prices.LoadCommand.ExecuteAsync(null);
+            }
+
             await Shot(M(file));
         }
 

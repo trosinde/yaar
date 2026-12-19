@@ -9,13 +9,13 @@
 | `yade setup [--skills-dir <dir>] [--no-path]` | skills, model source, key, model check, first project, PATH |
 | `yade --version` | version, commit, build time, path of the exe |
 | `yade projects` | list projects |
-| `yade projects add` / `edit <name>` | guided dialogue (chapter 4) |
+| `yade projects add` / `edit <name>` | guided dialogue (chapter 13) |
 | `yade projects add <name> --repo <url> [--branch <b>] (--rules <folder> \| --rules-repo <url> [--rules <folder>]) [--rules-branch <b>]` | add without questions |
 | `yade projects show\|sync\|remove <name>` | show, fetch newest rules, forget |
-| `yade rules list <root> [--active] [--plain]` | table of rules (chapter 5) |
+| `yade rules list <root> [--active] [--plain]` | table of rules (chapter 6) |
 | `yade rules validate <root>` | check all rule files |
-| `yade rules examples <root> [<rule>]` | write `## Examples` from the synthetic cases (chapter 5) |
-| `yade rules wiki <root> [--publish [--page-url <url>]]` | one wiki page per rule into the wiki folder; `--publish` also sets the link template, commits and pushes (chapter 5) |
+| `yade rules examples <root> [<rule>]` | write `## Examples` from the synthetic cases (chapter 6) |
+| `yade rules wiki <root> [--publish [--page-url <url>]]` | one wiki page per rule into the wiki folder; `--publish` also sets the link template, commits and pushes (chapter 6) |
 | `yade models list` | models you can use |
 | `yade models select --project <name>` | choose the gym models |
 | `yade models key set\|clear` | store or remove the API key |
@@ -35,24 +35,16 @@
 | `yade review apply --repo <url> --pr <id> --finding <n>[,<n>]` | post findings as comments |
 | `yade review false-positive <root> --repo <url> --pr <id> --finding <n>` | wrong finding → good case |
 | `yade review missed <root> --repo <url> --pr <id> --rule <id> --file <path> [--line <n>]` | missed problem → bad case |
+| `yade review pipeline <root> [--repo <url>] [--pr <id>] [--category <name>] [--fail-on major\|critical\|minor\|none] [--no-comments]` | pull request check in the build pipeline: released rules, posts their findings, fails the build (chapter 14) |
 | `yade stats collect [--project <name>]` | move the usage notes of reviews into branch `yade-stats` of the rule repository |
-| `yade stats show <root> [--since <yyyy-MM-dd>] [--json]` | per rule: reviews, applicable, findings, tokens, cost, marks (chapter 8) |
+| `yade stats show <root> [--since <yyyy-MM-dd>] [--json]` | per rule: reviews, applicable, findings, tokens, cost, marks (chapter 13) |
 | `yade cache list` / `prune [--older-than <days>] [--max-size <GB>]` | local repository cache |
 
 Exit codes: `0` success, `1` error or gate failed, `2` wrong usage (the usage is printed).
 
 ## Skills for your assistant
 
-| Skill | Say for example |
-|---|---|
-| `yade-rules` | "show the rules of demo" |
-| `yade-improve` | "try DEMO-001 on pull request 42" |
-| `yade-gym` | "measure DEMO-001", "release DEMO-001" |
-| `yade-gym-results` | "show the gym results of DEMO-001" |
-| `yade-gym-batch` | "work through the untested rules of demo" |
-| `yade-gym-improve` | "DEMO-001 does not pass, improve it" |
-| `yade-review` | "review pull request 42 in demo" |
-| `yade-review-batch` | "run the open pull requests of demo against the code rules" |
+The skills and what to say to your assistant: [chapter 13](13-command-line.md#skills).
 
 ## Files and folders
 
@@ -70,7 +62,9 @@ All under `%LOCALAPPDATA%\yade` unless set otherwise; nothing of it belongs into
 | `stats\outbox\` | usage notes of reviews, until `yade stats collect` | `--stats`, `YADE_STATS` |
 | `stats\repos\` | small clones of the rule repositories' branch `yade-stats` | `--stats`, `YADE_STATS` |
 | `logs\yade-<yyyy-MM-dd>.log` | diagnostic log of manager, installer and command line, kept 30 days | `YADE_LOGS` |
-| `manager.json` | last project and last page per area of the manager | – |
+| `manager.json` | settings of the manager: last project and page, automation, reviewer groups | – |
+| `posting.json` | posting per author (Allow, Ask, Block) | – |
+| `reports\` | reports exported from the manager as Markdown | – |
 
 In the **rule repository**:
 

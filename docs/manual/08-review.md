@@ -1,157 +1,103 @@
 # Review pull requests
 
-## 1. Pick a pull request
+A review runs the rules in review – status observe and released – on open pull requests into the target branch, and
+saves the findings on your computer. **Nothing is posted** until you decide, finding by finding.
 
-Ask "which pull requests are open in demo?", or:
+## To do
 
-```text
-yade review prs --project demo
-```
+**To do** is the start page. It shows what waits for you:
 
-Only pull requests into the project's target branch are listed.
+![The page To do: 3 findings in pull requests #43 and #42 waiting for a decision, Run review now with the last filters, DEMO-001 waiting in training](images/todo.png)
 
-## 2. Run the rules
+- **Review** – how many findings wait for a decision, per pull request with its worst severity. **Go through n
+  findings** opens them one by one, most severe first; **Go through** next to a pull request opens only its findings.
+- **Run review now** – starts a review with the category and status of your last run; **change** opens the page Run
+  review first.
+- **Train** – rules waiting for you, with their next step (for example **Release** for a rule that passed the gym).
 
-Ask "review pull request 42 in demo", or:
+## Open pull requests
 
-```text
-yade review run --project demo --pr 42
-```
+**Open pull requests** lists the open pull requests into the target branch with their last review:
 
-```text
-PR 42 Add order worker (Demo Author) feature -> main
-Rules: DEMO-001, DEMO-003
-[1] [major | L2] DEMO-001 src/Demo/OrderWorker.cs:11 Exception is swallowed.
-    Fix: Log it.
-[2] [major | L2] DEMO-003 src/Demo/OrderWorker.cs:5 Field 'timer' is never disposed.
-    Fix: Dispose it in Dispose().
-2 findings · 0.003 USD · saved …\reviews\…-pr42.json
-```
+![The page Open pull requests: pull requests 42 to 45 with title, author, last review, state, findings and decisions; filters All open, Needs decision, Changed since review, Not reviewed](images/pull-requests.png)
 
-Which rules run:
+| Column | Meaning |
+|---|---|
+| Last review | when, with how many rules, which category and status |
+| State | **up to date**, or **changed since review** – a new commit came in; its findings cannot be posted until it is reviewed again |
+| Findings | ✓ clean, or the findings by severity |
+| Decided | findings decided / all findings |
 
-- by default all rules in `observe` and `released`,
-- `--rule DEMO-001`: exactly this rule, whatever its status (for improving it, nothing is posted then),
-- `--set <name>`: the `observe` and `released` rules that list this set under `sets:` in their header,
-- `--category <name>`: only the rules of one category (folder below `rules/`),
-- `--status released` or `--status observe`: only rules with that status.
+Select pull requests and **Review selected** to review only those. The number of a pull request opens it in Azure
+DevOps.
 
-`--category`, `--status` and `--set` combine; none of them goes together with `--rule`.
+## Run review
 
-Each rule looks only at the files it applies to (`applies_to`); a rule with no such file in the pull request is skipped and costs nothing.
+**Run review** chooses what to check:
 
-## 3. Go through the findings
+![The page Run review: category all categories, status observe + released, all 4 open pull requests into main, skip unchanged ones, at most 12 model calls; one line per pull request with its result](images/run-review.png)
 
-The skill `yade-review` shows each finding with its code (`yade review show --project demo --pr 42 --finding 1`) and
-asks you:
+1. **Category** – all, or the rules of one category (folder of the rule repository).
+2. **Status** – observe + released, released only, or observe only.
+3. **Pull requests** – all open into the target branch, or the ones you selected. **Skip pull requests without a new
+   commit since their last review** keeps their saved results and costs nothing.
 
-- **post** – it becomes a comment on that line, under your name:
-  `yade review apply --project demo --pr 42 --finding 1,2`
+Before you start, the page shows the most model calls it can take; a rule without a changed file it applies to costs
+nothing. **Start review** runs as a job: you can leave the page. Each pull request gets one line with its result –
+clean, the number of findings, or the error. **Stop** ends the run; reviews finished before stay saved.
 
-  The comment starts with a coloured mark and severity and level – 🔴 critical, 🟠 major, 🟡 minor – then a short
-  description (one or two sentences), the fix and a link to the rule's wiki page (when `wiki.pageUrl` is set,
-  chapter 5):
+## Last run
 
-  ```text
-  🟠 **[major | L2] DEMO-001 No silent catch**
+**Last run** shows the result of the saved reviews as one table per rule category: pull requests as rows, rules as
+columns, the worst finding first.
 
-  The catch block swallows the exception, so a failing order is never noticed.
+![The page Last run: review overview per category with the pull requests that have findings, the rules with a hit and the clean pull requests in one line](images/last-run.png)
 
-  **Fix:** Log the exception or rethrow it.
+✓ checked, nothing found · – no file of the pull request for this rule · the coloured marks are critical, major and
+minor with the number of findings · × not run · ° rule in observe · **Hits**: pull requests with a finding / pull
+requests checked. **Full matrix** shows every pull request and every rule; **Open as page** opens the same overview in
+the browser, where a click on a number shows the findings.
 
-  [Rule DEMO-001 in the wiki](https://…/?pagePath=/code/DEMO-001) · YADE · rules at 0123456789ab
-  ```
-- **wrong** – it becomes a good test case for the rule, and the rule should be measured again:
-  `yade review false-positive --project demo --pr 42 --finding 2`
-- **skip** – nothing happens.
+## Going through findings
 
-`apply` refuses when the pull request got new commits since the review (`pull request changed since the review`): run the review again.
+**Go through findings** (on To do, Run review or Last run) shows one finding at a time, most severe first over all
+pull requests:
 
-## 4. All open pull requests at once
+![Going through findings: finding 1 of 3, critical DEMO-003 Dispose disposable fields in src/Shop/InvoiceExport.cs line 5, the code around the line, the comment as it will appear in the pull request, and the buttons Post as comment, Wrong, Skip and Back](images/finding.png)
 
-Ask "run the open pull requests of demo against the code rules, released only". The skill `yade-review-batch` asks
-for what you did not say – first the **category** (or all), then the **status** (observe and released, or only one of
-them) – lists the open pull requests into the target branch, says how many model calls it can take at most and asks
-once. Then it reviews one pull request after the other without asking, one line each, and posts nothing.
+You see the rule, file and line, the code around the line (`>>` marks it) and the comment exactly as it will be
+posted. Decide with a button or a key:
 
-At the end one table per rule category, from the saved reviews and without a model call:
-
-```text
-yade review overview --project demo --pr 41,42,43,44,45,46
-```
-
-```text
-Review overview · app · category code · observe + released · 6 pull requests · 3 rules · 0.027 USD · 2026-12-18 15:10
-
-2 pull requests with findings · 1 clean · 1 no rule applies · 1 error · 1 not reviewed
-
-code · 3 rules · 2 findings in 2 pull requests
-```
-
-|  | PR | Title | Author | DEMO-001 | DEMO-003 ᵒ | Findings | USD |
-|---|---|---|---|---|---|---|---|
-| 🔴 | #42 | Add order worker | Demo Author | ✓ | 🔴 1 | 🔴 1 | 0.009 |
-| 🟡 | #46 | Payment retry (new) | Demo Author | 🟡 1 (+1 new) | – | 🟡 1 | 0.007 |
-|  | Hits |  |  | 1 / 3 | 1 / 2 | 2 in 2 of 6 PRs | 0.027 |
-
-```text
-✓ Clean: #41 Fix login timeout
-– No rule applies: #45 Bump dependencies
-× Error: #44 Refactor parser – DEMO-001: …
-Not reviewed: #43
-○ Rules without a hit: DEMO-002 0 / 3
-```
-
-When more than 8 rules of a category have a hit, the table would be too wide for a chat. Then it names the rules
-instead – critical and major ones with their number of findings, minor ones only counted:
-
-|  | PR | Title | Author | Findings | Rules (API-…) |
-|---|---|---|---|---|---|
-| 🟡 | #42 | Add order worker | Demo Author | 🟡 12 · ⚪ 24 | 🟡 001 ×3, 004 ×3, 007 ×3, 018 ×2, +1 more · ⚪ 10 rules |
-
-Below the tables is a link to the **overview page**, the same result in the browser: every rule is a column, a click on
-a number shows the findings, and two switches hide the minor findings or show the full matrix. The page lies on your
-computer next to the saved reviews and loads nothing from the network. If your assistant does not open the link, say
-"open the overview" or run `yade review overview --project demo --open`.
-
-By default only what needs attention: pull requests with findings as rows, rules with a hit as columns, the most
-severe finding of each pull request in front. Clean pull requests, pull requests no rule applies to, errors and rules
-without a hit are one line each. `--all` shows every pull request and every rule (in blocks of 8 rules).
-
-`✓` checked, nothing found · `–` no file of the pull request for this rule (no model call) · `🔴` critical, `🟡` major,
-`⚪` minor with the number of findings · `×` not run · `ᵒ` rule in `observe` · **Hits**: pull requests with a finding /
-pull requests checked · `new`: not in the last overview of the same selection.
-
-Details only when you ask: "show #42", "show #42 DEMO-003", or "go through #42" – then the skill `yade-review`
-continues finding by finding (section 3).
-
-## 5. Which rules are used at all
-
-Every review over several rules notes per rule, on your computer: **not applicable** (no changed file matches, no
-model call), **checked** without finding, **finding**, or **error**, with tokens and cost. No code and no finding
-text. A review of a single rule (`--rule`) is not counted; reviews with `--category`, `--status` or `--set` and the
-batch over all open pull requests are. Two commands use these notes:
-
-```text
-yade stats collect --project demo     move them into the rule repository, branch yade-stats
-yade stats show --project demo        one row per rule in review
-```
-
-`collect` needs no input, so a scheduled task (Windows task scheduler) or a pipeline step can run it; it can run as
-often as you like and stores nothing twice. It writes only to the branch `yade-stats`, never to your rules or your
-working copy. `show` also counts notes that are not collected yet, and from 20 reviews on (`stats.minReviews` in
-`yade.json`) it marks rules:
-
-| Mark | Meaning | What you can do |
+| Key | Button | What happens |
 |---|---|---|
-| `never applicable` | no pull request changed a file the rule applies to | check `applies_to`, or switch the rule off |
-| `no finding` | the rule was checked every time and never found anything – it only costs tokens | cheaper model, narrower `applies_to`, or switch it off |
+| P | **Post as comment** | the comment is posted on that line of the pull request under your Azure DevOps account; refused if the pull request changed since the review |
+| F | **Wrong (false positive)** | the finding becomes a good test case of its rule; the manager offers to measure the rule again |
+| S | **Skip** | nothing is posted |
+| K | **Back** | to the previous finding |
 
-`--since 2027-01-15` counts only reviews from that day on, for example after you changed a rule. To switch the
-notes off for a rule repository: `"stats": { "enabled": false }` in `yade.json`.
+A **Reason** (optional) is kept with the decision. Decisions are stored with the saved review; after a new commit and
+a new review the findings are undecided again. **Report a missed problem** adds a bad test case for a rule, file and
+line of this pull request – the rule should have found something there. **Open in Azure DevOps** opens the pull
+request; **Run again** reviews it again.
 
-## In the pipeline
+## The comment
 
-`yade review pipeline` runs the released rules for every pull request in the build pipeline, posts their findings
-itself and fails the build on `major` and `critical`; `observe` rules continue to need you. Pipeline, branch policy,
-permissions and links to the Azure DevOps documentation: [Pull request check in the pipeline](13-pipeline.md).
+A posted comment starts with a coloured mark – 🔴 critical, 🟠 major, 🟡 minor – then severity, level, rule id and title,
+a short description, the fix and a link to the rule's wiki page (when the wiki is published,
+[chapter 6](06-rules.md#examples-and-wiki)):
+
+```text
+🟠 **[major | L2] DEMO-001 No silent catch**
+
+The catch block swallows the exception, so a failing order is never noticed.
+
+**Fix:** Log the exception or rethrow it.
+
+[Rule DEMO-001 in the wiki](https://…/?pagePath=/code/DEMO-001) · YADE · rules at 0123456789ab
+```
+
+## Without a click
+
+Reviews can run on a schedule, and findings of released rules can be posted for the authors you allow:
+[Automation and posting](09-automation.md). In the build pipeline, `yade review pipeline` runs the released rules on
+every pull request: [Pull request check in the pipeline](14-pipeline.md).

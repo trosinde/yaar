@@ -1,174 +1,85 @@
-# Installation and setup
+# Installation and first start
 
-There are two ways to install YADE:
+## 1. Install OpenCode (optional, recommended)
 
-- **The setup `Yade-win-Setup.exe` (recommended)** – installs the YADE Manager (window and tray icon), the command
-  line `yade` and the skills in one go, and updates itself. See [With the setup](#with-the-setup).
-- **The zip** – only the command line, for build pipelines and for people who do not want the manager. See
-  [With the zip](#with-the-zip).
-
-Both use the same data folder `%LOCALAPPDATA%\yade` (projects, model settings, rule folders, cache). You can switch
-from the zip to the setup at any time; your projects and settings stay.
-
-## With the setup
-
-### 1. Install OpenCode first
-
-Rules are improved with an AI assistant. YADE works with **OpenCode Desktop**; the setup does **not** install it,
-because OpenCode is a program of its own with its own updates and licence. Install it yourself:
+Rules are written and improved with an AI assistant. YADE works with **OpenCode Desktop**; the YADE setup does **not**
+install it, because OpenCode is a program of its own with its own updates and licence:
 
 1. Open <https://opencode.ai/download> and download OpenCode Desktop for Windows.
 2. Run its installer and start OpenCode once, so it can sign you in.
 
-Without OpenCode everything except "Improve" works: setup, gym, reviews and reports. If you install OpenCode later,
-the manager finds it by itself (Settings › Assistant). OpenCode on the command line (`opencode` on the PATH) works as
-well.
+Without OpenCode everything except "Add cases" and "Improve in OpenCode" works. If you install it later, the manager
+finds it by itself (Settings › Assistant).
 
-### 2. Run the setup
+## 2. Run the setup
 
-Download `Yade-win-Setup.exe` from the [newest release](https://github.com/trosinde/yade/releases/latest) and run it.
-No admin rights are needed. The setup installs into `%LOCALAPPDATA%\Yade`, and then:
+Download `Yade-win-Setup.exe` from the [newest release](https://github.com/trosinde/yade/releases/latest) and start it
+with a double-click. No admin rights are needed; no admin prompt appears. The setup:
 
-- puts `yade` on your PATH, so OpenCode and the terminal find it,
-- copies the YADE skills to `%USERPROFILE%\.agents\skills`,
-- starts the YADE Manager and adds it to "Start with Windows" (you can switch that off in the tray menu).
+- installs the YADE Manager, the command line `yade` and the skills for your AI assistant into `%LOCALAPPDATA%\Yade`,
+- adds the manager to "Start with Windows" (switch it off in the tray menu),
+- starts the manager.
 
-### 3. Set up in the manager
+Windows shows "Windows protected your PC"? SmartScreen does not know a new program yet: click "More info" and "Run
+anyway". If a company policy blocks it, ask your IT to allow `Yade-win-Setup.exe` from the release page.
 
-On the first start the manager opens its setup assistant with four steps: **Model source**, **API key and endpoint**
-(skipped for GitHub Copilot only), **Model check** and **First project**. The steps are the same as in `yade setup`
-below; the manager writes the same files.
+## 3. The setup assistant
 
-After "Save" the manager shows whether it found OpenCode and the skills. When OpenCode is missing, the button
-"Download OpenCode Desktop" opens <https://opencode.ai/download>; nothing is downloaded by YADE itself.
+On the first start the manager opens its **setup assistant**. It has four steps; "Back" and "Next" move between them.
 
-### 4. Restart OpenCode
+![Step 1 of the setup assistant: Model source with the choices GitHub Copilot, API key and model endpoint, and Both](images/setup.png)
 
-Close OpenCode completely and start it again: it reads the PATH and the skills only when it starts. Then ask it
-`show the rules of demo` (see [Check that it works](#4-check-that-it-works)).
+1. **Model source** – where the language models come from:
+   - **GitHub Copilot** – your own license; YADE signs you in with a code in the browser. Nothing else to configure.
+   - **API key and model endpoint** – the key and the address your team gives you.
+   - **Both** – the endpoint first, GitHub Copilot only when an endpoint call fails.
 
-### Updates
+   Not sure? Take GitHub Copilot if you have a license.
+2. **API key and endpoint** – only with an endpoint. Paste the key (it is stored encrypted and never shown again) and
+   the address of the endpoint; the host is enough, for example `https://llm.example.local`.
+3. **Model check** – lists your models and sends each endpoint model a tiny test question; each line says OK or why
+   not ([Updates, log and troubleshooting](12-troubleshooting.md) explains the messages). With GitHub Copilot and
+   nobody signed in, **Sign in to GitHub Copilot** shows a code; enter it on the page that opens in the browser.
+4. **First project** – the code repository and its target branch, the rule repository and its branch (or a local
+   folder). **Check** next to each field reads the branches and the open pull requests, so you see at once whether
+   the address and your access are right. **Save** stores the project. Details: [Projects](05-projects.md).
 
-The manager looks for a new version at start and every six hours and asks before it installs: "YADE <new> is
-available (installed: <old>). Update now? The manager restarts." While a run or a `yade` command is still working it
-waits. The update brings the manager, `yade` and the skills together. Restart OpenCode afterwards.
+After "Save" the assistant shows whether it found OpenCode and the YADE skills. When OpenCode is missing,
+**Download OpenCode Desktop** opens <https://opencode.ai/download>; YADE downloads nothing itself. "Done" opens the
+page "To do".
 
-### Uninstall
+You can open the assistant again at any time: **Setup assistant** at the bottom left of the window.
 
-Remove "YADE" in Windows Settings › Apps. This removes the program, the PATH entry, the autostart entry and the YADE
-skills. Your data folder `%LOCALAPPDATA%\yade` stays; delete it yourself if you want to remove your projects and
-settings too. OpenCode stays installed.
+## 4. Check that it works
 
-## With the zip
+Open **Rules** in the navigation. You should see the rules of your rule repository with one next step each
+([chapter 6](06-rules.md)). Then **To do** › **Run review now** › **Start** checks the open pull requests
+([chapter 8](08-review.md)) – nothing is posted.
 
-### 1. Unpack
+## Try it with the demo rules
 
-Download `yade-<version>-win-x64.zip` from the [newest release](https://github.com/trosinde/yade/releases/latest)
-and unpack it into a folder of its own, for example `%LOCALAPPDATA%\Programs\yade`. No admin rights are needed. The
-folder contains `yade.exe`, the skills, this manual as PDF and a demo rule repository.
+The release zip `yade-<version>-win-x64.zip` contains a synthetic rule repository in the folder `demo`. To try every
+step without touching real rules, unpack it, copy the folder `demo` to `C:\yade-try\rules`, and in the setup assistant
+(or Settings › Projects › **Add project**) choose a local rule folder and give `C:\yade-try\rules`. The rules
+`DEMO-001` to `DEMO-005` then appear on the page Rules.
 
-### 2. Run the setup
+## Updates
 
-Open a terminal (Windows Terminal or PowerShell) in that folder and run:
+The manager looks for a new version at start and every six hours. When there is one, the tray shows a notification and
+the bottom left of the window says so; it installs only after you confirm ("Update now? The manager restarts."). While
+a job of the manager or a `yade` command is still running, it offers to wait until they are done. An update brings the
+manager, `yade` and the skills together; restart OpenCode afterwards. Settings › About and updates shows the version,
+checks by hand and lets you take prereleases.
 
-```text
-.\yade setup
-```
+## Uninstall
 
-The setup asks five things. **Enter always keeps what is already set**, so you can run it again at any time.
+First switch off the scheduled run (Settings › Automation and posting), so its tasks leave the Windows task scheduler.
+Then remove "YADE" in Windows Settings › Apps. This removes the program, `yade` from the PATH, the autostart entry and
+the YADE skills. Your data folder `%LOCALAPPDATA%\yade` stays (projects, model settings, rule
+folders, saved reviews); delete it yourself if you want to remove them too. OpenCode stays installed.
 
-**1/5 Skills** – copies the YADE skills to `%USERPROFILE%\.agents\skills`, where OpenCode and Copilot CLI find
-them. Nothing to answer.
+## Without the manager
 
-**2/5 Model source** – where the language models come from:
-
-```text
-  1  API key and model endpoint (OpenAI format)
-  2  GitHub Copilot (your own license; YADE signs you in with a code in the browser)
-  3  both; the endpoint first, Copilot only when an endpoint call fails
-Model source, Enter keeps 1: 2
-```
-
-Not sure? Take `2` if you have a GitHub Copilot license – nothing else to configure. Take `1` if your team gave you an
-API key.
-
-**3/5 API key and endpoint** – only for `1` and `3`. Paste the key (it is stored encrypted, never shown) and the
-address of the endpoint; the host is enough, for example `https://llm.example.local`.
-
-**4/5 Model check** – with GitHub Copilot and nobody signed in yet, YADE offers to sign you in:
-
-```text
-  You are not signed in to GitHub Copilot on this computer. Sign in now with a code in the browser? [Y/n]
-  Open https://github.com/login/device and enter the code ABCD-1234
-  Waiting until you confirmed it in the browser ...
-  Signed in to GitHub Copilot as your-github-name.
-```
-
-The browser page opens by itself. Enter the code, confirm, and come back to the terminal. This is needed once per
-computer; later `yade models copilot login` does the same.
-
-Then YADE lists the models and sends each endpoint model a tiny test question:
-
-```text
-  Model          Status  Time
-  model-a        OK       1.2s
-  model-b        FAIL     0.4s  401: no access to this model
-  1 of 2 models available.
-```
-
-A `FAIL` line explains the reason; see [Messages and troubleshooting](10-troubleshooting.md). Copilot models are only
-listed, not tested, because each call counts against your plan.
-
-**5/5 Project and PATH** – the name of your first project, then the project dialogue (see [Projects](04-projects.md)).
-Finally:
-
-```text
-Add C:\Users\me\AppData\Local\Programs\yade to your PATH so the skills can run yade? [y/N] y
-PATH updated; open a new terminal.
-```
-
-Answer `y`: your assistant needs to find `yade`.
-
-### 3. Restart your assistant
-
-Close OpenCode or Copilot CLI completely and start it again. Programs read the PATH and the skills only when they
-start.
-
-### 4. Check that it works
-
-In a **new** terminal:
-
-```text
-yade --version
-yade 0.1.0+4a61ec5 (built 2026-12-18 07:14, C:\Users\me\AppData\Local\Programs\yade\yade.exe)
-```
-
-The path shows which `yade.exe` runs – useful after an update. Then ask your assistant:
-
-```text
-show the rules of demo
-```
-
-You should see a table of your rules. If the assistant answers with its own summary instead, it did not find `yade`:
-see [Messages and troubleshooting](10-troubleshooting.md#the-assistant-does-not-run-yade).
-
-## Try it with the demo
-
-The zip contains a synthetic rule repository under `demo`. To try every step without touching real rules:
-
-```text
-xcopy /e /i demo C:\yade-try\rules
-cd C:\yade-try\rules
-git init
-git add -A
-git commit -m start
-yade projects add
-```
-
-In the dialogue give your code repository, then press Enter at the rule repository question and enter
-`C:\yade-try\rules` as local folder. [try-it.md](../try-it.md) is a guided pass through all commands with this setup.
-
-## Update the zip installation
-
-With the zip there are no automatic updates. Unpack the new zip over the old folder (or into a new one), then run `yade setup` again and press Enter everywhere –
-it installs the new skills and keeps your settings. Restart your assistant. `yade --version` shows the new commit.
+For build pipelines and for people who work only in a terminal there is the zip with `yade.exe` alone. It uses the same
+data folder as the manager, so you can switch at any time. See
+[The command line and your AI assistant](13-command-line.md#install-with-the-zip).

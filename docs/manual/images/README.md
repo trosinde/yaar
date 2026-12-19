@@ -1,0 +1,48 @@
+# Manual images
+
+The pictures in this folder and in [`docs/assets/`](../../assets/) are screenshots of the **real** YADE Manager,
+rendered by the dev tool [`tools/Screenshots`](../../../tools/Screenshots/) from the actual WPF views at twice the size
+(1280 × 800, saved as 2560 × 1600). The tool runs the manager on a temporary folder with synthetic data only: the
+project `demo` on a copy of the [demo rules](../../../demo/), a local code repository "app" with the pull requests 42
+to 45 (open) and 31 to 37 (completed) by "Max Muster", "Erika Muster" and "Jonas Beispiel", an in-memory Azure DevOps
+and in-memory models. No real servers, repositories, people or keys appear. Along the way it really measures
+`DEMO-001`, releases it and runs a review, so the pages show real results.
+
+| Picture | Page | Chapter |
+|---|---|---|
+| `setup.png` | setup assistant, step "Model source" | 3 |
+| `search.png` | search (Ctrl+K) over "To do" | 4 |
+| `tray.png` | tray menu | 4 |
+| `settings-projects.png` | Settings › Projects | 5 |
+| `rules.png` | Rules | 6 |
+| `rule-detail.png` | rule detail of DEMO-001 after the release | 6 |
+| `gym.png` | Gym with the measurement of DEMO-001 | 7 |
+| `release.png` | release panel of DEMO-001 | 7 |
+| `todo.png` | To do | 1, 8 |
+| `pull-requests.png` | Open pull requests | 8 |
+| `run-review.png` | Run review after the run | 8 |
+| `last-run.png` | Last run | 8 |
+| `finding.png` | Going through findings | 8 |
+| `settings-automation.png` | Settings › Automation and posting | 9 |
+| `quality-report.png` | Quality report after "Review new PRs" | 10 |
+| `effectiveness.png` | Rule effectiveness | 10 |
+| `coverage.png` | Review coverage | 10 |
+| `settings-models.png` | Settings › Model sources and key | 11 |
+| `settings-prices.png` | Settings › Models and prices | 11 |
+
+README pictures in `docs/assets/`: `hero.png` (To do), `feature-gym.png`, `feature-review.png` (going through
+findings), `feature-report.png` (quality report).
+
+## Rendering the pictures again
+
+The tool needs Windows. The workflow [Screenshots](../../../.github/workflows/screenshots.yml) runs it on a GitHub
+Windows runner for every pull request that changes the manager, `tools/Screenshots` or `demo`, and uploads the pictures
+as artifact `screenshots`. Started by hand ("Run workflow") with **commit** on your branch, it also commits changed
+pictures to that branch; push once more afterwards so the checks run on the new commit. Locally on Windows, from the
+repository root:
+
+```powershell
+dotnet run -c Release --project tools/Screenshots -- .
+```
+
+The file names stay the same so the links in the chapters and the README keep working.

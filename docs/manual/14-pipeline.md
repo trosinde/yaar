@@ -75,9 +75,9 @@ What YADE needs on the agent:
 
 | Item | Where it comes from |
 |---|---|
-| `yade.exe` | the release zip `yade-<version>-win-x64.zip` (see [Installation](03-installation.md#with-the-zip)) |
+| `yade.exe` | the release zip `yade-<version>-win-x64.zip` (see [Installation](13-command-line.md#install-with-the-zip)) |
 | Rule repository | checked out as a second repository (above); on Azure DevOps Server it must be in the same collection |
-| Model endpoint and key | `models.json` (endpoint) and the key as a **secret** pipeline variable `YADE_API_KEY`; the pipeline uses the endpoint, not GitHub Copilot ([Models and costs](09-models.md)) |
+| Model endpoint and key | `models.json` (endpoint) and the key as a **secret** pipeline variable `YADE_API_KEY`; the pipeline uses the endpoint, not GitHub Copilot ([Models and costs](11-models.md)) |
 | Access to Azure DevOps | the build identity's token `System.AccessToken`, passed to the step in `env` |
 
 ## 2. Branch policy "Build validation"
