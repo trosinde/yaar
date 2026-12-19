@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using ICSharpCode.AvalonEdit;
+using ICSharpCode.AvalonEdit.Document;
 using ICSharpCode.AvalonEdit.Highlighting;
 using ICSharpCode.AvalonEdit.Rendering;
 
@@ -42,7 +43,7 @@ public sealed class CodeView : Border
         {
             IsReadOnly = true,
             ShowLineNumbers = true,
-            FontSize = 12.5,
+            FontSize = 12,
             Background = Brushes.Transparent,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
             VerticalScrollBarVisibility = ScrollBarVisibility.Hidden,
@@ -52,6 +53,9 @@ public sealed class CodeView : Border
         _editor.SetResourceReference(Control.FontFamilyProperty, "MonoFont");
         _editor.SetResourceReference(TextEditor.LineNumbersForegroundProperty, "FaintTextBrush");
         _editor.TextArea.TextView.BackgroundRenderers.Add(_marker);
+        // AvalonEdit's syntax colours are made for a light ground; Night Ops is dark (decision 65), so dark colours
+        // are lightened after the highlighting has run.
+        _editor.TextArea.TextView.LineTransformers.Add(new DarkGroundColorizer());
         // The page scrolls, not the excerpt: the lines before the excerpt only make the numbers right.
         _editor.PreviewMouseWheel += (_, e) =>
         {
@@ -142,11 +146,44 @@ public sealed class CodeView : Border
         };
     }
 
-    /// <summary>Draws a background behind the marked line.</summary>
+    /// <summary>Lightens syntax colours that are too dark for the Night Ops code ground (at least about 4.5:1).</summary>
+    private sealed class DarkGroundColorizer : DocumentColorizingTransformer
+    {
+        private readonly Dictionary<Color, Brush> _lightened = [];
+
+        protected override void ColorizeLine(DocumentLine line)
+        {
+            ChangeLinePart(line.Offset, line.EndOffset, element =>
+            {
+                if (element.TextRunProperties.ForegroundBrush is SolidColorBrush brush && Luminance(brush.Color) < 0.35)
+                {
+                    element.TextRunProperties.SetForegroundBrush(Lighten(brush.Color));
+                }
+            });
+        }
+
+        private Brush Lighten(Color color)
+        {
+            if (!_lightened.TryGetValue(color, out var brush))
+            {
+                // Halfway to white keeps the hue of the highlighting and lifts it onto the dark ground.
+                var lighter = Color.FromRgb(Mix(color.R), Mix(color.G), Mix(color.B));
+                brush = new SolidColorBrush(lighter);
+                brush.Freeze();
+                _lightened[color] = brush;
+            }
+
+            return brush;
+        }
+
+        private static byte Mix(byte channel) => (byte)(channel + ((255 - channel) * 55 / 100));
+
+        private static double Luminance(Color color) => ((0.2126 * color.R) + (0.7152 * color.G) + (0.0722 * color.B)) / 255.0;
+    }
+
+    /// <summary>Draws a background behind the marked line in the token colour RedBgBrush.</summary>
     private sealed class MarkedLineRenderer : IBackgroundRenderer
     {
-        private static readonly SolidColorBrush Fill = Freeze(new SolidColorBrush(Color.FromArgb(0x40, 0xE5, 0x48, 0x4D)));
-
         public int Line { get; set; }
 
         public KnownLayer Layer => KnownLayer.Background;
@@ -161,14 +198,9 @@ public sealed class CodeView : Border
             foreach (var visual in textView.VisualLines.Where(v => v.FirstDocumentLine.LineNumber == Line))
             {
                 var y = visual.VisualTop - textView.ScrollOffset.Y;
-                drawingContext.DrawRectangle(Fill, null, new Rect(0, y, textView.ActualWidth, visual.Height));
+                var fill = textView.TryFindResource("RedBgBrush") as Brush ?? Brushes.Transparent;
+                drawingContext.DrawRectangle(fill, null, new Rect(0, y, textView.ActualWidth, visual.Height));
             }
-        }
-
-        private static SolidColorBrush Freeze(SolidColorBrush brush)
-        {
-            brush.Freeze();
-            return brush;
         }
     }
 }

@@ -21,7 +21,7 @@
               Visibility="{Binding HasSelected, Converter={StaticResource Visible}}">
         <StackPanel>
           <TextBlock Style="{StaticResource Subtle}" FontSize="12" Text="FROM OBSERVE TO RELEASED" />
-          <TextBlock FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,8"><Run Text="{Binding Selected.Row.RuleId, Mode=OneWay}" /><Run Text=" " /><Run Text="{Binding Selected.Row.Title, Mode=OneWay}" /></TextBlock>
+          <TextBlock FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,8"><Run Text="{Binding Selected.Row.RuleId, Mode=OneWay}" /><Run Text=" " /><Run Text="{Binding Selected.Row.Title, Mode=OneWay}" /></TextBlock>
           <ItemsControl ItemsSource="{Binding Selected.Row.Readiness}">
             <ItemsControl.ItemTemplate>
               <DataTemplate>
@@ -34,7 +34,7 @@
                         <Style.Triggers>
                           <DataTrigger Binding="{Binding Met}" Value="True">
                             <Setter Property="Text" Value="✓" />
-                            <Setter Property="Foreground" Value="#067647" />
+                            <Setter Property="Foreground" Value="{DynamicResource GreenFgBrush}" />
                           </DataTrigger>
                         </Style.Triggers>
                       </Style>
@@ -73,7 +73,7 @@
                       <Style TargetType="TextBlock">
                         <Style.Triggers>
                           <DataTrigger Binding="{Binding IsNoisy}" Value="True"><Setter Property="Foreground" Value="{StaticResource CriticalBrush}" /></DataTrigger>
-                          <DataTrigger Binding="{Binding IsReady}" Value="True"><Setter Property="Foreground" Value="#067647" /></DataTrigger>
+                          <DataTrigger Binding="{Binding IsReady}" Value="True"><Setter Property="Foreground" Value="{DynamicResource GreenFgBrush}" /></DataTrigger>
                         </Style.Triggers>
                       </Style>
                     </TextBlock.Style>

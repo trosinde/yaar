@@ -85,23 +85,3 @@ public sealed class WpfDispatcher(Dispatcher dispatcher) : IUiDispatcher
         }
     }
 }
-
-/// <summary>Light or dark, as Windows' app mode says.</summary>
-public static class Theme
-{
-    public static bool IsDark()
-    {
-        using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
-        return key?.GetValue("AppsUseLightTheme") is int v && v == 0;
-    }
-
-    /// <summary>Swaps the colour dictionary (the first merged dictionary of the app).</summary>
-    public static void Apply(System.Windows.Application app, bool dark)
-    {
-        ArgumentNullException.ThrowIfNull(app);
-        app.Resources.MergedDictionaries[0] = new ResourceDictionary
-        {
-            Source = new Uri($"pack://application:,,,/YadeManager;component/Themes/{(dark ? "Dark" : "Light")}.xaml"),
-        };
-    }
-}
