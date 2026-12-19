@@ -62,6 +62,7 @@ with `error:`. The most common ones:
 | `unknown model '…'; available: …` | the model of a rule or of the gym does not exist here | choose another model for the gym ([chapter 5](05-projects.md#gym-models-and-default-model)), or set up the other source ([chapter 11](11-models.md)) |
 | `model: missing, and yade.json has no defaultModel` | a rule has no model and the project has no default model | set the default model ([chapter 5](05-projects.md#gym-models-and-default-model)) |
 | **Refresh** lists errors | a rule file has a wrong header | fix the named line; the message says which field |
+| `OpenCode did not open: …` | Windows knows no program for the link, or the path is wrong | choose another way under Settings › OpenCode and try **Open OpenCode** ([chapter 3](03-installation.md#opencode-does-not-open)) |
 
 ### Gym
 

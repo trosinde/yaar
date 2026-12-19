@@ -1,4 +1,5 @@
 using System.Runtime.Versioning;
+using System.Text.Json.Serialization;
 using Microsoft.Win32;
 
 namespace Yade.Application;
@@ -10,9 +11,27 @@ public sealed record AssistantInfo(bool OpenCodeDesktop, string? OpenCodeOnPath,
     public bool OpenCodeFound => OpenCodeDesktop || OpenCodeOnPath is not null;
 }
 
+/// <summary>How the user wants OpenCode to be opened (change add-opencode-settings).</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<OpenCodeWay>))]
+public enum OpenCodeWay
+{
+    /// <summary>The own path when there is one, else Desktop, else <c>opencode</c> from the PATH.</summary>
+    Automatic,
+
+    /// <summary>OpenCode Desktop with the link for a new session, which takes the prompt along.</summary>
+    Desktop,
+
+    /// <summary>OpenCode Desktop with the older link that only opens the folder.</summary>
+    DesktopFolder,
+
+    /// <summary>The program at the own path, or <c>opencode</c> from the PATH.</summary>
+    Program,
+}
+
 /// <summary>How to open OpenCode in a folder: a link for OpenCode Desktop, or a program to start in its own console
 /// window (change add-manager-train, design D5). Neither when OpenCode is missing.</summary>
-public sealed record OpenCodeStart(string Folder, string? Url, string? Program)
+/// <param name="HasPrompt">The link carries the prompt.</param>
+public sealed record OpenCodeStart(string Folder, string? Url, string? Program, bool HasPrompt = false)
 {
     public bool Possible => Url is not null || Program is not null;
 }
@@ -38,6 +57,9 @@ public sealed class AssistantService(Func<IEnumerable<string>> installedPrograms
     /// it is started in the rule folder like <c>opencode</c> from the PATH.</summary>
     public string? OwnPath { get; set; }
 
+    /// <summary>How to open OpenCode; chosen in the setup assistant or Settings › OpenCode.</summary>
+    public OpenCodeWay Way { get; set; }
+
     public AssistantInfo Detect()
     {
         if (OwnPath is { Length: > 0 } own && File.Exists(own))
@@ -59,14 +81,31 @@ public sealed class AssistantService(Func<IEnumerable<string>> installedPrograms
     public const string SearchedPlaces =
         "the opencode:// link, the installed programs (per user and per machine), %LOCALAPPDATA%\\Programs and the PATH";
 
-    /// <summary>OpenCode Desktop by its project link, else <c>opencode</c> from the PATH started in
-    /// <paramref name="folder"/>, else nothing.</summary>
-    public OpenCodeStart StartIn(string folder)
+    /// <summary>Longest link with a prompt: Windows cuts or refuses links of more than about 2000 characters.</summary>
+    private const int LongestLink = 2000;
+
+    /// <summary>OpenCode Desktop by its link, else the own path or <c>opencode</c> from the PATH started in
+    /// <paramref name="folder"/>, else nothing; or exactly the way the user chose (<see cref="Way"/>).</summary>
+    public OpenCodeStart StartIn(string folder, string? prompt = null)
     {
         var info = Detect();
-        return info.OpenCodeDesktop
-            ? new OpenCodeStart(folder, "opencode://open-project?directory=" + Uri.EscapeDataString(folder), null)
-            : new OpenCodeStart(folder, null, info.OpenCodeOnPath);
+        var way = Way != OpenCodeWay.Automatic ? Way : info.OpenCodeDesktop ? OpenCodeWay.Desktop : OpenCodeWay.Program;
+        if (way == OpenCodeWay.Program)
+        {
+            return new OpenCodeStart(folder, null, info.OpenCodeOnPath);
+        }
+
+        var directory = "directory=" + Uri.EscapeDataString(folder);
+        if (way == OpenCodeWay.DesktopFolder)
+        {
+            return new OpenCodeStart(folder, "opencode://open-project?" + directory, null);
+        }
+
+        var link = "opencode://new-session?" + directory;
+        var full = prompt is null ? link : link + "&prompt=" + Uri.EscapeDataString(prompt);
+        return prompt is not null && full.Length <= LongestLink
+            ? new OpenCodeStart(folder, full, null, HasPrompt: true)
+            : new OpenCodeStart(folder, link, null);
     }
 
     /// <summary>The prompt for improving a rule with the skill <c>yade-gym-improve</c>.</summary>

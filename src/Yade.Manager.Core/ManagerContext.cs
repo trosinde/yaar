@@ -22,7 +22,8 @@ public interface IShell
 /// manager writes this file.</summary>
 public sealed record ManagerSettings(string? LastProject = null, string? LastWorkPage = null, string? LastReportingPage = null,
     IReadOnlyDictionary<string, ReviewFilter>? ReviewFilters = null, AutomationSettings? Automation = null,
-    IReadOnlyDictionary<string, string>? CoverageGroups = null, string? OpenCodePath = null, string? LastModelCheck = null)
+    IReadOnlyDictionary<string, string>? CoverageGroups = null, string? OpenCodePath = null, string? LastModelCheck = null,
+    OpenCodeWay OpenCodeWay = OpenCodeWay.Automatic, IReadOnlyList<string>? OpenCodeVariables = null)
 {
     public const string FileName = "manager.json";
 
@@ -83,6 +84,7 @@ public sealed class ManagerContext
         PostingFile = Path.Join(Path.GetDirectoryName(ProjectsFile) ?? ".", PostingStore.FileName);
         _settings = ManagerSettings.Load(SettingsFile);
         Assistant.OwnPath = _settings.OpenCodePath;
+        Assistant.Way = _settings.OpenCodeWay;
     }
 
     public YadeEnvironment Environment { get; }
@@ -129,6 +131,9 @@ public sealed class ManagerContext
 
     public AssistantService Assistant { get; }
 
+    /// <summary>Environment variables of the Windows user that the manager sets for OpenCode.</summary>
+    public UserVariables UserVariables { get; set; } = UserVariables.ForCurrentUser();
+
     public JobRegistry Jobs { get; }
 
     /// <summary>The diagnostic log, shared with the command line.</summary>
@@ -151,6 +156,7 @@ public sealed class ManagerContext
             ArgumentNullException.ThrowIfNull(value);
             _settings = value;
             Assistant.OwnPath = value.OpenCodePath;
+            Assistant.Way = value.OpenCodeWay;
             value.Save(SettingsFile);
         }
     }

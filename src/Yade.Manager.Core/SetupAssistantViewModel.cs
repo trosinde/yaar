@@ -63,7 +63,9 @@ public sealed class SetupAssistantViewModel : ObservableObject
     public string StepText => string.Create(CultureInfo.InvariantCulture, $"Step {_step + 1} of {StepTitles.Count}");
 
     /// <summary>"More in Settings › Models: prices".</summary>
-    public string DetailsText => $"More in Settings › {StepTitle}: {Steps[_step].Details}";
+    public string DetailsText => Steps[_step].Details is { Length: > 0 } details
+        ? $"More in Settings › {StepTitle}: {details}"
+        : $"The same form is in Settings › {StepTitle}";
 
     /// <summary>"Next", on the last step "Done".</summary>
     public string NextLabel => IsLast ? "Done" : "Next";

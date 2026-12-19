@@ -243,6 +243,16 @@ public static class Program
             await Shot(M(file));
         }
 
+        // OpenCode with a variable: only to look at in a pull request.
+        vm.OpenSettings("OpenCode");
+        var openCode = ((SettingsViewModel)vm.Page).OpenCode;
+        await openCode.Loading;
+        await Shot(C("settings-opencode.png"));
+        if (Find<ComboBox>(host, "Open with").SelectedItem is null || openCode.Variables.Count != 1)
+        {
+            throw new InvalidOperationException("Screenshot: Settings › OpenCode shows no way to open OpenCode or no variable.");
+        }
+
         // Reporting.
         vm.ShowArea(Area.Reporting);
         vm.Navigate(NavigationMap.QualityReport);

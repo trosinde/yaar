@@ -58,7 +58,7 @@ public sealed class Fixture : IDisposable
         fx.Rules = fx.DemoRules();
         var azure = fx.CodeRepositoryWithPullRequests();
         ProjectSettings.Save(v[ProjectSettings.EnvironmentVariable]!, new Project("demo", CodeRepository, fx.Rules, "main", null, null));
-        new ManagerSettings(LastProject: "demo", CoverageGroups: new Dictionary<string, string> { ["demo"] = "Demo Architects" })
+        new ManagerSettings(LastProject: "demo", CoverageGroups: new Dictionary<string, string> { ["demo"] = "Demo Architects" }, OpenCodeVariables: ["HTTPS_PROXY"])
             .Save(Path.Join(fx.Root, ManagerSettings.FileName));
 
         var environment = new YadeEnvironment(name => v.GetValueOrDefault(name), new MemoryKeyStore(), new Routing(new DemoModels(), azure));
@@ -70,7 +70,10 @@ public sealed class Fixture : IDisposable
         }
 
         var assistant = new AssistantService(() => ["OpenCode Desktop"], name => v.GetValueOrDefault(name), skills);
-        fx.Context = new ManagerContext(environment, new QuietShell(), new WpfDispatcher(dispatcher), assistant);
+        fx.Context = new ManagerContext(environment, new QuietShell(), new WpfDispatcher(dispatcher), assistant)
+        {
+            UserVariables = new UserVariables(name => name == "HTTPS_PROXY" ? "http://proxy.example.local:8080" : null, (_, _) => { }),
+        };
         return fx;
     }
 

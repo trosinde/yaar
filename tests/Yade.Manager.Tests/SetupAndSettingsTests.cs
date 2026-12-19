@@ -301,6 +301,83 @@ public sealed class SetupAndSettingsTests : IDisposable
         Assert.False(openCode.OpenCodeMissing);
     }
 
+    [Theory]
+    [InlineData("opencode://new-session?directory=C%3A%5CTemp", true)]
+    [InlineData("https://opencode.ai/download", true)]
+    [InlineData(@"C:\Users\max\AppData\Local\yade\logs", false)]
+    [InlineData(@"\\server\share\rules", false)]
+    [InlineData("C://odd", false)]
+    public void A_link_is_never_taken_for_a_folder(string target, bool link) => Assert.Equal(link, OpenTarget.IsLink(target));
+
+    [Fact]
+    public async Task Opencode_is_configured_in_the_assistant_as_in_the_settings()
+    {
+        _manager.InstalledPrograms.Add("OpenCode 2.1.0");
+        var settings = Settings();
+        var setup = Assistant(settings);
+        var openCode = settings.OpenCode;
+        Assert.Same(openCode, setup.Settings.OpenCode);
+        Assert.Equal("Automatic", openCode.Way!.Text);
+
+        openCode.Way = null; // a drop-down without a choice changes nothing
+        openCode.Way = OpenCodeViewModel.Ways.Single(w => w.Way == OpenCodeWay.DesktopFolder);
+        await openCode.TryCommand.ExecuteAsync();
+
+        Assert.StartsWith("opencode://open-project?directory=", Assert.Single(_manager.Shell.Opened), StringComparison.Ordinal);
+        Assert.Equal(OpenCodeViewModel.TryPrompt, Assert.Single(_manager.Shell.Copied));
+        Assert.Equal(OpenCodeWay.DesktopFolder, _manager.Context().Settings.OpenCodeWay);
+        Assert.Contains("\"DesktopFolder\"", File.ReadAllText(_manager.Context().SettingsFile), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Opencode_that_does_not_open_says_why()
+    {
+        _manager.InstalledPrograms.Add("OpenCode 2.1.0");
+        _manager.Shell.Fails = new System.ComponentModel.Win32Exception("No application is associated.");
+        var openCode = new OpenCodeViewModel(_manager.Context());
+
+        await openCode.TryCommand.ExecuteAsync();
+
+        Assert.StartsWith("OpenCode did not open: No application is associated.", openCode.TryMessage, StringComparison.Ordinal);
+        Assert.Single(_manager.Shell.Copied);
+    }
+
+    [Fact]
+    public void Variables_for_opencode_are_set_for_the_windows_user_and_removed_again()
+    {
+        var openCode = new OpenCodeViewModel(_manager.Context()) { VariableName = " HTTPS_PROXY ", VariableValue = "http://proxy.example.local:8080" };
+        openCode.SetVariableCommand.Execute(null);
+
+        Assert.Equal("http://proxy.example.local:8080", _manager.WindowsVariables["HTTPS_PROXY"]);
+        Assert.Equal(new OpenCodeVariable("HTTPS_PROXY", "http://proxy.example.local:8080"), Assert.Single(openCode.Variables));
+        Assert.Empty(openCode.VariableName);
+        Assert.DoesNotContain("proxy.example.local", File.ReadAllText(_manager.Context().SettingsFile), StringComparison.Ordinal);
+
+        openCode.VariableName = "OPENCODE_PASSWORD";
+        openCode.VariableValue = "synthetic";
+        openCode.SetVariableCommand.Execute(null);
+        Assert.Contains("looks like a password or key", openCode.VariableMessage, StringComparison.Ordinal);
+        Assert.Single(_manager.WindowsVariables);
+
+        openCode.RemoveVariableCommand.Execute(openCode.Variables[0]);
+        Assert.Empty(_manager.WindowsVariables);
+        Assert.Empty(openCode.Variables);
+    }
+
+    [Fact]
+    public void A_variable_that_yade_did_not_set_is_replaced_only_after_a_question()
+    {
+        _manager.WindowsVariables["HTTPS_PROXY"] = "http://old.example.local";
+        _manager.Shell.Answer = false;
+        var openCode = new OpenCodeViewModel(_manager.Context()) { VariableName = "HTTPS_PROXY", VariableValue = "http://new.example.local" };
+
+        openCode.SetVariableCommand.Execute(null);
+
+        Assert.StartsWith("HTTPS_PROXY is already set for your Windows user", Assert.Single(_manager.Shell.Questions), StringComparison.Ordinal);
+        Assert.Equal("http://old.example.local", _manager.WindowsVariables["HTTPS_PROXY"]);
+        Assert.Empty(openCode.Variables);
+    }
+
     [Fact]
     public void Removing_a_project_asks_first_and_forgets_only_the_entry()
     {
