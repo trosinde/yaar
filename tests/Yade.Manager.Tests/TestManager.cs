@@ -264,5 +264,9 @@ internal sealed class FakeUpdates(string current, bool installed) : IUpdateSourc
 internal sealed class Offline : HttpMessageHandler
 {
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-        Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.ServiceUnavailable) { Content = new StringContent("offline test") });
+        Task.FromResult(Unavailable());
+
+    /// <summary>The response goes to the caller, which disposes it.</summary>
+    private static HttpResponseMessage Unavailable() =>
+        new(System.Net.HttpStatusCode.ServiceUnavailable) { Content = new StringContent("offline test") };
 }
