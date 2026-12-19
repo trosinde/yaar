@@ -88,6 +88,18 @@ public sealed record ReviewStep(int PullRequest, int Index, int Count, ReviewPro
         : Math.Clamp((Index + (Progress is { Phase: ReviewPhase.Rules, Total: > 0 } p ? (double)p.Done / p.Total : 0)) / Count, 0, 1);
 }
 
+/// <summary>What pushing the usage records after a run did (change add-direct-push, design D1).</summary>
+/// <param name="Pushed">Records new on the branch <c>yade-stats</c>.</param>
+/// <param name="Problem">Why the records stay in the outbox; null when nothing went wrong.</param>
+public sealed record UsagePush(int Pushed, string? Problem)
+{
+    /// <summary>"usage statistics: 3 records pushed to yade-stats", or why they stay local.</summary>
+    public string Text => Problem is not null
+        ? "usage statistics stay local until the next collection: " + Problem
+        : Pushed == 0 ? "usage statistics: nothing new to push"
+        : string.Create(CultureInfo.InvariantCulture, $"usage statistics: {Pushed} records pushed to yade-stats");
+}
+
 /// <summary>The rules of a run and the most model calls.</summary>
 public sealed record ReviewEstimate(int Rules, int PullRequests, int Calls);
 
@@ -97,11 +109,14 @@ public sealed class ReviewWorkflow : IDisposable
 {
     private readonly ReviewService _service;
     private readonly Project _project;
+    private readonly YadeEnvironment _environment;
 
     public ReviewWorkflow(YadeEnvironment environment, Project project, string? apiVersion = null, string? reviewsFolder = null)
     {
+        ArgumentNullException.ThrowIfNull(environment);
         ArgumentNullException.ThrowIfNull(project);
         _project = project;
+        _environment = environment;
         _service = new ReviewService(environment, project.Repository, apiVersion, reviewsFolder);
     }
 
@@ -184,6 +199,30 @@ public sealed class ReviewWorkflow : IDisposable
         }
 
         return lines;
+    }
+
+    /// <summary>Pushes the usage records of this project's rule repository into its branch <c>yade-stats</c>, as
+    /// <c>yade stats collect</c> does; called once at the end of a review run (change add-direct-push, design D1). Never
+    /// throws: a problem leaves the records in the outbox for the daily collection. A rule folder without a remote
+    /// <c>origin</c> records nothing, so there is nothing to push.</summary>
+    public UsagePush CollectUsage()
+    {
+        var remote = _environment.Git.Run(_project.Rules, "remote", "get-url", "origin");
+        if (!remote.Succeeded || remote.Output.Length == 0)
+        {
+            return new UsagePush(0, null);
+        }
+
+        try
+        {
+            var result = new StatsService(_environment).Collect(_project.Rules, null);
+            var problem = result.Repositories.Select(r => r.Error).FirstOrDefault(e => e is not null) ?? result.Problems.FirstOrDefault();
+            return new UsagePush(result.Repositories.Sum(r => r.Stored - r.AlreadyThere), problem);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or IOException or UnauthorizedAccessException)
+        {
+            return new UsagePush(0, ex.Message);
+        }
     }
 
     /// <summary>"#12 · reading the pull request …", "#12 · fetching the repository …", "#12 · 3 of 9 rules".</summary>

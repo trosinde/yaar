@@ -85,9 +85,10 @@ public static class PostingStore
 public sealed record AutomationOptions(RuleStatus? Status = null, decimal? Budget = null, bool SkipUnchanged = true, string Version = "0.0.0", int Parallel = 4);
 
 /// <summary>Result of an automatic run of one project.</summary>
+/// <param name="Usage">What pushing the usage records did; null when nothing was reviewed.</param>
 public sealed record AutomationResult(
     string Project, IReadOnlyList<ReviewRunLine> Lines, IReadOnlyList<int> Left, int Posted, int Blocked, int Refused,
-    int Waiting, int NewSevere, decimal CostUsd)
+    int Waiting, int NewSevere, decimal CostUsd, UsagePush? Usage = null)
 {
     public int Reviewed => Lines.Count(l => !l.Skipped);
 
@@ -179,7 +180,9 @@ public sealed class AutomationService(YadeEnvironment environment)
             PostingStore.Save(postingFile, policy);
         }
 
-        return new AutomationResult(project.Name, lines, left, posted, blocked, refused, waiting, severe, spent);
+        // One push per run, not per pull request (change add-direct-push, design D1).
+        var usage = lines.Any(l => !l.Skipped) ? workflow.CollectUsage() : null;
+        return new AutomationResult(project.Name, lines, left, posted, blocked, refused, waiting, severe, spent, usage);
     }
 
     private sealed class Placed(Action<ReviewStep> report) : IProgress<ReviewStep>

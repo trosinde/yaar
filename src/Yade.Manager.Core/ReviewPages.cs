@@ -535,6 +535,7 @@ public sealed class RunReviewViewModel : BusyViewModel
         var dispatcher = _context.Dispatcher;
         _context.Log.Info("review", $"run: {targets.Count} pull requests · {filter.Category ?? "all categories"} · {filter.Status} · skip unchanged {skip}");
         IReadOnlyList<ReviewRunLine> lines;
+        UsagePush? usage = null;
         try
         {
             lines = await _context.Jobs.Run("Review " + string.Join(", ", targets.Select(p => "#" + p.Id.ToString(CultureInfo.InvariantCulture))), (step, token) =>
@@ -549,12 +550,28 @@ public sealed class RunReviewViewModel : BusyViewModel
                         Fraction = s.Fraction;
                     });
                 });
-                return _session.Workflow.Run(targets, ReviewSession.Selection(filter), skip, AppVersion,
+                var done = _session.Workflow.Run(targets, ReviewSession.Selection(filter), skip, AppVersion,
                     line =>
                     {
                         _context.Log.Info("review", $"#{line.PullRequest}: {line.Result}");
                         dispatcher.Post(() => Lines.Add(line));
                     }, steps, linked.Token);
+                if (done.Any(l => !l.Skipped))
+                {
+                    // One push per run (change add-direct-push, design D1); a problem never fails the run.
+                    step.Report("Pushing usage statistics …", 1);
+                    usage = _session.Workflow.CollectUsage();
+                    if (usage.Problem is null)
+                    {
+                        _context.Log.Info("stats", usage.Text);
+                    }
+                    else
+                    {
+                        _context.Log.Warning("stats", usage.Text);
+                    }
+                }
+
+                return done;
             }, canStop: true, open: () => _navigator.ShowRun(this));
         }
         catch (OperationCanceledException)
@@ -569,7 +586,8 @@ public sealed class RunReviewViewModel : BusyViewModel
         _stop = null;
         Step = null;
         Result = string.Create(CultureInfo.InvariantCulture,
-            $"{lines.Count(l => !l.Skipped)} reviewed, {lines.Count(l => l.Skipped)} skipped, {lines.Count(l => l.Failed)} with errors. Nothing was posted.");
+            $"{lines.Count(l => !l.Skipped)} reviewed, {lines.Count(l => l.Skipped)} skipped, {lines.Count(l => l.Failed)} with errors. Nothing was posted.")
+            + (usage?.Problem is null ? "" : " Usage statistics stay local until the next collection.");
     }
 
     private static string AppVersion =>

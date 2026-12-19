@@ -233,6 +233,17 @@ public sealed class AutomationController : ObservableObject
                         var steps = new StepSink(s => step.Report(project.Name + " " + s.Text, (index + s.Fraction) / projects.Count));
                         var result = automation.Run(project, posting, options, steps, token);
                         log.Info("automation", result.Summary);
+                        if (result.Usage is { } usage)
+                        {
+                            if (usage.Problem is null)
+                            {
+                                log.Info("stats", project.Name + ": " + usage.Text);
+                            }
+                            else
+                            {
+                                log.Warning("stats", project.Name + ": " + usage.Text);
+                            }
+                        }
                         list.Add(result);
                     }
                     catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or IOException or ArgumentException)

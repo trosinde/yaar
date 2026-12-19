@@ -1,7 +1,7 @@
 # Tasks: add-direct-push
 
 ## 1. Review usage
-- [ ] 1.1 `ReviewWorkflow` collects once at the end of every run (D1); failure is a warning. Verify:
+- [x] 1.1 `ReviewWorkflow` collects once at the end of every run (D1); failure is a warning. Verify:
   `ReviewWorkflowTests.Run_end_collects_into_yade_stats` and `ReviewWorkflowTests.Collect_failure_keeps_run_done`
   (local bare rule repository; read-only remote for the failure).
 
