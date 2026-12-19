@@ -18,12 +18,14 @@ public interface IShell
     void Start(string program, IReadOnlyList<string> arguments, string workingDirectory);
 }
 
-/// <summary>State of the window kept for the next start (design D7): last project and last page per area. Only the
-/// manager writes this file.</summary>
+/// <summary>State of the window kept for the next start (design D7): last project and last page per area; <paramref
+/// name="LastWorkPage"/> is the last page of To do, Review or Train, where the manager starts. Only the manager writes this
+/// file.</summary>
 public sealed record ManagerSettings(string? LastProject = null, string? LastWorkPage = null, string? LastReportingPage = null,
     IReadOnlyDictionary<string, ReviewFilter>? ReviewFilters = null, AutomationSettings? Automation = null,
     IReadOnlyDictionary<string, string>? CoverageGroups = null, string? OpenCodePath = null, string? LastModelCheck = null,
-    OpenCodeWay OpenCodeWay = OpenCodeWay.Automatic, IReadOnlyList<string>? OpenCodeVariables = null)
+    OpenCodeWay OpenCodeWay = OpenCodeWay.Automatic, IReadOnlyList<string>? OpenCodeVariables = null,
+    string? LastReviewPage = null, string? LastTrainPage = null)
 {
     public const string FileName = "manager.json";
 
@@ -135,6 +137,9 @@ public sealed class ManagerContext
     public UserVariables UserVariables { get; set; } = UserVariables.ForCurrentUser();
 
     public JobRegistry Jobs { get; }
+
+    /// <summary>What waits in the current project, for the numbers of the navigation; the pages bring what they read.</summary>
+    public WaitingCounts Waiting { get; } = new();
 
     /// <summary>The diagnostic log, shared with the command line.</summary>
     public DiagnosticLog Log { get; }

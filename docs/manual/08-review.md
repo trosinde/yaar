@@ -9,11 +9,12 @@ saves the findings on your computer. **Nothing is posted** until you decide, fin
 
 ![The page To do: 3 findings in pull requests #43 and #42 waiting for a decision, Run review now with the last filters, DEMO-001 waiting in training](images/todo.png)
 
-- **Review** – how many findings wait for a decision, per pull request with its worst severity. **Go through n
-  findings** opens them one by one, most severe first; **Go through** next to a pull request opens only its findings.
-- **Run review now** – starts a review with the category and status of your last run; **change** opens the page Run
-  review first.
+- **Go through n findings** at the top right (or Enter) opens all findings one by one, most severe first.
+- **Review** – the pull requests with findings that wait for a decision; **Go through** next to a pull request opens
+  only its findings. **Run review now** › **Start** starts a review with the category and status of your last run;
+  **change** opens the page Run review first. **Open Review** goes to the open pull requests.
 - **Train** – rules waiting for you, with their next step (for example **Release** for a rule that passed the gym).
+  **Open Train** goes to all rules.
 
 ## Open pull requests
 

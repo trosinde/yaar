@@ -103,6 +103,9 @@ public sealed class AutomationController : ObservableObject
 
     public bool Paused => Settings.Paused;
 
+    /// <summary>Called when an automatic run has ended: the window reads again what waits.</summary>
+    public Func<Task>? AfterRun { get; set; }
+
     /// <summary>"demo: 1 reviewed, … · 0.120 USD" of the last run, or null.</summary>
     public string? LastSummary
     {
@@ -268,6 +271,11 @@ public sealed class AutomationController : ObservableObject
         finally
         {
             _running = false;
+        }
+
+        if (AfterRun is { } after)
+        {
+            await after().ConfigureAwait(true);
         }
     }
 

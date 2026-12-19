@@ -1,0 +1,88 @@
+using Yade.Application;
+
+namespace Yade.Manager.Core;
+
+/// <summary>The numbers of the navigation for the current project (change change-navigation-areas, design D3). Every page
+/// that reads pull requests or rules hands in what it read, so the numbers cost no extra request. Used on the UI thread.</summary>
+public sealed class WaitingCounts
+{
+    private string? _project;
+
+    /// <summary>Raised when a number changed.</summary>
+    public event EventHandler? Changed;
+
+    /// <summary>Findings waiting for a decision.</summary>
+    public int Findings { get; private set; }
+
+    /// <summary>Rules waiting for their next step.</summary>
+    public int WaitingRules { get; private set; }
+
+    /// <summary>Open pull requests into the target branch.</summary>
+    public int PullRequests { get; private set; }
+
+    /// <summary>All rules of the project.</summary>
+    public int Rules { get; private set; }
+
+    /// <summary>Another project: nothing is known yet.</summary>
+    public void Reset(string? project)
+    {
+        _project = project;
+        (Findings, WaitingRules, PullRequests, Rules) = (0, 0, 0, 0);
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>The open pull requests of a project as just read; those of another project are dropped.</summary>
+    public void Take(string project, IReadOnlyList<PullRequestRow> rows)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        if (project != _project)
+        {
+            return;
+        }
+
+        PullRequests = rows.Count;
+        Findings = rows.Where(r => r.Waits).Sum(r => r.Undecided);
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>All rules of a project as just read; those of another project are dropped.</summary>
+    public void Take(string project, IReadOnlyList<RuleRow> rows)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        if (project != _project)
+        {
+            return;
+        }
+
+        Rules = rows.Count;
+        WaitingRules = rows.Count(r => r.Waits);
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>A finding was decided: one less until the pull requests are read again.</summary>
+    public void Decided(string project)
+    {
+        if (project == _project && Findings > 0)
+        {
+            Findings--;
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    /// <summary>Reads what waits, on a background thread. Pull requests that cannot be read are null, with the reason.</summary>
+    internal static (IReadOnlyList<PullRequestRow>? Rows, string? Problem) ReadPullRequests(ManagerContext context, ReviewSession session)
+    {
+        try
+        {
+            return (session.Workflow.PullRequests(), null);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or IOException or ArgumentException or TaskCanceledException)
+        {
+            context.Log.Warning("review", "pull requests not readable", ex);
+            return (null, "Pull requests not readable: " + ex.Message);
+        }
+    }
+
+    internal static IReadOnlyList<RuleRow> ReadRules(ReviewSession session) =>
+        Directory.Exists(session.Project.Rules) ? ProjectService.Overview(session.Project.Rules, activeOnly: false).Rows : [];
+}

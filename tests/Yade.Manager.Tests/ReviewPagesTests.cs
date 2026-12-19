@@ -18,6 +18,7 @@ public sealed class ReviewPagesTests : IDisposable
         var azure = _manager.WithReview();
         var main = new MainViewModel(_manager.Context(), new UpdateViewModel(new FakeUpdates("0.6.0", installed: false), _manager.Shell, () => 0));
         await main.Picker.Loading;
+        await ((BusyViewModel)main.Page).Loading;
         main.OpenRunReview(null, start: true);
         await main.Reviewing;
         return (main, azure);
@@ -57,6 +58,9 @@ public sealed class ReviewPagesTests : IDisposable
         var findings = todo.PullRequests[0].Row.Undecided;
         Assert.True(findings > 0);
         Assert.StartsWith("Go through " + findings, todo.GoThroughLabel, StringComparison.Ordinal);
+        Assert.EndsWith(" in 1 pull request", todo.Summary, StringComparison.Ordinal);
+        Assert.Equal(findings + todo.Rules.Count, main.Areas.Single(a => a.Area == Area.ToDo).Count);
+        Assert.Equal(findings, main.Areas.Single(a => a.Area == Area.Review).Count);
 
         todo.GoThroughCommand.Execute(null);
         var queue = Assert.IsType<FindingQueueViewModel>(main.Page);
@@ -67,10 +71,13 @@ public sealed class ReviewPagesTests : IDisposable
 
         await queue.PostCommand.ExecuteAsync(null);
         Assert.Contains(azure.Requests, r => r.Method == HttpMethod.Post && r.Path.EndsWith("/threads", StringComparison.Ordinal));
+        Assert.Equal(findings - 1, main.Areas.Single(a => a.Area == Area.Review).Count);
         while (!queue.IsDone)
         {
             await queue.SkipCommand.ExecuteAsync(null);
         }
+
+        Assert.Equal(0, main.Areas.Single(a => a.Area == Area.Review).Count);
 
         Assert.EndsWith("All findings decided.", queue.Message, StringComparison.Ordinal);
         Assert.True(queue.BackCommand.CanExecute(null) || findings == 1);
@@ -79,6 +86,22 @@ public sealed class ReviewPagesTests : IDisposable
         var after = (ToDoPageViewModel)main.Page;
         await after.Loading;
         Assert.Equal("Nothing waits for a decision.", after.Summary);
+
+        after.OpenReviewCommand.Execute(null);
+        Assert.Equal((Area.Review, "prs"), (main.Area, main.PageKey));
+        main.OpenToDo();
+        ((ToDoPageViewModel)main.Page).OpenTrainCommand.Execute(null);
+        Assert.Equal((Area.Train, "rules"), (main.Area, main.PageKey));
+    }
+
+    [Fact]
+    public async Task Review_run_brings_the_number_of_findings_without_opening_to_do()
+    {
+        var (main, _) = await Reviewed();
+
+        var review = main.Areas.Single(a => a.Area == Area.Review);
+        Assert.True(review.Count > 0);
+        Assert.Equal(new[] { "1", review.CountText }, main.Groups.SelectMany(g => g.Items).Select(i => i.Note));
     }
 
     [Fact]

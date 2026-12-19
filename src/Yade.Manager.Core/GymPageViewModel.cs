@@ -495,6 +495,7 @@ public sealed class GymPageViewModel : BusyViewModel
             (status: _context.Gym.Status(project.Rules, null), config: YadeConfig.Load(project.Rules, []),
                 rows: ProjectService.Overview(project.Rules, activeOnly: false).Rows, open: publish.Open()), loaded =>
         {
+            _context.Waiting.Take(project.Name, loaded.rows);
             OpenPullRequests = loaded.open.Count == 0 ? "" : "Waiting to complete: " + string.Join(" · ", loaded.open.Select(p =>
                 string.Create(CultureInfo.InvariantCulture, $"pull request {p.Id} ({p.Title}){(p.Blocking is { Count: > 0 } b ? " – " + string.Join(", ", b) : "")}")));
             Measured.Clear();

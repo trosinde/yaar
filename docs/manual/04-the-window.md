@@ -12,24 +12,26 @@ dark title bar.
 
 ## Areas and navigation
 
-The window has four parts: the **activity bar** on the far left, the **side bar** next to it, the page, and the
-**status bar** at the bottom.
+The **activity bar** on the far left switches the area. The active one has a green bar:
 
-- The activity bar switches the area: **Work** (the check-list icon) and **Reporting** (the chart icon); the gear at the
-  bottom opens **Settings**. The active one has a green bar. **Work** is where you train rules and review pull requests;
-  **Reporting** holds three read-only reports ([chapter 10](10-reports.md)). Each area remembers its last page, also
-  after a restart.
-- **Project** – the project you work on. Below it: the code repository, the target branch and where the rules come
-  from. When the rule folder is on another branch than the project expects, the manager says so and offers **Copy
-  command** with the `git checkout` – it never switches the branch itself.
-- The navigation of **Work**: **To do** (the start page), **Review** with **Open pull requests** and **Last run**,
-  **Train** with **Rules**, **Gym** and **New rules** (rules from review comments, see [Rules](06-rules.md)).
-- The gear opens **Settings**: the **Setup assistant** on top, which goes through everything a project needs step by step,
-  and below it each section by itself.
-- The side bar shows the area at the top (WORK, REPORTING or SETTINGS), then the project, the search and the navigation.
-- The status bar shows the current project in the green segment, the status of the manager (for example "Ready ·
-  1 project"), the running jobs and, on the right, the version and its update state (a click opens Settings › About
-  and updates).
+| Area | What you find there | Number on the icon |
+|---|---|---|
+| **To do** | the start page: everything that waits for you, from Review and Train | findings and rules waiting |
+| **Review** | **Open pull requests** and **Last run** ([chapter 8](08-review.md)) | findings waiting for your decision |
+| **Train** | **Rules**, **Gym** and **New rules** (rules from review comments, [chapter 6](06-rules.md)) | rules waiting for their next step |
+| **Reporting** | four read-only reports ([chapter 10](10-reports.md)) | – |
+| **Settings** (the gear at the bottom) | the **Setup assistant**, which goes through everything a project needs step by step, and below it each section by itself | – |
+
+The numbers are as of the last time a page read the pull requests or the rules; opening **To do** reads both again.
+
+- The **side bar** next to it shows only the pages of the chosen area. **To do** is a single page, so it has no side bar.
+  Each area remembers its last page, also after a restart.
+- The **header** is the same on every page: the **project** you work on, the search and, on the right, the running jobs.
+  When the rule folder is on another branch than the project expects, a yellow line below the header says so and offers
+  **Copy command** with the `git checkout` – the manager never switches the branch itself.
+- The **status bar** at the bottom shows the current project in the green segment, next to it the code repository, the
+  target branch and where the rules come from, the status of the manager (for example "Ready · 1 project"), the running
+  jobs and, on the right, the version and its update state (a click opens Settings › About and updates).
 
 ## Search
 

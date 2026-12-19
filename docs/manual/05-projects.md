@@ -7,7 +7,7 @@ A project ties together what YADE needs for one product:
 - the **models** the gym compares and the **default model** for rules without their own model (both stored in the rule
   repository, so the whole team uses the same).
 
-Projects are stored for your Windows user only. Choose the project you work on under **Project** at the top left of
+Projects are stored for your Windows user only. Choose the project you work on under **Project** in the header of
 the window.
 
 ## Add a project

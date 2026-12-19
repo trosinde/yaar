@@ -71,7 +71,7 @@ public sealed class PullRequestItem(PullRequestRow row) : ObservableObject
 /// <summary>A rule waiting in training, on "To do".</summary>
 public sealed record WaitingRule(string RuleId, string Title, string Why, string Action);
 
-/// <summary>"Work › To do" (requirement "To do").</summary>
+/// <summary>"To do" (requirement "To do"): what waits in Review and in Train, each with one next step.</summary>
 public sealed class ToDoPageViewModel : BusyViewModel
 {
     private readonly ManagerContext _context;
@@ -80,6 +80,7 @@ public sealed class ToDoPageViewModel : BusyViewModel
     private readonly ITrainNavigator _train;
     private string? _problem;
     private int _undecided;
+    private bool _loaded;
 
     public ToDoPageViewModel(ManagerContext context, ReviewSession session, IReviewNavigator review, ITrainNavigator train)
     {
@@ -94,6 +95,8 @@ public sealed class ToDoPageViewModel : BusyViewModel
         ChangeRunCommand = new RelayCommand(() => _review.OpenRunReview(null, start: false));
         OpenPullRequestCommand = new RelayCommand(p => _review.OpenQueue([((PullRequestItem)p!).Id]), p => p is PullRequestItem);
         OpenRuleCommand = new RelayCommand(r => _train.OpenRule(((WaitingRule)r!).RuleId), r => r is WaitingRule);
+        OpenReviewCommand = new RelayCommand(() => _review.OpenPullRequests());
+        OpenTrainCommand = new RelayCommand(() => _train.OpenRules());
         Reload();
     }
 
@@ -105,9 +108,31 @@ public sealed class ToDoPageViewModel : BusyViewModel
     /// <summary>"Go through 4 findings".</summary>
     public string GoThroughLabel => _undecided == 1 ? "Go through 1 finding" : string.Create(CultureInfo.InvariantCulture, $"Go through {_undecided} findings");
 
-    /// <summary>"Review · 4 findings in 2 pull requests" or "Nothing waits for a decision."</summary>
+    /// <summary>"10 things wait for you."; empty until the first read is done.</summary>
+    public string Lead => !_loaded ? "" : (_undecided + Rules.Count) switch
+    {
+        0 => "Nothing waits for you.",
+        1 => "1 thing waits for you.",
+        var n => string.Create(CultureInfo.InvariantCulture, $"{n} things wait for you."),
+    };
+
+    /// <summary>"4 findings in 2 pull requests" or "Nothing waits for a decision."</summary>
     public string Summary => _undecided == 0 ? "Nothing waits for a decision."
-        : string.Create(CultureInfo.InvariantCulture, $"Review · {_undecided} findings in {PullRequests.Count} pull requests");
+        : string.Create(CultureInfo.InvariantCulture,
+            $"{_undecided} {(_undecided == 1 ? "finding" : "findings")} in {PullRequests.Count} {(PullRequests.Count == 1 ? "pull request" : "pull requests")}");
+
+    /// <summary>"3 rules" or "No rule waits for a next step."</summary>
+    public string RulesSummary => Rules.Count switch
+    {
+        0 => "No rule waits for a next step.",
+        1 => "1 rule",
+        var n => string.Create(CultureInfo.InvariantCulture, $"{n} rules"),
+    };
+
+    /// <summary>The blocks follow the areas: an area that is not shown has no block here.</summary>
+    public bool ShowsReview { get; } = NavigationMap.IsVisible(Area.Review);
+
+    public bool ShowsTrain { get; } = NavigationMap.IsVisible(Area.Train);
 
     /// <summary>"code · observe + released" of the last run.</summary>
     public string RunFilter => $"{_session.LastFilter.Category ?? "all categories"} · {_session.LastFilter.Status}";
@@ -128,34 +153,34 @@ public sealed class ToDoPageViewModel : BusyViewModel
 
     public RelayCommand OpenRuleCommand { get; }
 
+    /// <summary>"Open Review" and "Open Train" at the two blocks.</summary>
+    public RelayCommand OpenReviewCommand { get; }
+
+    public RelayCommand OpenTrainCommand { get; }
+
     public void Reload() => Loading = LoadLatest("Reading pull requests and rules …", () =>
     {
-        IReadOnlyList<PullRequestRow> rows = [];
-        string? problem = null;
-        try
-        {
-            rows = _session.Workflow.PullRequests();
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or IOException or ArgumentException or TaskCanceledException)
-        {
-            _context.Log.Warning("review", "pull requests not readable", ex);
-            problem = "Pull requests not readable: " + ex.Message;
-        }
-
-        var rules = Directory.Exists(_session.Project.Rules) ? ProjectService.Overview(_session.Project.Rules, activeOnly: false).Rows : [];
-        return (rows, rules, problem);
+        var (rows, problem) = WaitingCounts.ReadPullRequests(_context, _session);
+        return (rows, rules: WaitingCounts.ReadRules(_session), problem);
     }, loaded =>
     {
+        _loaded = true;
         Problem = loaded.problem;
+        if (loaded.rows is not null)
+        {
+            _context.Waiting.Take(_session.Project.Name, loaded.rows);
+        }
+
+        _context.Waiting.Take(_session.Project.Name, loaded.rules);
         PullRequests.Clear();
-        foreach (var row in loaded.rows.Where(r => r.Undecided > 0 && !r.Changed))
+        foreach (var row in (loaded.rows ?? []).Where(r => r.Waits))
         {
             PullRequests.Add(new PullRequestItem(row));
         }
 
         _undecided = PullRequests.Sum(p => p.Row.Undecided);
         Rules.Clear();
-        foreach (var row in loaded.rules.Where(r => r.Action is RuleAction.Improve or RuleAction.ReleaseObserve or RuleAction.ReleaseReleased or RuleAction.Measure))
+        foreach (var row in loaded.rules.Where(r => r.Waits))
         {
             Rules.Add(new WaitingRule(row.Id, row.Title, row.Action switch
             {
@@ -167,7 +192,9 @@ public sealed class ToDoPageViewModel : BusyViewModel
         }
 
         OnPropertyChanged(nameof(GoThroughLabel));
+        OnPropertyChanged(nameof(Lead));
         OnPropertyChanged(nameof(Summary));
+        OnPropertyChanged(nameof(RulesSummary));
         OnPropertyChanged(nameof(RunFilter));
         GoThroughCommand.Refresh();
     });
@@ -253,19 +280,17 @@ public sealed class PullRequestsPageViewModel : BusyViewModel
 
     public void Reload() => Loading = LoadLatest("Reading open pull requests …", () =>
     {
-        try
-        {
-            return (rows: _session.Workflow.PullRequests(), problem: Loaded.None);
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or IOException or ArgumentException or TaskCanceledException)
-        {
-            _context.Log.Warning("review", "pull requests not readable", ex);
-            return (rows: Loaded.NoPullRequests, problem: Loaded.Problem("Pull requests not readable: " + ex.Message));
-        }
+        var (rows, problem) = WaitingCounts.ReadPullRequests(_context, _session);
+        return (rows, problem);
     }, loaded =>
     {
         Problem = loaded.problem;
-        _all = [.. loaded.rows.Select(r => new PullRequestItem(r))];
+        if (loaded.rows is not null)
+        {
+            _context.Waiting.Take(_session.Project.Name, loaded.rows);
+        }
+
+        _all = [.. (loaded.rows ?? []).Select(r => new PullRequestItem(r))];
         foreach (var item in _all)
         {
             item.PropertyChanged += (_, _) =>
@@ -588,6 +613,10 @@ public sealed class RunReviewViewModel : BusyViewModel
         Result = string.Create(CultureInfo.InvariantCulture,
             $"{lines.Count(l => !l.Skipped)} reviewed, {lines.Count(l => l.Skipped)} skipped, {lines.Count(l => l.Failed)} with errors. Nothing was posted.")
             + (usage?.Problem is null ? "" : " Usage statistics stay local until the next collection.");
+        if (await InBackground("Counting findings …", () => WaitingCounts.ReadPullRequests(_context, _session).Rows) is { } rows)
+        {
+            _context.Waiting.Take(_session.Project.Name, rows);
+        }
     }
 
     private static string AppVersion =>
@@ -1191,6 +1220,7 @@ public sealed class FindingQueueViewModel : BusyViewModel
             (_, _) => _session.Workflow.Decide(item, decision, reason));
         _context.Log.Info("triage", $"#{item.Review.PullRequest} {item.Finding.RuleId} {Location}: {decision}{(reason is null ? "" : " (" + reason + ")")}");
         _decided.Add(_index);
+        _context.Waiting.Decided(_session.Project.Name);
         if (_index < Items.Count)
         {
             Items[_index].Decision = decision switch
@@ -1359,8 +1389,6 @@ internal static class Loaded
 {
     /// <summary>No text: no problem, or no page.</summary>
     public static string? None => null;
-
-    public static IReadOnlyList<PullRequestRow> NoPullRequests => [];
 
     /// <summary>A problem text, typed as optional like <see cref="None"/>.</summary>
     public static string? Problem(string text) => text;

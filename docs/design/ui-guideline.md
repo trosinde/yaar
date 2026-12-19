@@ -6,7 +6,8 @@ request. A change that needs something the guideline does not have changes the g
 same pull request – never a screen alone.
 
 Reference design: the design canvas "YADE Fat Client – durchgängiges UI-Design", page "4 · Night Ops · alle Screens"
-(owner's choice, 19.12.2026). The tokens in [`tokens.json`](tokens.json) are the single source of colours, fonts,
+(owner's choice, 19.12.2026). For the navigation the design canvas "YADE Navigation" counts (boards Train, Review, To do;
+decision 79). The tokens in [`tokens.json`](tokens.json) are the single source of colours, fonts,
 sizes and radii.
 
 ## 1. Idea
@@ -25,10 +26,11 @@ much as with the mouse.
 
 | Part | Where | What it holds |
 |---|---|---|
-| Activity bar | far left, 52 px | logo tile, the areas **Work** and **Reporting**, at the bottom **Settings** – every area has exactly one way there; icons from `IconFont` with a tooltip and an automation name |
-| Side bar | left, 248 px | project picker and its state, search (Ctrl+K), the navigation of the area; in Settings the setup assistant on top and the sections below |
-| Page | rest | page title (`PageTitle`), lead (`Lead`), cards, tables; the jobs ring at the top right |
-| Status bar | bottom, 26 px | accent segment with the project state, manager status, jobs, version and updates |
+| Activity bar | far left, 80 px | logo tile, the areas **To do**, **Review**, **Train** and **Reporting**, at the bottom **Settings** – every area has exactly one way there; icon with its name below, the number of things waiting on it (none for 0), a thin line between To do, Review and Train, and Reporting; tooltip and automation name |
+| Side bar | left, 220 px | only the pages of the chosen area below its name, with a number where one helps; in Settings the setup assistant on top and the sections below. **To do** is one page and has no side bar |
+| Header | above the page, the same on every page | project picker on the left, search (Ctrl+K) in the middle, jobs ring on the right; below it a line only when something is wrong with the project |
+| Page | rest | page title (`PageTitle`), lead (`Lead`), cards, tables |
+| Status bar | bottom, 26 px | accent segment with the project, its target branch and rule branch, manager status, jobs, version and updates |
 
 The title bar is the one of Windows in the window's colours (`WindowBgBrush`, text `SubtleTextBrush`).
 
@@ -69,7 +71,7 @@ No colour literal in a view: every colour is a `{DynamicResource …}` of a toke
 | `UiFont` | Segoe UI Variable Text | all text |
 | `HeadingFont` | Segoe UI Variable Display | page titles and big numbers |
 | `MonoFont` | Cascadia Mono, Consolas | ids, paths, commits, numbers in tables, code, key hints |
-| `IconFont` | Segoe Fluent Icons | icons; no image icons in the UI |
+| `IconFont` | Segoe Fluent Icons | icons; no image icons in the UI. The area icons of the activity bar are line drawings (`Path`) on a 24 px grid, stroke 1.7, in the text colour of the button |
 
 Sizes only from the scale 11 · 12 · 13 · 14 · 16 · 20 · 24 · 28 (page title 28, big numbers 24, section 16, body 14,
 tables 13, captions 12, labels 11). The design canvas uses Space Grotesk, Inter and JetBrains Mono for the web; the
@@ -119,9 +121,9 @@ to this list in the same pull request; the test fails for a screen that is not l
 
 | File | Board |
 |---|---|
-| `MainWindow.xaml` | shell: activity bar with the check-Y on the accent tile, side bar, status bar, search, jobs list |
+| `MainWindow.xaml` | shell: activity bar with the check-Y on the accent tile, side bar of the area, header with project, search and jobs, status bar, jobs list (boards of "YADE Navigation") |
 | `Tray/TrayMenuWindow.xaml` | Tray menu |
-| `Views/ToDoPageView.xaml` | Work · To do |
+| `Views/ToDoPageView.xaml` | To do (board "To do" of "YADE Navigation") |
 | `Views/PlannedPageView.xaml` | To do · no project, pages that come later |
 | `Views/PullRequestsPageView.xaml` | Review · open pull requests |
 | `Views/FindingQueueView.xaml` | Review · triage |

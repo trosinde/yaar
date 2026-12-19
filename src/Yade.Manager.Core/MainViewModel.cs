@@ -5,8 +5,8 @@ using Yade.Manager.Core.Mvvm;
 
 namespace Yade.Manager.Core;
 
-/// <summary>The window: area switch, navigation, project picker, search, jobs, footer and the page shown (design D2,
-/// D7). Each area remembers its last page, also across starts (<c>manager.json</c>).</summary>
+/// <summary>The window: areas, navigation, project picker, search, jobs, footer and the page shown (design D2, D7;
+/// decision 79). Each area remembers its last page, also across starts (<c>manager.json</c>).</summary>
 public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNavigator
 {
     private readonly ManagerContext _context;
@@ -43,6 +43,12 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
         };
         Search = new SearchViewModel(Picker, OpenHit);
         _groups = Enum.GetValues<Area>().ToDictionary(a => a, a => (IReadOnlyList<NavGroupViewModel>)BuildGroups(a));
+        Areas = BuildAreas();
+        MainAreas = [.. Areas.Where(a => a.Area != Area.Settings)];
+        SettingsArea = Areas.Single(a => a.Area == Area.Settings);
+        context.Waiting.Changed += (_, _) => ShowNumbers();
+        context.Waiting.Reset(Picker.Current?.Name);
+        Automation.AfterRun = CountAsync;
         ShowAreaCommand = new RelayCommand(a => ShowArea(a is Area area ? area : Enum.Parse<Area>((string)a!)));
         NavigateCommand = new RelayCommand(k => Navigate((string)k!));
         OpenSearchCommand = new RelayCommand(() => SearchOpen = true);
@@ -60,6 +66,7 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
         Picker.CurrentChanged += (_, _) =>
         {
             RefreshStatus();
+            context.Waiting.Reset(Picker.Current?.Name);
             _rules = null;
             _loading.Clear();
             _session?.Dispose();
@@ -71,6 +78,8 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
             {
                 Navigate(_pageKey);
             }
+
+            CountUnlessToDo();
         };
         context.Jobs.Changed += (_, _) =>
         {
@@ -78,6 +87,7 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
             OnPropertyChanged(nameof(JobsText));
             OnPropertyChanged(nameof(HasJobs));
             OnJobsProgress();
+            ShowNumbers();
         };
         context.Jobs.ProgressChanged += (_, _) => OnJobsProgress();
 
@@ -87,8 +97,10 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
         }
         else
         {
-            Navigate(LastPage(Area.Work));
+            Navigate(StartPage());
         }
+
+        CountUnlessToDo();
 
         RefreshStatus();
     }
@@ -162,18 +174,97 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
             if (Set(ref _area, value))
             {
                 OnPropertyChanged(nameof(Groups));
-                OnPropertyChanged(nameof(IsWork));
-                OnPropertyChanged(nameof(IsReporting));
+                OnPropertyChanged(nameof(AreaLabel));
+                OnPropertyChanged(nameof(HasSideBar));
                 OnPropertyChanged(nameof(IsSettings));
             }
         }
     }
 
-    public bool IsWork => _area == Area.Work;
+    /// <summary>All visible areas with their numbers, from top to bottom.</summary>
+    public IReadOnlyList<AreaItemViewModel> Areas { get; }
 
-    public bool IsReporting => _area == Area.Reporting;
+    /// <summary>The areas at the top of the activity bar.</summary>
+    public IReadOnlyList<AreaItemViewModel> MainAreas { get; }
+
+    /// <summary>The gear at the bottom of the activity bar.</summary>
+    public AreaItemViewModel SettingsArea { get; }
+
+    /// <summary>The heading of the side bar: "Train".</summary>
+    public string AreaLabel => NavigationMap.Areas.Single(a => a.Area == _area).Label;
+
+    /// <summary>"To do" is a single page, so it has no side bar and uses the whole width.</summary>
+    public bool HasSideBar => _area != Area.ToDo;
 
     public bool IsSettings => _area == Area.Settings;
+
+    /// <summary>The newest count of what waits; tests await it.</summary>
+    public Task Counting { get; private set; } = Task.CompletedTask;
+
+    /// <summary>At the start and for another project somebody has to read once what waits; "To do" does it itself.</summary>
+    private void CountUnlessToDo()
+    {
+        if (_pageKey != NavigationMap.ToDo)
+        {
+            Counting = CountAsync();
+        }
+    }
+
+    private async Task CountAsync()
+    {
+        if (Picker.Current is not { } project)
+        {
+            return;
+        }
+
+        var session = Session();
+        try
+        {
+            var (rows, rules) = await Task.Run(() => (WaitingCounts.ReadPullRequests(_context, session).Rows, WaitingCounts.ReadRules(session))).ConfigureAwait(true);
+            if (rows is not null)
+            {
+                _context.Waiting.Take(project.Name, rows);
+            }
+
+            _context.Waiting.Take(project.Name, rules);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or ArgumentException or UnauthorizedAccessException)
+        {
+            // The numbers stay as they are; the pages say what is wrong.
+            _context.Log.Warning("navigation", "what waits is not readable", ex);
+        }
+    }
+
+    /// <summary>Writes the numbers to the activity bar and the side bar.</summary>
+    private void ShowNumbers()
+    {
+        var waiting = _context.Waiting;
+        foreach (var area in Areas)
+        {
+            area.Count = area.Area switch
+            {
+                Area.ToDo => (NavigationMap.IsVisible(Area.Review) ? waiting.Findings : 0) + (NavigationMap.IsVisible(Area.Train) ? waiting.WaitingRules : 0),
+                Area.Review => waiting.Findings,
+                Area.Train => waiting.WaitingRules,
+                _ => 0,
+            };
+        }
+
+        var measuring = _gym?.Measurements.ToArray().Count(m => m.State is MeasurementState.Preparing or MeasurementState.Running) ?? 0;
+        foreach (var item in _groups.Values.SelectMany(g => g).SelectMany(g => g.Items))
+        {
+            item.Note = item.Entry.Key switch
+            {
+                NavigationMap.PullRequests => Number(waiting.PullRequests),
+                NavigationMap.LastRun => Number(waiting.Findings),
+                NavigationMap.Rules => Number(waiting.Rules),
+                NavigationMap.Gym when measuring > 0 => Number(measuring) + " running",
+                _ => "",
+            };
+        }
+    }
+
+    private static string Number(int value) => value == 0 ? "" : value.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>The navigation of the current area.</summary>
     public IReadOnlyList<NavGroupViewModel> Groups => _groups[_area];
@@ -272,10 +363,11 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
     /// <summary>Raised when the status changes (tray icon).</summary>
     public event EventHandler? StatusChanged;
 
-    /// <summary>Switches the area and opens the page this area showed last.</summary>
+    /// <summary>Switches the area and opens the page this area showed last. "To do" has no side bar, so its icon also reads
+    /// the page again.</summary>
     public void ShowArea(Area area)
     {
-        if (area == _area && Page is not SetupAssistantViewModel)
+        if (area == _area && area != Area.ToDo && Page is not SetupAssistantViewModel)
         {
             return;
         }
@@ -286,16 +378,27 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
     /// <summary>The page an area showed last, when it still belongs to it, else its first one.</summary>
     private string LastPage(Area area)
     {
+        var settings = _context.Settings;
+        // A manager.json written before Review and Train were areas knows only the last page of "Work".
         var last = area switch
         {
-            Area.Work => _context.Settings.LastWorkPage,
-            Area.Reporting => _context.Settings.LastReportingPage,
-            _ => _settingsPage,
+            Area.Review => settings.LastReviewPage ?? settings.LastWorkPage,
+            Area.Train => settings.LastTrainPage ?? settings.LastWorkPage,
+            Area.Reporting => settings.LastReportingPage,
+            Area.Settings => _settingsPage,
+            _ => null,
         };
         return last is not null && NavigationMap.Entries.Any(e => e.Key == last && e.Area == area) ? last : NavigationMap.Home(area);
     }
 
-    /// <summary>Opens a page by its key; unknown keys open the first page of the work area.</summary>
+    /// <summary>The manager starts on the last page of To do, Review or Train.</summary>
+    private string StartPage() =>
+        _context.Settings.LastWorkPage is { } last
+        && NavigationMap.Entries.Any(e => e.Key == last && e.Area is Area.ToDo or Area.Review or Area.Train && NavigationMap.IsVisible(e.Area))
+            ? last
+            : NavigationMap.ToDo;
+
+    /// <summary>Opens a page by its key; unknown keys open "To do".</summary>
     public void Navigate(string key)
     {
         var entry = NavigationMap.Entries.FirstOrDefault(e => e.Key == key) ?? NavigationMap.Find(NavigationMap.ToDo);
@@ -328,8 +431,14 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
         Select(entry.Key);
         switch (entry.Area)
         {
-            case Area.Work:
+            case Area.ToDo:
                 _context.Settings = _context.Settings with { LastWorkPage = entry.Key };
+                break;
+            case Area.Review:
+                _context.Settings = _context.Settings with { LastWorkPage = entry.Key, LastReviewPage = entry.Key };
+                break;
+            case Area.Train:
+                _context.Settings = _context.Settings with { LastWorkPage = entry.Key, LastTrainPage = entry.Key };
                 break;
             case Area.Reporting:
                 _context.Settings = _context.Settings with { LastReportingPage = entry.Key };
@@ -373,6 +482,11 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
         foreach (var item in _groups.Values.SelectMany(g => g).SelectMany(g => g.Items))
         {
             item.IsSelected = item.Entry.Key == key;
+        }
+
+        foreach (var area in Areas)
+        {
+            area.IsSelected = area.Area == _area;
         }
     }
 
@@ -578,6 +692,20 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
         _context.Jobs.Running == 0
         || _context.Shell.Confirm(string.Create(System.Globalization.CultureInfo.InvariantCulture,
             $"{_context.Jobs.Running} jobs are running. Exit anyway?"));
+
+    /// <summary>The visible areas; a line parts the blocks, whichever areas are shown.</summary>
+    private static List<AreaItemViewModel> BuildAreas()
+    {
+        var areas = new List<AreaItemViewModel>();
+        int? block = null;
+        foreach (var entry in NavigationMap.Areas.Where(a => a.Visible))
+        {
+            areas.Add(new AreaItemViewModel(entry, lineAbove: block is { } before && before != entry.Block));
+            block = entry.Block;
+        }
+
+        return areas;
+    }
 
     /// <summary>Consecutive entries with the same group heading form one group, in the order of the map.</summary>
     private static List<NavGroupViewModel> BuildGroups(Area area)

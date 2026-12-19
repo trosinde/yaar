@@ -1,6 +1,6 @@
 # Reports
 
-**Reporting** at the top left switches to four read-only reports of the current project. Quality report, rule
+**Reporting** in the activity bar on the far left opens four read-only reports of the current project. Quality report, rule
 effectiveness and review coverage read the saved reviews and your decisions on this computer; **Costs** reads the whole
 team's data from the rule repository. Each report has a period: pick the first and the last day in the calendars; the report reads again at once. **Apply**
 reads again with the other filters.
