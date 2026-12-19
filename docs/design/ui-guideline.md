@@ -55,6 +55,9 @@ buttons `#3A3F46`. The design canvas still shows the first, darker values; `toke
 
 **Contrast** is part of the tokens: `tokens.json` lists under `contrast` which colour stands on which, with the least ratio –
 4.5 : 1 for text, 3 : 1 for severity marks and input frames (WCAG 2.1). A new pair is added there, and the test calculates it.
+Every text colour is measured on every surface, also under the mouse and on the selected row. Button and input frames have 3 : 1 on page and
+cards. Syntax colours of the code view are not tokens; `Contrast.Readable` lightens them to 4.5 : 1 on the marked line. Disabled controls
+are shown at 55 %.
 
 No colour literal in a view: every colour is a `{DynamicResource …}` of a token. Values live only in
 `Themes/Dark.xaml`, which equals `tokens.json`.
@@ -100,7 +103,7 @@ manager uses the Windows fonts above with the same roles.
 | Link | `AccentBrush`, also in code and Markdown; in a table `CellLink` |
 | Table | `DataGrid` style: monospace upper-case headers in `SubtleTextBrush`, rows 34 px, horizontal lines only, sorted column with ▲ ▼; a header may hold a filter or a check box; the main text column is wide (`*`) with a `MinWidth`, cut text (`CellText`) has a tooltip |
 | Gym boxes | filled accent square = did what it should, red outline = did not, dashed = not run, grey outline = waiting |
-| Code | `CodeView` (AvalonEdit): `CodeBgBrush`, `MonoFont`, line numbers, hit line in `RedBgBrush`, added lines in `GreenBgBrush`; syntax colours that are too dark for the ground are lightened |
+| Code | `CodeView` (AvalonEdit): `CodeBgBrush`, `MonoFont`, line numbers, hit line in `RedBgBrush`, added lines in `GreenBgBrush`; syntax colours are lightened to 4.5 : 1 on the marked line |
 | Progress | jobs ring in the header, bars in the accent; never a modal wait |
 | Allow / Ask / Block | segmented switch: Allow accent, Ask `MajorBrush`, Block `CriticalBrush`, text `OnAccentBrush` |
 
