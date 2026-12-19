@@ -14,6 +14,19 @@ public class RulesValidateTests
     }
 
     [Fact]
+    public void Template_without_flag_only_shows_what_would_change()
+    {
+        var (exitCode, lines) = Run("rules", "template", Path.Join(Root, "demo"));
+
+        Assert.Equal(0, exitCode);
+        Assert.Equal("templates/rule.md  would be updated to the current rule format", lines[0]);
+        Assert.Contains(lines, l => l.StartsWith("Categories without instructions: ", StringComparison.Ordinal));
+        Assert.Equal("Nothing written; --write writes, --publish also commits and pushes.", lines[^1]);
+        Assert.False(Directory.Exists(Path.Join(Root, "demo", "templates")));
+        Assert.Equal(1, Run("rules", "template", Path.Join(Root, "demo"), "--force").ExitCode);
+    }
+
+    [Fact]
     public void Wiki_page_url_without_publish_is_a_usage_error()
     {
         var (exitCode, lines) = Run("rules", "wiki", Path.Join(Root, "demo"), "--page-url", "https://wiki.example.local/{id}");

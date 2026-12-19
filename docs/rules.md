@@ -9,6 +9,9 @@ A rule repository holds one Markdown file per rule and an optional `yade.json`:
   templates/, evaluation/   anything else is never read as a rule
 ```
 
+`templates/rule.md` (the template for new rules) and `templates/categories.md` (what belongs into which category) are
+written by `yade rules template` (decision 60); the skill `yade-new-rule` follows them.
+
 Check a rule repository with:
 
 ```text

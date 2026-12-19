@@ -320,12 +320,15 @@ public sealed class PricesSettingsViewModel : ObservableObject
         _context = context;
         LoadCommand = new AsyncCommand(LoadAsync);
         LoadCommand.Failed += (_, ex) => Message = ex.Message;
+        UpdatePricingCommand = new AsyncCommand(UpdatePricingAsync);
+        UpdatePricingCommand.Failed += (_, ex) => Message = ex.Message;
         OpenFileCommand = new RelayCommand(() => _context.Shell.OpenUrl(_context.ModelsFile), () => File.Exists(_context.ModelsFile));
     }
 
-    public ObservableCollection<PriceRow> Models { get; } = [];
+    /// <summary>One editable row per model: input and output price, and where the price comes from.</summary>
+    public ObservableCollection<PriceRowViewModel> Models { get; } = [];
 
-    /// <summary>"Open settings file": prices are edited in <c>models.json</c>.</summary>
+    /// <summary>"Open settings file": <c>models.json</c>.</summary>
     public RelayCommand OpenFileCommand { get; }
 
     public string? Message
@@ -336,6 +339,9 @@ public sealed class PricesSettingsViewModel : ObservableObject
 
     public AsyncCommand LoadCommand { get; }
 
+    /// <summary>"Update pricing": public list prices for every model without an own price (change polish-prices).</summary>
+    public AsyncCommand UpdatePricingCommand { get; }
+
     public static PriceRow Row(ModelInfo model)
     {
         ArgumentNullException.ThrowIfNull(model);
@@ -344,25 +350,151 @@ public sealed class PricesSettingsViewModel : ObservableObject
             : new PriceRow(model.Id, "no price", "no price");
     }
 
-    private static string Money(decimal value) => value.ToString("0.00##", CultureInfo.InvariantCulture);
+    public static string Money(decimal value) => value.ToString("0.00##", CultureInfo.InvariantCulture);
 
-    private async Task LoadAsync()
+    /// <summary>"list price 2026-12-19", "own", "Copilot plan" or "no price".</summary>
+    public static string SourceText(PriceSource source) => source switch
+    {
+        PriceSource.Reference => "list price " + ReferencePrices.AsOf,
+        PriceSource.Own => "own",
+        PriceSource.CopilotPlan => "Copilot plan (premium requests)",
+        _ => "no price",
+    };
+
+    private async Task<IReadOnlyList<string>?> ModelIdsAsync()
     {
         var file = _context.ModelsFile;
         var catalog = await _context.Jobs.Run("List models", (_, _) => _context.Models.CatalogIfSetUp(file));
-        Models.Clear();
-        if (catalog is null)
+        return catalog?.Models.Select(m => m.Id).ToList();
+    }
+
+    private async Task LoadAsync()
+    {
+        var ids = await ModelIdsAsync();
+        if (ids is null)
+        {
+            Models.Clear();
+            Message = "No model source set up.";
+            return;
+        }
+
+        Show(ids);
+        Message = string.Create(CultureInfo.InvariantCulture,
+            $"{ids.Count} models. USD per million tokens; click a price to enter your own (company agreement). \"Update pricing\" fills public list prices as an order of magnitude.");
+    }
+
+    private async Task UpdatePricingAsync()
+    {
+        IReadOnlyList<string>? ids = Models.Count > 0 ? Models.Select(m => m.Model).ToList() : await ModelIdsAsync();
+        if (ids is null)
         {
             Message = "No model source set up.";
             return;
         }
 
-        foreach (var model in catalog.Models)
+        var file = _context.ModelsFile;
+        var update = await _context.Jobs.Run("Update pricing", (_, _) => PriceService.Update(file, ids));
+        Show(ids);
+        Message = string.Create(CultureInfo.InvariantCulture,
+            $"{update.Set} list prices set (as of {ReferencePrices.AsOf}, standard tier, order of magnitude – company agreements differ), {update.OwnKept} own prices kept.")
+            + (update.Unknown.Count > 0 ? " No list price for: " + string.Join(", ", update.Unknown) + " – enter your own." : "")
+            + (update.Copilot > 0 ? string.Create(CultureInfo.InvariantCulture, $" {update.Copilot} Copilot models are billed by your Copilot plan, not per token.") : "");
+        _context.Log.Info("prices", Message);
+    }
+
+    private void Show(IReadOnlyList<string> ids)
+    {
+        Models.Clear();
+        foreach (var entry in PriceService.Read(_context.ModelsFile, ids))
         {
-            Models.Add(Row(model));
+            Models.Add(new PriceRowViewModel(entry, Save));
+        }
+    }
+
+    /// <summary>Stores what the user typed as an own price; both fields empty removes the price.</summary>
+    private string? Save(PriceRowViewModel row)
+    {
+        var file = _context.ModelsFile;
+        try
+        {
+            if (row.Input.Trim().Length == 0 && row.Output.Trim().Length == 0)
+            {
+                PriceService.Clear(file, row.Model);
+                Message = row.Model + ": price removed; \"Update pricing\" sets the list price again.";
+                return null;
+            }
+
+            if (PriceService.Parse(row.Input) is not { } input || PriceService.Parse(row.Output) is not { } output)
+            {
+                Message = row.Model + ": enter input and output as numbers of 0 or more, for example 4.00 and 20.00.";
+                return Message;
+            }
+
+            PriceService.SetOwn(file, row.Model, input, output);
+            Message = row.Model + ": own price saved.";
+            _context.Log.Info("prices", Message);
+            return null;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or IOException)
+        {
+            Message = ex.Message;
+            return ex.Message;
+        }
+    }
+}
+
+/// <summary>A row of Settings › Models and prices; editing a price stores it as own price.</summary>
+public sealed class PriceRowViewModel : ObservableObject
+{
+    private readonly Func<PriceRowViewModel, string?> _save;
+    private string _input;
+    private string _output;
+    private PriceSource _source;
+
+    public PriceRowViewModel(ModelPriceEntry entry, Func<PriceRowViewModel, string?> save)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        _save = save;
+        Model = entry.Model;
+        _input = entry.Price is { } p ? PricesSettingsViewModel.Money(p.InputPerMillion) : "";
+        _output = entry.Price is { } q ? PricesSettingsViewModel.Money(q.OutputPerMillion) : "";
+        _source = entry.Source;
+    }
+
+    public string Model { get; }
+
+    public string Input
+    {
+        get => _input;
+        set => Edit(ref _input, value, nameof(Input));
+    }
+
+    public string Output
+    {
+        get => _output;
+        set => Edit(ref _output, value, nameof(Output));
+    }
+
+    public string Source => PricesSettingsViewModel.SourceText(_source);
+
+    private void Edit(ref string field, string? value, string name)
+    {
+        if (!Set(ref field, value ?? "", name))
+        {
+            return;
         }
 
-        Message = string.Create(CultureInfo.InvariantCulture, $"{catalog.Models.Count} models. Prices per million tokens, from models.json.");
+        // Wait for the second field of a new price before saving.
+        if (_input.Trim().Length > 0 != (_output.Trim().Length > 0))
+        {
+            return;
+        }
+
+        if (_save(this) is null)
+        {
+            _source = _input.Trim().Length == 0 ? PriceSource.None : PriceSource.Own;
+            OnPropertyChanged(nameof(Source));
+        }
     }
 }
 

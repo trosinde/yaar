@@ -41,11 +41,23 @@ their price in USD per million tokens (input and output):
 
 ![Settings › Models and prices: model-a, model-b, gpt-4.1-mini and gpt-4.1 with their prices per million input and output tokens](images/settings-prices.png)
 
-**Open settings file** opens the model settings, where you enter the prices:
+**Update pricing** fills the public list price of every model YADE knows (Anthropic and OpenAI models, also behind a
+provider prefix such as `azure_ai/`), as of the date in the column **Source**. These are list prices of the standard
+tier – an order of magnitude; your company's agreement, Azure region or cached tokens can differ. Models without a list
+price are named; GitHub Copilot models get none, because the Copilot plan bills them by premium requests.
+
+To use your real prices, click a price in the table and type it (dot or comma); it is stored as **own** price and
+"Update pricing" never changes it. Empty both fields to remove it. **Open settings file** shows the same in
+`models.json`:
 
 ```json
-"prices": { "model-a": { "inputPerMillion": 0.10, "outputPerMillion": 0.40 } }
+"prices": {
+  "azure_ai/claude-opus-5-5": { "inputPerMillion": 4, "outputPerMillion": 20, "source": "reference 2026-12-19" },
+  "model-a": { "inputPerMillion": 0.10, "outputPerMillion": 0.40, "source": "own" }
+}
 ```
+
+An entry without `source` counts as own.
 
 Without a price the cost is shown as `unknown`; everything else works, but the gym cannot know which model is
 cheapest. Older gym results are computed with today's prices and marked `≈`.

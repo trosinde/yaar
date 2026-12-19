@@ -13,6 +13,8 @@
                 ToolTip="Fetches the rule repository, takes new commits when that needs no merge, checks every rule and test case and reads the rules again. Commits and pushes nothing." />
         <Button Content="Update wiki" Command="{Binding PublishWikiCommand}" Margin="0,0,8,4"
                 ToolTip="Writes the good and bad example into every rule, writes the wiki pages, commits rule files, wiki folder and link template and pushes the rule branch – after one question." />
+        <Button Content="Update template" Command="{Binding TemplateCommand}" Margin="0,0,8,4"
+                ToolTip="Brings templates/rule.md to the current rule format (your text between the own markers stays) and adds a section per category to templates/categories.md, after one question; commits and pushes. The skills read both before they write a new rule." />
         <Button Content="Push" Command="{Binding PushCommand}" Margin="0,0,8,4" Visibility="{Binding CanPush, Converter={StaticResource Visible}}"
                 ToolTip="Pushes the local commits of the rule branch (fast-forward only, never forced)." />
         <Button Style="{StaticResource Primary}" Content="{Binding MeasureUntestedLabel}" Command="{Binding MeasureUntestedCommand}" Margin="0,0,8,4"
@@ -21,6 +23,8 @@
         <TextBlock Style="{StaticResource Subtle}" Text="All rules with test cases are measured." VerticalAlignment="Center" Margin="0,0,8,4"
                    Visibility="{Binding HasUntested, Converter={StaticResource Visible}, ConverterParameter=invert}" />
       </WrapPanel>
+      <TextBlock Text="{Binding CategoriesNote}" Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,0,0,8"
+                 Visibility="{Binding CategoriesNote, Converter={StaticResource Visible}}" />
       <views:BusyBar />
       <TextBlock Text="{Binding Message}" Style="{StaticResource Subtle}" Margin="0,0,0,10" Visibility="{Binding Message, Converter={StaticResource Visible}}" />
       <WrapPanel Margin="0,0,0,10">
