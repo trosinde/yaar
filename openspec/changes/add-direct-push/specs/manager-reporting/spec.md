@@ -78,3 +78,24 @@ months plus the remaining months at the mean of the last three full months), and
 #### Scenario: Drill down
 - **WHEN** the owner opens a month
 - **THEN** its rules are listed with execution, training and total, and a rule opens into its models
+
+### Requirement: Development cost per rule
+The cost overview SHALL show per month and year the rules created and released and the mean training cost per created
+and per released rule, and SHALL forecast training as new rules per month × mean training cost per created rule. Each
+year SHALL end in one expected total of execution plus training.
+
+#### Scenario: Created and released
+- **WHEN** a rule file was first committed on the rule branch in March and set to `released` in April
+- **THEN** it counts as created in March and released in April, with the cost of all its gym results
+
+#### Scenario: Mean cost per rule
+- **WHEN** 12 rules were created in the last three months with 36 USD training cost in total, 8 of them released
+- **THEN** the overview shows 3.00 USD per created rule and 4.50 USD per released rule
+
+#### Scenario: Planned rules for the budget
+- **WHEN** the owner enters 60 new rules for next year and the mean is 3.00 USD per created rule
+- **THEN** the next year's training budget is 180 USD and the expected total of the year is execution plus 180 USD
+
+#### Scenario: Year total
+- **WHEN** the owner looks at a year
+- **THEN** execution and training are shown per month and per year apart, followed by one expected total for the year

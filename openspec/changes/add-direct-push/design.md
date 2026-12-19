@@ -77,6 +77,15 @@ Year: actual so far, expected whole year = actual + remaining months × mean of 
 that mean × 12. Training is uneven (bursts when rules are developed); it is forecast the same way but shown apart, so a
 training burst does not hide in the review cost. Export (D7) contains the year view.
 
+### D10 Development cost per rule and expected year total
+Owner: an average for rule development from history. Created = first commit that adds the rule file on the rule
+branch (from `git log --diff-filter=A` in the clone of D2); released = first commit with `status: released`. Training
+cost of a rule = sum of all runs in all its result files. Means per created and per released rule, per month, year and
+overall. Training forecast = new rules per month × mean cost per created rule; the number of new rules comes from the
+last three full months or from a planned number the owner enters for the budget year (kept in the user's settings).
+This replaces the plain three-month mean of D9 for training. Every year ends in one line "expected total": execution
+plus training.
+
 ## Risks
 - [Policy needs a reviewer] Pull requests of YADE stay open → the manager shows them with the reason; the owner asks
   the Azure DevOps administrators for an exception (branch `yade-gym/*` or path `evaluation/results/`).
