@@ -1,7 +1,6 @@
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
-using System.Runtime.InteropServices;
 using Yade.Manager.Core;
 using Forms = System.Windows.Forms;
 
@@ -46,11 +45,7 @@ public sealed class TrayIcon : IDisposable
         _current = CreateIcon(state, 32);
         _icon.Icon = _current;
         _icon.Text = tooltip.Length > 63 ? tooltip[..63] : tooltip;
-        if (old is not null)
-        {
-            DestroyIcon(old.Handle);
-            old.Dispose();
-        }
+        old?.Dispose();
     }
 
     public void ShowBalloon(string title, string text) =>
@@ -89,18 +84,66 @@ public sealed class TrayIcon : IDisposable
             }
         }
 
-        return Icon.FromHandle(bmp.GetHicon());
+        using var stream = new MemoryStream(IconFile(bmp));
+        return new Icon(stream);
     }
 
     public void Dispose()
     {
         _icon.Visible = false;
         _icon.Dispose();
-        if (_current is not null)
+        _current?.Dispose();
+    }
+
+    /// <summary>The bitmap as a 32-bit .ico file in memory, so the icon owns its handle and no Win32 call is needed
+    /// to free it.</summary>
+    private static byte[] IconFile(Bitmap bmp)
+    {
+        var w = bmp.Width;
+        var h = bmp.Height;
+        var maskRow = (w + 31) / 32 * 4;
+        var image = 40 + (w * h * 4) + (maskRow * h);
+        using var ms = new MemoryStream(6 + 16 + image);
+        using (var o = new BinaryWriter(ms, System.Text.Encoding.UTF8, leaveOpen: true))
         {
-            DestroyIcon(_current.Handle);
-            _current.Dispose();
+            o.Write((short)0); // ICONDIR: reserved, type 1 = icon, one image
+            o.Write((short)1);
+            o.Write((short)1);
+            o.Write((byte)(w >= 256 ? 0 : w)); // ICONDIRENTRY
+            o.Write((byte)(h >= 256 ? 0 : h));
+            o.Write((byte)0);
+            o.Write((byte)0);
+            o.Write((short)1);
+            o.Write((short)32);
+            o.Write(image);
+            o.Write(6 + 16);
+            o.Write(40); // BITMAPINFOHEADER, height counts colour and mask
+            o.Write(w);
+            o.Write(h * 2);
+            o.Write((short)1);
+            o.Write((short)32);
+            o.Write(0);
+            o.Write(w * h * 4);
+            o.Write(0);
+            o.Write(0);
+            o.Write(0);
+            o.Write(0);
+            for (var y = h - 1; y >= 0; y--) // colour rows bottom-up, BGRA
+            {
+                for (var x = 0; x < w; x++)
+                {
+                    var c = bmp.GetPixel(x, y);
+                    o.Write(c.B);
+                    o.Write(c.G);
+                    o.Write(c.R);
+                    o.Write(c.A);
+                }
+            }
+
+            o.Write(new byte[maskRow * h]); // AND mask unused: the alpha channel decides
         }
+
+        return ms.ToArray();
     }
 
     private static GraphicsPath Rounded(float x, float y, float w, float h, float r)
@@ -113,8 +156,4 @@ public sealed class TrayIcon : IDisposable
         p.CloseFigure();
         return p;
     }
-
-    [DllImport("user32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool DestroyIcon(IntPtr handle);
 }
