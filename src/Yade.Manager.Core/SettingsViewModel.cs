@@ -147,6 +147,7 @@ public sealed class ModelSourceSettingsViewModel : ObservableObject
     private int _source;
     private string _endpoint = "";
     private string _key = "";
+    private string _keyVariableName = "";
     private string _keyState = "";
     private string? _message;
     private string? _signInCode;
@@ -178,6 +179,13 @@ public sealed class ModelSourceSettingsViewModel : ObservableObject
     {
         get => _endpoint;
         set => Set(ref _endpoint, value?.Trim() ?? "");
+    }
+
+    /// <summary>Name of the environment variable that holds the API key (<c>apiKeyEnv</c>); stored keys are filed under it.</summary>
+    public string KeyVariableName
+    {
+        get => _keyVariableName;
+        set => Set(ref _keyVariableName, value?.Trim() ?? "");
     }
 
     public string Key
@@ -224,6 +232,7 @@ public sealed class ModelSourceSettingsViewModel : ObservableObject
     {
         Source = SetupService.CurrentModelSource(File).Choice;
         Endpoint = SetupService.CurrentEndpoint(File) ?? "";
+        KeyVariableName = Variable;
         RefreshKeyState();
     }
 
@@ -245,6 +254,12 @@ public sealed class ModelSourceSettingsViewModel : ObservableObject
             }
 
             SetupService.SetModelSource(File, _source);
+            if (_source != SetupAssistantViewModel.CopilotSource && _keyVariableName != Variable)
+            {
+                KeyVariableName = SetupService.SetKeyVariable(File, _keyVariableName);
+                RefreshKeyState();
+            }
+
             _context.Log.Info("settings", string.Create(CultureInfo.InvariantCulture, $"model source {_source}, endpoint {(_endpoint.Length > 0 ? _endpoint : "none")}"));
             Message = "Saved.";
         }

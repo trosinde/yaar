@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
+using Yade.Core.Models;
 
 namespace Yade.Application.Tests;
 
@@ -45,6 +46,22 @@ public sealed class ServiceTests : IDisposable
         Assert.Equal(3, SetupService.CurrentModelSource(file).Choice);
         SetupService.SetModelSource(file, 1);
         Assert.Equal(1, SetupService.CurrentModelSource(file).Choice);
+    }
+
+    [Fact]
+    public void Key_variable_is_written_and_validated()
+    {
+        var file = Path.Join(_temp, "models.json");
+        SetupService.SetEndpoint(file, "https://llm.example.local");
+
+        Assert.Equal("TEAM_LLM_KEY", SetupService.SetKeyVariable(file, " TEAM_LLM_KEY "));
+        Assert.Equal("TEAM_LLM_KEY", SetupService.KeyVariable(file));
+        Assert.StartsWith("https://llm.example.local", SetupService.CurrentEndpoint(file), StringComparison.Ordinal);
+
+        Assert.Throws<ArgumentException>(() => SetupService.SetKeyVariable(file, "1BAD-NAME"));
+        Assert.Equal("TEAM_LLM_KEY", SetupService.KeyVariable(file));
+
+        Assert.Equal(ModelSettings.DefaultKeyVariable, SetupService.SetKeyVariable(file, ""));
     }
 
     [Fact]

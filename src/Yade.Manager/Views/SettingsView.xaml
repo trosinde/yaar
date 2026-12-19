@@ -46,6 +46,9 @@
         <TextBlock Text="{Binding SignInCode}" FontWeight="SemiBold" Margin="0,8,0,0" Visibility="{Binding SignInCode, Converter={StaticResource Visible}}" />
         <TextBlock Text="{Binding SignInStatus}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,8,0,0"
                    Visibility="{Binding SignInStatus, Converter={StaticResource Visible}}" />
+        <TextBlock Style="{StaticResource Label}" Text="Key variable" Margin="0,12,0,4" />
+        <TextBox Text="{Binding KeyVariableName, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Key variable"
+                 ToolTip="Name of the environment variable that holds the API key (apiKeyEnv in models.json). A stored key is kept under this name. Saved with Save." />
         <TextBlock Style="{StaticResource Label}" Text="API key" Margin="0,16,0,4" />
         <TextBlock Text="{Binding KeyState}" Margin="0,0,0,6" />
         <DockPanel>
