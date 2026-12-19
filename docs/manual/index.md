@@ -21,7 +21,8 @@ it to review pull requests – from OpenCode or GitHub Copilot CLI, or on the co
 9. [Models and costs](09-models.md) – API key or GitHub Copilot, model names, prices
 10. [Messages and troubleshooting](10-troubleshooting.md) – what a message means and what to do
 11. [Reference](11-reference.md) – all commands, files, folders and environment variables
-12. [The YADE Manager](12-manager.md) – first start, the window, settings, updates, diagnostic log
+12. [The YADE Manager](12-manager.md) – first start, the window, training, review, settings, updates, diagnostic log
+13. [Pull request check in the pipeline](13-pipeline.md) – branch policy, pipeline, permissions; the YADE step is planned
 
 Conventions: what you type or what YADE prints is in `code`. Values in angle brackets such as `<project>` are to be
 replaced. Examples use placeholders only: the server `https://devops.example.local`, the project `demo`, the rules

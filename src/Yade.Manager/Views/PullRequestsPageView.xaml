@@ -1,0 +1,40 @@
+<UserControl x:Class="Yade.Manager.Views.PullRequestsPageView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Yade.Manager.Core;assembly=Yade.Manager.Core"
+             xmlns:views="clr-namespace:Yade.Manager.Views" x:Name="Root">
+  <DockPanel>
+    <StackPanel DockPanel.Dock="Top">
+      <TextBlock Style="{StaticResource PageTitle}" Text="Open pull requests" />
+      <TextBlock Style="{StaticResource Subtle}" Text="{Binding Target}" Margin="0,2,0,10" />
+      <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+        <Button Content="Refresh" Command="{Binding RefreshCommand}" />
+        <Button Style="{StaticResource Primary}" Content="Review selected" Command="{Binding ReviewSelectedCommand}" Margin="8,0,0,0" />
+        <ComboBox ItemsSource="{x:Static vm:PullRequestsPageViewModel.Views}" SelectedItem="{Binding View, Mode=TwoWay}" Width="180" Margin="16,0,0,0" AutomationProperties.Name="View" />
+        <TextBlock Style="{StaticResource Subtle}" Text="{Binding Counts}" Margin="12,0,0,0" VerticalAlignment="Center" />
+      </StackPanel>
+      <views:BusyBar />
+      <TextBlock Text="{Binding Problem}" Foreground="{DynamicResource RedFgBrush}" Margin="0,0,0,10" Visibility="{Binding Problem, Converter={StaticResource Visible}}" />
+    </StackPanel>
+    <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Subtle}" FontSize="12" Margin="0,8,0,0"
+               Text="Changed since review: posting is refused until the pull request is reviewed again." />
+    <DataGrid ItemsSource="{Binding Rows}" AutomationProperties.Name="Pull requests">
+      <DataGrid.Columns>
+        <DataGridCheckBoxColumn Binding="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" IsReadOnly="False" Width="34" />
+        <DataGridTemplateColumn Header="PR" Width="60">
+          <DataGridTemplateColumn.CellTemplate>
+            <DataTemplate>
+              <Button Style="{StaticResource Link}" Content="{Binding Id}" Command="{Binding DataContext.OpenCommand, ElementName=Root}" CommandParameter="{Binding}" HorizontalAlignment="Left" />
+            </DataTemplate>
+          </DataGridTemplateColumn.CellTemplate>
+        </DataGridTemplateColumn>
+        <DataGridTextColumn Header="Title" Binding="{Binding Title}" Width="*" />
+        <DataGridTextColumn Header="Author" Binding="{Binding Author}" Width="120" />
+        <DataGridTextColumn Header="Last review" Binding="{Binding LastReview}" Width="200" />
+        <DataGridTextColumn Header="State" Binding="{Binding State}" Width="150" />
+        <DataGridTextColumn Header="Findings" Binding="{Binding Findings}" Width="150" />
+        <DataGridTextColumn Header="Decided" Binding="{Binding Decided}" Width="70" />
+      </DataGrid.Columns>
+    </DataGrid>
+  </DockPanel>
+</UserControl>

@@ -36,8 +36,9 @@ internal sealed class TestManager : IDisposable
 
     public string Skills { get; }
 
-    /// <summary>A fake model endpoint for measurements; null means no network calls are expected.</summary>
-    public HttpMessageHandler? Endpoint { get; set; }
+    /// <summary>The HTTP handler of the environment: offline by default (every call answers 503, never the network);
+    /// tests set a fake endpoint or a fake Azure DevOps.</summary>
+    public HttpMessageHandler Endpoint { get; set; } = new Offline();
 
     public ManagerContext Context() =>
         new(new YadeEnvironment(name => Variables.GetValueOrDefault(name), Keys, Endpoint), Shell, new InlineDispatcher(),
@@ -78,6 +79,47 @@ internal sealed class TestManager : IDisposable
         Git(target, "add", "-A");
         Git(target, "commit", "-m", "demo rules");
         return target;
+    }
+
+    /// <summary>A code repository with pull request 42 (a swallowed exception), fake Azure DevOps and fake models that
+    /// find it; the project "demo" on a git copy of the demo rules. Returns the fake Azure DevOps.</summary>
+    public FakeAzure WithReview()
+    {
+        var source = Path.Join(Root, "source");
+        Directory.CreateDirectory(Path.Join(source, "src", "Demo"));
+        Git(source, "init", "-b", "main");
+        Git(source, "config", "user.email", "test@example.local");
+        Git(source, "config", "user.name", "test");
+        Git(source, "config", "commit.gpgsign", "false");
+        File.WriteAllText(Path.Join(source, "README.md"), "demo\n");
+        Git(source, "add", "-A");
+        Git(source, "commit", "-m", "base");
+        var target = Output(source, "rev-parse", "HEAD");
+        Git(source, "checkout", "-b", "feature");
+        File.WriteAllText(Path.Join(source, "src", "Demo", "OrderWorker.cs"),
+            "namespace Demo;\n\npublic sealed class OrderWorker(IOrderQueue queue)\n{\n    public void ProcessNext()\n    {\n        try\n        {\n            queue.Dequeue().Process();\n        }\n        catch (InvalidOperationException)\n        {\n            // ignored\n        }\n    }\n}\n");
+        Git(source, "add", "-A");
+        Git(source, "commit", "-m", "worker");
+        var azure = new FakeAzure(new Uri(source).AbsoluteUri, Output(source, "rev-parse", "HEAD"), target);
+        WithEndpoint(new Routing(FakeEndpoint.Correct(), azure));
+        Variables["YADE_REVIEWS"] = Path.Join(Root, "reviews");
+        Variables["YADE_STATS"] = Path.Join(Root, "stats");
+        ProjectSettings.Save(Variables[ProjectSettings.EnvironmentVariable]!, new Project("demo", CodeRepository, DemoCopy(), "main", null, null));
+        return azure;
+    }
+
+    private static string Output(string folder, params string[] args)
+    {
+        var start = new ProcessStartInfo("git") { WorkingDirectory = folder, RedirectStandardOutput = true, RedirectStandardError = true };
+        foreach (var arg in args)
+        {
+            start.ArgumentList.Add(arg);
+        }
+
+        using var process = Process.Start(start)!;
+        var output = process.StandardOutput.ReadToEnd().Trim();
+        process.WaitForExit();
+        return output;
     }
 
     /// <summary>Model endpoint and key for a measurement with the fake endpoint.</summary>
@@ -216,4 +258,15 @@ internal sealed class FakeUpdates(string current, bool installed) : IUpdateSourc
         Applied++;
         return Task.CompletedTask;
     }
+}
+
+/// <summary>Answers every request with 503 at once: no test reaches the network by accident.</summary>
+internal sealed class Offline : HttpMessageHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+        Task.FromResult(Unavailable());
+
+    /// <summary>The response goes to the caller, which disposes it.</summary>
+    private static HttpResponseMessage Unavailable() =>
+        new(System.Net.HttpStatusCode.ServiceUnavailable) { Content = new StringContent("offline test") };
 }

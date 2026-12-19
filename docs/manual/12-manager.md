@@ -4,8 +4,9 @@ The YADE Manager is the window and tray icon that the setup `Yade-win-Setup.exe`
 [Installation and setup](03-installation.md#with-the-setup)). It works on the same files as the command line: what you
 set up in one is there in the other.
 
-This version holds the frame, the setup assistant, the settings and **training** (rules, gym, release). Reviews and
-reports follow in the next versions; their pages already show what they will do and when they come.
+This version holds the frame, the setup assistant, the settings, **training** (rules, gym, release) and **review**
+(to do, pull requests, runs, the finding queue). Reports follow in a later version; their pages already show what they
+will do and when they come.
 
 Long work never blocks the window: pages that read many files show a wait indicator ("Reading rules …"), and a thin bar
 over every page shows that jobs run (measurements, syncs, releases). Closing the window keeps them running; "Exit"
@@ -68,6 +69,36 @@ reach the model. The result file is written into the rule repository as on the c
 **OpenCode**: with OpenCode Desktop the manager opens the rule folder as a project; with only the command line it starts
 `opencode` in a console in that folder. The prompt is always on the clipboard – paste it into OpenCode. If the folder
 does not open (the project link of OpenCode Desktop is new), open the folder named in the message yourself.
+
+## Review pull requests
+
+**To do** is the start page: how many findings wait for a decision ("Go through 4 findings"), "Run review now" with the
+category and status of your last run, the pull requests with open findings, and the rules waiting in training.
+
+**Open pull requests** lists the open pull requests into the target branch with their last review, findings and
+decisions. "Changed since review" means a new commit came in: its findings cannot be posted until it is reviewed
+again. Select pull requests and "Review selected" to review only those.
+
+**Run review** chooses category and status (observe and released, released only, observe only), all open or the
+selected pull requests, and skips those without a new commit since their last review. It shows the most model calls
+before you start, runs as a job and posts nothing.
+
+**Last run** shows the overview of the saved reviews per category, as `yade review overview` does; "Open as page" opens
+the same overview in the browser.
+
+**Going through findings** shows one finding at a time, most severe first over all pull requests: rule, file and line,
+the code around the line, and the comment exactly as it will be posted. Decide with a key:
+
+| Key | Decision | What happens |
+|---|---|---|
+| P | Post | the comment is posted on the pull request under your account (refused if the pull request changed) |
+| F | Wrong | the finding becomes a good test case of its rule; "Measure <rule> again now" is offered |
+| S | Skip | nothing is posted |
+| K | Back | to the previous finding |
+
+An optional reason is kept with the decision. Decisions are stored next to the saved review, without code or finding
+text; after a new commit and a new review the findings are undecided again. "Report a missed problem" adds a bad test
+case for a rule, file and line of the pull request.
 
 ## Settings
 

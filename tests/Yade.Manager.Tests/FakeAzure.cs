@@ -1,0 +1,79 @@
+using System.Net;
+using System.Text;
+using System.Text.Json.Nodes;
+
+namespace Yade.Manager.Tests;
+
+/// <summary>Fake Azure DevOps: one active pull request 42 into main, records requests; no network.</summary>
+internal sealed class FakeAzure(string cloneUrl, string sourceCommit, string targetCommit) : HttpMessageHandler
+{
+    private readonly List<(HttpMethod Method, string Path)> _requests = [];
+
+    public IReadOnlyList<(HttpMethod Method, string Path)> Requests
+    {
+        get
+        {
+            lock (_requests)
+            {
+                return [.. _requests];
+            }
+        }
+    }
+
+    public string SourceCommit { get; set; } = sourceCommit;
+
+    private string PullRequest => new JsonObject
+    {
+        ["pullRequestId"] = 42,
+        ["title"] = "Add order worker",
+        ["createdBy"] = new JsonObject { ["displayName"] = "Demo Author" },
+        ["sourceRefName"] = "refs/heads/feature",
+        ["targetRefName"] = "refs/heads/main",
+        ["lastMergeSourceCommit"] = new JsonObject { ["commitId"] = SourceCommit },
+        ["lastMergeTargetCommit"] = new JsonObject { ["commitId"] = targetCommit },
+        ["creationDate"] = "2026-12-17T08:00:00Z",
+        ["repository"] = new JsonObject { ["remoteUrl"] = cloneUrl },
+    }.ToJsonString();
+
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var path = request.RequestUri!.AbsolutePath;
+        lock (_requests)
+        {
+            _requests.Add((request.Method, path));
+        }
+
+        var json = path.EndsWith("/threads", StringComparison.Ordinal) ? """{"id":1}"""
+            : path.EndsWith("/pullrequests", StringComparison.OrdinalIgnoreCase) ? "{\"value\":[" + PullRequest + "]}"
+            : path.Contains("/pullrequests/", StringComparison.OrdinalIgnoreCase) ? PullRequest
+            : """{"defaultBranch":"refs/heads/main"}""";
+        return Task.FromResult(Json(json));
+    }
+
+    /// <summary>The response goes to the caller, which disposes it.</summary>
+    private static HttpResponseMessage Json(string json) =>
+        new(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
+}
+
+/// <summary>Model calls (host llm.example.local) to the fake models, everything else to the fake Azure DevOps.</summary>
+internal sealed class Routing(HttpMessageHandler models, HttpMessageHandler azure) : HttpMessageHandler
+{
+    private readonly HttpMessageInvoker _models = new(models, disposeHandler: false);
+    private readonly HttpMessageInvoker _azure = new(azure, disposeHandler: false);
+
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+        request.RequestUri!.Host == "llm.example.local"
+            ? _models.SendAsync(request, cancellationToken)
+            : _azure.SendAsync(request, cancellationToken);
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _models.Dispose();
+            _azure.Dispose();
+        }
+
+        base.Dispose(disposing);
+    }
+}

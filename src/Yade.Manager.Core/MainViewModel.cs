@@ -5,7 +5,7 @@ namespace Yade.Manager.Core;
 
 /// <summary>The window: area switch, navigation, project picker, search, jobs, footer and the page shown (design D2,
 /// D7). Each area remembers its last page, also across starts (<c>manager.json</c>).</summary>
-public sealed class MainViewModel : ObservableObject, ITrainNavigator
+public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNavigator
 {
     private readonly ManagerContext _context;
     private readonly Dictionary<Area, IReadOnlyList<NavGroupViewModel>> _groups;
@@ -15,6 +15,7 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator
     private SettingsViewModel? _settings;
     private GymPageViewModel? _gym;
     private RulesPageViewModel? _rules;
+    private ReviewSession? _session;
     private bool _searchOpen;
     private ManagerStatus _status = new(ManagerState.Running, "");
 
@@ -35,8 +36,10 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator
         {
             RefreshStatus();
             _rules = null;
+            _session?.Dispose();
+            _session = null;
             _gym?.Refresh();
-            if (_pageKey is NavigationMap.Rules or NavigationMap.Gym)
+            if (_pageKey is NavigationMap.Rules or NavigationMap.Gym or NavigationMap.ToDo or NavigationMap.PullRequests or NavigationMap.LastRun)
             {
                 Navigate(_pageKey);
             }
@@ -152,6 +155,9 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator
             NavigationMap.Settings => SettingsPage(),
             NavigationMap.Rules when Picker.Current is not null => RulesPage(),
             NavigationMap.Gym when Picker.Current is not null => GymPage(),
+            NavigationMap.ToDo when Picker.Current is not null => new ToDoPageViewModel(_context, Session(), this, this),
+            NavigationMap.PullRequests when Picker.Current is not null => new PullRequestsPageViewModel(_context, Session(), this),
+            NavigationMap.LastRun when Picker.Current is not null => new LastRunPageViewModel(_context, Session(), this),
             _ => new PlannedPageViewModel(entry),
         };
         foreach (var item in _groups.Values.SelectMany(g => g).SelectMany(g => g.Items))
@@ -265,6 +271,47 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator
     }
 
     public void OpenRules() => Navigate(NavigationMap.Rules);
+
+    /// <summary>The review of the current project; connects to Azure DevOps on first use.</summary>
+    public ReviewSession Session() => _session ??= new ReviewSession(_context, Picker.Current!);
+
+    public void OpenToDo() => Navigate(NavigationMap.ToDo);
+
+    public void OpenPullRequests() => Navigate(NavigationMap.PullRequests);
+
+    public void OpenLastRun() => Navigate(NavigationMap.LastRun);
+
+    /// <summary>The queue of undecided findings, under "Review".</summary>
+    public void OpenQueue(IReadOnlyList<int> pullRequests)
+    {
+        if (Picker.Current is null)
+        {
+            return;
+        }
+
+        Navigate(NavigationMap.LastRun);
+        Page = new FindingQueueViewModel(_context, Session(), pullRequests, this, this);
+    }
+
+    /// <summary>"Run review"; with <paramref name="start"/> it starts at once with the last filters.</summary>
+    public void OpenRunReview(IReadOnlyList<int>? pullRequests, bool start)
+    {
+        if (Picker.Current is null)
+        {
+            return;
+        }
+
+        Navigate(NavigationMap.PullRequests);
+        var run = new RunReviewViewModel(_context, Session(), this, pullRequests);
+        Page = run;
+        if (start)
+        {
+            Reviewing = run.StartWhenLoadedAsync();
+        }
+    }
+
+    /// <summary>The review run started from "Run review now"; tests await it.</summary>
+    public Task Reviewing { get; private set; } = Task.CompletedTask;
 
     /// <summary>Opens the gym and measures the rules one after the other.</summary>
     public void Measure(IReadOnlyList<string> ruleIds)

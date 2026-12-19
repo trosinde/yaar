@@ -43,11 +43,11 @@ public sealed class ShellTests : IDisposable
         _manager.WithModels().WithProject("app");
         var main = Main();
 
-        main.Navigate("prs");
+        main.Navigate("impact");
 
         var page = Assert.IsType<PlannedPageViewModel>(main.Page);
-        Assert.Equal("Open pull requests", page.Title);
-        Assert.Equal("Comes with Review (phase 3)", page.PhaseText);
+        Assert.Equal("Rule effectiveness", page.Title);
+        Assert.Equal("Comes with Reporting (phase 5)", page.PhaseText);
         Assert.Single(main.Groups.SelectMany(g => g.Items), i => i.IsSelected);
     }
 
@@ -78,7 +78,7 @@ public sealed class ShellTests : IDisposable
         Assert.IsType<SetupAssistantViewModel>(Main().Page);
 
         _manager.WithProject("app");
-        Assert.IsType<PlannedPageViewModel>(Main().Page);
+        Assert.IsType<ToDoPageViewModel>(Main().Page);
     }
 
     [Fact]

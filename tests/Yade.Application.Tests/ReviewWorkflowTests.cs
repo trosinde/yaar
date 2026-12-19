@@ -1,0 +1,94 @@
+using Yade.Core;
+using Yade.Core.Review;
+
+namespace Yade.Application.Tests;
+
+/// <summary>The review of the manager on the application layer (change add-manager-review).</summary>
+public sealed class ReviewWorkflowTests : IDisposable
+{
+    private readonly ReviewFixture _fixture = new();
+
+    public void Dispose() => _fixture.Dispose();
+
+    private ReviewWorkflow Workflow() => new(_fixture.Environment(), _fixture.Project);
+
+    [Fact]
+    public void Run_queue_post_and_rows()
+    {
+        using var workflow = Workflow();
+        var pr = Assert.Single(workflow.PullRequests());
+        Assert.False(pr.Reviewed);
+        Assert.Equal(1, workflow.Estimate(ReviewFixture.DemoRule, 1).Rules);
+
+        var lines = workflow.Run([pr.PullRequest], ReviewFixture.DemoRule, skipUnchanged: true, "0.0.0-test", cancel: TestContext.Current.CancellationToken);
+        Assert.Equal("1 findings", Assert.Single(lines).Result.Split(" · ")[0]);
+        var again = workflow.Run([pr.PullRequest], ReviewFixture.DemoRule, skipUnchanged: true, "0.0.0-test", cancel: TestContext.Current.CancellationToken);
+        Assert.True(Assert.Single(again).Skipped);
+
+        var item = Assert.Single(workflow.Queue([42]));
+        Assert.Equal("DEMO-001", item.Finding.RuleId);
+        Assert.Contains(workflow.Excerpt(item).Lines, l => l.Marked && l.Text.Contains("catch", StringComparison.Ordinal));
+        Assert.Contains("DEMO-001", ReviewWorkflow.Comment(item), StringComparison.Ordinal);
+
+        Assert.Equal("Posted on pull request 42.", workflow.Decide(item, TriageDecision.Post, "Correct and important"));
+        Assert.Contains(_fixture.Azure.Requests, r => r.Method == HttpMethod.Post && r.Path.EndsWith("/threads", StringComparison.Ordinal));
+        Assert.Empty(workflow.Queue([42]));
+        var row = Assert.Single(workflow.PullRequests());
+        Assert.Equal((1, 0, false), (row.Findings, row.Undecided, row.Changed));
+
+        var stored = File.ReadAllText(TriageStore.PathOf(workflow.Reviews, ReviewFixture.Repo, 42));
+        Assert.Contains("\"Post\"", stored, StringComparison.Ordinal);
+        Assert.DoesNotContain("swallowed", stored, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Wrong_finding_becomes_a_good_case_and_missed_problem_a_bad_case()
+    {
+        using var workflow = Workflow();
+        var pr = Assert.Single(workflow.PullRequests()).PullRequest;
+        workflow.Run([pr], ReviewFixture.DemoRule, skipUnchanged: false, "0.0.0-test", cancel: TestContext.Current.CancellationToken);
+        var item = Assert.Single(workflow.Queue([42]));
+
+        Assert.StartsWith("DEMO-001: test case 'good: false positive in pull request 42", workflow.Decide(item, TriageDecision.Wrong, null), StringComparison.Ordinal);
+        Assert.StartsWith("bad: missed in pull request 42 src/Demo/OrderWorker.cs:5", workflow.Missed(42, "DEMO-001", "src/Demo/OrderWorker.cs", 5), StringComparison.Ordinal);
+
+        var cases = File.ReadAllText(Path.Join(_fixture.Rules, "evaluation", "expected-findings.md"));
+        Assert.Contains("good: false positive in pull request 42", cases, StringComparison.Ordinal);
+        Assert.Contains("bad: missed in pull request 42", cases, StringComparison.Ordinal);
+        Assert.DoesNotContain(_fixture.Azure.Requests, r => r.Method == HttpMethod.Post);
+    }
+
+    [Fact]
+    public void Changed_pull_request_refuses_posting_and_its_findings_are_undecided_on_a_new_commit()
+    {
+        using var workflow = Workflow();
+        var pr = Assert.Single(workflow.PullRequests()).PullRequest;
+        workflow.Run([pr], ReviewFixture.DemoRule, skipUnchanged: false, "0.0.0-test", cancel: TestContext.Current.CancellationToken);
+        var item = Assert.Single(workflow.Queue([42]));
+        workflow.Decide(item, TriageDecision.Skip, null);
+        Assert.Empty(workflow.Queue([42]));
+
+        _fixture.Azure.SourceCommit = new string('a', 40);
+        Assert.True(Assert.Single(workflow.PullRequests()).Changed);
+        var error = Assert.Throws<InvalidOperationException>(() => workflow.Decide(item, TriageDecision.Post, null));
+        Assert.StartsWith("pull request changed since the review", error.Message, StringComparison.Ordinal);
+
+        var entry = new TriageEntry(item.Review.SourceCommit, item.Finding.RuleId, item.Finding.File, item.Finding.Line, TriageDecision.Skip, null, DateTimeOffset.UtcNow);
+        Assert.True(entry.Matches(item.Review.SourceCommit, item.Finding));
+        Assert.False(entry.Matches(new string('a', 40), item.Finding));
+    }
+
+    [Fact]
+    public void Queue_is_most_severe_first()
+    {
+        ReviewFinding Finding(int number, Severity severity, string level) =>
+            new(number, "DEMO-00" + number, "t", level, severity, RuleStatus.Released, "a.cs", number, "m", null);
+        var review = new ReviewResult(ReviewFixture.Repo, 7, "t", "refs/heads/f", new string('b', 40), new string('c', 40), "u", null,
+            [], [], [], [Finding(1, Severity.Minor, "L1"), Finding(2, Severity.Critical, "L2"), Finding(3, Severity.Major, "L3"), Finding(4, Severity.Critical, "L3")], null);
+        Directory.CreateDirectory(_fixture.Variables["YADE_REVIEWS"]!);
+        ReviewStore.Save(_fixture.Variables["YADE_REVIEWS"]!, review);
+        using var workflow = Workflow();
+
+        Assert.Equal(new[] { 4, 2, 3, 1 }, workflow.Queue([7]).Select(i => i.Finding.Number));
+    }
+}
