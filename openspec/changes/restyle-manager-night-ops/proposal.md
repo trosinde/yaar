@@ -8,7 +8,7 @@ point it out, and a fixed test checks every screen in every pull request.
 
 ## What Changes
 - **Guideline and tokens**: `docs/design/ui-guideline.md` (layout, colours, type, shapes, components, screen list) and
-  `docs/design/tokens.json` (single source of colours, fonts, font sizes, radii, tray colours). Decision 62.
+  `docs/design/tokens.json` (single source of colours, fonts, font sizes, radii, tray colours). Decision 65.
 - **Always applied**: `openspec/config.yaml` puts the guideline into the context of every change and adds rules for
   proposal, design, specs and tasks; `CLAUDE.md` says the same for coding agents; the spec `ui-design` lives in
   `openspec/specs/` from this change on.
@@ -37,5 +37,5 @@ _None._ Behaviour of the pages stays; only look and shell layout change.
 ## Impact
 - Code: `src/Yade.Manager` (themes, styles, main window, views, tray icon, app start), `tools/Screenshots`.
 - Tests: `tests/Yade.Manager.Tests/DesignGuidelineTests.cs`.
-- Docs: `docs/design/`, `docs/decisions.md` (62), `docs/manual/04-the-window.md`, `CLAUDE.md`, `openspec/config.yaml`.
+- Docs: `docs/design/`, `docs/decisions.md` (65), `docs/manual/04-the-window.md`, `CLAUDE.md`, `openspec/config.yaml`.
 - CI: `.github/workflows/ci.yml` step "UI guideline (all screens)".

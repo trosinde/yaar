@@ -8,9 +8,9 @@
     <TextBlock Style="{StaticResource PageTitle}" Text="Rule effectiveness" />
     <TextBlock Style="{StaticResource Subtle}" Text="Which rules earn their tokens on real pull requests? From your reviews and decisions and the comment threads in Azure DevOps." Margin="0,2,0,10" TextWrapping="Wrap" />
     <WrapPanel Margin="0,0,0,10">
-      <TextBox Text="{Binding From, UpdateSourceTrigger=PropertyChanged}" Width="100" AutomationProperties.Name="From (yyyy-MM-dd)" />
+      <DatePicker SelectedDate="{Binding FromDate, Mode=TwoWay}" SelectedDateFormat="Short" Width="140" AutomationProperties.Name="From" ToolTip="First day of the period" />
       <TextBlock Text=" – " VerticalAlignment="Center" />
-      <TextBox Text="{Binding To, UpdateSourceTrigger=PropertyChanged}" Width="100" AutomationProperties.Name="To (yyyy-MM-dd)" />
+      <DatePicker SelectedDate="{Binding ToDate, Mode=TwoWay}" SelectedDateFormat="Short" Width="140" AutomationProperties.Name="To" ToolTip="Last day of the period" />
       <Button Content="Apply" Command="{Binding ApplyCommand}" Margin="8,0,0,0" />
       <Button Content="Read comment threads" Command="{Binding ThreadsCommand}" Margin="8,0,0,0" ToolTip="States of the posted comments from Azure DevOps" />
     </WrapPanel>

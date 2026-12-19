@@ -7,7 +7,7 @@ using System.Xml.Linq;
 
 namespace Yade.Manager.Tests;
 
-/// <summary>Night Ops UI guideline (decision 62, docs/design/ui-guideline.md section 8): every screen of the manager
+/// <summary>Night Ops UI guideline (decision 65, docs/design/ui-guideline.md section 8): every screen of the manager
 /// follows the design tokens of docs/design/tokens.json. Runs in every pull request; a screen that breaks the
 /// guideline fails the build. Reads files only, so it needs no window.</summary>
 public sealed partial class DesignGuidelineTests
@@ -131,6 +131,25 @@ public sealed partial class DesignGuidelineTests
     }
 
     [Fact]
+    public void Code_behind_and_controls_take_colours_from_the_tokens()
+    {
+        // Only the tray draws with fixed colours (tray colours of the tokens, checked below).
+        var allowed = new[] { "Tray/TrayIcon.cs", "Converters.cs" };
+        var problems = Directory.EnumerateFiles(_manager, "*.cs", SearchOption.AllDirectories)
+            .Select(f => Path.GetRelativePath(_manager, f).Replace('\\', '/'))
+            .Where(f => !f.StartsWith("bin/", StringComparison.Ordinal) && !f.StartsWith("obj/", StringComparison.Ordinal))
+            .Where(f => !allowed.Contains(f, StringComparer.Ordinal))
+            .SelectMany(f => File.ReadAllLines(Path.Join(_manager, f))
+                .Select((text, index) => (File: f, Line: index + 1, Text: text))
+                .Where(l => ColorLiteralInCode().IsMatch(l.Text)))
+            .Select(l => string.Create(CultureInfo.InvariantCulture, $"{l.File} line {l.Line}: {l.Text.Trim()}"))
+            .ToList();
+
+        Assert.True(problems.Count == 0, "Colour literals in code; use a token brush (SetResourceReference or TryFindResource):"
+            + Environment.NewLine + string.Join(Environment.NewLine, problems));
+    }
+
+    [Fact]
     public void Every_screen_is_listed_in_the_guideline()
     {
         var missing = XamlFiles()
@@ -249,6 +268,11 @@ public sealed partial class DesignGuidelineTests
 
         return dir?.FullName ?? throw new InvalidOperationException("Yade.slnx not found above the test output.");
     }
+
+    /// <summary>Colour literals in C#: Color.FromRgb/FromArgb with hex numbers, named Colors, Brushes other than
+    /// Transparent, or "#RRGGBB" strings.</summary>
+    [GeneratedRegex(@"Color\.FromA?Rgb\(\s*0x|\bColors\.[A-Z]|\bBrushes\.(?!Transparent\b)[A-Z]|""#[0-9A-Fa-f]{6,8}""")]
+    private static partial Regex ColorLiteralInCode();
 
     [GeneratedRegex("^#[0-9A-Fa-f]{3,8}$")]
     private static partial Regex HexColor();

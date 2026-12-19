@@ -71,7 +71,9 @@ The menu shows the status and your projects (a click opens the window on that pr
 automation now**, **Pause automation** / **Resume automation** ([chapter 9](09-automation.md)), **Start with Windows**
 and **Exit**. "Exit" asks while jobs run.
 
-The icon is a dark "Y" on a light green tile. A red dot means YADE cannot work yet (no model source or no project), a grey
+The icon is a dark "Y" whose right arm runs out into a check mark, on a light green tile; the same icon marks the
+window, the taskbar entry, the start menu, the notifications, `yade.exe` and the setup. If Windows still shows the old
+icon after an update, sign out and in again once. A red dot means YADE cannot work yet (no model source or no project), a grey
 tile that the automation is paused.
 
 ## Settings

@@ -30,6 +30,7 @@ public sealed class SetupAssistantViewModel : ObservableObject
     private string? _signInCode;
     private bool _needsSignIn;
     private AssistantViewModel? _assistant;
+    private GymModelPickerViewModel? _gymModels;
 
     public SetupAssistantViewModel(ManagerContext context)
     {
@@ -40,7 +41,11 @@ public sealed class SetupAssistantViewModel : ObservableObject
         _source = source.Choice;
         _endpoint = SetupService.CurrentEndpoint(file) ?? "";
         Project = new ProjectFormViewModel(context);
-        Project.Saved += (_, _) => Assistant = new AssistantViewModel(context);
+        Project.Saved += (_, saved) =>
+        {
+            GymModels = new GymModelPickerViewModel(context, saved.Rules);
+            Assistant = new AssistantViewModel(context);
+        };
         FinishCommand = new RelayCommand(() => Finished?.Invoke(this, EventArgs.Empty), () => _assistant is not null);
         NextCommand = new RelayCommand(Next, CanGoNext);
         BackCommand = new RelayCommand(Back, () => _step > 0);
@@ -160,6 +165,13 @@ public sealed class SetupAssistantViewModel : ObservableObject
             Set(ref _assistant, value);
             FinishCommand.Refresh();
         }
+    }
+
+    /// <summary>Gym models of the first project's <c>yade.json</c>, shown after it was saved; null before.</summary>
+    public GymModelPickerViewModel? GymModels
+    {
+        get => _gymModels;
+        private set => Set(ref _gymModels, value);
     }
 
     /// <summary>"Done": leaves the assistant for "To do".</summary>

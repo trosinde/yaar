@@ -4,4 +4,4 @@
 - [x] 1.2 `PriceService` read, update, own, clear. Verify: `PriceServiceTests`.
 - [x] 1.3 Manager: "Update pricing", editable prices, column Source. Verify: CI build; owner on his 31 models.
 - [x] 1.4 Decision 61, manual chapter 11. Verify: review in the pull request.
-- [ ] 1.5 Release checklist: check the list prices before each release.
+- [x] 1.5 Release checklist: check the list prices before each release. Verify: `docs/development.md` "Release checklist"; review in the pull request.

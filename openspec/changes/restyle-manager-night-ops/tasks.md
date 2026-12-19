@@ -2,7 +2,7 @@
 
 ## 1. Guideline, always applied
 - [x] 1.1 `docs/design/ui-guideline.md` and `docs/design/tokens.json` from the chosen design (D1). Verify: review in the pull request against the canvas page "4 · Night Ops · alle Screens".
-- [x] 1.2 Decision 62 in `docs/decisions.md`; roadmap row 11f. Verify: review.
+- [x] 1.2 Decision 65 in `docs/decisions.md`; roadmap row 11f. Verify: review.
 - [x] 1.3 `openspec/config.yaml` context and rules, `CLAUDE.md`, spec `ui-design` in `openspec/specs/`. Verify: `npx @fission-ai/openspec@1.17.0 validate --all --strict`.
 
 ## 2. Colours and styles

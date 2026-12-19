@@ -14,7 +14,7 @@
 - No project data: only synthetic data under `demo/`. Never real repositories, URLs, code, review comments,
   people or rules.
 - Everything in English: code, specs, UI strings, messages. The concept is in German.
-- UI look is fixed (decision 62): every screen follows `docs/design/ui-guideline.md` ("Night Ops") with the tokens of
+- UI look is fixed (decision 65): every screen follows `docs/design/ui-guideline.md` ("Night Ops") with the tokens of
   `docs/design/tokens.json` – token brushes only, no colour literals or font names in views, sizes and radii from the
   scales, new screens listed in the guideline. `DesignGuidelineTests` checks every screen in every pull request; a red
   guideline test is fixed in the screen or by changing guideline and tokens together, never by loosening the test.

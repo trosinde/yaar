@@ -51,32 +51,37 @@ reviews finished before stay saved. While the run goes on you can open other pag
 
 ## Last run
 
-**Last run** shows the result of the saved reviews as one table per rule category: pull requests as rows, rules as
-columns, the worst finding first.
+**Last run** shows the result of the saved reviews with one tab per rule category. Each tab is one table: pull requests
+as rows, rules as columns, the worst finding first. Light, PR, title and author stay in place while you scroll through
+the rule columns. **Click a cell** and the panel on the right lists its findings – a rule cell the findings of that rule
+in that pull request, the PR or title the findings of the whole pull request – with **Go through these findings**.
 
 ![The page Last run: review overview per category with the pull requests that have findings, the rules with a hit and the clean pull requests in one line](images/last-run.png)
 
 ✓ checked, nothing found · – no file of the pull request for this rule · the coloured marks are critical, major and
 minor with the number of findings · × not run · ° rule in observe · **Hits**: pull requests with a finding / pull
-requests checked. **Full matrix** shows every pull request and every rule; **Open as page** opens the same overview in
-the browser, where a click on a number shows the findings.
+requests checked. **Full matrix** shows every pull request and every rule in one wide table per category; **Only hits**
+goes back. The command line also writes the overview as
+a page for the browser (`yade review overview --open`).
 
 ## Going through findings
 
-**Go through findings** (on To do, Run review or Last run) shows one finding at a time, most severe first over all
-pull requests:
+**Go through findings** (on To do, Run review or Last run) lists all findings on the left – severity, rule, level, pull
+request, file and line, and what you decided – most severe first over all pull requests. The chosen finding is shown on
+the right; click another one in the list, or move with **‹ Previous** / **Next ›** (keys K and J, or ↑ and ↓):
 
 ![Going through findings: finding 1 of 3, critical DEMO-003 Dispose disposable fields in src/Shop/InvoiceExport.cs line 5, the code around the line, the comment as it will appear in the pull request, and the buttons Post as comment, Wrong, Skip and Back](images/finding.png)
 
-You see the rule, file and line, the code around the line (`>>` marks it) and the comment exactly as it will be
-posted. Decide with a button or a key:
+You see the rule, file and line, the message and the fix, the code around the line with syntax colours and the line
+marked, and the comment as it will look in the pull request (its Markdown source below). Decide with a button or a
+key; the list shows the decision and the next open finding comes up:
 
 | Key | Button | What happens |
 |---|---|---|
 | P | **Post as comment** | the comment is posted on that line of the pull request under your Azure DevOps account; refused if the pull request changed since the review |
 | F | **Wrong (false positive)** | the finding becomes a good test case of its rule; the manager offers to measure the rule again |
 | S | **Skip** | nothing is posted |
-| K | **Back** | to the previous finding |
+| K / J | **‹ Previous** / **Next ›** | to the previous or next finding |
 
 A **Reason** (optional) is kept with the decision. Decisions are stored with the saved review; after a new commit and
 a new review the findings are undecided again. **Report a missed problem** adds a bad test case for a rule, file and

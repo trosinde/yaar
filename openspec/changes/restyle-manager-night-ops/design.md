@@ -14,7 +14,7 @@ needs a new colour or size adds it to the tokens and the guideline first.
 
 ### D2 Dark only
 Night Ops is a dark design; a light variant would double every check and was not asked for. `Theme` (registry read of
-the app mode) and `Light.xaml` are removed. Decision 62 replaces "light and dark" of the manager decisions.
+the app mode) and `Light.xaml` are removed. Decision 65 replaces "light and dark" of the manager decisions.
 
 ### D3 Windows fonts with the roles of the design
 The canvas uses Space Grotesk, Inter and JetBrains Mono. The manager ships no fonts (no new third-party files in the

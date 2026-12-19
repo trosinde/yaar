@@ -14,14 +14,14 @@ context: |
     https://dev.example.local/org/project.
   - Secrets: API key and tokens never in plain text on disk, in logs, in tests or commits.
   - Everything in English: artifacts, UI strings, messages.
-  - UI look (decision 62, binding): every user interface follows the "Night Ops" guideline
+  - UI look (decision 65, binding): every user interface follows the "Night Ops" guideline
     docs/design/ui-guideline.md with the tokens of docs/design/tokens.json (spec ui-design). Dark only, activity bar,
     side bar, status bar, accent #C6F36B, no colour literals, fonts, font sizes and radii only from the tokens.
     DesignGuidelineTests checks every screen of the manager in every pull request.
 
 rules:
   proposal:
-    - A change that adds or changes a screen says so under Impact and names the board of the design canvas it follows (docs/design/ui-guideline.md, decision 62).
+    - A change that adds or changes a screen says so under Impact and names the board of the design canvas it follows (docs/design/ui-guideline.md, decision 65).
   design:
     - Screens follow docs/design/ui-guideline.md; a new colour, font size, radius or component goes into the guideline and docs/design/tokens.json first.
   specs:

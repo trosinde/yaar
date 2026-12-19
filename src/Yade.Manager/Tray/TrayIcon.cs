@@ -1,6 +1,5 @@
 using System.Drawing;
 using System.Drawing.Drawing2D;
-using System.Drawing.Text;
 using System.IO;
 using Yade.Manager.Core;
 using Forms = System.Windows.Forms;
@@ -8,8 +7,9 @@ using Forms = System.Windows.Forms;
 namespace Yade.Manager.Tray;
 
 /// <summary>Notification-area icon (requirement "Tray icon"): a click shows the menu, a double-click opens the manager.
-/// The glyph is a dark "Y" on the Night Ops accent tile (tray colours of docs/design/tokens.json, decision 62), with a
-/// yellow or red dot for attention and error; a grey tile with a white "Y" when stopped.</summary>
+/// The glyph is the check-Y (a "Y" whose right arm runs out into a check mark, decision 63), dark on the Night Ops
+/// accent tile (tray colours of docs/design/tokens.json, decision 65), with a yellow or red dot for attention and
+/// error; a grey tile with a white glyph when stopped. Same geometry as <c>Assets/yade.ico</c>.</summary>
 public sealed class TrayIcon : IDisposable
 {
     private readonly Forms.NotifyIcon _icon = new();
@@ -56,7 +56,8 @@ public sealed class TrayIcon : IDisposable
     public void ShowBalloon(string title, string text, Action? open = null)
     {
         _balloonAction = open;
-        _icon.ShowBalloonTip(8000, title, text, Forms.ToolTipIcon.Info);
+        // No stock icon: Windows then shows the tray icon, so notifications carry the check-Y too.
+        _icon.ShowBalloonTip(8000, title, text, Forms.ToolTipIcon.None);
     }
 
     public static Icon CreateIcon(ManagerState state, int size)
@@ -65,7 +66,6 @@ public sealed class TrayIcon : IDisposable
         using (var g = Graphics.FromImage(bmp))
         {
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
             g.Clear(Color.Transparent);
             var s = size / 24f;
             var stopped = state == ManagerState.Stopped;
@@ -76,11 +76,11 @@ public sealed class TrayIcon : IDisposable
                 g.FillPath(bg, path);
             }
 
-            using (var font = new Font("Segoe UI", 15 * s, FontStyle.Bold, GraphicsUnit.Pixel))
-            using (var glyph = new SolidBrush(stopped ? Color.White : Color.FromArgb(0x0B, 0x0D, 0x12)))
-            using (var format = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+            using (var pen = new Pen(stopped ? Color.White : Color.FromArgb(0x0B, 0x0D, 0x12), 2.7f * s) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
             {
-                g.DrawString("Y", font, glyph, new RectangleF(0, 0.5f * s, 24 * s, 24 * s), format);
+                // The check-Y: the left arm and the long right arm form a check mark, the stem makes it a "Y".
+                g.DrawLines(pen, [new PointF(5.8f * s, 9.6f * s), new PointF(10.6f * s, 14.2f * s), new PointF(18.8f * s, 4.8f * s)]);
+                g.DrawLine(pen, 10.6f * s, 14.2f * s, 10.6f * s, 19.6f * s);
             }
 
             if (state is ManagerState.Attention or ManagerState.Error)

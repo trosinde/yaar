@@ -23,7 +23,7 @@
         <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
           <Button Style="{StaticResource Primary}" Content="Add project" Command="{Binding AddCommand}" />
           <Button Content="Edit" Margin="8,0,0,0" Command="{Binding EditCommand}" CommandParameter="{Binding SelectedItem, ElementName=ProjectGrid}" />
-          <Button Content="Sync rules" Margin="8,0,0,0" Command="{Binding SyncCommand}" CommandParameter="{Binding SelectedItem, ElementName=ProjectGrid}" />
+          <Button Content="Refresh" ToolTip="Same as Refresh on the Rules page: fetch and fast-forward the rule branch, then validate the rules" Margin="8,0,0,0" Command="{Binding SyncCommand}" CommandParameter="{Binding SelectedItem, ElementName=ProjectGrid}" />
           <Button Content="Remove" Margin="8,0,0,0" Command="{Binding RemoveCommand}" CommandParameter="{Binding SelectedItem, ElementName=ProjectGrid}" />
         </StackPanel>
         <TextBlock Text="{Binding Message}" Style="{StaticResource Subtle}" Margin="0,8,0,0" />
@@ -39,6 +39,9 @@
         <views:SourceChoice x:Name="SettingsSource" />
         <TextBlock Style="{StaticResource Label}" Text="Endpoint" Margin="0,12,0,4" />
         <TextBox Text="{Binding Endpoint, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Endpoint" />
+        <TextBlock Style="{StaticResource Label}" Text="Key variable" Margin="0,12,0,4" />
+        <TextBox Text="{Binding KeyVariable, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Key variable"
+                 ToolTip="Environment variable that may hold the API key (apiKeyEnv). A stored key belongs to this name." />
         <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
           <Button Style="{StaticResource Primary}" Content="Save" Command="{Binding SaveCommand}" />
           <Button Content="Sign in to GitHub Copilot" Margin="8,0,0,0" Command="{Binding SignInCommand}" />
@@ -204,6 +207,18 @@
           <Button Style="{StaticResource Primary}" Content="Download OpenCode Desktop" Command="{Binding DownloadCommand}"
                   Visibility="{Binding OpenCodeMissing, Converter={StaticResource Visible}}" Margin="0,0,8,0" />
           <Button Content="Check again" Command="{Binding RefreshCommand}" />
+        </StackPanel>
+        <!-- Own path when the search finds nothing (owner test 19.12.2026). -->
+        <StackPanel Margin="0,14,0,0" MaxWidth="680" HorizontalAlignment="Left" Visibility="{Binding ShowPath, Converter={StaticResource Visible}}">
+          <TextBlock Style="{StaticResource Label}" Text="Path to OpenCode (OpenCode.exe of OpenCode Desktop, or opencode.exe of the command line)" Margin="0,0,0,4" />
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Content="Remove" Margin="8,0,0,0" Command="{Binding ClearPathCommand}" ToolTip="Forget the path and search again" />
+            <Button DockPanel.Dock="Right" Content="Use this path" Margin="8,0,0,0" Command="{Binding SetPathCommand}" />
+            <TextBox Text="{Binding OwnPath, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Path to OpenCode"
+                     ToolTip="For example C:\Users\you\AppData\Local\Programs\OpenCode\OpenCode.exe – in Explorer: Shift + right click › Copy as path" />
+          </DockPanel>
+          <TextBlock Text="{Binding PathProblem}" Foreground="{DynamicResource RedFgBrush}" Margin="0,4,0,0"
+                     Visibility="{Binding PathProblem, Converter={StaticResource Visible}}" />
         </StackPanel>
         <TextBlock Style="{StaticResource Subtle}" Margin="0,10,0,0"
                    Text="YADE does not install OpenCode. The setup installs only YADE, the command line yade and the skills." />

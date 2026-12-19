@@ -19,5 +19,9 @@
     <PackageVersion Include="Velopack" Version="1.2.161" />
     <!-- Manual build tool only (build/ManualBuilder, not shipped); same version as the owner's MCP servers. -->
     <PackageVersion Include="Markdig" Version="1.6.0" />
+    <!-- YADE Manager only: Markdig also renders Markdown in the window (finding text, comments, overview, wiki page), and
+         AvalonEdit shows code with syntax colours, line numbers and the finding's line (owner decision 19.12.2026,
+         concept "Findings-Ansicht"). Read-only use, no scripts. -->
+    <PackageVersion Include="AvalonEdit" Version="6.3.0.90" />
   </ItemGroup>
 </Project>

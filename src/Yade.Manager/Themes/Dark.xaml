@@ -1,6 +1,6 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-  <!-- Night Ops (decision 62): the only colour dictionary of the manager. Values = docs/design/tokens.json;
+  <!-- Night Ops (decision 65): the only colour dictionary of the manager. Values = docs/design/tokens.json;
        DesignGuidelineTests checks that both stay equal. Views use these brushes by key, never colour literals. -->
   <SolidColorBrush x:Key="WindowBgBrush" Color="#0E1016" />
   <SolidColorBrush x:Key="ContentBgBrush" Color="#0B0D12" />

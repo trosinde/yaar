@@ -8,13 +8,63 @@ namespace Yade.Core.Review;
 public sealed record OverviewRule(string Title, string Category, RuleStatus Status);
 
 /// <summary>One table of an overview: the category it belongs to as title (empty when it continues the table before),
-/// column titles, rows of cell texts and an optional line below it.</summary>
-public sealed record OverviewTable(string Title, IReadOnlyList<string> Columns, IReadOnlyList<string[]> Rows, string? Note = null);
+/// column titles, rows of cell texts and an optional line below it. A matrix also names the rule of each column
+/// (<paramref name="RuleIds"/>, null for the other columns) and the pull request of each row (<paramref name="PullRequests"/>,
+/// null for the hits row), so a client can show the findings of a cell.</summary>
+public sealed record OverviewTable(
+    string Title, IReadOnlyList<string> Columns, IReadOnlyList<string[]> Rows, string? Note = null,
+    IReadOnlyList<string?>? RuleIds = null, IReadOnlyList<int?>? PullRequests = null);
 
 /// <summary>What <c>yade review overview</c> prints: a header line, an optional status line, one table per rule category,
 /// notes and a legend.</summary>
 public sealed record OverviewView(
     string Header, string? Status, IReadOnlyList<OverviewTable> Tables, IReadOnlyList<string> Notes, string Legend);
+
+/// <summary>The overview as Markdown, the same for every client (decision 43): the manager renders it, an agent shows
+/// it as tables (owner test 19.12.2026: the manager showed the console text).</summary>
+public static class OverviewMarkdown
+{
+    public static string Render(OverviewView view)
+    {
+        ArgumentNullException.ThrowIfNull(view);
+        var text = new System.Text.StringBuilder();
+        text.Append("**").Append(Cell(view.Header)).Append("**\n\n");
+        if (!string.IsNullOrEmpty(view.Status))
+        {
+            text.Append(view.Status).Append("\n\n");
+        }
+
+        foreach (var table in view.Tables)
+        {
+            if (table.Title.Length > 0)
+            {
+                text.Append("### ").Append(table.Title).Append("\n\n");
+            }
+
+            text.Append("| ").Append(string.Join(" | ", table.Columns.Select(Cell))).Append(" |\n");
+            text.Append('|').Append(string.Concat(table.Columns.Select(_ => "---|"))).Append('\n');
+            foreach (var row in table.Rows)
+            {
+                text.Append("| ").Append(string.Join(" | ", row.Select(Cell))).Append(" |\n");
+            }
+
+            text.Append('\n');
+            if (table.Note is { } note)
+            {
+                text.Append(note).Append("\n\n");
+            }
+        }
+
+        foreach (var note in view.Notes.Append(view.Legend))
+        {
+            text.Append(note).Append("\n\n");
+        }
+
+        return text.ToString().TrimEnd() + "\n";
+    }
+
+    private static string Cell(string text) => text.Replace("|", "\\|", StringComparison.Ordinal).ReplaceLineEndings(" ");
+}
 
 /// <summary>Pull requests and findings of the last overview of one selection, to mark what is new.</summary>
 public sealed record OverviewSnapshot(IReadOnlyList<int> PullRequests, IReadOnlyList<string> Findings);
@@ -83,7 +133,8 @@ public static class ReviewOverview
         IReadOnlyDictionary<string, OverviewRule> rules,
         OverviewSnapshot? previous,
         bool all,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        bool wide = false)
     {
         var data = Read(repositoryName, reviews, rules, previous, now);
         var rows = data.Rows;
@@ -91,7 +142,7 @@ public static class ReviewOverview
             rows.Where(r => r.Review is not null).Select(r => r.Id).Order().ToList(),
             rows.SelectMany(r => r.Findings.Select(f => Key(r.Id, f))).Order(StringComparer.Ordinal).ToList());
 
-        var tables = data.Categories.SelectMany(c => Tables(c, rules, all)).ToList();
+        var tables = data.Categories.SelectMany(c => Tables(c, rules, all, wide)).ToList();
         var notes = new List<string>();
         string? status = null;
         if (!all)
@@ -271,7 +322,9 @@ public static class ReviewOverview
         return new Cell(kind, findings, fresh);
     }
 
-    private static List<OverviewTable> Tables(CategoryData category, IReadOnlyDictionary<string, OverviewRule> rules, bool all)
+    /// <summary>With <paramref name="wide"/> (a client that scrolls, like the manager) every category is one matrix,
+    /// however many rules it has: no narrow table, no blocks.</summary>
+    private static List<OverviewTable> Tables(CategoryData category, IReadOnlyDictionary<string, OverviewRule> rules, bool all, bool wide)
     {
         var rows = all ? category.Rows : category.Rows.Where(r => r.Group <= Group.Minor).ToList();
         if (rows.Count == 0 || (!all && category.RulesWithHit.Count == 0))
@@ -279,9 +332,9 @@ public static class ReviewOverview
             return [];
         }
 
-        return !all && category.RulesWithHit.Count > RuleColumnsPerTable
+        return !all && !wide && category.RulesWithHit.Count > RuleColumnsPerTable
             ? [Narrow(category, rows, rules)]
-            : Matrix(category, rows, all ? category.Rules : category.RulesWithHit, rules, all);
+            : Matrix(category, rows, all ? category.Rules : category.RulesWithHit, rules, all, wide ? Math.Max(1, (all ? category.Rules : category.RulesWithHit).Count) : RuleColumnsPerTable);
     }
 
     /// <summary>Six columns however many rules there are: the rules with the most severe findings are named in the last
@@ -319,10 +372,11 @@ public static class ReviewOverview
     }
 
     private static List<OverviewTable> Matrix(
-        CategoryData category, IReadOnlyList<Row> rows, IReadOnlyList<string> ruleIds, IReadOnlyDictionary<string, OverviewRule> rules, bool all)
+        CategoryData category, IReadOnlyList<Row> rows, IReadOnlyList<string> ruleIds, IReadOnlyDictionary<string, OverviewRule> rules, bool all,
+        int columnsPerTable)
     {
         var tables = new List<OverviewTable>();
-        List<string[]> blocks = [.. ruleIds.Chunk(RuleColumnsPerTable)];
+        List<string[]> blocks = [.. ruleIds.Chunk(columnsPerTable)];
         for (var b = 0; b < blocks.Count; b++)
         {
             var last = b == blocks.Count - 1;
@@ -342,7 +396,10 @@ public static class ReviewOverview
             }
 
             cells.Add([.. light, "Hits", "", "", .. block.Select(id => Hit(category.Rows, id)), .. last ? Totals(category.Rows) : []]);
-            tables.Add(new OverviewTable(b == 0 ? Title(category) : "", columns, cells));
+            string?[] lead = [.. light.Select(_ => (string?)null), null, null, null];
+            string?[] ruleColumns = [.. lead, .. block, .. last ? new string?[] { null, null } : []];
+            int?[] pullRequests = [.. rows.Select(r => (int?)r.Id), null];
+            tables.Add(new OverviewTable(b == 0 ? Title(category) : "", columns, cells, null, ruleColumns, pullRequests));
         }
 
         return tables;

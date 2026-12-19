@@ -1,6 +1,6 @@
 # YADE UI guideline – "Night Ops"
 
-Binding for every user interface of YADE: the manager today, a web client later (decision 62). Every OpenSpec change
+Binding for every user interface of YADE: the manager today, a web client later (decision 65). Every OpenSpec change
 that adds or changes a screen follows this guideline, and `DesignGuidelineTests` checks the manager in every pull
 request. A change that needs something the guideline does not have changes the guideline and `tokens.json` in the
 same pull request – never a screen alone.
@@ -35,7 +35,7 @@ standard, in these colours.
 
 ## 3. Colours
 
-Dark only. The manager no longer follows the Windows light mode (decision 62 replaces "light and dark").
+Dark only. The manager no longer follows the Windows light mode (decision 65 replaces "light and dark").
 
 | Token | Use |
 |---|---|
@@ -80,7 +80,7 @@ manager uses the Windows fonts above with the same roles.
 | Pill | `Pill` with `Tag` Green / Yellow / Red / Grey; status of a rule: released green, observe info, draft grey |
 | Table | `DataGrid` style: monospace upper-case headers in `SubtleTextBrush`, rows 34 px, horizontal lines only, sorted column with ▲ ▼ |
 | Gym boxes | filled accent square = did what it should, red outline = did not, dashed = not run, grey outline = waiting |
-| Code | `CodeBgBrush`, `MonoFont`, line numbers, hit line in `RedBgBrush`, added lines in `GreenBgBrush` |
+| Code | `CodeView` (AvalonEdit): `CodeBgBrush`, `MonoFont`, line numbers, hit line in `RedBgBrush`, added lines in `GreenBgBrush`; syntax colours that are too dark for the ground are lightened |
 | Progress | jobs ring in the header, bars in the accent; never a modal wait |
 | Allow / Ask / Block | segmented switch: Allow accent, Ask `MajorBrush`, Block `CriticalBrush`, text `OnAccentBrush` |
 
@@ -91,7 +91,7 @@ to this list in the same pull request; the test fails for a screen that is not l
 
 | File | Board |
 |---|---|
-| `MainWindow.xaml` | shell: activity bar, side bar, status bar, search, jobs list |
+| `MainWindow.xaml` | shell: activity bar with the check-Y on the accent tile, side bar, status bar, search, jobs list |
 | `Tray/TrayMenuWindow.xaml` | Tray menu |
 | `Views/ToDoPageView.xaml` | Work · To do |
 | `Views/PlannedPageView.xaml` | To do · no project, pages that come later |
@@ -113,6 +113,9 @@ to this list in the same pull request; the test fails for a screen that is not l
 | `Views/BusyBar.xaml` | component: wait indicator of a page |
 | `Views/JobRing.xaml` | component: jobs ring |
 
+The controls written in C# (`Views/CodeView.cs`, `Views/MarkdownView.cs`, `Views/GridTable.cs`) take their colours and
+fonts by resource key as well.
+
 Every listed view whose board does not start with "part:" or "component:" is a page and starts with a `PageTitle`;
 parts and components are shown inside a page.
 
@@ -126,6 +129,8 @@ parts and components are shown inside a page.
 4. Every XAML file of the manager is listed in section 7, and every page view uses `PageTitle`.
 5. No emoji in XAML.
 6. The tray icon and the tray menu dot use the tray colours of `tokens.json`.
+7. No colour literal in C# of the manager (controls such as `CodeView` and `MarkdownView` take token brushes); only
+   the tray code draws with the tray colours.
 
 ## 9. Designs and screenshots
 

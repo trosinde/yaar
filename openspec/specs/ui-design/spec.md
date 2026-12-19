@@ -1,14 +1,14 @@
 # ui-design Specification
 
 ## Purpose
-The look of every YADE user interface: the "Night Ops" guideline (`docs/design/ui-guideline.md`, decision 62) with the
+The look of every YADE user interface: the "Night Ops" guideline (`docs/design/ui-guideline.md`, decision 65) with the
 tokens of `docs/design/tokens.json`, binding for every change, and the fixed test that checks every screen of the
 manager in every pull request. Introduced by `restyle-manager-night-ops`.
 
 ## Requirements
 
 ### Requirement: Night Ops guideline for every screen
-Every user interface of YADE SHALL follow `docs/design/ui-guideline.md` ("Night Ops", decision 62) with the tokens of
+Every user interface of YADE SHALL follow `docs/design/ui-guideline.md` ("Night Ops", decision 65) with the tokens of
 `docs/design/tokens.json`. A change that adds or changes a screen SHALL name the board of the design canvas it follows
 and SHALL change guideline and tokens in the same pull request when it needs something they do not have.
 
@@ -40,10 +40,9 @@ jobs and the version with its update state.
   marked active
 
 ### Requirement: Fixed guideline test in every pull request
-`DesignGuidelineTests` SHALL check every XAML file of the manager in every CI run: tokens equal `Themes/Dark.xaml`,
-fonts equal `Themes/Styles.xaml`, no colour literal, no font name, no font size or corner radius outside the scales,
-no emoji, every screen listed in the guideline, every page with a `PageTitle`, the tray colours of the tokens, and
-screenshots rendered with `Themes/Dark.xaml`. CI SHALL run it as its own step "UI guideline (all screens)".
+`DesignGuidelineTests` SHALL check every XAML file of the manager in every CI run against section 8 of the guideline:
+tokens, fonts, colour literals in XAML and C#, font sizes, corner radii, emoji, the screen list, page titles, tray
+colours and the screenshot theme. CI SHALL run it as its own step "UI guideline (all screens)".
 
 #### Scenario: Colour literal in a view
 - **WHEN** a pull request sets `Foreground="#067647"` in a view
@@ -52,3 +51,7 @@ screenshots rendered with `Themes/Dark.xaml`. CI SHALL run it as its own step "U
 #### Scenario: Unlisted screen
 - **WHEN** a pull request adds `Views/NewThingView.xaml` without listing it in the guideline
 - **THEN** `Every_screen_is_listed_in_the_guideline` fails and names the file
+
+#### Scenario: Colour literal in a control
+- **WHEN** a pull request draws with `Color.FromArgb(0x40, 0xE5, 0x48, 0x4D)` in `Views/CodeView.cs`
+- **THEN** `Code_behind_and_controls_take_colours_from_the_tokens` fails and names the file and the line

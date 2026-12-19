@@ -9,9 +9,9 @@
     <TextBlock Style="{StaticResource Subtle}" Text="Where does pull request quality stand against the released rules? A report only: no comments, no gate." Margin="0,2,0,10" />
     <Border Style="{StaticResource Card}" Margin="0,0,0,12">
       <WrapPanel>
-      <TextBox Text="{Binding From, UpdateSourceTrigger=PropertyChanged}" Width="100" AutomationProperties.Name="From (yyyy-MM-dd)" />
+      <DatePicker SelectedDate="{Binding FromDate, Mode=TwoWay}" SelectedDateFormat="Short" Width="140" AutomationProperties.Name="From" ToolTip="First day of the period" />
       <TextBlock Text=" – " VerticalAlignment="Center" />
-      <TextBox Text="{Binding To, UpdateSourceTrigger=PropertyChanged}" Width="100" AutomationProperties.Name="To (yyyy-MM-dd)" />
+      <DatePicker SelectedDate="{Binding ToDate, Mode=TwoWay}" SelectedDateFormat="Short" Width="140" AutomationProperties.Name="To" ToolTip="Last day of the period" />
         <CheckBox IsChecked="{Binding IncludeOpen}" Content="with open pull requests" VerticalAlignment="Center" Margin="12,0,0,0" />
         <Button Content="Apply" Command="{Binding ApplyCommand}" Margin="8,0,0,0" />
         <TextBlock Text="{Binding PlanText}" VerticalAlignment="Center" Margin="16,0,0,0" Style="{StaticResource Subtle}" />

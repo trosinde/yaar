@@ -68,7 +68,7 @@ public sealed class ProjectsSettingsViewModel : ObservableObject
         AddCommand = new RelayCommand(() => Open(null));
         EditCommand = new RelayCommand(p => Open(p as Project), p => p is Project);
         RemoveCommand = new RelayCommand(p => Remove((Project)p!), p => p is Project);
-        SyncCommand = new AsyncCommand(p => SyncAsync((Project)p!), p => p is Project { RulesBranch: not null });
+        SyncCommand = new AsyncCommand(p => SyncAsync((Project)p!), p => p is Project);
         CloseFormCommand = new RelayCommand(() => Form = null);
         SyncCommand.Failed += (_, ex) => Message = ex.Message;
     }
@@ -94,6 +94,8 @@ public sealed class ProjectsSettingsViewModel : ObservableObject
 
     public RelayCommand RemoveCommand { get; }
 
+    /// <summary>"Refresh" of a project: like Refresh on the Rules page – fetch and fast-forward the rule branch, then
+    /// validate (polish-manager-first-use 2.6).</summary>
     public AsyncCommand SyncCommand { get; }
 
     public RelayCommand CloseFormCommand { get; }
@@ -132,8 +134,26 @@ public sealed class ProjectsSettingsViewModel : ObservableObject
     {
         var file = _context.ProjectsFile;
         var name = project.Name;
-        var sync = await _context.Jobs.Run("Sync rules of " + name, (_, _) => _context.Projects.Sync(file, name));
-        Message = $"{name}: {sync.Result} ({sync.Branch})";
+        var notes = new List<string>();
+        if (project.RulesBranch is not null)
+        {
+            try
+            {
+                var sync = await _context.Jobs.Run("Refresh rules of " + name, (_, _) => _context.Projects.Sync(file, name));
+                notes.Add($"rules {sync.Result} ({sync.Branch})");
+            }
+            catch (InvalidOperationException ex)
+            {
+                notes.Add("not updated: " + ex.Message);
+            }
+        }
+
+        var root = project.Rules;
+        var check = await Task.Run(() => ProjectService.CheckRules(root)).ConfigureAwait(true);
+        notes.Add(check.Errors == 0
+            ? string.Create(CultureInfo.InvariantCulture, $"{check.Rules} rules, no errors")
+            : string.Create(CultureInfo.InvariantCulture, $"{check.Errors} errors: ") + string.Join(" · ", check.FirstErrors));
+        Message = $"{name}: " + string.Join(" · ", notes) + ".";
         _picker.Reload();
     }
 }
@@ -146,6 +166,7 @@ public sealed class ModelSourceSettingsViewModel : ObservableObject
     private readonly ManagerContext _context;
     private int _source;
     private string _endpoint = "";
+    private string _keyVariable = "";
     private string _key = "";
     private string _keyState = "";
     private string? _message;
@@ -178,6 +199,13 @@ public sealed class ModelSourceSettingsViewModel : ObservableObject
     {
         get => _endpoint;
         set => Set(ref _endpoint, value?.Trim() ?? "");
+    }
+
+    /// <summary>Name of the environment variable that may hold the key (<c>apiKeyEnv</c>); saved with "Save".</summary>
+    public string KeyVariable
+    {
+        get => _keyVariable;
+        set => Set(ref _keyVariable, value?.Trim() ?? "");
     }
 
     public string Key
@@ -224,6 +252,7 @@ public sealed class ModelSourceSettingsViewModel : ObservableObject
     {
         Source = SetupService.CurrentModelSource(File).Choice;
         Endpoint = SetupService.CurrentEndpoint(File) ?? "";
+        KeyVariable = Variable;
         RefreshKeyState();
     }
 
@@ -245,8 +274,11 @@ public sealed class ModelSourceSettingsViewModel : ObservableObject
             }
 
             SetupService.SetModelSource(File, _source);
+            var before = Variable;
+            KeyVariable = SetupService.SetKeyVariable(File, _keyVariable);
+            RefreshKeyState();
             _context.Log.Info("settings", string.Create(CultureInfo.InvariantCulture, $"model source {_source}, endpoint {(_endpoint.Length > 0 ? _endpoint : "none")}"));
-            Message = "Saved.";
+            Message = before == KeyVariable ? "Saved." : $"Saved. The key is now looked up as {KeyVariable}; a key stored for {before} is not moved – set it again.";
         }
         catch (ArgumentException ex)
         {

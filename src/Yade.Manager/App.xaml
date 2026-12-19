@@ -6,7 +6,7 @@
   <Application.Resources>
     <ResourceDictionary>
       <ResourceDictionary.MergedDictionaries>
-        <!-- Colours: Night Ops tokens (decision 62, docs/design/ui-guideline.md); dark only. -->
+        <!-- Colours: Night Ops tokens (decision 65, docs/design/ui-guideline.md); dark only. -->
         <ResourceDictionary Source="Themes/Dark.xaml" />
         <ResourceDictionary Source="Themes/Styles.xaml" />
       </ResourceDictionary.MergedDictionaries>
