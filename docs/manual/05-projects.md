@@ -15,7 +15,7 @@ the window.
 Settings › **Projects** lists your projects. **Add project** opens the form (the setup assistant shows the same form
 as its last step):
 
-![Settings › Projects with the project demo, its code repository, target branch and rule folder, and the buttons Add project, Edit, Sync rules and Remove](images/settings-projects.png)
+![Settings › Projects with the project demo, its code repository, target branch and rule folder, and the buttons Add project, Edit, Refresh and Remove](images/settings-projects.png)
 
 | Field | What to enter |
 |---|---|
@@ -35,7 +35,7 @@ error). **Save** runs all checks again; **nothing is saved before the checks pas
 | Button | What it does |
 |---|---|
 | **Edit** | the same form with the stored values |
-| **Sync rules** | fetches the newest rules of the rule branch; it only fast-forwards and stops if you have local changes in the rule folder |
+| **Refresh** | the same as **Refresh** on the Rules page: fetches the newest rules of the rule branch (only fast-forward; with local changes it says why it stopped), then checks every rule and test case. Commits and pushes nothing |
 | **Remove** | forgets the project; nothing in the repositories or the rule folder is deleted |
 
 The page **Rules** has **Refresh**, which syncs the same way and also checks the rules, and shows when the server has
@@ -52,5 +52,6 @@ under the project: "rule folder is on 'feature/x', project expects 'main'" with 
 
 The **gym models** are the models the gym compares when it measures a rule; the **default model** is used by rules
 without a model of their own. Both live in `yade.json` of the rule repository. Choose two or three models of
-different price: the gym starts with the cheapest and tries the next only when needed. On the command line:
+different price: the gym starts with the cheapest and tries the next only when needed. The setup assistant offers them right after the first project is saved, cheapest first with the price next to each
+(**Save gym models** writes `yade.json`, not committed). On the command line:
 `yade models select --project demo`; the default model in `yade projects edit demo`.

@@ -59,6 +59,27 @@ public static class RuleTemplateService
         return new TemplatePublishResult(result, committed, repository.Push(root, branch));
     }
 
+    /// <summary>A warning when the rule template exists but no longer matches the current rule format, for
+    /// <c>yade rules validate</c> (task 1.7); null without a template or when it is current. Never an error: rules stay valid.</summary>
+    public static string? Outdated(string root)
+    {
+        if (!Directory.Exists(Path.Join(root, RuleTemplates.Folder)))
+        {
+            return null;
+        }
+
+        var name = TemplateName(Path.Join(root, RuleTemplates.Folder));
+        if (!File.Exists(Path.Join(root, RuleTemplates.Folder, name)))
+        {
+            return null;
+        }
+
+        var plan = Plan(root);
+        return plan.RuleChanged
+            ? $"Warning: {plan.RuleFile} does not match the current rule format; run yade rules template --write (manager: Update template)."
+            : null;
+    }
+
     private static TemplateResult Run(string root, bool write)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(root);

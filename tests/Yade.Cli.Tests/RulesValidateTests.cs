@@ -27,6 +27,40 @@ public class RulesValidateTests
     }
 
     [Fact]
+    public void Validate_warns_when_the_template_is_older_than_the_format()
+    {
+        var folder = Path.Join(Path.GetTempPath(), "yade-tests", Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        try
+        {
+            foreach (var file in Directory.EnumerateFiles(Path.Join(Root, "demo"), "*", SearchOption.AllDirectories))
+            {
+                var target = Path.Join(folder, Path.GetRelativePath(Path.Join(Root, "demo"), file));
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                File.Copy(file, target);
+            }
+
+            Assert.DoesNotContain(Run("rules", "validate", folder).Lines, l => l.StartsWith("Warning:", StringComparison.Ordinal));
+
+            Directory.CreateDirectory(Path.Join(folder, "templates"));
+            File.WriteAllText(Path.Join(folder, "templates", "rule.md"), "---\nid: XXX-000\n---\n\n## Objective\n");
+            var (exitCode, lines) = Run("rules", "validate", folder);
+
+            Assert.Equal(0, exitCode);
+            Assert.Contains("Warning: templates/rule.md does not match the current rule format; run yade rules template --write (manager: Update template).", lines);
+
+            Assert.Equal(0, Run("rules", "template", folder, "--write").ExitCode);
+            Assert.DoesNotContain(Run("rules", "validate", folder).Lines, l => l.StartsWith("Warning:", StringComparison.Ordinal));
+        }
+        finally
+        {
+            if (Directory.Exists(folder))
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
     public void Wiki_page_url_without_publish_is_a_usage_error()
     {
         var (exitCode, lines) = Run("rules", "wiki", Path.Join(Root, "demo"), "--page-url", "https://wiki.example.local/{id}");

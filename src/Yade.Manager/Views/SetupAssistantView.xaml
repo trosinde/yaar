@@ -54,6 +54,25 @@
                   Visibility="{Binding OpenCodeMissing, Converter={StaticResource Visible}}" />
         </StackPanel>
       </Border>
+      <!-- Gym models after the project is saved, cheapest first (owner test 19.12.2026, like the command line). -->
+      <Border Style="{StaticResource Card}" Margin="0,16,0,0" Visibility="{Binding GymModelsMessage, Converter={StaticResource Visible}}">
+        <StackPanel>
+          <TextBlock Text="Gym models" FontWeight="SemiBold" />
+          <TextBlock Text="{Binding GymModelsMessage}" Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,4,0,8" />
+          <ItemsControl ItemsSource="{Binding GymModels}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="{x:Type vm:GymModelRow}">
+                <DockPanel Margin="0,2">
+                  <TextBlock DockPanel.Dock="Right" Text="{Binding Price}" Style="{StaticResource Subtle}" Margin="12,0,0,0" VerticalAlignment="Center" />
+                  <CheckBox IsChecked="{Binding IsChosen, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Content="{Binding Model}" />
+                </DockPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Button Content="Save gym models" Command="{Binding SaveGymModelsCommand}" HorizontalAlignment="Left" Margin="0,8,0,0"
+                  ToolTip="Writes the ticked models to gym.models in yade.json of the rule repository. Not committed: push it from the Rules page." />
+        </StackPanel>
+      </Border>
       <Button Style="{StaticResource Primary}" Content="Done" Command="{Binding FinishCommand}" HorizontalAlignment="Left" Margin="0,12,0,0" />
     </StackPanel>
 

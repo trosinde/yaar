@@ -132,6 +132,11 @@ internal static class CommandLine
             output.WriteLine(error.ToString());
         }
 
+        if (RuleTemplateService.Outdated(root) is { } warning)
+        {
+            output.WriteLine(warning);
+        }
+
         output.WriteLine(string.Create(CultureInfo.InvariantCulture,
             $"{result.Rules.Count} valid rules, {result.Errors.Count} errors"));
         return result.IsValid ? 0 : 1;

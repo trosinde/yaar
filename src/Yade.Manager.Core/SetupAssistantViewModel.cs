@@ -1,12 +1,29 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using Yade.Application;
+using Yade.Core.Models;
 using Yade.Manager.Core.Mvvm;
 
 namespace Yade.Manager.Core;
 
 /// <summary>A model as the model check shows it: id, OK or the problem, and the time.</summary>
 public sealed record ModelCheckRow(string Model, bool Ok, string Status, string Time);
+
+/// <summary>A model offered for the gym in the setup assistant, with its price; ticked when the gym measures with it.</summary>
+public sealed class GymModelRow(GymModelOption option) : ObservableObject
+{
+    private bool _isChosen = option.Chosen;
+
+    public string Model { get; } = option.Model;
+
+    public string Price { get; } = option.Price;
+
+    public bool IsChosen
+    {
+        get => _isChosen;
+        set => Set(ref _isChosen, value);
+    }
+}
 
 /// <summary>The setup assistant (requirement "Setup assistant"): four steps on the same files as <c>yade setup</c>.
 /// With GitHub Copilot only the key step is skipped. Skills and PATH are not part of it; the installer does them.</summary>
@@ -30,6 +47,8 @@ public sealed class SetupAssistantViewModel : ObservableObject
     private string? _signInCode;
     private bool _needsSignIn;
     private AssistantViewModel? _assistant;
+    private global::Yade.Core.Project? _saved;
+    private string? _gymModelsMessage;
 
     public SetupAssistantViewModel(ManagerContext context)
     {
@@ -40,7 +59,13 @@ public sealed class SetupAssistantViewModel : ObservableObject
         _source = source.Choice;
         _endpoint = SetupService.CurrentEndpoint(file) ?? "";
         Project = new ProjectFormViewModel(context);
-        Project.Saved += (_, _) => Assistant = new AssistantViewModel(context);
+        Project.Saved += (_, saved) =>
+        {
+            Assistant = new AssistantViewModel(context);
+            _saved = saved;
+            GymModelsLoading = LoadGymModelsAsync(saved);
+        };
+        SaveGymModelsCommand = new RelayCommand(SaveGymModels, () => _saved is not null && GymModels.Count > 0);
         FinishCommand = new RelayCommand(() => Finished?.Invoke(this, EventArgs.Empty), () => _assistant is not null);
         NextCommand = new RelayCommand(Next, CanGoNext);
         BackCommand = new RelayCommand(Back, () => _step > 0);
@@ -162,6 +187,22 @@ public sealed class SetupAssistantViewModel : ObservableObject
         }
     }
 
+    /// <summary>Models for <c>gym.models</c> of the saved project, cheapest first (task 3.5); empty before the project is saved.</summary>
+    public ObservableCollection<GymModelRow> GymModels { get; } = [];
+
+    /// <summary>"Saved: 2 gym models in yade.json." or why there is nothing to choose.</summary>
+    public string? GymModelsMessage
+    {
+        get => _gymModelsMessage;
+        private set => Set(ref _gymModelsMessage, value);
+    }
+
+    /// <summary>The background read of the models after the project was saved (tests wait for it).</summary>
+    public Task GymModelsLoading { get; private set; } = Task.CompletedTask;
+
+    /// <summary>Writes the ticked models to <c>gym.models</c> of the project's <c>yade.json</c>, like the command line.</summary>
+    public RelayCommand SaveGymModelsCommand { get; }
+
     /// <summary>"Done": leaves the assistant for "To do".</summary>
     public RelayCommand FinishCommand { get; }
 
@@ -234,6 +275,59 @@ public sealed class SetupAssistantViewModel : ObservableObject
             : state.FromEnvironment ? "Key from variable " + SetupService.KeyVariable(_context.ModelsFile)
             : "No key yet";
         NextCommand.Refresh();
+    }
+
+    private async Task LoadGymModelsAsync(global::Yade.Core.Project project)
+    {
+        GymModels.Clear();
+        GymModelsMessage = "Reading the models …";
+        var file = _context.ModelsFile;
+        try
+        {
+            var options = await Task.Run<IReadOnlyList<GymModelOption>?>(() =>
+            {
+                var catalog = _context.Models.CatalogIfSetUp(file);
+                if (catalog is null)
+                {
+                    return null;
+                }
+
+                var prices = File.Exists(file) ? ModelSettings.Load(file).Prices : new Dictionary<string, ModelPrice>();
+                return GymModelChoice.Options([.. catalog.Models.Select(m => m.Id)], prices, GymModelChoice.Configured(project.Rules));
+            });
+            foreach (var option in options ?? [])
+            {
+                GymModels.Add(new GymModelRow(option));
+            }
+
+            GymModelsMessage = options is null ? "No model source set up; choose gym models later in the project settings."
+                : options.Count == 0 ? "No models listed by your model sources."
+                : "Tick the models the gym measures each rule with – the cheapest first, a dearer one only when it fails. 2 to 3 are usual.";
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or IOException or TaskCanceledException)
+        {
+            _context.Log.Warning("setup", "gym models not listed", ex);
+            GymModelsMessage = "Models not listed: " + ex.Message;
+        }
+
+        SaveGymModelsCommand.Refresh();
+    }
+
+    private void SaveGymModels()
+    {
+        var chosen = GymModels.Where(m => m.IsChosen).Select(m => m.Model).ToList();
+        try
+        {
+            GymModelChoice.Save(_saved!.Rules, chosen);
+            GymModelsMessage = string.Create(CultureInfo.InvariantCulture,
+                $"Saved: {chosen.Count} gym model{(chosen.Count == 1 ? "" : "s")} in yade.json of {_saved.Name} (not committed; Push on the Rules page).");
+            _context.Log.Info("setup", $"gym models of '{_saved.Name}': {string.Join(", ", chosen)}");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            _context.Log.Warning("setup", "gym models not saved", ex);
+            GymModelsMessage = "Not saved: " + ex.Message;
+        }
     }
 
     private async Task CheckAsync(bool signIn)

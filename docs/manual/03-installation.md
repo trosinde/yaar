@@ -42,7 +42,8 @@ On the first start the manager opens its **setup assistant**. It has four steps;
    nobody signed in, **Sign in to GitHub Copilot** shows a code; enter it on the page that opens in the browser.
 4. **First project** – the code repository and its target branch, the rule repository and its branch (or a local
    folder). **Check** next to each field reads the branches and the open pull requests, so you see at once whether
-   the address and your access are right. **Save** stores the project. Details: [Projects](05-projects.md).
+   the address and your access are right. **Save** stores the project. Then tick the **gym models** – listed cheapest
+   first with their price – and **Save gym models**. Details: [Projects](05-projects.md).
 
 After "Save" the assistant shows whether it found OpenCode and the YADE skills. When OpenCode is missing,
 **Download OpenCode Desktop** opens <https://opencode.ai/download>; YADE downloads nothing itself. "Done" opens the

@@ -28,6 +28,27 @@ public sealed class ServiceTests : IDisposable
     }
 
     [Fact]
+    public void Gym_models_are_offered_cheapest_first_with_the_configured_ones_ticked()
+    {
+        var prices = new Dictionary<string, Yade.Core.Models.ModelPrice>(StringComparer.Ordinal)
+        {
+            ["model-strong"] = new(3m, 15m),
+            ["model-cheap"] = new(0.1m, 0.4m),
+        };
+
+        var options = GymModelChoice.Options(["model-strong", "copilot/model-x", "model-cheap", "model-new"], prices, ["model-strong"]);
+
+        Assert.Equal(new[] { "model-cheap", "model-strong", "copilot/model-x", "model-new" }, options.Select(o => o.Model));
+        Assert.Equal("0.1 / 0.4 USD", options[0].Price);
+        Assert.Equal("Copilot plan", options[2].Price);
+        Assert.Equal("no price", options[3].Price);
+        Assert.Equal(new[] { false, true, false, false }, options.Select(o => o.Chosen));
+
+        GymModelChoice.Save(_temp, ["model-cheap", "model-strong"]);
+        Assert.Equal(new[] { "model-cheap", "model-strong" }, GymModelChoice.Configured(_temp));
+    }
+
+    [Fact]
     public void Model_source_copilot_keeps_the_endpoint_switched_off()
     {
         var file = Path.Join(_temp, "models.json");

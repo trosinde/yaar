@@ -23,7 +23,8 @@
         <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
           <Button Style="{StaticResource Primary}" Content="Add project" Command="{Binding AddCommand}" />
           <Button Content="Edit" Margin="8,0,0,0" Command="{Binding EditCommand}" CommandParameter="{Binding SelectedItem, ElementName=ProjectGrid}" />
-          <Button Content="Sync rules" Margin="8,0,0,0" Command="{Binding SyncCommand}" CommandParameter="{Binding SelectedItem, ElementName=ProjectGrid}" />
+          <Button Content="Refresh" Margin="8,0,0,0" Command="{Binding SyncCommand}" CommandParameter="{Binding SelectedItem, ElementName=ProjectGrid}"
+                  ToolTip="Fetches the rule repository of the chosen project, takes new commits when that needs no merge and checks every rule and test case. Commits and pushes nothing." />
           <Button Content="Remove" Margin="8,0,0,0" Command="{Binding RemoveCommand}" CommandParameter="{Binding SelectedItem, ElementName=ProjectGrid}" />
         </StackPanel>
         <TextBlock Text="{Binding Message}" Style="{StaticResource Subtle}" Margin="0,8,0,0" />

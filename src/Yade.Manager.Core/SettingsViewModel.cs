@@ -68,7 +68,7 @@ public sealed class ProjectsSettingsViewModel : ObservableObject
         AddCommand = new RelayCommand(() => Open(null));
         EditCommand = new RelayCommand(p => Open(p as Project), p => p is Project);
         RemoveCommand = new RelayCommand(p => Remove((Project)p!), p => p is Project);
-        SyncCommand = new AsyncCommand(p => SyncAsync((Project)p!), p => p is Project { RulesBranch: not null });
+        SyncCommand = new AsyncCommand(p => SyncAsync((Project)p!), p => p is Project);
         CloseFormCommand = new RelayCommand(() => Form = null);
         SyncCommand.Failed += (_, ex) => Message = ex.Message;
     }
@@ -128,12 +128,33 @@ public sealed class ProjectsSettingsViewModel : ObservableObject
         Message = $"Project '{project.Name}' forgotten.";
     }
 
+    /// <summary>"Refresh" like on the Rules page (owner test 19.12.2026): takes new commits of the rule branch when that needs
+    /// no merge, then checks every rule and test case. Commits and pushes nothing.</summary>
     private async Task SyncAsync(Project project)
     {
         var file = _context.ProjectsFile;
         var name = project.Name;
-        var sync = await _context.Jobs.Run("Sync rules of " + name, (_, _) => _context.Projects.Sync(file, name));
-        Message = $"{name}: {sync.Result} ({sync.Branch})";
+        var notes = new List<string>();
+        if (project.RulesBranch is not null)
+        {
+            try
+            {
+                var sync = await _context.Jobs.Run("Refresh rules of " + name, (_, _) => _context.Projects.Sync(file, name));
+                notes.Add($"rules {sync.Result} ({sync.Branch})");
+            }
+            catch (InvalidOperationException ex)
+            {
+                notes.Add("not updated: " + ex.Message);
+            }
+        }
+
+        var root = project.Rules;
+        var check = await Task.Run(() => ProjectService.CheckRules(root));
+        notes.Add(check.Errors == 0
+            ? string.Create(CultureInfo.InvariantCulture, $"{check.Rules} rules, no errors")
+            : string.Create(CultureInfo.InvariantCulture, $"{check.Errors} errors: ") + string.Join(" · ", check.FirstErrors));
+        Message = $"{name}: " + string.Join(" · ", notes) + ".";
+        _context.Log.Info("projects", Message);
         _picker.Reload();
     }
 }

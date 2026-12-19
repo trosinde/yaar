@@ -6,4 +6,4 @@
 - [x] 1.4 Manager rules page: "Update template" with question, commit and push as a job; categories without instructions. Verify: CI build; owner with his rule repository.
 - [x] 1.5 Skill `yade-new-rule`; `yade-wiki` text after decision 59. Verify: review in the pull request; owner writes one rule in OpenCode.
 - [x] 1.6 Decision 60, manual chapter 06, `docs/rules.md`. Verify: review in the pull request.
-- [ ] 1.7 `yade rules validate` warns when the template is older than the format. Verify: test with an old template.
+- [x] 1.7 `yade rules validate` warns when the template is older than the format. Verify: `RulesValidateTests.Validate_warns_when_the_template_is_older_than_the_format`.
