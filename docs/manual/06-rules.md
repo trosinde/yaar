@@ -17,9 +17,10 @@ the number of errors in rule files. The buttons:
 | **Push** | only while local commits of the rule branch are not pushed: push them (fast-forward only, never forced) |
 | **Measure untested (n)** | only when there is something to measure: measure all rules that have test cases and no measurement yet, after one question that names the rules and the most model calls; otherwise the page says "All rules with test cases are measured." |
 
-Every button explains itself in a tooltip. The labelled filters choose the **View** – **All**, **In review** (rules
-that run in a review) or **Next step open** – and narrow by **Category**, **Status** and **Level**. A click on a column
-header sorts the table; the arrow shows the sorted column.
+Every button explains itself in a tooltip. **View** above the table chooses **All**, **In review** (rules that run in a
+review) or **Next step open**. **Category**, **Status** and **Level** are filtered in their column headers, as in
+Excel: pick a value in the small list below the column title, **All** shows everything again. A click on a column title
+sorts the table; the arrow shows the sorted column.
 
 | Column | Meaning |
 |---|---|
@@ -64,7 +65,8 @@ the wiki is published, and a note when the rule has no examples yet.
 
 **OpenCode**: OpenCode Desktop is found by its `opencode://` link, its installed program (also when it was installed
 without admin rights) or its folder under `%LOCALAPPDATA%\Programs`; if not, Settings › Assistant says where the manager
-looked. With OpenCode Desktop the manager opens the rule folder as a project; with only the command-line
+looked; if it still finds nothing, enter the path of `OpenCode.exe` (or `opencode.exe`) there. With OpenCode Desktop the
+manager opens the rule folder as a project; with only the command-line
 OpenCode it starts `opencode` in a console in that folder. The prompt is always on the clipboard – paste it into
 OpenCode. If the folder does not open, open the folder named in the message yourself.
 
@@ -92,6 +94,8 @@ page names every category without instructions.
 When you ask OpenCode for a new rule, the skill `yade-new-rule` reads both files, chooses the category whose "Belongs
 here" fits, takes the next free id of its prefix and writes the rule in English as a draft; if no category fits, it
 proposes a new one and waits for your yes. Command line: `yade rules template --project demo [--write | --publish]`.
+`yade rules validate` warns when `templates/rule.md` is older than the rule format, so the skills never write from an
+outdated template.
 
 ## New rules from review comments
 
@@ -122,7 +126,8 @@ released when it has both examples.
 **Update wiki** writes the examples into the rules and one page per rule into the folder `wiki/` of the rule
 repository, plus an overview page with all rules, commits the rule files whose examples changed, the wiki folder and the
 link template, pushes the rule branch and, the first time, asks Azure DevOps for the code wiki of that folder. From then
-on every review comment links its rule's wiki page. The message names every rule without examples and why ("no good
+on every review comment links its rule's wiki page – also findings of reviews made before. A code wiki of the whole
+rule repository works as well; the page path then starts with the wiki folder. The message names every rule without examples and why ("no good
 case with code"). Never edit the pages by hand; change the rule and update again.
 
 One step stays with you, once per rule repository: in Azure DevOps open Overview › Wiki › **Publish code as wiki**,

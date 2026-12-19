@@ -22,7 +22,7 @@ public interface IShell
 /// manager writes this file.</summary>
 public sealed record ManagerSettings(string? LastProject = null, string? LastWorkPage = null, string? LastReportingPage = null,
     IReadOnlyDictionary<string, ReviewFilter>? ReviewFilters = null, AutomationSettings? Automation = null,
-    IReadOnlyDictionary<string, string>? CoverageGroups = null)
+    IReadOnlyDictionary<string, string>? CoverageGroups = null, string? OpenCodePath = null)
 {
     public const string FileName = "manager.json";
 
@@ -80,6 +80,7 @@ public sealed class ManagerContext
         SettingsFile = Path.Join(Path.GetDirectoryName(ProjectsFile) ?? ".", ManagerSettings.FileName);
         PostingFile = Path.Join(Path.GetDirectoryName(ProjectsFile) ?? ".", PostingStore.FileName);
         _settings = ManagerSettings.Load(SettingsFile);
+        Assistant.OwnPath = _settings.OpenCodePath;
     }
 
     public YadeEnvironment Environment { get; }
@@ -141,6 +142,7 @@ public sealed class ManagerContext
         {
             ArgumentNullException.ThrowIfNull(value);
             _settings = value;
+            Assistant.OwnPath = value.OpenCodePath;
             value.Save(SettingsFile);
         }
     }

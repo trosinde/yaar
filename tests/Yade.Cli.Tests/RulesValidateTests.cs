@@ -27,6 +27,37 @@ public class RulesValidateTests
     }
 
     [Fact]
+    public void Validate_warns_when_the_template_is_older_than_the_rule_format()
+    {
+        var copy = Path.Join(Path.GetTempPath(), "yade-tests", Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        foreach (var file in Directory.EnumerateFiles(Path.Join(Root, "demo"), "*", SearchOption.AllDirectories))
+        {
+            var target = Path.Join(copy, Path.GetRelativePath(Path.Join(Root, "demo"), file));
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(file, target);
+        }
+
+        try
+        {
+            Yade.Application.RuleTemplateService.Write(copy);
+            var current = Run("rules", "validate", copy);
+            Assert.Equal(0, current.ExitCode);
+            Assert.DoesNotContain(current.Lines, l => l.StartsWith("warning:", StringComparison.Ordinal));
+
+            var template = Path.Join(copy, "templates", "rule.md");
+            File.WriteAllText(template, File.ReadAllText(template).Replace("## ", "### ", StringComparison.Ordinal));
+            var old = Run("rules", "validate", copy);
+
+            Assert.Equal(0, old.ExitCode);
+            Assert.Contains("warning: templates/rule.md is older than the rule format; update it with yade rules template " + copy + " --publish", old.Lines);
+        }
+        finally
+        {
+            Directory.Delete(copy, recursive: true);
+        }
+    }
+
+    [Fact]
     public void Wiki_page_url_without_publish_is_a_usage_error()
     {
         var (exitCode, lines) = Run("rules", "wiki", Path.Join(Root, "demo"), "--page-url", "https://wiki.example.local/{id}");

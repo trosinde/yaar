@@ -6,7 +6,8 @@ using Yade.Manager.Core;
 
 namespace Yade.Manager.Views;
 
-/// <summary>The finding queue; takes the keyboard focus so P (post), F (wrong), S (skip) and K (back) work at once.
+/// <summary>The finding queue; takes the keyboard focus so P (post), F (wrong), S (skip), J (next) and K (previous) work
+/// at once; ↓ / ↑ move in the list.
 /// WPF key bindings do not take letters without a modifier, so the keys are handled here, except while typing.</summary>
 public partial class FindingQueueView : UserControl
 {
@@ -31,6 +32,7 @@ public partial class FindingQueueView : UserControl
             Key.F => vm.WrongCommand,
             Key.S => vm.SkipCommand,
             Key.K => vm.BackCommand,
+            Key.J => vm.NextCommand,
             _ => null,
         };
         if (command is not null && command.CanExecute(null))

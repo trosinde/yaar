@@ -44,6 +44,27 @@
     <!-- 4 First project -->
     <StackPanel Margin="0,12,0,0" Visibility="{Binding Step, Converter={StaticResource EqualsTo}, ConverterParameter=3}">
       <views:ProjectFormView DataContext="{Binding Project}" />
+      <Border Style="{StaticResource Card}" Margin="0,16,0,0" DataContext="{Binding GymModels}" Visibility="{Binding Converter={StaticResource Visible}}">
+        <StackPanel>
+          <TextBlock Text="Gym models" FontWeight="SemiBold" />
+          <TextBlock Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,4,0,8"
+                     Text="The gym measures each rule with these models, cheapest first. Two or three of different price are enough." />
+          <Button Content="List models" Command="{Binding LoadCommand}" HorizontalAlignment="Left" />
+          <ScrollViewer MaxHeight="220" VerticalScrollBarVisibility="Auto" Margin="0,8,0,0">
+            <ItemsControl ItemsSource="{Binding Choices}" AutomationProperties.Name="Gym models">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type vm:GymModelChoice}">
+                  <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" Margin="0,2">
+                    <TextBlock><Run Text="{Binding Model, Mode=OneWay}" /><Run Text="   " /><Run Text="{Binding Price, Mode=OneWay}" Foreground="{DynamicResource SubtleTextBrush}" /></TextBlock>
+                  </CheckBox>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+          <Button Style="{StaticResource Primary}" Content="Save gym models" Command="{Binding SaveCommand}" HorizontalAlignment="Left" Margin="0,8,0,0" />
+          <TextBlock Text="{Binding Message}" Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,6,0,0" />
+        </StackPanel>
+      </Border>
       <Border Style="{StaticResource Card}" Margin="0,16,0,0" DataContext="{Binding Assistant}" Visibility="{Binding Converter={StaticResource Visible}}">
         <StackPanel>
           <TextBlock Text="{Binding OpenCodeText}" FontWeight="SemiBold" />

@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
 using Velopack;
 using Yade.Application;
@@ -52,6 +54,8 @@ internal static class InstallHooks
         {
             Step(log, $"install {version}: start with Windows", () => new RegistryAutostart(ManagerExe).SetEnabled(true));
         }
+
+        Step(log, $"{(firstInstall ? "install" : "update")} {version}: refresh icons", RefreshShellIcons);
     }
 
     public static void BeforeUninstall(string version)
@@ -61,6 +65,28 @@ internal static class InstallHooks
         Step(log, $"uninstall {version}: start with Windows", () => new RegistryAutostart(ManagerExe).SetEnabled(false));
         Step(log, $"uninstall {version}: skills", () => InstallService.RemoveSkills(SetupService.DefaultSkillsFolder));
         log.Info("install", "data folder kept: " + Path.GetDirectoryName(log.Folder));
+    }
+
+    /// <summary>Explorer caches icons per path: after an update the start menu and taskbar shortcuts point to the same
+    /// <c>current\YadeManager.exe</c> and keep showing the old icon. <c>ie4uinit.exe -show</c> makes Explorer reload
+    /// them (Windows 10 and 11); best effort, at most ten seconds.</summary>
+    private static void RefreshShellIcons()
+    {
+        var tool = Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.System), "ie4uinit.exe");
+        if (!File.Exists(tool))
+        {
+            return;
+        }
+
+        try
+        {
+            using var process = Process.Start(new ProcessStartInfo(tool, "-show") { UseShellExecute = false, CreateNoWindow = true });
+            process?.WaitForExit(TimeSpan.FromSeconds(10));
+        }
+        catch (Win32Exception ex)
+        {
+            throw new InvalidOperationException("ie4uinit.exe could not run: " + ex.Message, ex);
+        }
     }
 
     /// <summary>A failed step is logged and does not stop the others or the installer.</summary>

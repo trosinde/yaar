@@ -120,21 +120,33 @@ public sealed class AzureDevOpsHost(HttpClient http, AzureDevOpsRepo repo, strin
         return [.. list.OrderByDescending(p => p.Closed)];
     }
 
-    /// <summary>Web address of the code wiki that publishes <paramref name="mappedPath"/> of this repository, or null when
-    /// the folder is not published (change add-wiki-publish).</summary>
-    public async Task<string?> CodeWikiAsync(string mappedPath, CancellationToken cancellationToken = default)
+    /// <summary>The code wiki that publishes <paramref name="mappedPath"/> of this repository: its address and the page
+    /// path of the folder inside it. A wiki of exactly that folder wins; otherwise a wiki of a parent folder (for example
+    /// the whole repository) is used and the folder becomes part of the page path (owner test 19.12.2026: the wiki was
+    /// published, but the link stayed empty). Null when no code wiki covers the folder.</summary>
+    public async Task<(string Url, string PagePrefix)?> CodeWikiAsync(string mappedPath, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(mappedPath);
         var info = await SendAsync(HttpMethod.Get, repo.RepositoryApi("api-version=" + apiVersion), null, cancellationToken).ConfigureAwait(false);
         var id = Value(info["id"]);
         var wikis = await SendAsync(HttpMethod.Get, repo.ProjectApi("wiki/wikis?api-version=" + apiVersion), null, cancellationToken).ConfigureAwait(false);
         var path = "/" + mappedPath.Replace('\\', '/').Trim('/');
-        return wikis["value"]?.AsArray().OfType<JsonNode>()
+        var candidates = (wikis["value"]?.AsArray().OfType<JsonNode>() ?? [])
             .Where(w => string.Equals(Value(w["type"]), "codeWiki", StringComparison.OrdinalIgnoreCase)
                 && string.Equals(Value(w["repositoryId"]), id, StringComparison.OrdinalIgnoreCase)
-                && string.Equals((Value(w["mappedPath"]) ?? "").TrimEnd('/'), path, StringComparison.OrdinalIgnoreCase))
-            .Select(w => Value(w["remoteUrl"]))
-            .FirstOrDefault(u => u is not null);
+                && Value(w["remoteUrl"]) is not null)
+            .Select(w => (Url: Value(w["remoteUrl"])!, Mapped: "/" + (Value(w["mappedPath"]) ?? "").Replace('\\', '/').Trim('/')))
+            .ToList();
+        if (candidates.FirstOrDefault(c => string.Equals(c.Mapped, path, StringComparison.OrdinalIgnoreCase)) is { Url: not null } exact)
+        {
+            return (exact.Url, "");
+        }
+
+        var parent = candidates
+            .Where(c => c.Mapped == "/" || path.StartsWith(c.Mapped + "/", StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(c => c.Mapped.Length)
+            .FirstOrDefault();
+        return parent.Url is null ? null : (parent.Url, path[(parent.Mapped == "/" ? 0 : parent.Mapped.Length)..]);
     }
 
     /// <summary>The comment threads of a pull request.</summary>

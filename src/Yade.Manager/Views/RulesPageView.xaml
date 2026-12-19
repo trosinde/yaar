@@ -28,15 +28,10 @@
       <views:BusyBar />
       <TextBlock Text="{Binding Message}" Style="{StaticResource Subtle}" Margin="0,0,0,10" Visibility="{Binding Message, Converter={StaticResource Visible}}" />
       <WrapPanel Margin="0,0,0,10">
-        <!-- Every filter says what it filters (owner test 19.12.2026). -->
+        <!-- The view stays above the table; category, status and level are filtered in their column headers, as in
+             Excel (owner test 19.12.2026, polish-manager-first-use 2.5). -->
         <TextBlock Style="{StaticResource Subtle}" Text="View" VerticalAlignment="Center" Margin="0,0,6,0" />
         <ComboBox ItemsSource="{x:Static vm:RulesPageViewModel.Views}" SelectedItem="{Binding View, Mode=TwoWay}" Width="150" Margin="0,0,14,0" AutomationProperties.Name="View" />
-        <TextBlock Style="{StaticResource Subtle}" Text="Category" VerticalAlignment="Center" Margin="0,0,6,0" />
-        <ComboBox ItemsSource="{Binding Categories}" SelectedItem="{Binding Category, Mode=TwoWay}" Width="140" Margin="0,0,14,0" AutomationProperties.Name="Category" />
-        <TextBlock Style="{StaticResource Subtle}" Text="Status" VerticalAlignment="Center" Margin="0,0,6,0" />
-        <ComboBox ItemsSource="{Binding Statuses}" SelectedItem="{Binding Status, Mode=TwoWay}" Width="120" Margin="0,0,14,0" AutomationProperties.Name="Status" />
-        <TextBlock Style="{StaticResource Subtle}" Text="Level" VerticalAlignment="Center" Margin="0,0,6,0" />
-        <ComboBox ItemsSource="{Binding Levels}" SelectedItem="{Binding Level, Mode=TwoWay}" Width="90" AutomationProperties.Name="Level" />
         <TextBlock Style="{StaticResource Subtle}" Margin="12,0,0,0" VerticalAlignment="Center" Text="{Binding Counts}" />
       </WrapPanel>
     </StackPanel>
@@ -53,10 +48,37 @@
             </DataTemplate>
           </DataGridTemplateColumn.CellTemplate>
         </DataGridTemplateColumn>
-        <DataGridTextColumn Header="Category" Binding="{Binding Row.Category}" Width="90" />
+        <DataGridTextColumn Binding="{Binding Row.Category}" Width="110" SortMemberPath="Row.Category">
+          <DataGridTextColumn.Header>
+            <StackPanel>
+              <TextBlock Text="Category" />
+              <ComboBox ItemsSource="{Binding DataContext.Categories, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                        SelectedItem="{Binding DataContext.Category, Mode=TwoWay, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                        FontSize="11" Margin="0,2,0,0" MinWidth="70" AutomationProperties.Name="Filter Category" ToolTip="Filter by category" />
+            </StackPanel>
+          </DataGridTextColumn.Header>
+        </DataGridTextColumn>
         <DataGridTextColumn Header="Title" Binding="{Binding Row.Title}" Width="*" />
-        <DataGridTextColumn Header="Status" Binding="{Binding Row.Status}" Width="80" />
-        <DataGridTextColumn Header="Level" Binding="{Binding Row.Level}" Width="50" />
+        <DataGridTextColumn Binding="{Binding Row.Status}" Width="100" SortMemberPath="Row.Status">
+          <DataGridTextColumn.Header>
+            <StackPanel>
+              <TextBlock Text="Status" />
+              <ComboBox ItemsSource="{Binding DataContext.Statuses, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                        SelectedItem="{Binding DataContext.Status, Mode=TwoWay, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                        FontSize="11" Margin="0,2,0,0" MinWidth="70" AutomationProperties.Name="Filter Status" ToolTip="Filter by status" />
+            </StackPanel>
+          </DataGridTextColumn.Header>
+        </DataGridTextColumn>
+        <DataGridTextColumn Binding="{Binding Row.Level}" Width="80" SortMemberPath="Row.Level">
+          <DataGridTextColumn.Header>
+            <StackPanel>
+              <TextBlock Text="Level" />
+              <ComboBox ItemsSource="{Binding DataContext.Levels, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                        SelectedItem="{Binding DataContext.Level, Mode=TwoWay, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                        FontSize="11" Margin="0,2,0,0" MinWidth="70" AutomationProperties.Name="Filter Level" ToolTip="Filter by level" />
+            </StackPanel>
+          </DataGridTextColumn.Header>
+        </DataGridTextColumn>
         <DataGridTextColumn Header="Severity" Binding="{Binding Row.Severity}" Width="70" />
         <DataGridTextColumn Header="Cases" Binding="{Binding Cases}" Width="60" />
         <DataGridTextColumn Header="Measured" Binding="{Binding Measured}" Width="190" />

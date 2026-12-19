@@ -80,6 +80,32 @@ public sealed class WikiPublishTests : IDisposable
     }
 
     [Fact]
+    public void A_code_wiki_of_the_whole_repository_links_the_pages_below_the_folder()
+    {
+        _azure.Published = true;
+        _azure.MappedPath = "/";
+
+        var result = RuleDocsService.PublishWiki(Environment(), _rules, null);
+
+        Assert.Equal(WikiLink.Found, result.Link);
+        Assert.Equal(WikiUrl + "?pagePath=/wiki/{category}/{id}", result.PageUrl);
+    }
+
+    [Fact]
+    public void Findings_reviewed_before_the_link_existed_get_it_when_they_are_posted()
+    {
+        _azure.Published = true;
+        RuleDocsService.PublishWiki(Environment(), _rules, null);
+        var rule = RuleLoader.Load(_rules).Rules[0];
+        var finding = new Yade.Core.Review.ReviewFinding(1, rule.Id, rule.Title, rule.Level, rule.Severity, rule.Status, "a.cs", 3, "message", null);
+
+        var linked = Assert.Single(ReviewService.WikiLinks([finding], _rules));
+
+        Assert.Equal(RuleLoader.Load(_rules).Config.Wiki.UrlOf(rule), linked.RuleUrl);
+        Assert.Same(finding, Assert.Single(ReviewService.WikiLinks([finding], null)));
+    }
+
+    [Fact]
     public void Publish_before_the_code_wiki_exists_pushes_the_pages_and_says_what_to_do()
     {
         var result = RuleDocsService.PublishWiki(Environment(), _rules, null);
@@ -134,6 +160,9 @@ public sealed class WikiPublishTests : IDisposable
     {
         public bool Published { get; set; }
 
+        /// <summary>The folder the code wiki publishes; "/" for the whole repository.</summary>
+        public string MappedPath { get; set; } = "/wiki";
+
         public List<string> Requests { get; } = [];
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -142,7 +171,7 @@ public sealed class WikiPublishTests : IDisposable
             Requests.Add(path);
             var json = path.EndsWith("/wiki/wikis", StringComparison.Ordinal)
                 ? Published
-                    ? "{\"value\":[{\"type\":\"projectWiki\",\"remoteUrl\":\"https://x.example.local/other\"},{\"type\":\"codeWiki\",\"repositoryId\":\"r1\",\"mappedPath\":\"/wiki\",\"remoteUrl\":\"" + WikiUrl + "\"}]}"
+                    ? "{\"value\":[{\"type\":\"projectWiki\",\"remoteUrl\":\"https://x.example.local/other\"},{\"type\":\"codeWiki\",\"repositoryId\":\"r1\",\"mappedPath\":\"" + MappedPath + "\",\"remoteUrl\":\"" + WikiUrl + "\"}]}"
                     : "{\"value\":[]}"
                 : "{\"id\":\"r1\",\"name\":\"rules\"}";
             return Task.FromResult(Json(json));

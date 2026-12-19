@@ -1,12 +1,151 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Yade.Core;
+using Yade.Core.Cache;
 
 namespace Yade.Application;
+
+/// <summary>A level with its label, definition and examples, as the project settings edit it.</summary>
+public sealed record LevelSetting(string Id, string Label, string Definition, string Examples);
+
+/// <summary>A severity with its definition and examples.</summary>
+public sealed record SeveritySetting(string Id, string Definition, string Examples);
+
+/// <summary>Every setting of <c>yade.json</c> the manager edits (owner request 19.12.2026: everything of a project in
+/// the project settings, nothing only in files). Examples are one per line.</summary>
+public sealed record RepositorySettings(
+    string? DefaultModel, IReadOnlyList<string> GymModels, int MinBadCases, int MinGoodCases,
+    string WikiFolder, string? WikiPageUrl,
+    int MinPullRequests, double MinPrecision, double NoisyPrecision,
+    bool StatsEnabled, int MinReviews,
+    IReadOnlyList<LevelSetting> Levels, IReadOnlyList<SeveritySetting> Severities);
 
 /// <summary>Changes single keys of <c>yade.json</c> in a rule folder and keeps everything else.</summary>
 public static class RuleConfigFile
 {
+    public static readonly IReadOnlyList<string> SeverityIds = ["critical", "major", "minor"];
+
+    /// <summary>The settings of the rule folder as they apply now (defaults where <c>yade.json</c> says nothing).</summary>
+    public static RepositorySettings Settings(string rulesFolder)
+    {
+        var config = Load(rulesFolder);
+        static string Lines(IReadOnlyList<string> list) => string.Join("\n", list);
+        return new RepositorySettings(
+            config.DefaultModel, config.Gym.Models, config.Gym.MinBadCases, config.Gym.MinGoodCases,
+            config.Wiki.Folder, config.Wiki.PageUrl,
+            config.Release.Global.MinPullRequests, config.Release.Global.MinPrecision, config.Release.NoisyPrecision,
+            config.Stats.Enabled, config.Stats.MinReviews,
+            [.. config.Levels.Select(l => config.Definitions.Levels.TryGetValue(l.Id, out var d)
+                ? new LevelSetting(l.Id, l.Label, d.Text, Lines(d.Examples))
+                : new LevelSetting(l.Id, l.Label, "", ""))],
+            [.. SeverityIds.Select(id => config.Definitions.Severities.TryGetValue(id, out var d)
+                ? new SeveritySetting(id, d.Text, Lines(d.Examples))
+                : new SeveritySetting(id, "", ""))]);
+    }
+
+    /// <summary>Writes every key of <paramref name="settings"/> into <c>yade.json</c>, keeps all other keys (for example
+    /// per-rule release thresholds), and checks the file with the same reader as every command: on a problem the old file
+    /// comes back and the problems are thrown. With a git work tree the file is committed (not pushed). Returns the
+    /// commit or null.</summary>
+    public static string? Save(string rulesFolder, RepositorySettings settings, GitRunner? git = null)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        var file = PathOf(rulesFolder);
+        var original = File.Exists(file) ? File.ReadAllText(file) : null;
+        var json = Read(rulesFolder);
+        if (string.IsNullOrWhiteSpace(settings.DefaultModel))
+        {
+            json.Remove("defaultModel");
+        }
+        else
+        {
+            json["defaultModel"] = settings.DefaultModel.Trim();
+        }
+
+        var gym = Child(json, "gym");
+        gym["models"] = new JsonArray([.. settings.GymModels.Select(m => (JsonNode?)JsonValue.Create(m))]);
+        gym["minBadCases"] = settings.MinBadCases;
+        gym["minGoodCases"] = settings.MinGoodCases;
+
+        var wiki = Child(json, "wiki");
+        wiki["folder"] = string.IsNullOrWhiteSpace(settings.WikiFolder) ? WikiSettings.Default.Folder : settings.WikiFolder.Trim();
+        if (string.IsNullOrWhiteSpace(settings.WikiPageUrl))
+        {
+            wiki.Remove("pageUrl");
+        }
+        else
+        {
+            wiki["pageUrl"] = settings.WikiPageUrl.Trim();
+        }
+
+        var release = Child(json, "release");
+        release["minPullRequests"] = settings.MinPullRequests;
+        release["minPrecision"] = settings.MinPrecision;
+        release["noisyPrecision"] = settings.NoisyPrecision;
+
+        var stats = Child(json, "stats");
+        stats["enabled"] = settings.StatsEnabled;
+        stats["minReviews"] = settings.MinReviews;
+
+        json["levels"] = new JsonArray([.. settings.Levels.Select(l => (JsonNode?)Definition(new JsonObject { ["id"] = l.Id.Trim(), ["label"] = l.Label.Trim() }, l.Definition, l.Examples))]);
+        json["severities"] = new JsonArray([.. settings.Severities.Select(s => (JsonNode?)Definition(new JsonObject { ["id"] = s.Id }, s.Definition, s.Examples))]);
+
+        Write(rulesFolder, json);
+        var errors = new List<RuleError>();
+        YadeConfig.Load(rulesFolder, errors);
+        if (errors.Count > 0)
+        {
+            if (original is null)
+            {
+                File.Delete(file);
+            }
+            else
+            {
+                File.WriteAllText(file, original);
+            }
+
+            throw new InvalidOperationException("Not saved: " + string.Join("; ", errors.Select(e => e.Message)));
+        }
+
+        if (git is null || !new RuleRepository(git).IsWorkTree(rulesFolder))
+        {
+            return null;
+        }
+
+        git.Check(rulesFolder, "add", "--", YadeConfig.FileName);
+        if (git.Run(rulesFolder, "diff", "--cached", "--quiet", "--", YadeConfig.FileName).Succeeded)
+        {
+            return null;
+        }
+
+        git.Check(rulesFolder, "commit", "--quiet", "-m", "Project settings (yade.json) from the YADE manager", "--", YadeConfig.FileName);
+        return new RuleRepository(git).Head(rulesFolder);
+    }
+
+    private static JsonObject Child(JsonObject json, string name)
+    {
+        if (json[name] is JsonObject child)
+        {
+            return child;
+        }
+
+        var created = new JsonObject();
+        json[name] = created;
+        return created;
+    }
+
+    private static JsonObject Definition(JsonObject item, string definition, string examples)
+    {
+        if (!string.IsNullOrWhiteSpace(definition))
+        {
+            item["definition"] = definition.Trim();
+            var list = examples.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            item["examples"] = new JsonArray([.. list.Select(e => (JsonNode?)JsonValue.Create(e))]);
+        }
+
+        return item;
+    }
+
     /// <summary>Writes <c>gym.models</c>: the models the gym measures each rule with.</summary>
     public static void WriteGymModels(string rulesFolder, IReadOnlyList<string> models)
     {
