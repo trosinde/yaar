@@ -61,8 +61,20 @@ the model never sees it.
 yade rules wiki --project demo
 ```
 
-writes one page per rule into the folder `wiki/` of the rule repository, plus `wiki/README.md` with all rules. Publish
-that folder once in Azure DevOps as a code wiki (Overview → Wiki → Publish code as wiki); from then on every merge updates
-the wiki. Put the address of a rule page into `yade.json` as `wiki.pageUrl` with `{category}` and `{id}`
-([rules.md](../rules.md)), then every review comment links its rule's page. The skill `yade-wiki` does all of this with
-you. Never edit the pages by hand; change the rule and generate again.
+writes one page per rule into the folder `wiki/` of the rule repository, plus `wiki/README.md` with all rules. Never
+edit the pages by hand; change the rule and generate again.
+
+```text
+yade rules wiki --project demo --publish
+```
+
+also commits the wiki folder (and `yade.json`, nothing else) and pushes the rule branch. When `yade.json` has no
+`wiki.pageUrl` yet, YADE asks Azure DevOps for the code wiki of that folder and writes the link template
+(`<wiki address>?pagePath=/{category}/{id}`, see [rules.md](../rules.md)); from then on every review comment links its
+rule's page. In the manager it is the button **Publish wiki** on the Rules page.
+
+One step stays with you, once per rule repository: in Azure DevOps open Overview → Wiki → **Publish code as wiki**,
+choose the rule repository, its branch and the folder `/wiki`
+([Microsoft: publish a Git repository to a wiki](https://learn.microsoft.com/en-us/azure/devops/project/wiki/publish-repo-to-wiki)).
+Until then `--publish` pushes the pages and says this step is missing; run it again afterwards. A wiki somewhere else:
+`--page-url <address with {id}>`. The skill `yade-wiki` does all of this with you.

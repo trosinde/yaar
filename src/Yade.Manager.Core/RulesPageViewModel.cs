@@ -76,9 +76,10 @@ public sealed class RulesPageViewModel : BusyViewModel
         SyncCommand = new AsyncCommand(SyncAsync, () => _project.RulesBranch is not null);
         ValidateCommand = new AsyncCommand(ValidateAsync);
         DocsCommand = new AsyncCommand(DocsAsync);
+        PublishWikiCommand = new AsyncCommand(PublishWikiAsync);
         MeasureUntestedCommand = new RelayCommand(MeasureUntested, () => Untested.Count > 0);
         RefreshCommand = new AsyncCommand(() => RefreshStateAsync(fetch: true));
-        foreach (var command in new[] { SyncCommand, ValidateCommand, DocsCommand, RefreshCommand })
+        foreach (var command in new[] { SyncCommand, ValidateCommand, DocsCommand, PublishWikiCommand, RefreshCommand })
         {
             command.Failed += (_, ex) => Message = ex.Message;
         }
@@ -177,6 +178,9 @@ public sealed class RulesPageViewModel : BusyViewModel
     public AsyncCommand ValidateCommand { get; }
 
     public AsyncCommand DocsCommand { get; }
+
+    /// <summary>"Publish wiki": pages, link template, commit and push (change add-wiki-publish).</summary>
+    public AsyncCommand PublishWikiCommand { get; }
 
     public RelayCommand MeasureUntestedCommand { get; }
 
@@ -357,6 +361,39 @@ public sealed class RulesPageViewModel : BusyViewModel
             .Select(e => e.RuleId).ToList();
         Message = string.Create(CultureInfo.InvariantCulture,
             $"Examples written for {written} rules{(missing.Count > 0 ? "; without synthetic cases: " + string.Join(", ", missing) : "")}. Wiki: {wiki.Written.Count} pages written, {wiki.Unchanged} unchanged, {wiki.Removed.Count} removed in {wiki.Folder}. Commit and push them with the rule repository.");
+        await ReloadAsync();
+    }
+
+    private async Task PublishWikiAsync()
+    {
+        if (!_context.Shell.Confirm($"Write the wiki pages of {_project.Name}, commit the wiki folder (and the link template in yade.json) and push the rule branch?"))
+        {
+            return;
+        }
+
+        var (environment, root) = (_context.Environment, _project.Rules);
+        try
+        {
+            var result = await _context.Jobs.Run("Publish wiki of " + _project.Name, (step, _) =>
+            {
+                step.Report("writing pages, committing, pushing …");
+                return RuleDocsService.PublishWiki(environment, root, null);
+            });
+            Message = string.Create(CultureInfo.InvariantCulture, $"Wiki: {result.Pages.Written.Count} pages written, {result.Pages.Unchanged} unchanged. ")
+                + (result.Committed is null ? "Nothing to commit. " : "Committed. ") + result.Pushed + ". "
+                + (result.Link switch
+                {
+                    WikiLink.Found => "Review comments now link the rule pages.",
+                    WikiLink.NotPublished => result.Hint,
+                    _ => "",
+                });
+            _context.Log.Info("wiki", $"{_project.Name}: {Message}");
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or IOException)
+        {
+            Message = "Wiki not published: " + ex.Message;
+        }
+
         await ReloadAsync();
     }
 

@@ -18,7 +18,8 @@ internal static class CommandLine
                 yade rules validate <root>
                 yade rules list <root> [--active] [--plain]
                 yade rules examples <root> [<rule-id>]   (## Examples in the rule from its synthetic bad and good case)
-                yade rules wiki <root>   (one wiki page per rule into the wiki folder of yade.json)
+                yade rules wiki <root> [--publish [--page-url <url with {id}>]]   (one wiki page per rule into the wiki folder of yade.json;
+                                 --publish also sets wiki.pageUrl from the code wiki, commits the folder and pushes)
                 yade cache checkout <url> <ref> <commit> [--cache <dir>]
                 yade cache list [--cache <dir>]
                 yade cache prune [--older-than <days>] [--max-size <GB>] [--cache <dir>]
@@ -86,7 +87,7 @@ internal static class CommandLine
         ["rules", "validate", var root] => ValidateRules(root, output),
         ["rules", "examples", var examplesRoot] => RulesCommand.Examples(examplesRoot, null, output),
         ["rules", "examples", var examplesRoot, var examplesRule] => RulesCommand.Examples(examplesRoot, examplesRule, output),
-        ["rules", "wiki", var wikiRoot] => RulesCommand.Wiki(wikiRoot, output),
+        ["rules", "wiki", var wikiRoot, .. var wikiFlags] => RulesCommand.Wiki(wikiRoot, wikiFlags, output, Environment.GetEnvironmentVariable, Store),
         ["rules", "list", var listRoot, .. var listFlags] => ProjectsCommand.ListRules(listRoot, output, listFlags, aligned: !Console.IsOutputRedirected),
         ["projects", .. var projectArgs] => ProjectsCommand.Run(projectArgs, output, Environment.GetEnvironmentVariable, Console.In,
             store: Store) ?? PrintUsage(output),

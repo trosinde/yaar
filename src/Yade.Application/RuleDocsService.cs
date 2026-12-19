@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Yade.Core;
 using Yade.Core.Docs;
 using Yade.Core.Gym;
@@ -132,4 +134,136 @@ public static class RuleDocsService
 
         return new WikiResult(folder, written, unchanged, removed);
     }
+
+    private static readonly JsonSerializerOptions ConfigJson = new() { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
+    /// <summary>Commit message of <see cref="PublishWiki"/>.</summary>
+    public const string PublishMessage = "Wiki pages of the rules (yade rules wiki --publish)";
+
+    /// <summary>Writes the wiki pages, sets <c>wiki.pageUrl</c> in <c>yade.json</c> when it is missing (from
+    /// <paramref name="pageUrl"/>, or from the code wiki that Azure DevOps publishes from the wiki folder), commits the
+    /// wiki folder and <c>yade.json</c> and pushes the branch as a fast-forward (change add-wiki-publish). Publishing the
+    /// folder as a code wiki stays a one-time step in Azure DevOps; until then <see cref="WikiPublishResult.Hint"/> says
+    /// how.</summary>
+    public static WikiPublishResult PublishWiki(YadeEnvironment environment, string root, string? pageUrl)
+    {
+        ArgumentNullException.ThrowIfNull(environment);
+        var git = environment.Git;
+        var repository = new RuleRepository(git);
+        if (!repository.IsWorkTree(root))
+        {
+            throw new InvalidOperationException($"{root} is no git work tree; the wiki is published from the rule repository");
+        }
+
+        var branch = repository.CurrentBranch(root) ?? throw new InvalidOperationException($"{root} is on no branch; check out the rule branch first");
+        var pages = WriteWiki(root);
+        var config = RuleLoader.Load(root).Config;
+        var link = WikiLink.Kept;
+        var url = config.Wiki.PageUrl;
+        string? hint = null;
+        if (pageUrl is not null)
+        {
+            (link, url) = (WikiLink.Given, pageUrl.Trim());
+        }
+        else if (url is null)
+        {
+            (link, url, hint) = FindCodeWiki(environment, root, config.Wiki.Folder, branch);
+        }
+
+        if (link is WikiLink.Given or WikiLink.Found)
+        {
+            SetPageUrl(root, url!);
+        }
+
+        var paths = new[] { config.Wiki.Folder, YadeConfig.FileName };
+        git.Check(root, ["add", "--", .. paths]);
+        string? committed = null;
+        if (!git.Run(root, ["diff", "--cached", "--quiet", "--", .. paths]).Succeeded)
+        {
+            git.Check(root, ["commit", "--quiet", "-m", PublishMessage, "--", .. paths]);
+            committed = repository.Head(root);
+        }
+
+        var pushed = repository.Push(root, branch);
+        return new WikiPublishResult(pages, url, link, committed, pushed, hint);
+    }
+
+    private static (WikiLink Link, string? Url, string? Hint) FindCodeWiki(YadeEnvironment environment, string root, string folder, string branch)
+    {
+        var origin = environment.Git.Run(root, "remote", "get-url", "origin");
+        var publish = $"Publish it once in Azure DevOps: Overview › Wiki › Publish code as wiki, rule repository, branch {branch}, folder /{folder}; then run this again, or give the page address with --page-url.";
+        if (!origin.Succeeded || origin.Output.Length == 0)
+        {
+            return (WikiLink.NotPublished, null, "The rule folder has no remote 'origin'. " + publish);
+        }
+
+        try
+        {
+            using var azure = environment.ConnectAzure();
+            var wiki = azure.Host(origin.Output.Trim()).CodeWikiAsync(folder).GetAwaiter().GetResult();
+            return wiki is null
+                ? (WikiLink.NotPublished, null, $"The folder /{folder} is not published as a code wiki yet. " + publish)
+                : (WikiLink.Found, wiki + (wiki.Contains('?', StringComparison.Ordinal) ? "&" : "?") + "pagePath=/{category}/{id}", null);
+        }
+        catch (ArgumentException)
+        {
+            return (WikiLink.NotPublished, null, "The rule repository is not in Azure DevOps; give the page address with --page-url.");
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or TaskCanceledException)
+        {
+            return (WikiLink.NotPublished, null, $"Azure DevOps could not be asked for the wiki ({ex.Message}). " + publish);
+        }
+    }
+
+    /// <summary>Puts <paramref name="url"/> into <c>wiki.pageUrl</c> of <c>yade.json</c>; restores the file when the
+    /// value is not valid.</summary>
+    private static void SetPageUrl(string root, string url)
+    {
+        var file = Path.Join(root, YadeConfig.FileName);
+        var original = File.Exists(file) ? File.ReadAllText(file) : null;
+        var json = original is null ? new JsonObject() : JsonNode.Parse(original)?.AsObject() ?? new JsonObject();
+        if (json["wiki"] is not JsonObject wiki)
+        {
+            wiki = new JsonObject();
+            json["wiki"] = wiki;
+        }
+
+        wiki["pageUrl"] = url;
+        File.WriteAllText(file, json.ToJsonString(ConfigJson) + "\n");
+        var errors = new List<RuleError>();
+        YadeConfig.Load(root, errors);
+        if (errors.Count > 0)
+        {
+            if (original is null)
+            {
+                File.Delete(file);
+            }
+            else
+            {
+                File.WriteAllText(file, original);
+            }
+
+            throw new ArgumentException(string.Join("; ", errors.Select(e => e.Message)));
+        }
+    }
 }
+
+/// <summary>Where <c>wiki.pageUrl</c> came from.</summary>
+public enum WikiLink
+{
+    /// <summary>It was set already and stays.</summary>
+    Kept,
+
+    /// <summary>Given by the user.</summary>
+    Given,
+
+    /// <summary>From the code wiki Azure DevOps publishes from the wiki folder.</summary>
+    Found,
+
+    /// <summary>Not set: the folder is not published yet (or the repository is not in Azure DevOps).</summary>
+    NotPublished,
+}
+
+/// <summary>Result of <see cref="RuleDocsService.PublishWiki"/>: the pages, the link template and where it came from,
+/// the commit (null when nothing changed), git's push summary and, when the link is missing, what to do.</summary>
+public sealed record WikiPublishResult(WikiResult Pages, string? PageUrl, WikiLink Link, string? Committed, string Pushed, string? Hint);

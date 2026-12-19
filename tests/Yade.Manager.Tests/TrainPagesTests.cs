@@ -44,6 +44,27 @@ public sealed class TrainPagesTests : IDisposable
     }
 
     [Fact]
+    public async Task Publish_wiki_asks_first_and_reports_a_push_that_fails()
+    {
+        _manager.WithModels();
+        var rules = _manager.DemoCopy();
+        var main = await MainOn(rules);
+        main.Navigate("rules");
+        var page = (RulesPageViewModel)main.Page;
+        await page.Loading;
+
+        _manager.Shell.Answer = false;
+        await page.PublishWikiCommand.ExecuteAsync(null);
+        Assert.StartsWith("Write the wiki pages of demo, commit", Assert.Single(_manager.Shell.Questions), StringComparison.Ordinal);
+        Assert.False(Directory.Exists(Path.Join(rules, "wiki")));
+
+        _manager.Shell.Answer = true;
+        await page.PublishWikiCommand.ExecuteAsync(null);
+        Assert.StartsWith("Wiki not published: push of 'main' refused", page.Message, StringComparison.Ordinal);
+        Assert.True(File.Exists(Path.Join(rules, "wiki", "README.md")));
+    }
+
+    [Fact]
     public async Task Add_cases_opens_opencode_in_the_rule_folder_with_the_prompt_on_the_clipboard()
     {
         _manager.WithModels();

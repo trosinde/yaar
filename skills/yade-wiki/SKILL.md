@@ -8,7 +8,7 @@ description: Generate one Markdown wiki page per YADE rule in the rule repositor
 The rule repository holds one page per rule in its wiki folder (`wiki/` unless `yade.json` sets `wiki.folder`), plus
 `README.md` with all rules (decision 45). The folder is published as a code wiki in Azure DevOps, so a merge updates the
 wiki; there is no upload. Review comments link a rule's page through `wiki.pageUrl` in `yade.json` (decision 46). Runs
-the `yade` command line. Never pushes.
+the `yade` command line. Pushes only with the user's yes, through `--publish` (decision 58).
 
 ## Steps
 
@@ -16,19 +16,19 @@ the `yade` command line. Never pushes.
 2. **Examples first.** Pages show the rule's `## Examples`. If rules lack them, offer `yade-examples` first.
 3. **Generate.** `yade rules wiki --project <name>`. Show its output unchanged: written, removed, unchanged pages.
 4. **Look.** Show one written page (for example the first rule) so the user sees the result.
-5. **Commit.** Only when the user says so: `git add <wiki folder>` and commit in the rule repository with a message like
-   `Wiki pages of the rules`. Never push; tell the user to push.
+5. **Publish.** Only when the user says so: `yade rules wiki --project <name> --publish`. It commits only the wiki folder
+   and `yade.json`, pushes the rule branch and sets `wiki.pageUrl` when it is missing. Show its output unchanged. Never
+   commit or push with git yourself.
 
 ## First time in a rule repository
 
-Tell the user once, and only if `yade.json` has no `wiki.pageUrl`:
+When `--publish` says the code wiki is missing, tell the user once:
 
 1. In Azure DevOps: Overview → Wiki → Publish code as wiki, choose the rule repository, its branch and the wiki folder.
-2. Open one rule page there and copy its address. Put it into `yade.json` as `wiki.pageUrl` with `{category}` and `{id}`
-   in place of the folder and the rule id, e.g.
-   `"wiki": { "pageUrl": "https://<server>/<collection>/<project>/_wiki/wikis/<wiki>/?pagePath=/{category}/{id}" }`.
-   Check the address once in the browser with a real rule id.
-3. From then on every review comment links the rule's page.
+   Only the user does this; YADE never creates a wiki.
+2. Run `yade rules wiki --project <name> --publish` again: it finds the wiki and writes `wiki.pageUrl`.
+3. Ask the user to open one rule page from a review comment once. If the wiki lives elsewhere, pass
+   `--page-url <address with {category} and {id}>` instead.
 
 ## Rules
 

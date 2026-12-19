@@ -1,0 +1,155 @@
+using System.Globalization;
+using System.Net;
+using System.Text;
+using System.Text.Json.Nodes;
+using Yade.Core;
+using Yade.Core.Cache;
+
+namespace Yade.Application.Tests;
+
+/// <summary><c>yade rules wiki --publish</c> (change add-wiki-publish): pages, link template from the code wiki, commit
+/// and push – with a local bare repository as push target and a fake Azure DevOps that answers the wiki list.</summary>
+public sealed class WikiPublishTests : IDisposable
+{
+    private const string Origin = "https://devops.example.local/tfs/DefaultCollection/Demo/_git/rules";
+    private const string WikiUrl = "https://devops.example.local/tfs/DefaultCollection/Demo/_wiki/wikis/Rules";
+    private readonly string _temp = Path.Join(Path.GetTempPath(), "yade-tests", Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+    private readonly string _rules;
+    private readonly string _bare;
+    private readonly GitRunner _git = new();
+    private readonly FakeWikis _azure = new();
+
+    public WikiPublishTests()
+    {
+        _rules = Path.Join(_temp, "rules");
+        _bare = Path.Join(_temp, "origin.git");
+        var demo = Path.Join(RepositoryRoot(), "demo");
+        foreach (var file in Directory.EnumerateFiles(demo, "*", SearchOption.AllDirectories))
+        {
+            var copy = Path.Join(_rules, Path.GetRelativePath(demo, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
+            File.Copy(file, copy);
+        }
+
+        _git.Check(_temp, "init", "--quiet", "--bare", _bare);
+        _git.Check(_rules, "init", "--quiet", "-b", "main");
+        _git.Check(_rules, "config", "user.name", "YADE Test");
+        _git.Check(_rules, "config", "user.email", "test@example.local");
+        _git.Check(_rules, "config", "commit.gpgsign", "false");
+        _git.Check(_rules, "add", "--all");
+        _git.Check(_rules, "commit", "--quiet", "-m", "rules");
+        _git.Check(_rules, "remote", "add", "origin", Origin);
+        _git.Check(_rules, "remote", "set-url", "--push", "origin", _bare);
+        _git.Check(_rules, "push", "--quiet", "origin", "main");
+    }
+
+    public void Dispose()
+    {
+        _azure.Dispose();
+        foreach (var file in new DirectoryInfo(_temp).EnumerateFiles("*", SearchOption.AllDirectories))
+        {
+            file.Attributes = FileAttributes.Normal;
+        }
+
+        Directory.Delete(_temp, recursive: true);
+    }
+
+    private YadeEnvironment Environment() =>
+        new(n => n == "YADE_AZDO_TOKEN" ? "synthetic-pat" : null, null, _azure);
+
+    private string Pushed(string format) => _git.Check(_bare, "log", "-1", "--format=" + format, "main");
+
+    [Fact]
+    public void Publish_finds_the_code_wiki_sets_the_link_commits_and_pushes()
+    {
+        _azure.Published = true;
+
+        var result = RuleDocsService.PublishWiki(Environment(), _rules, null);
+
+        Assert.Equal(WikiLink.Found, result.Link);
+        Assert.Equal(WikiUrl + "?pagePath=/{category}/{id}", result.PageUrl);
+        Assert.Equal(result.PageUrl, RuleLoader.Load(_rules).Config.Wiki.PageUrl);
+        Assert.NotNull(result.Committed);
+        Assert.Equal(RuleDocsService.PublishMessage, Pushed("%s"));
+        Assert.Contains("wiki/README.md", _git.Check(_bare, "show", "--name-only", "--format=", "main"), StringComparison.Ordinal);
+        Assert.Contains("yade.json", _git.Check(_bare, "show", "--name-only", "--format=", "main"), StringComparison.Ordinal);
+
+        var again = RuleDocsService.PublishWiki(Environment(), _rules, null);
+        Assert.Equal(WikiLink.Kept, again.Link);
+        Assert.Null(again.Committed);
+    }
+
+    [Fact]
+    public void Publish_before_the_code_wiki_exists_pushes_the_pages_and_says_what_to_do()
+    {
+        var result = RuleDocsService.PublishWiki(Environment(), _rules, null);
+
+        Assert.Equal(WikiLink.NotPublished, result.Link);
+        Assert.Null(result.PageUrl);
+        Assert.Contains("Publish code as wiki", result.Hint, StringComparison.Ordinal);
+        Assert.Contains("folder /wiki", result.Hint, StringComparison.Ordinal);
+        Assert.Null(RuleLoader.Load(_rules).Config.Wiki.PageUrl);
+        Assert.Equal(RuleDocsService.PublishMessage, Pushed("%s"));
+        Assert.DoesNotContain("yade.json", _git.Check(_bare, "show", "--name-only", "--format=", "main"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Given_page_address_is_checked_and_written()
+    {
+        var before = File.ReadAllText(Path.Join(_rules, "yade.json"));
+        Assert.Throws<ArgumentException>(() => RuleDocsService.PublishWiki(Environment(), _rules, "https://wiki.example.local/rules"));
+        Assert.Equal(before, File.ReadAllText(Path.Join(_rules, "yade.json")));
+
+        var result = RuleDocsService.PublishWiki(Environment(), _rules, "https://wiki.example.local/rules/{category}/{id}");
+
+        Assert.Equal(WikiLink.Given, result.Link);
+        Assert.Equal("https://wiki.example.local/rules/{category}/{id}", RuleLoader.Load(_rules).Config.Wiki.PageUrl);
+        Assert.Empty(_azure.Requests);
+        var json = JsonNode.Parse(File.ReadAllText(Path.Join(_rules, "yade.json")))!.AsObject();
+        Assert.Equal(new[] { "levels", "defaultModel", "gym", "wiki" }, json.Select(p => p.Key));
+    }
+
+    [Fact]
+    public void Publish_needs_a_git_work_tree()
+    {
+        var plain = Path.Join(_temp, "plain");
+        Directory.CreateDirectory(plain);
+
+        Assert.Throws<InvalidOperationException>(() => RuleDocsService.PublishWiki(Environment(), plain, null));
+    }
+
+    private static string RepositoryRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Join(dir.FullName, "Yade.slnx")))
+        {
+            dir = dir.Parent;
+        }
+
+        return dir?.FullName ?? throw new InvalidOperationException("repository root not found");
+    }
+
+    /// <summary>Answers the repository (id r1) and the wiki list: empty, or a code wiki of r1 mapped to /wiki.</summary>
+    private sealed class FakeWikis : HttpMessageHandler
+    {
+        public bool Published { get; set; }
+
+        public List<string> Requests { get; } = [];
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            Requests.Add(path);
+            var json = path.EndsWith("/wiki/wikis", StringComparison.Ordinal)
+                ? Published
+                    ? "{\"value\":[{\"type\":\"projectWiki\",\"remoteUrl\":\"https://x.example.local/other\"},{\"type\":\"codeWiki\",\"repositoryId\":\"r1\",\"mappedPath\":\"/wiki\",\"remoteUrl\":\"" + WikiUrl + "\"}]}"
+                    : "{\"value\":[]}"
+                : "{\"id\":\"r1\",\"name\":\"rules\"}";
+            return Task.FromResult(Json(json));
+        }
+
+        /// <summary>The response goes to the caller, which disposes it.</summary>
+        private static HttpResponseMessage Json(string json) =>
+            new(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
+    }
+}
