@@ -40,6 +40,15 @@ public sealed record OverviewResult(OverviewView View, string? Page, string? Pag
 /// <summary>One line of code shown with a finding.</summary>
 public sealed record ExcerptLine(int Number, string Text, bool Marked);
 
+/// <summary>Result of the pull request check in the pipeline (change add-pipeline): the review, the findings posted now,
+/// those already commented in an earlier run, and those at or above the gate's severity.</summary>
+public sealed record GateResult(ReviewResult Review, IReadOnlyList<ReviewFinding> Posted, IReadOnlyList<ReviewFinding> AlreadyCommented,
+    IReadOnlyList<ReviewFinding> Failing, Severity? FailAt)
+{
+    /// <summary>True when a finding is at or above <see cref="FailAt"/>: the build fails.</summary>
+    public bool Failed => Failing.Count > 0;
+}
+
 /// <summary>A finding with the code around its line. <paramref name="NotInPullRequest"/> when its file is not in the pull
 /// request; no lines when the finding names no file.</summary>
 public sealed record FindingExcerpt(ReviewFinding Finding, bool NotInPullRequest, IReadOnlyList<ExcerptLine> Lines);
@@ -307,6 +316,44 @@ public sealed class ReviewService : IDisposable
             posted(finding);
         }
     }
+
+    /// <summary>The pull request check of the pipeline (change add-pipeline, concept: only released, comments directly, build
+    /// red on critical and major): runs the released rules, saves the review, posts each finding that is not commented
+    /// yet (same first line, file and line in an existing thread) and tells which findings are at or above
+    /// <paramref name="failAt"/> (null: none fails).</summary>
+    public GateResult Gate(string root, int pullRequest, string? category, Severity? failAt, bool comment, ReviewRunOptions options, string version,
+        CancellationToken cancel = default)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        var plan = Plan(root, pullRequest, new ReviewSelection(Category: category, Status: RuleStatus.Released));
+        var result = Run(plan, options, cancel: cancel);
+        Save(plan, result, options, version);
+        var posted = new List<ReviewFinding>();
+        var already = new List<ReviewFinding>();
+        if (comment && result.Findings.Count > 0)
+        {
+            var existing = Threads(pullRequest)
+                .Select(t => (First: FirstLine(t.FirstComment), t.File, t.Line))
+                .ToHashSet();
+            foreach (var finding in result.Findings)
+            {
+                var text = Reviewer.Comment(finding, result.RulesCommit);
+                if (existing.Contains((FirstLine(text), finding.File?.Replace('\\', '/').TrimStart('/'), finding.Line)))
+                {
+                    already.Add(finding);
+                    continue;
+                }
+
+                _host.PostCommentAsync(pullRequest, finding.File, finding.Line, text, cancel).GetAwaiter().GetResult();
+                posted.Add(finding);
+            }
+        }
+
+        var failing = failAt is { } at ? result.Findings.Where(f => f.Severity <= at).ToList() : [];
+        return new GateResult(result, posted, already, failing, failAt);
+    }
+
+    private static string FirstLine(string text) => text.Split('\n', 2)[0].Trim();
 
     /// <summary>Wrong findings become good cases of their rules; <paramref name="added"/> gets the rule and the case name.</summary>
     public void FalsePositive(string root, int pullRequest, IReadOnlyList<string> numbers, Action<string, string> added)

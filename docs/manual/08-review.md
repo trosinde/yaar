@@ -150,8 +150,8 @@ working copy. `show` also counts notes that are not collected yet, and from 20 r
 `--since 2027-01-15` counts only reviews from that day on, for example after you changed a rule. To switch the
 notes off for a rule repository: `"stats": { "enabled": false }` in `yade.json`.
 
-## Later: in the pipeline
+## In the pipeline
 
-Planned (roadmap): released rules run automatically for every pull request in the build pipeline and post their
-findings themselves; `observe` rules continue to need you. What you can prepare in Azure DevOps now (pipeline, branch policy, permissions), with links to the Azure DevOps
-documentation: [Pull request check in the pipeline](13-pipeline.md).
+`yade review pipeline` runs the released rules for every pull request in the build pipeline, posts their findings
+itself and fails the build on `major` and `critical`; `observe` rules continue to need you. Pipeline, branch policy,
+permissions and links to the Azure DevOps documentation: [Pull request check in the pipeline](13-pipeline.md).

@@ -7,16 +7,20 @@ using Yade.Core.Review;
 
 namespace Yade.Cli;
 
-/// <summary><c>yade review prs|run|overview|show|apply|false-positive|missed</c> (changes add-local-review, add-rule-improvement,
+/// <summary><c>yade review prs|run|pipeline|overview|show|apply|false-positive|missed</c> (changes add-local-review, add-rule-improvement,
 /// add-review-batch-skill).</summary>
 internal static class ReviewCommand
 {
     private static readonly string[] Options =
         ["--repo", "--pr", "--rule", "--set", "--category", "--status", "--finding", "--models-file", "--cache", "--reviews", "--parallel",
-         "--api-version", "--target-branch", "--context", "--file", "--line", "--stats"];
+         "--api-version", "--target-branch", "--context", "--file", "--line", "--stats", "--fail-on"];
 
     /// <summary>Options without a value.</summary>
-    private static readonly string[] Flags = ["--all", "--open"];
+    private static readonly string[] Flags = ["--all", "--open", "--no-comments"];
+
+    /// <summary>Variables of Azure Pipelines that fill <c>--repo</c> and <c>--pr</c> of <c>review pipeline</c>.</summary>
+    internal const string PipelineRepository = "BUILD_REPOSITORY_URI";
+    internal const string PipelinePullRequest = "SYSTEM_PULLREQUEST_PULLREQUESTID";
 
     /// <summary>Runs a review command; returns the exit code, or null for an unknown command. <paramref name="aligned"/>
     /// prints tables framed for a console instead of Markdown.</summary>
@@ -50,7 +54,22 @@ internal static class ReviewCommand
             }
         }
 
-        if (positional is not (["prs"] or ["run", _] or ["overview", _] or ["show"] or ["apply"] or ["false-positive", _] or ["missed", _]) || !options.TryGetValue("--repo", out var repo))
+        if (positional is ["pipeline", _])
+        {
+            // In Azure Pipelines the repository and the pull request come from the build (change add-pipeline).
+            if (!options.ContainsKey("--repo") && environment(PipelineRepository) is { Length: > 0 } uri)
+            {
+                options["--repo"] = uri;
+            }
+
+            if (!options.ContainsKey("--pr") && environment(PipelinePullRequest) is { Length: > 0 } id)
+            {
+                options["--pr"] = id;
+            }
+        }
+
+        if (positional is not (["prs"] or ["run", _] or ["pipeline", _] or ["overview", _] or ["show"] or ["apply"] or ["false-positive", _] or ["missed", _])
+            || !options.TryGetValue("--repo", out var repo))
         {
             return null;
         }
@@ -63,6 +82,7 @@ internal static class ReviewCommand
             {
                 "prs" => ListPullRequests(review, options.GetValueOrDefault("--target-branch"), output),
                 "run" => Review(review, positional[1], repo, options, output),
+                "pipeline" => Pipeline(review, positional[1], options, output, environment("TF_BUILD") is { } tf && tf.Equals("true", StringComparison.OrdinalIgnoreCase)),
                 "overview" => Overview(review, positional[1], options, output, aligned),
                 "show" => Show(review, options, output),
                 "apply" => Apply(review, options, output),
@@ -76,6 +96,88 @@ internal static class ReviewCommand
             output.WriteLine("error: " + ex.Message);
             return 1;
         }
+    }
+
+    /// <summary><c>yade review pipeline &lt;rules&gt; [--repo &lt;url&gt;] [--pr &lt;id&gt;] [--category &lt;c&gt;] [--fail-on
+    /// major|critical|none] [--no-comments]</c>: the pull request check of the pipeline (change add-pipeline). Runs the
+    /// released rules, posts findings not commented yet, writes Azure Pipelines issues when <paramref name="pipeline"/>,
+    /// and returns 2 when a finding is at or above <c>--fail-on</c> (default major), so the build validation fails.</summary>
+    private static int Pipeline(ReviewService review, string root, Dictionary<string, string> options, TextWriter output, bool pipeline)
+    {
+        var pr = PullRequest(options);
+        Severity? failAt = options.GetValueOrDefault("--fail-on", "major") switch
+        {
+            "major" => Severity.Major,
+            "critical" => Severity.Critical,
+            "minor" => Severity.Minor,
+            "none" => null,
+            var other => throw new ArgumentException($"--fail-on expects critical, major, minor or none, not '{other}'"),
+        };
+        var parallel = options.TryGetValue("--parallel", out var p)
+            ? int.TryParse(p, NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n >= 1 ? n : throw new ArgumentException("--parallel expects a whole number of at least 1")
+            : new ReviewRunOptions().Parallel;
+        var run = new ReviewRunOptions(options.GetValueOrDefault("--models-file"), options.GetValueOrDefault("--cache"), parallel, options.GetValueOrDefault("--stats"));
+        var version = typeof(ReviewCommand).Assembly.GetName().Version?.ToString() ?? "0.0.0";
+        var gate = review.Gate(root, pr, options.GetValueOrDefault("--category"), failAt, !options.ContainsKey("--no-comments"), run, version);
+        var result = gate.Review;
+        output.WriteLine(string.Create(CultureInfo.InvariantCulture,
+            $"YADE pull request check · #{pr} · {result.Rules.Count} released rules · {result.Findings.Count} findings · {result.CostUsd?.ToString("0.000", CultureInfo.InvariantCulture) ?? "?"} USD"));
+        foreach (var finding in result.Findings)
+        {
+            output.WriteLine(Reviewer.Line(finding));
+            if (pipeline)
+            {
+                var type = failAt is { } at && finding.Severity <= at ? "error" : "warning";
+                output.WriteLine(Issue(type, finding.File, finding.Line, finding.RuleId, $"{finding.RuleId} {finding.RuleTitle}: {finding.Message}"));
+            }
+        }
+
+        foreach (var error in result.Errors)
+        {
+            output.WriteLine("warning: " + error);
+            if (pipeline)
+            {
+                output.WriteLine(Issue("warning", null, null, null, "YADE: " + error));
+            }
+        }
+
+        if (!options.ContainsKey("--no-comments"))
+        {
+            output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"Comments: {gate.Posted.Count} posted, {gate.AlreadyCommented.Count} already on the pull request."));
+        }
+
+        var ran = (result.Runs ?? []).Count(r => r.Outcome is RuleOutcome.Checked or RuleOutcome.Finding);
+        if (result.Errors.Count > 0 && ran == 0)
+        {
+            output.WriteLine("error: no released rule could be checked; the check did not run (see the warnings).");
+            return 1;
+        }
+
+        if (gate.Failed)
+        {
+            output.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                $"Gate: {gate.Failing.Count} findings at {Name(failAt!.Value)} or above: action required, the build fails."));
+            return 2;
+        }
+
+        output.WriteLine(failAt is null ? "Gate: off (--fail-on none)." : $"Gate: passed, no finding at {Name(failAt.Value)} or above.");
+        return 0;
+    }
+
+    private static string Name(Severity severity) => severity.ToString().ToLowerInvariant();
+
+    /// <summary>An Azure Pipelines logging command <c>##vso[task.logissue …]</c>; values escaped as the agent expects.</summary>
+    internal static string Issue(string type, string? file, int? line, string? code, string message)
+    {
+        static string Property(string value) => value.Replace("%", "%AZP25", StringComparison.Ordinal).Replace(";", "%3B", StringComparison.Ordinal)
+            .Replace("\r", "%0D", StringComparison.Ordinal).Replace("\n", "%0A", StringComparison.Ordinal).Replace("]", "%5D", StringComparison.Ordinal);
+        static string Text(string value) => value.Replace("%", "%AZP25", StringComparison.Ordinal)
+            .Replace("\r", "%0D", StringComparison.Ordinal).Replace("\n", "%0A", StringComparison.Ordinal);
+        var properties = "type=" + type
+            + (file is null ? "" : ";sourcepath=" + Property(file))
+            + (line is { } l ? ";linenumber=" + l.ToString(CultureInfo.InvariantCulture) : "")
+            + (code is null ? "" : ";code=" + Property(code));
+        return "##vso[task.logissue " + properties + ";]" + Text(message);
     }
 
     private static int ListPullRequests(ReviewService review, string? targetBranch, TextWriter output)

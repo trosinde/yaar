@@ -74,6 +74,71 @@ public sealed class ReviewCommandTests : IDisposable
         return (code ?? -1, output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
     }
 
+    private (int ExitCode, string[] Lines) Pipeline(Dictionary<string, string> environment, params string[] args)
+    {
+        using var output = new StringWriter(CultureInfo.InvariantCulture);
+        string[] all = [.. args, "--reviews", Path.Join(_temp, "reviews"), "--models-file", Path.Join(_rules, "models", "models.json"), "--cache", Path.Join(_temp, "cache")];
+        var code = ReviewCommand.Run(all, output, n => n == "YADE_API_KEY" ? "test-key" : environment.GetValueOrDefault(n), _handler);
+        return (code ?? -1, output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+    }
+
+    private static Dictionary<string, string> Build => new()
+    {
+        ["TF_BUILD"] = "True",
+        ["SYSTEM_ACCESSTOKEN"] = "synthetic-build-token",
+        ["BUILD_REPOSITORY_URI"] = Repo,
+        ["SYSTEM_PULLREQUEST_PULLREQUESTID"] = "42",
+    };
+
+    [Fact]
+    public void Pipeline_check_runs_released_rules_posts_once_and_passes_below_major()
+    {
+        var (code, lines) = Pipeline(Build, "pipeline", _rules);
+
+        Assert.Equal(0, code);
+        Assert.StartsWith("YADE pull request check · #42 · 1 released rules · 1 findings", lines[0], StringComparison.Ordinal);
+        Assert.Contains(lines, l => l.StartsWith("##vso[task.logissue type=warning;sourcepath=src/Demo/OrderWorker.cs;linenumber=", StringComparison.Ordinal) && l.Contains(";code=DEMO-004;]DEMO-004 ", StringComparison.Ordinal));
+        Assert.Contains("Comments: 1 posted, 0 already on the pull request.", lines);
+        Assert.Equal("Gate: passed, no finding at major or above.", lines[^1]);
+        Assert.All(_azure.Requests.Where(r => r.Authorization is not null), r => Assert.Equal("Bearer synthetic-build-token", r.Authorization));
+        Assert.Contains("**[minor | ", _azure.Posted.Single(), StringComparison.Ordinal);
+
+        var (again, second) = Pipeline(Build, "pipeline", _rules);
+        Assert.Equal(0, again);
+        Assert.Contains("Comments: 0 posted, 1 already on the pull request.", second);
+        Assert.Single(_azure.Posted);
+    }
+
+    [Fact]
+    public void Pipeline_check_fails_the_build_at_the_given_severity()
+    {
+        var (code, lines) = Pipeline(Build, "pipeline", _rules, "--fail-on", "minor", "--no-comments");
+
+        Assert.Equal(2, code);
+        Assert.Contains(lines, l => l.StartsWith("##vso[task.logissue type=error;", StringComparison.Ordinal));
+        Assert.Equal("Gate: 1 findings at minor or above: action required, the build fails.", lines[^1]);
+        Assert.Empty(_azure.Posted);
+        Assert.DoesNotContain(lines, l => l.StartsWith("Comments:", StringComparison.Ordinal));
+
+        var (wrong, message) = Pipeline(Build, "pipeline", _rules, "--fail-on", "high");
+        Assert.Equal(1, wrong);
+        Assert.Equal("error: --fail-on expects critical, major, minor or none, not 'high'", message[^1]);
+    }
+
+    [Fact]
+    public void Pipeline_check_without_repository_or_pull_request_is_no_command()
+    {
+        var (code, _) = Pipeline([], "pipeline", _rules);
+
+        Assert.Equal(-1, code);
+    }
+
+    [Theory]
+    [InlineData("error", "src/a;b.cs", 3, "DEMO-001", "50% done\nnext", "##vso[task.logissue type=error;sourcepath=src/a%3Bb.cs;linenumber=3;code=DEMO-001;]50%AZP25 done%0Anext")]
+    [InlineData("warning", null, null, null, "plain", "##vso[task.logissue type=warning;]plain")]
+    public void Pipeline_issues_are_escaped(string type, string? file, int? line, string? code, string message, string expected) =>
+        Assert.Equal(expected, ReviewCommand.Issue(type, file, line, code, message.Replace("\\n", "\n", StringComparison.Ordinal)));
+
     [Fact]
     public void Open_pull_requests_are_listed()
     {

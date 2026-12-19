@@ -10,6 +10,9 @@ internal sealed class FakeAzureDevOps(string cloneUrl, string sourceCommit, stri
 
     public string SourceCommit { get; set; } = sourceCommit;
 
+    /// <summary>Bodies of the threads posted so far; a GET of the threads answers them.</summary>
+    public List<string> Posted { get; } = [];
+
     /// <summary>The pull request list answers 500, as when one pull request cannot be served.</summary>
     public bool PullRequestListFails { get; set; }
 
@@ -34,6 +37,17 @@ internal sealed class FakeAzureDevOps(string cloneUrl, string sourceCommit, stri
         if (PullRequestListFails && path.EndsWith("/pullrequests", StringComparison.OrdinalIgnoreCase))
         {
             return new HttpResponseMessage(System.Net.HttpStatusCode.InternalServerError) { Content = new StringContent("broken list") };
+        }
+
+        if (path.EndsWith("/threads", StringComparison.Ordinal) && request.Method == HttpMethod.Get)
+        {
+            var threads = new JsonArray([.. Posted.Select(t => JsonNode.Parse(t))]);
+            return new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(new JsonObject { ["value"] = threads }.ToJsonString(), Encoding.UTF8, "application/json") };
+        }
+
+        if (path.EndsWith("/threads", StringComparison.Ordinal) && body is not null)
+        {
+            Posted.Add(body);
         }
 
         var json = path.EndsWith("/threads", StringComparison.Ordinal) ? """{"id":1}"""

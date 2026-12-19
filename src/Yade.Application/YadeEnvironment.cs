@@ -88,9 +88,16 @@ public sealed class YadeEnvironment
     /// <summary>The repository cache; <paramref name="log"/> gets its progress messages.</summary>
     public RepoCache OpenCache(string? option, Action<string>? log = null) => new(CacheAt(option), Git) { Log = log };
 
-    /// <summary>Azure DevOps with <c>YADE_AZDO_TOKEN</c>, else the Windows sign-in.</summary>
-    public AzureConnection ConnectAzure(string? apiVersion = null) =>
-        new(_handler, Variables(AzureDevOpsHost.TokenVariable), apiVersion ?? AzureDevOpsHost.DefaultApiVersion);
+    /// <summary>Azure DevOps with <c>YADE_AZDO_TOKEN</c>, else the pipeline's <c>SYSTEM_ACCESSTOKEN</c> (bearer, change
+    /// add-pipeline), else the Windows sign-in.</summary>
+    public AzureConnection ConnectAzure(string? apiVersion = null)
+    {
+        var token = Variables(AzureDevOpsHost.TokenVariable);
+        var pipeline = string.IsNullOrEmpty(token) ? Variables(AzureDevOpsHost.PipelineTokenVariable) : null;
+        return string.IsNullOrEmpty(pipeline)
+            ? new(_handler, string.IsNullOrEmpty(token) ? null : token, apiVersion ?? AzureDevOpsHost.DefaultApiVersion)
+            : new(_handler, pipeline, apiVersion ?? AzureDevOpsHost.DefaultApiVersion, bearer: true);
+    }
 }
 
 /// <summary>An HTTP connection to Azure DevOps Server; one <see cref="AzureDevOpsHost"/> per repository.</summary>
@@ -99,23 +106,25 @@ public sealed class AzureConnection : IDisposable
     private readonly HttpClient _http;
     private readonly string? _token;
     private readonly string _apiVersion;
+    private readonly bool _bearer;
 
-    internal AzureConnection(HttpMessageHandler? handler, string? token, string apiVersion)
+    internal AzureConnection(HttpMessageHandler? handler, string? token, string apiVersion, bool bearer = false)
     {
         _token = token;
         _apiVersion = apiVersion;
+        _bearer = bearer;
         _http = handler is null
             ? new HttpClient(new HttpClientHandler { UseDefaultCredentials = token is null })
             : new HttpClient(handler, disposeHandler: false);
     }
 
     /// <summary>How YADE signs in: the token's variable or the Windows sign-in.</summary>
-    public string SignIn => _token is null ? "Windows sign-in" : AzureDevOpsHost.TokenVariable;
+    public string SignIn => _token is null ? "Windows sign-in" : _bearer ? AzureDevOpsHost.PipelineTokenVariable : AzureDevOpsHost.TokenVariable;
 
     /// <summary>The host of a repository URL; throws <see cref="ArgumentException"/> for a URL that is no Azure DevOps
     /// repository.</summary>
     public AzureDevOpsHost Host(string repositoryUrl) =>
-        new(_http, AzureDevOpsRepo.Parse(repositoryUrl), _token, _apiVersion);
+        new(_http, AzureDevOpsRepo.Parse(repositoryUrl), _token, _apiVersion, _bearer);
 
     public void Dispose() => _http.Dispose();
 }

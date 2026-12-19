@@ -20,7 +20,7 @@ public sealed record PullRequestVote(string Name, int Vote, bool IsGroup, IReadO
 public sealed record CompletedPullRequest(PullRequestInfo PullRequest, DateTimeOffset Closed, IReadOnlyList<PullRequestVote> Reviewers);
 
 /// <summary>A comment thread: its state (active, fixed, wontFix, closed, byDesign, pending) and its first comment.</summary>
-public sealed record PullRequestThread(int Id, string Status, string FirstComment);
+public sealed record PullRequestThread(int Id, string Status, string FirstComment, string? File = null, int? Line = null);
 
 /// <summary>Collection, project and repository of an Azure DevOps (Server) repository URL.</summary>
 public sealed record AzureDevOpsRepo(Uri CollectionUrl, string Project, string Repository)
@@ -63,10 +63,15 @@ public sealed record AzureDevOpsRepo(Uri CollectionUrl, string Project, string R
 
 /// <summary>Pull requests of an Azure DevOps (Server) repository through its REST API. Signs in with a personal
 /// access token when one is given, otherwise with the Windows sign-in of the handler.</summary>
-public sealed class AzureDevOpsHost(HttpClient http, AzureDevOpsRepo repo, string? token, string apiVersion = AzureDevOpsHost.DefaultApiVersion)
+/// <param name="bearer">Send <paramref name="token"/> as a bearer token (the pipeline's <c>System.AccessToken</c>) instead
+/// of a personal access token in basic authentication.</param>
+public sealed class AzureDevOpsHost(HttpClient http, AzureDevOpsRepo repo, string? token, string apiVersion = AzureDevOpsHost.DefaultApiVersion, bool bearer = false)
 {
     public const string DefaultApiVersion = "7.0";
     public const string TokenVariable = "YADE_AZDO_TOKEN";
+
+    /// <summary>The token of the build identity in Azure Pipelines, when the pipeline passes it to the script.</summary>
+    public const string PipelineTokenVariable = "SYSTEM_ACCESSTOKEN";
 
     /// <summary>Active pull requests, only those into <paramref name="targetBranch"/> when it is given.</summary>
     public async Task<IReadOnlyList<PullRequestInfo>> ListActiveAsync(string? targetBranch = null, CancellationToken cancellationToken = default)
@@ -118,7 +123,9 @@ public sealed class AzureDevOpsHost(HttpClient http, AzureDevOpsRepo repo, strin
             .Select(t => new PullRequestThread(
                 int.TryParse(Value(t["id"]), NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : 0,
                 Value(t["status"]) ?? "unknown",
-                Value(t["comments"]?.AsArray().FirstOrDefault()?["content"]) ?? ""))
+                Value(t["comments"]?.AsArray().FirstOrDefault()?["content"]) ?? "",
+                Value(t["threadContext"]?["filePath"])?.TrimStart('/'),
+                int.TryParse(Value(t["threadContext"]?["rightFileStart"]?["line"]), NumberStyles.Integer, CultureInfo.InvariantCulture, out var line) ? line : null))
             .ToList() ?? [];
     }
 
@@ -192,7 +199,9 @@ public sealed class AzureDevOpsHost(HttpClient http, AzureDevOpsRepo repo, strin
         using var request = new HttpRequestMessage(method, uri);
         if (token is not null)
         {
-            request.Headers.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes(":" + token)));
+            request.Headers.Authorization = bearer
+                ? new AuthenticationHeaderValue("Bearer", token)
+                : new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes(":" + token)));
         }
 
         if (body is not null)
