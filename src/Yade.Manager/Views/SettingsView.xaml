@@ -61,6 +61,8 @@
       <!-- Models and prices -->
       <StackPanel DataContext="{Binding Prices}"
                   Visibility="{Binding DataContext.Section, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource EqualsTo}, ConverterParameter='Models and prices'}">
+        <views:GymModelsView DataContext="{Binding DataContext.GymModels, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+        <TextBlock Style="{StaticResource SectionTitle}" Text="Prices" Margin="0,8,0,8" />
         <StackPanel Orientation="Horizontal">
           <Button Content="List models" Command="{Binding LoadCommand}" ToolTip="Lists the models of your model sources with their prices." />
           <Button Style="{StaticResource Primary}" Content="Update pricing" Margin="8,0,0,0" Command="{Binding UpdatePricingCommand}"
@@ -71,7 +73,7 @@
         <!-- Prices can be edited (owner request 19.12.2026): an edited price is stored as own price and wins over the list
              price; both fields empty removes it. -->
         <DataGrid ItemsSource="{Binding Models}" IsReadOnly="False"
-                  MaxHeight="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}, Converter={StaticResource Remaining}, ConverterParameter=190}">
+                  MaxHeight="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}, Converter={StaticResource Remaining}, ConverterParameter=330}">
           <DataGrid.Columns>
             <DataGridTextColumn Header="Model" Binding="{Binding Model, Mode=OneWay}" Width="*" IsReadOnly="True" />
             <DataGridTextColumn Header="Input / 1M tokens (USD)" Binding="{Binding Input, UpdateSourceTrigger=LostFocus}" Width="150" />

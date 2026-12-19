@@ -409,6 +409,7 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
     {
         _settings ??= new SettingsViewModel(_context, Picker, Updates, Automation);
         _settings.Section = section;
+        _settings.GymModels.ShowCurrent();
         return _settings;
     }
 

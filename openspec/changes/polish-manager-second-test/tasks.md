@@ -10,7 +10,7 @@
 - [ ] 1.7 Owner looks at drop-downs, tabs, date picker, title bar and the model check on his computer. Verify: owner confirms.
 
 ## 2. Gym models
-- [x] 2.1 Card "Models" on the gym page (D6). Verify: `TrainPagesTests.Gym_page_chooses_gym_models_and_default_model`; picture `gym-models.png`.
+- [x] 2.1 Card "Models" on the gym page and in Settings › Models and prices (D6). Verify: `TrainPagesTests.Gym_page_chooses_gym_models_and_default_model`; picture `gym-models.png`.
 
 - [x] 2.2 Pull request link next to the finding, key O. Verify: `ReviewPagesTests.Finding_opens_its_pull_request_at_the_file`; picture `finding.png`; owner: the file opens in his Azure DevOps Server.
 

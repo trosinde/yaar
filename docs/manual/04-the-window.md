@@ -89,7 +89,7 @@ The gear at the bottom left opens the settings. The side bar lists the **Setup a
 |---|---|---|
 | Projects | add, edit, sync the rule folder, remove a project | [5](05-projects.md) |
 | Model sources and key | model source, endpoint, store or clear the key, sign in to GitHub Copilot | [11](11-models.md) |
-| Models and prices | all models of your sources with their price per million tokens | [11](11-models.md) |
+| Models and prices | the gym models and the default model of the project; all models of your sources with their price per million tokens | [11](11-models.md) |
 | Automation and posting | scheduled runs, budget, parallel model calls, posting per author | [9](09-automation.md) |
 | Notifications | tray notifications after automatic runs | [9](09-automation.md) |
 | Repository cache | size per repository, prune old ones | [12](12-troubleshooting.md) |

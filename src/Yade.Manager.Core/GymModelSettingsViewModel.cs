@@ -113,6 +113,19 @@ public sealed class GymModelSettingsViewModel : ObservableObject
         OpenCommand.Refresh();
     }
 
+    /// <summary>Reads <c>yade.json</c> of the current project (one small file) and shows it.</summary>
+    public void ShowCurrent()
+    {
+        if (_project() is not { } project || !Directory.Exists(project.Rules))
+        {
+            Clear();
+            return;
+        }
+
+        var config = RuleConfigFile.Load(project.Rules);
+        Show(project.Rules, config.Gym.Models, config.DefaultModel);
+    }
+
     /// <summary>No project: nothing to choose.</summary>
     public void Clear()
     {

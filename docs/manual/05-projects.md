@@ -54,7 +54,7 @@ The **gym models** are the models the gym compares when it measures a rule; the 
 without a model of their own. Both live in `yade.json` of the rule repository. Choose two or three models of
 different price: the gym starts with the cheapest and tries the next only when needed.
 
-Choose both on the page **Gym** with **Choose models** ([chapter 7](07-gym.md#choose-the-models)), or in the rule
+Choose both on the page **Gym** or in Settings › **Models and prices** with **Choose models** ([chapter 7](07-gym.md#choose-the-models)), or in the rule
 repository settings below. On the command line:
 `yade models select --project demo`; the default model in `yade projects edit demo`.
 

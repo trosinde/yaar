@@ -83,6 +83,18 @@ public sealed class TrainPagesTests : IDisposable
         var saved = RuleConfigFile.Settings(rules);
         Assert.Equal("model-b", Assert.Single(saved.GymModels));
         Assert.Equal("model-b", saved.DefaultModel);
+
+        // The same choice in the settings, without opening a project form.
+        main.OpenSettings("Models and prices");
+        var settings = ((SettingsViewModel)main.Page).GymModels;
+        Assert.Equal("Gym models (1): model-b", settings.GymText);
+        await settings.OpenCommand.ExecuteAsync(null);
+        settings.Choices.Single(c => c.Model == "model-a").IsSelected = true;
+        await settings.SaveCommand.ExecuteAsync(null);
+        Assert.Equal("Gym models (2): model-a · model-b", settings.GymText);
+        main.Navigate("gym");
+        await page.Loading;
+        Assert.Equal("Gym models (2): model-a · model-b", page.ModelSettings.GymText);
     }
 
     [Fact]
