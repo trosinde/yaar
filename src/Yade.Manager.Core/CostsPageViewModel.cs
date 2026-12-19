@@ -23,6 +23,7 @@ public sealed class CostsPageViewModel : BusyViewModel
 {
     private readonly ManagerContext _context;
     private readonly Project _project;
+    private readonly Action? _open;
     private CostOverview? _overview;
     private CostYearRow? _selectedYear;
     private CostMonthRow? _selectedMonth;
@@ -30,11 +31,12 @@ public sealed class CostsPageViewModel : BusyViewModel
     private string? _problem;
     private string? _message;
 
-    public CostsPageViewModel(ManagerContext context, Project project)
+    public CostsPageViewModel(ManagerContext context, Project project, Action? open = null)
     {
         ArgumentNullException.ThrowIfNull(context);
         _context = context;
         _project = project;
+        _open = open;
         RefreshCommand = new RelayCommand(() => Reload(refresh: true));
         PlanCommand = new RelayCommand(() => Reload(refresh: false));
         ExportCommand = new RelayCommand(Export, () => _overview is not null);
@@ -105,7 +107,8 @@ public sealed class CostsPageViewModel : BusyViewModel
         }
     }
 
-    /// <summary>Reads the overview in the background; <paramref name="refresh"/> fetches the rule repository at once.</summary>
+    /// <summary>Reads the overview; <paramref name="refresh"/> fetches the rule repository at once. Fetching runs as a job
+    /// (decision 68); data read in the last minutes is shown without one.</summary>
     public void Reload(bool refresh)
     {
         Problem = null;
@@ -123,25 +126,15 @@ public sealed class CostsPageViewModel : BusyViewModel
 
         var costs = _context.Costs;
         var project = _project;
-        Loading = LoadLatest(refresh ? "Fetching the rule repository …" : "Reading costs …", (CostOverview? overview, string? problem) () =>
+        if (!refresh && CostService.IsFresh(project, DateTimeOffset.Now))
         {
-            try
-            {
-                return (costs.Overview(project, refresh, planned, DateTimeOffset.Now), null);
-            }
-            catch (Exception ex) when (ex is InvalidOperationException or IOException or ArgumentException)
-            {
-                _context.Log.Warning("report", "costs not read", ex);
-                return (null, ex.Message);
-            }
-        }, loaded =>
-        {
-            Problem = loaded.problem;
-            if (loaded.overview is { } overview)
-            {
-                Show(overview);
-            }
-        });
+            Loading = LoadLatest("Reading costs …", () => costs.Overview(project, refresh: false, planned, DateTimeOffset.Now), Show);
+            return;
+        }
+
+        Loading = LoadAsJob(_context.Jobs, "Read costs of " + project.Name,
+            (step, cancel) => costs.Overview(project, refresh, planned, DateTimeOffset.Now, steps: new StepSink(s => step.Report(s.Text, s.Fraction)), cancel: cancel),
+            Show, problem => Problem = problem, canStop: true, _open);
     }
 
     private void Show(CostOverview overview)
@@ -264,4 +257,9 @@ public sealed class CostsPageViewModel : BusyViewModel
     private static string Usd(decimal value) => Amount(value) + " USD";
 
     private static string Usd(decimal? value) => value is { } v ? Usd(v) : "–";
+
+    private sealed class StepSink(Action<CostStep> report) : IProgress<CostStep>
+    {
+        public void Report(CostStep value) => report(value);
+    }
 }

@@ -35,15 +35,15 @@
             </DataTemplate>
           </DataGridTemplateColumn.CellTemplate>
         </DataGridTemplateColumn>
-        <DataGridTemplateColumn Header="PR" Width="60">
+        <DataGridTemplateColumn Header="PR" Width="76">
           <DataGridTemplateColumn.CellTemplate>
             <DataTemplate>
-              <Button Style="{StaticResource Link}" Content="{Binding Id}" Command="{Binding DataContext.OpenCommand, ElementName=Root}" CommandParameter="{Binding}" HorizontalAlignment="Left" />
+              <Button Style="{StaticResource CellLink}" Content="{Binding Id}" Command="{Binding DataContext.OpenCommand, ElementName=Root}" CommandParameter="{Binding}" />
             </DataTemplate>
           </DataGridTemplateColumn.CellTemplate>
         </DataGridTemplateColumn>
-        <DataGridTextColumn Header="Title" Binding="{Binding Title}" Width="*" />
-        <DataGridTemplateColumn Header="Created" Width="110" SortMemberPath="Created">
+        <DataGridTextColumn Header="Title" Binding="{Binding Title}" Width="2*" MinWidth="200" ElementStyle="{StaticResource CellText}" />
+        <DataGridTemplateColumn Header="Created" Width="100" SortMemberPath="Created">
           <DataGridTemplateColumn.CellTemplate>
             <DataTemplate>
               <TextBlock Text="{Binding Age}" ToolTip="{Binding CreatedText}" VerticalAlignment="Center" Margin="4,0" />
@@ -51,10 +51,10 @@
           </DataGridTemplateColumn.CellTemplate>
         </DataGridTemplateColumn>
         <DataGridTextColumn Header="Author" Binding="{Binding Author}" Width="120" />
-        <DataGridTextColumn Header="Last review" Binding="{Binding LastReview}" Width="200" />
-        <DataGridTextColumn Header="State" Binding="{Binding State}" Width="150" />
-        <DataGridTextColumn Header="Findings" Binding="{Binding Findings}" Width="150" />
-        <DataGridTextColumn Header="Decided" Binding="{Binding Decided}" Width="70" />
+        <DataGridTextColumn Header="Last review" Binding="{Binding LastReview}" Width="*" MinWidth="120" ElementStyle="{StaticResource CellText}" />
+        <DataGridTextColumn Header="State" Binding="{Binding State}" Width="120" ElementStyle="{StaticResource CellText}" />
+        <DataGridTextColumn Header="Findings" Binding="{Binding Findings}" Width="140" ElementStyle="{StaticResource CellText}" />
+        <DataGridTextColumn Header="Decided" Binding="{Binding Decided}" Width="78" />
       </DataGrid.Columns>
     </DataGrid>
   </DockPanel>

@@ -364,9 +364,10 @@ public sealed class ReviewWorkflow : IDisposable
     /// <summary>A problem the rule did not find becomes a bad case of the pull request.</summary>
     public string Missed(int pullRequest, string ruleId, string file, int? line) => _service.Missed(_project.Rules, pullRequest, ruleId, file, line);
 
-    /// <summary>The pull request in the Azure DevOps web page.</summary>
-    public string Url(int pullRequest) =>
-        _project.Repository.TrimEnd('/') + "/pullrequest/" + pullRequest.ToString(CultureInfo.InvariantCulture);
+    /// <summary>The pull request in the Azure DevOps web page; with <paramref name="file"/> its changes at that file.</summary>
+    public string Url(int pullRequest, string? file = null) =>
+        _project.Repository.TrimEnd('/') + "/pullrequest/" + pullRequest.ToString(CultureInfo.InvariantCulture)
+        + (file is null ? "" : "?_a=files&path=" + Uri.EscapeDataString("/" + file.TrimStart('/')));
 
     public void Dispose() => _service.Dispose();
 }

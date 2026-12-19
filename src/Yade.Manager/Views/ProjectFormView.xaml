@@ -95,7 +95,7 @@
           <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Add level" Command="{Binding AddLevelCommand}" />
           <TextBlock Style="{StaticResource Label}" Text="Levels (how demanding a rule is)" />
         </DockPanel>
-        <DataGrid ItemsSource="{Binding Levels}" IsReadOnly="False" RowHeight="NaN" MaxHeight="360" AutomationProperties.Name="Levels">
+        <DataGrid ItemsSource="{Binding Levels}" IsReadOnly="False" RowHeight="NaN" AutomationProperties.Name="Levels">
           <DataGrid.Columns>
             <DataGridTextColumn Header="Id" Binding="{Binding Id}" Width="60" />
             <DataGridTextColumn Header="Label" Binding="{Binding Label}" Width="110" />

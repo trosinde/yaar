@@ -1,5 +1,6 @@
 using System.Globalization;
 using Yade.Application;
+using Yade.Core;
 using Yade.Manager.Core.Mvvm;
 
 namespace Yade.Manager.Core;
@@ -17,7 +18,9 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
     private GymPageViewModel? _gym;
     private RulesPageViewModel? _rules;
     private ReviewSession? _session;
+    private readonly Dictionary<string, BusyViewModel> _loading = new(StringComparer.Ordinal);
     private RunReviewViewModel? _run;
+    private string _settingsPage = NavigationMap.Settings;
     private bool _searchOpen;
     private bool _jobsOpen;
     private ManagerStatus _status = new(ManagerState.Running, "");
@@ -43,7 +46,6 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
         NavigateCommand = new RelayCommand(k => Navigate((string)k!));
         OpenSearchCommand = new RelayCommand(() => SearchOpen = true);
         CloseSearchCommand = new RelayCommand(() => SearchOpen = false);
-        SetupCommand = new RelayCommand(ShowSetup);
         ToggleJobsCommand = new RelayCommand(() => JobsOpen = !JobsOpen);
         ClearDoneJobsCommand = new RelayCommand(() => _context.Jobs.ClearDone());
         ShowRunCommand = new RelayCommand(() =>
@@ -58,12 +60,13 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
         {
             RefreshStatus();
             _rules = null;
+            _loading.Clear();
             _session?.Dispose();
             _session = null;
             SetRun(null);
             _gym?.Refresh();
             if (_pageKey is NavigationMap.Rules or NavigationMap.Gym or NavigationMap.NewRules or NavigationMap.ToDo or NavigationMap.PullRequests or NavigationMap.LastRun
-                or NavigationMap.QualityReport or NavigationMap.Effectiveness or NavigationMap.Coverage)
+                or NavigationMap.QualityReport or NavigationMap.Effectiveness or NavigationMap.Coverage or NavigationMap.Costs)
             {
                 Navigate(_pageKey);
             }
@@ -83,7 +86,7 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
         }
         else
         {
-            Navigate(context.Settings.LastWorkPage ?? NavigationMap.ToDo);
+            Navigate(LastPage(Area.Work));
         }
 
         RefreshStatus();
@@ -160,6 +163,7 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
                 OnPropertyChanged(nameof(Groups));
                 OnPropertyChanged(nameof(IsWork));
                 OnPropertyChanged(nameof(IsReporting));
+                OnPropertyChanged(nameof(IsSettings));
             }
         }
     }
@@ -167,6 +171,8 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
     public bool IsWork => _area == Area.Work;
 
     public bool IsReporting => _area == Area.Reporting;
+
+    public bool IsSettings => _area == Area.Settings;
 
     /// <summary>The navigation of the current area.</summary>
     public IReadOnlyList<NavGroupViewModel> Groups => _groups[_area];
@@ -262,8 +268,6 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
 
     public RelayCommand CloseSearchCommand { get; }
 
-    public RelayCommand SetupCommand { get; }
-
     /// <summary>Raised when the status changes (tray icon).</summary>
     public event EventHandler? StatusChanged;
 
@@ -275,45 +279,81 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
             return;
         }
 
-        var last = area == Area.Work ? _context.Settings.LastWorkPage : _context.Settings.LastReportingPage;
-        Navigate(last is not null && NavigationMap.Entries.Any(e => e.Key == last && e.Area == area) ? last : NavigationMap.Home(area));
+        Navigate(LastPage(area));
+    }
+
+    /// <summary>The page an area showed last, when it still belongs to it, else its first one.</summary>
+    private string LastPage(Area area)
+    {
+        var last = area switch
+        {
+            Area.Work => _context.Settings.LastWorkPage,
+            Area.Reporting => _context.Settings.LastReportingPage,
+            _ => _settingsPage,
+        };
+        return last is not null && NavigationMap.Entries.Any(e => e.Key == last && e.Area == area) ? last : NavigationMap.Home(area);
     }
 
     /// <summary>Opens a page by its key; unknown keys open the first page of the work area.</summary>
     public void Navigate(string key)
     {
         var entry = NavigationMap.Entries.FirstOrDefault(e => e.Key == key) ?? NavigationMap.Find(NavigationMap.ToDo);
+        if (entry.Key == NavigationMap.Setup)
+        {
+            ShowSetup();
+            return;
+        }
+
         var watch = System.Diagnostics.Stopwatch.StartNew();
         Area = entry.Area;
         _pageKey = entry.Key;
         Page = entry.Key switch
         {
-            NavigationMap.Settings => SettingsPage(),
+            _ when entry.Area == Area.Settings => SettingsPage(entry.Label),
             NavigationMap.Rules when Picker.Current is not null => RulesPage(),
             NavigationMap.Gym when Picker.Current is not null => GymPage(),
-            NavigationMap.NewRules when Picker.Current is not null => new NewRulesPageViewModel(_context, Picker.Current),
+            NavigationMap.NewRules when Picker.Current is not null => Loaded(entry.Key, (p, open) => new NewRulesPageViewModel(_context, p, open: open)),
             NavigationMap.ToDo when Picker.Current is not null => new ToDoPageViewModel(_context, Session(), this, this),
             NavigationMap.PullRequests when Picker.Current is not null => new PullRequestsPageViewModel(_context, Session(), this),
             NavigationMap.LastRun when Picker.Current is not null => new LastRunPageViewModel(_context, Session(), this),
-            NavigationMap.QualityReport when Picker.Current is not null => new QualityReportViewModel(_context, Picker.Current, this),
-            NavigationMap.Effectiveness when Picker.Current is not null => new EffectivenessViewModel(_context, Picker.Current, this),
-            NavigationMap.Coverage when Picker.Current is not null => new CoverageViewModel(_context, Picker.Current),
-            NavigationMap.Costs when Picker.Current is not null => new CostsPageViewModel(_context, Picker.Current),
+            NavigationMap.QualityReport when Picker.Current is not null => Loaded(entry.Key, (p, open) => new QualityReportViewModel(_context, p, this, open)),
+            NavigationMap.Effectiveness when Picker.Current is not null => Loaded(entry.Key, (p, open) => new EffectivenessViewModel(_context, p, this, open)),
+            NavigationMap.Coverage when Picker.Current is not null => Loaded(entry.Key, (p, open) => new CoverageViewModel(_context, p, open)),
+            NavigationMap.Costs when Picker.Current is not null => Loaded(entry.Key, (p, open) => new CostsPageViewModel(_context, p, open)),
             _ when Picker.Current is null => new PlannedPageViewModel(entry, setup: ShowSetup),
             _ => new PlannedPageViewModel(entry),
         };
         var created = watch.Elapsed;
-        foreach (var item in _groups.Values.SelectMany(g => g).SelectMany(g => g.Items))
+        Select(entry.Key);
+        switch (entry.Area)
         {
-            item.IsSelected = item.Entry.Key == entry.Key;
+            case Area.Work:
+                _context.Settings = _context.Settings with { LastWorkPage = entry.Key };
+                break;
+            case Area.Reporting:
+                _context.Settings = _context.Settings with { LastReportingPage = entry.Key };
+                break;
+            default:
+                _settingsPage = entry.Key;
+                break;
         }
 
-        _context.Settings = entry.Area == Area.Work
-            ? _context.Settings with { LastWorkPage = entry.Key }
-            : _context.Settings with { LastReportingPage = entry.Key };
         OnPropertyChanged(nameof(PageKey));
         _context.Log.Info("perf", string.Create(CultureInfo.InvariantCulture,
             $"navigate {entry.Key} · {_page?.GetType().Name} · page created {created.TotalMilliseconds:0} ms · settings saved {(watch.Elapsed - created).TotalMilliseconds:0} ms"));
+    }
+
+    /// <summary>A page that reads its data as a job (decision 68). While the job runs the same page is shown again, so
+    /// leaving and coming back never starts the job a second time.</summary>
+    private BusyViewModel Loaded(string key, Func<Project, Action, BusyViewModel> create)
+    {
+        if (!_loading.TryGetValue(key, out var page) || !page.IsBusy)
+        {
+            page = create(Picker.Current!, () => Navigate(key));
+            _loading[key] = page;
+        }
+
+        return page;
     }
 
     /// <summary>The window reports how long the page took until it was drawn (layout and rendering on the UI thread).</summary>
@@ -324,8 +364,15 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
     /// <summary>Opens a settings section directly (tray menu, links).</summary>
     public void OpenSettings(string section)
     {
-        Navigate(NavigationMap.Settings);
-        SettingsPage().Section = section;
+        Navigate(NavigationMap.Section(section));
+    }
+
+    private void Select(string key)
+    {
+        foreach (var item in _groups.Values.SelectMany(g => g).SelectMany(g => g.Items))
+        {
+            item.IsSelected = item.Entry.Key == key;
+        }
     }
 
     public void ShowSetup()
@@ -337,8 +384,10 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
             RefreshStatus();
             Navigate(NavigationMap.ToDo);
         };
+        Area = Area.Settings;
         Page = setup;
-        _pageKey = "setup";
+        _pageKey = NavigationMap.Setup;
+        Select(NavigationMap.Setup);
         OnPropertyChanged(nameof(PageKey));
     }
 
@@ -356,7 +405,13 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
         StatusChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private SettingsViewModel SettingsPage() => _settings ??= new SettingsViewModel(_context, Picker, Updates, Automation);
+    private SettingsViewModel SettingsPage(string section)
+    {
+        _settings ??= new SettingsViewModel(_context, Picker, Updates, Automation);
+        _settings.Section = section;
+        _settings.GymModels.ShowCurrent();
+        return _settings;
+    }
 
     /// <summary>Click on a notification: the project of the run, then the queue of its pull requests.</summary>
     public void ShowFindings(string project, IReadOnlyList<int> pullRequests)

@@ -81,3 +81,17 @@ public sealed class ScaleConverter : IValueConverter
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
 }
+
+/// <summary>Height of the page area − ConverterParameter (what stands above and below in pixels) → greatest height of a
+/// table, so a long one fills the window instead of a fixed height (ui-guideline section 5); at least 240.</summary>
+public sealed class RemainingConverter : IValueConverter
+{
+    private const double Least = 240;
+
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        value is double height && double.TryParse(parameter as string, NumberStyles.Float, CultureInfo.InvariantCulture, out var taken)
+            ? Math.Max(Least, height - taken)
+            : double.PositiveInfinity;
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
+}

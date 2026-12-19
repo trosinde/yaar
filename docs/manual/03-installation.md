@@ -50,7 +50,7 @@ tick two or three of different price and **Save gym models** (written into `yade
 **Download OpenCode Desktop** opens <https://opencode.ai/download>; YADE downloads nothing itself. "Done" opens the
 page "To do".
 
-You can open the assistant again at any time: **Setup assistant** at the bottom left of the window.
+You can open the assistant again at any time: the gear at the bottom left, then **Setup assistant**.
 
 ## 4. Check that it works
 

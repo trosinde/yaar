@@ -31,12 +31,12 @@
       <ProgressBar Minimum="0" Maximum="1" Value="{Binding Fraction, Mode=OneWay}" Height="6" BorderThickness="0" AutomationProperties.Name="Review progress" />
       <TextBlock Style="{StaticResource Subtle}" Text="{Binding Step}" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" />
     </StackPanel>
-    <DataGrid ItemsSource="{Binding Lines}" Margin="0,12,0,0" MaxHeight="360" Visibility="{Binding Lines.Count, Converter={StaticResource Visible}}">
+    <DataGrid ItemsSource="{Binding Lines}" Margin="0,12,0,0" Visibility="{Binding Lines.Count, Converter={StaticResource Visible}}">
       <DataGrid.Columns>
-        <DataGridTemplateColumn Header="PR" Width="60" SortMemberPath="PullRequest">
+        <DataGridTemplateColumn Header="PR" Width="76" SortMemberPath="PullRequest">
           <DataGridTemplateColumn.CellTemplate>
             <DataTemplate>
-              <Button Style="{StaticResource Link}" Content="{Binding PullRequest}" HorizontalAlignment="Left" ToolTip="Open the findings of this pull request"
+              <Button Style="{StaticResource CellLink}" Content="{Binding PullRequest}" ToolTip="Open the findings of this pull request"
                       Command="{Binding DataContext.OpenPullRequestCommand, ElementName=Root}" CommandParameter="{Binding}" />
             </DataTemplate>
           </DataGridTemplateColumn.CellTemplate>

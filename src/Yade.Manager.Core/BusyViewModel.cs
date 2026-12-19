@@ -71,6 +71,55 @@ public abstract class BusyViewModel : ObservableObject
         }
     }
 
+    /// <summary>Like <see cref="LoadLatest{T}"/> for a load that fetches from a repository or asks Azure DevOps for many
+    /// pull requests (decision 68): it runs as a job – ring, jobs list with step and Stop, link back to the page through
+    /// <paramref name="open"/> – and the page stays usable. <paramref name="failed"/> gets the reason when the job failed or
+    /// was stopped; the job registry has logged it.</summary>
+    protected async Task LoadAsJob<T>(JobRegistry jobs, string name, Func<JobReporter, CancellationToken, T> work, Action<T> apply, Action<string> failed,
+        bool canStop = false, Action? open = null)
+    {
+        ArgumentNullException.ThrowIfNull(jobs);
+        ArgumentNullException.ThrowIfNull(apply);
+        ArgumentNullException.ThrowIfNull(failed);
+        var generation = Interlocked.Increment(ref _generation);
+        var watch = Stopwatch.StartNew();
+        T? result = default;
+        string? problem = null;
+        Enter(name + " … runs as a job; you can open another page meanwhile.");
+        try
+        {
+            result = await jobs.Run(name, work, canStop, open).ConfigureAwait(true);
+        }
+        catch (OperationCanceledException ex)
+        {
+            problem = ex.InnerException is TimeoutException timeout ? timeout.Message : "Stopped.";
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or IOException or ArgumentException)
+        {
+            problem = ex.Message;
+        }
+        finally
+        {
+            Leave();
+        }
+
+        if (generation != Volatile.Read(ref _generation))
+        {
+            return;
+        }
+
+        if (problem is not null)
+        {
+            failed(problem);
+            return;
+        }
+
+        var read = watch.Elapsed;
+        apply(result!);
+        PerfLog?.Info("perf", string.Create(CultureInfo.InvariantCulture,
+            $"{GetType().Name} · {name} · read {read.TotalMilliseconds:0} ms · apply {(watch.Elapsed - read).TotalMilliseconds:0} ms · {Amount(result)}"));
+    }
+
     /// <summary>"rows 412 · untested 5" – counts of the lists in a load result (a list, or a tuple of lists and objects
     /// with a list property such as <c>Rows</c>).</summary>
     public static string Amount(object? result)

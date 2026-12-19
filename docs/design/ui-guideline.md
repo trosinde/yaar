@@ -25,10 +25,12 @@ much as with the mouse.
 
 | Part | Where | What it holds |
 |---|---|---|
-| Activity bar | far left, 52 px | logo tile, **Work**, **Reporting**, at the bottom **Settings**; icons from `IconFont` with a tooltip and an automation name |
-| Side bar | left, 248 px | project picker and its state, search (Ctrl+K), the navigation of the area, **Setup assistant** at the bottom |
+| Activity bar | far left, 52 px | logo tile, the areas **Work** and **Reporting**, at the bottom **Settings** – every area has exactly one way there; icons from `IconFont` with a tooltip and an automation name |
+| Side bar | left, 248 px | project picker and its state, search (Ctrl+K), the navigation of the area; in Settings the setup assistant on top and the sections below |
 | Page | rest | page title (`PageTitle`), lead (`Lead`), cards, tables; the jobs ring at the top right |
 | Status bar | bottom, 26 px | accent segment with the project state, manager status, jobs, version and updates |
+
+The title bar is the one of Windows in the window's colours (`WindowBgBrush`, text `SubtleTextBrush`).
 
 Dialogs and the setup assistant sit on `ScrimBrush` over the window. The tray menu follows the owner's MCP tray
 standard, in these colours.
@@ -48,6 +50,9 @@ Dark only. The manager no longer follows the Windows light mode (decision 65 rep
 | `CriticalBrush`, `MajorBrush`, `MinorBrush`, `CleanBrush` | severity squares and cells |
 | `CodeBgBrush` | code and logs |
 | `ScrimBrush` | behind dialogs and search |
+
+**Contrast** is part of the tokens: `tokens.json` lists under `contrast` which colour stands on which, with the least ratio –
+4.5 : 1 for text, 3 : 1 for severity marks and input frames (WCAG 2.1). A new pair is added there, and the test calculates it.
 
 No colour literal in a view: every colour is a `{DynamicResource …}` of a token. Values live only in
 `Themes/Dark.xaml`, which equals `tokens.json`.
@@ -69,7 +74,9 @@ manager uses the Windows fonts above with the same roles.
 
 - Radii only 0 · 2 · 4 · 6 · 8 · 12: cards and popups 12, buttons and inputs 8, nav items 6, pills 4.
 - Spacing on a 4 px grid; page padding 28, card padding 16–20, gap between cards 12–16.
-- Buttons at least 32 px high, primary buttons on a page 36 px.
+- Buttons and inputs at least 32 px high, primary buttons on a page 36 px.
+- A table has no fixed height: it grows with the page, or – next to buttons that must stay visible – fills the window with
+  `MaxHeight` through the converter `Remaining` (height of the page area minus what stands around the table).
 
 ## 6. Components
 
@@ -77,12 +84,24 @@ manager uses the Windows fonts above with the same roles.
 |---|---|
 | Button | `ButtonBgBrush`, border `ButtonBorderBrush`, radius 8; `Primary` in the accent; `Link` text only |
 | Key hint | monospace, small border, e.g. `P` `F` `S` `K`, `Enter`, `Ctrl+K` |
-| Pill | `Pill` with `Tag` Green / Yellow / Red / Grey; status of a rule: released green, observe info, draft grey |
-| Table | `DataGrid` style: monospace upper-case headers in `SubtleTextBrush`, rows 34 px, horizontal lines only, sorted column with ▲ ▼ |
+| Input | text box, password box, drop-down, date picker: `InputBgBrush`, border `InputBorderBrush`, radius 8; border `AccentBrush` with the focus |
+| List of an input | drop-down list and calendar: `CardBgBrush`, border `ButtonBorderBrush`, radius 12; entry under the mouse `ButtonHoverBrush`, chosen one in the accent |
+| Check box, radio button | 18 px, border `FaintTextBrush`; on: accent with a dark mark |
+| Tabs | text on the page with a line below; the chosen one in `TextBrush` with an accent underline |
+| Scroll bar | slim thumb in `FaintTextBrush`, no track, no arrows |
+| Tooltip | `ButtonBgBrush`, border `ButtonBorderBrush`, radius 6 |
+| Pill | `Pill` with `Tag` Green / Yellow / Red / Grey / Info, always with a frame in the text colour |
+| Status of a rule | `StatusPill`: released green, observe info, draft grey, deprecated red. In the status ladder the current status is filled, the ones before have a ✓, the ones after an outline |
+| Severity | `SeverityMark` or `Marks.Text`: square in `CriticalBrush` / `MajorBrush` / `MinorBrush` plus the word. WPF shows colour emoji in grey, so marks of the core are drawn as squares |
+| Link | `AccentBrush`, also in code and Markdown; in a table `CellLink` |
+| Table | `DataGrid` style: monospace upper-case headers in `SubtleTextBrush`, rows 34 px, horizontal lines only, sorted column with ▲ ▼; a header may hold a filter or a check box; the main text column is wide (`*`) with a `MinWidth`, cut text (`CellText`) has a tooltip |
 | Gym boxes | filled accent square = did what it should, red outline = did not, dashed = not run, grey outline = waiting |
 | Code | `CodeView` (AvalonEdit): `CodeBgBrush`, `MonoFont`, line numbers, hit line in `RedBgBrush`, added lines in `GreenBgBrush`; syntax colours that are too dark for the ground are lightened |
 | Progress | jobs ring in the header, bars in the accent; never a modal wait |
 | Allow / Ask / Block | segmented switch: Allow accent, Ask `MajorBrush`, Block `CriticalBrush`, text `OnAccentBrush` |
+
+The templates of the standard controls are in `Themes/Controls.xaml`. The Windows templates paint light surfaces whatever
+`Background` says, so a view never uses a standard control without a template there.
 
 ## 7. Screens
 
@@ -109,6 +128,7 @@ to this list in the same pull request; the test fails for a screen that is not l
 | `Views/CoverageView.xaml` | Reporting · review coverage |
 | `Views/CostsPageView.xaml` | Reporting · costs (boards "Reporting · Costs" and "Reporting · Rule development cost and training budget", change add-direct-push) |
 | `Views/SetupAssistantView.xaml` | Setup · steps 1–4 |
+| `Views/GymModelsView.xaml` | part: gym models and default model on the gym page and in Settings › Models and prices |
 | `Views/SourceChoice.xaml` | part: model source choice of setup step 1 and Settings |
 | `Views/ProjectFormView.xaml` | part: project form of setup step 4 and Settings › Projects |
 | `Views/SettingsView.xaml` | Settings · all sections |
@@ -133,6 +153,9 @@ parts and components are shown inside a page.
 6. The tray icon and the tray menu dot use the tray colours of `tokens.json`.
 7. No colour literal in C# of the manager (controls such as `CodeView` and `MarkdownView` take token brushes); only
    the tray code draws with the tray colours.
+
+8. The contrast of every pair in `tokens.json`; status and severity in tables in colour.
+9. Every standard control used in a view has a template in `Themes/`, and no table has a fixed height.
 
 ## 9. Designs and screenshots
 

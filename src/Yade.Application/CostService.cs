@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using Yade.Core;
-using Yade.Core.Cache;
 using Yade.Core.Stats;
 
 namespace Yade.Application;
@@ -16,6 +15,9 @@ public sealed record CostOverview(CostReport Report, DateTimeOffset DataTime, in
     public string DataText => string.Create(CultureInfo.InvariantCulture,
         $"Data of {DataTime.ToLocalTime():yyyy-MM-dd HH:mm} · all users{(NotCollected > 0 ? $" · {NotCollected} records of this computer not collected yet" : "")}");
 }
+
+/// <summary>What reading the costs does now and the part done (0 to 1), for the job list.</summary>
+public sealed record CostStep(string Text, double Fraction);
 
 /// <summary>Costs of rule execution and training for the whole team, from the rule repository (change add-direct-push,
 /// designs D6 to D10): the usage records of branch <c>yade-stats</c>, the gym results under <c>evaluation/results/</c> and
@@ -33,8 +35,10 @@ public sealed class CostService(YadeEnvironment environment)
     private sealed record CostData(IReadOnlyList<UsageRecord> Records, IReadOnlyList<TrainingRun> Trainings, IReadOnlyList<RuleLife> Lives, DateTimeOffset At);
 
     /// <summary>The overview of <paramref name="project"/> as of <paramref name="now"/>; <paramref name="refresh"/> reads
-    /// the rule repository even when the last read is younger than <see cref="MaxAge"/>.</summary>
-    public CostOverview Overview(Project project, bool refresh, int? plannedRules, DateTimeOffset now, string? statsFolder = null)
+    /// the rule repository even when the last read is younger than <see cref="MaxAge"/>. <paramref name="cancel"/> is
+    /// looked at between the git commands.</summary>
+    public CostOverview Overview(Project project, bool refresh, int? plannedRules, DateTimeOffset now, string? statsFolder = null,
+        IProgress<CostStep>? steps = null, CancellationToken cancel = default)
     {
         ArgumentNullException.ThrowIfNull(project);
         var key = Path.GetFullPath(project.Rules);
@@ -49,7 +53,7 @@ public sealed class CostService(YadeEnvironment environment)
         {
             try
             {
-                data = Read(project, now, statsFolder);
+                data = Read(project, now, statsFolder, steps, cancel);
                 Cache[key] = data;
             }
             catch (Exception ex) when (ex is InvalidOperationException or IOException or ArgumentException)
@@ -71,15 +75,30 @@ public sealed class CostService(YadeEnvironment environment)
         return new CostOverview(report, data.At, local.Count(l => data.Records.All(r => r.Id != l.Id)), warning);
     }
 
-    private CostData Read(Project project, DateTimeOffset now, string? statsFolder)
+    /// <summary>True when <see cref="Overview"/> without refresh needs no read of the rule repository.</summary>
+    public static bool IsFresh(Project project, DateTimeOffset now)
     {
+        ArgumentNullException.ThrowIfNull(project);
+        return Cache.TryGetValue(Path.GetFullPath(project.Rules), out var found) && now - found.At <= MaxAge;
+    }
+
+    private CostData Read(Project project, DateTimeOffset now, string? statsFolder, IProgress<CostStep>? steps, CancellationToken cancel)
+    {
+        void Step(string text, double fraction)
+        {
+            cancel.ThrowIfCancellationRequested();
+            steps?.Report(new CostStep(text, fraction));
+        }
+
         var git = _environment.Git;
         var root = project.Rules;
         var remote = Remote(root) ?? throw new InvalidOperationException($"{root} has no remote 'origin'; the team's data lives in the rule repository");
         var folder = UsageOutbox.ResolveFolder(statsFolder, _environment.Variables);
+        Step("fetching the usage records …", 0.05);
         var records = new StatsBranch(git, folder).Read(remote);
 
         var branch = project.RulesBranch ?? new RuleRepository(git).CurrentBranch(root) ?? "main";
+        Step("fetching the rule branch " + branch + " …", 0.35);
         var fetch = git.Run(root, "fetch", "--quiet", "origin", "+refs/heads/" + branch + ":refs/remotes/origin/" + branch);
         if (!fetch.Succeeded)
         {
@@ -89,13 +108,12 @@ public sealed class CostService(YadeEnvironment environment)
         var reference = "refs/remotes/origin/" + branch;
         var trainings = new List<TrainingRun>();
         var listed = git.Run(root, "ls-tree", "-r", "--name-only", reference, "--", "evaluation/results");
-        string[] paths = listed.Succeeded ? listed.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) : [];
-        foreach (var path in paths)
+        string[] paths = listed.Succeeded
+            ? [.. listed.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Where(p => p.EndsWith(".json", StringComparison.OrdinalIgnoreCase))]
+            : [];
+        foreach (var (path, index) in paths.Select((p, i) => (p, i)))
         {
-            if (!path.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
+            Step(string.Create(CultureInfo.InvariantCulture, $"reading gym result {index + 1} of {paths.Length} …"), 0.5 + (0.3 * index / paths.Length));
 
             // A result file never changes once written: the local copy is the same file, read without a git call.
             var local = Path.Join(root, path);
@@ -106,37 +124,14 @@ public sealed class CostService(YadeEnvironment environment)
             }
         }
 
-        var lives = new List<RuleLife>();
-        foreach (var rule in RuleLoader.Load(root).Rules)
-        {
-            var added = git.Run(root, "log", reference, "--diff-filter=A", "--format=%aI", "--", rule.RelativePath);
-            var released = git.Run(root, "log", reference, "--reverse", "--format=%aI", "-G", "^status: *released", "--", rule.RelativePath);
-            lives.Add(new RuleLife(rule.Id, Last(added), First(released)));
-        }
-
+        Step("reading the history of the rules …", 0.8);
+        var history = RuleHistory.Read(git, root, reference);
+        List<RuleLife> lives = [.. RuleLoader.Load(root).Rules.Select(r => history.TryGetValue(r.RelativePath, out var life)
+            ? new RuleLife(r.Id, life.Created, life.Released)
+            : new RuleLife(r.Id, null, null))];
         return new CostData(records, trainings, lives, now);
     }
 
     private string? Remote(string root) =>
         Directory.Exists(root) && _environment.Git.Run(root, "remote", "get-url", "origin") is { Succeeded: true, Output.Length: > 0 } remote ? remote.Output : null;
-
-    private static DateTimeOffset? First(GitResult result) => Parse(result, last: false);
-
-    private static DateTimeOffset? Last(GitResult result) => Parse(result, last: true);
-
-    private static DateTimeOffset? Parse(GitResult result, bool last)
-    {
-        if (!result.Succeeded)
-        {
-            return null;
-        }
-
-        var lines = result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        if (lines.Length == 0)
-        {
-            return null;
-        }
-
-        return DateTimeOffset.TryParse(last ? lines[^1] : lines[0], CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? date : null;
-    }
 }

@@ -67,5 +67,5 @@ cheapest. Older gym results are computed with today's prices and marked `≈`.
 ## Gym models and default model
 
 Which models the gym compares, and the default model for rules without a model of their own, are set per rule
-repository: see [Projects](05-projects.md#gym-models-and-default-model). Choose two or three models of different
+repository on the page **Gym** with **Choose models** ([chapter 7](07-gym.md#choose-the-models)). Choose two or three models of different
 price.

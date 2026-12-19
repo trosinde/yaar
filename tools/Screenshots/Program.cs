@@ -13,7 +13,8 @@ namespace Yade.Screenshots;
 
 /// <summary>
 /// Renders the real manager views with synthetic data (see <see cref="Fixture"/>) to PNG files:
-/// docs/manual/images/*.png for the manual and docs/assets/*.png for the README.
+/// docs/manual/images/*.png for the manual and docs/assets/*.png for the README; artifacts/controls/*.png shows what
+/// those pictures cannot (open drop-down, calendar, title bar) and is only looked at, never committed.
 /// Usage: Screenshots.exe [repository root]. Exit code 1 when a view fails to render.
 /// </summary>
 public static class Program
@@ -30,7 +31,9 @@ public static class Program
         var root = Path.GetFullPath(args.Length > 0 ? args[0] : ".");
         var manual = Path.Join(root, "docs", "manual", "images");
         var assets = Path.Join(root, "docs", "assets");
+        var controls = Path.Join(root, "artifacts", "controls");
         Directory.CreateDirectory(manual);
+        Directory.CreateDirectory(controls);
         Directory.CreateDirectory(assets);
 
         var app = new System.Windows.Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
@@ -47,12 +50,13 @@ public static class Program
         app.Resources["TrayDot"] = new TrayDotConverter();
         app.Resources["EqualsTo"] = new EqualsConverter();
         app.Resources["Scale"] = new ScaleConverter();
+        app.Resources["Remaining"] = new RemainingConverter();
 
         // The pages run on the UI thread; when they are done or fail, the application ends and the failure is printed.
         Task? pages = null;
         app.Startup += (_, _) =>
         {
-            pages = RunAsync(manual, assets);
+            pages = RunAsync(manual, assets, controls);
             _ = pages.ContinueWith(
                 done => app.Dispatcher.Invoke(() => app.Shutdown(done.IsCompletedSuccessfully ? 0 : 1)), TaskScheduler.Default);
         };
@@ -66,7 +70,7 @@ public static class Program
         return 0;
     }
 
-    private static async Task RunAsync(string manual, string assets)
+    private static async Task RunAsync(string manual, string assets, string controls)
     {
         using var fx = Fixture.Create(Dispatcher.CurrentDispatcher);
         var updates = new UpdateViewModel(new NoUpdates(), fx.Context.Shell, () => fx.Context.Jobs.Running, jobs: fx.Context.Jobs);
@@ -124,6 +128,7 @@ public static class Program
 
         string M(string name) => Path.Join(manual, name);
         string A(string name) => Path.Join(assets, name);
+        string C(string name) => Path.Join(controls, name);
 
         // First start: the setup assistant.
         vm.ShowSetup();
@@ -137,6 +142,11 @@ public static class Program
         await vm.Measuring;
         var gym = (GymPageViewModel)vm.Page;
         await Shot(M("gym.png"), A("feature-gym.png"));
+
+        // The choice of the gym models, open.
+        await gym.ModelSettings.OpenCommand.ExecuteAsync(null);
+        await Shot(C("gym-models.png"));
+        gym.ModelSettings.CancelCommand.Execute(null);
 
         var measurement = gym.Measurements[0];
         measurement.ReleaseCommand.Execute(null);
@@ -152,6 +162,14 @@ public static class Program
         vm.OpenRunReview(null, start: true);
         await vm.Reviewing;
         await Shot(M("run-review.png"));
+
+        vm.OpenRunReview(null, start: false);
+        await Shot(C("run-review-form.png"));
+        var category = Find<ComboBox>(host, "Category");
+        category.IsDropDownOpen = true;
+        await SettleAsync();
+        Save(Framed(PopupOf(category)), C("drop-down.png"));
+        category.IsDropDownOpen = false;
 
         vm.OpenPullRequests();
         await Shot(M("pull-requests.png"));
@@ -203,6 +221,11 @@ public static class Program
 
         vm.Navigate(NavigationMap.Coverage);
         await Shot(M("coverage.png"));
+        var from = Find<DatePicker>(host, "From");
+        from.IsDropDownOpen = true;
+        await SettleAsync();
+        Save(Framed(PopupOf(from)), C("calendar.png"));
+        from.IsDropDownOpen = false;
 
         // Tray menu.
         var tray = new TrayViewModel(vm, new NoAutostart());
@@ -212,7 +235,62 @@ public static class Program
         await SettleAsync();
         Save(Framed((FrameworkElement)menu.Content), M("tray.png"));
         menu.Close();
+        await TitleBarAsync(window, C("title-bar.png"));
         window.Close();
+    }
+
+    /// <summary>The control of a page by its automation name.</summary>
+    private static T Find<T>(DependencyObject root, string name)
+        where T : DependencyObject
+    {
+        var open = new Queue<DependencyObject>([root]);
+        while (open.TryDequeue(out var node))
+        {
+            if (node is T found && System.Windows.Automation.AutomationProperties.GetName(node) == name)
+            {
+                return found;
+            }
+
+            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++)
+            {
+                open.Enqueue(VisualTreeHelper.GetChild(node, i));
+            }
+        }
+
+        throw new InvalidOperationException($"Screenshot: no {typeof(T).Name} '{name}' on the page.");
+    }
+
+    /// <summary>The content of a control's popup, which is a window of its own and not part of the page's picture.</summary>
+    private static FrameworkElement PopupOf(Control control) =>
+        control.Template.FindName("PART_Popup", control) is System.Windows.Controls.Primitives.Popup { Child: FrameworkElement child }
+            ? child
+            : throw new InvalidOperationException($"Screenshot: {control.GetType().Name} has no PART_Popup.");
+
+    /// <summary>The title bar is drawn by Windows, so it is copied from the screen; a runner without a desktop only
+    /// says so.</summary>
+    private static async Task TitleBarAsync(Window window, string file)
+    {
+        try
+        {
+            window.WindowStartupLocation = WindowStartupLocation.Manual;
+            (window.Left, window.Top, window.Width, window.Height) = (40, 40, 960, 600);
+            window.Topmost = true;
+            window.Show();
+            window.Activate();
+            await SettleAsync();
+            using var picture = new System.Drawing.Bitmap(960, 120);
+            using (var graphics = System.Drawing.Graphics.FromImage(picture))
+            {
+                graphics.CopyFromScreen(40, 40, 0, 0, picture.Size);
+            }
+
+            picture.Save(file, System.Drawing.Imaging.ImageFormat.Png);
+            Console.WriteLine(file);
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or System.Runtime.InteropServices.ExternalException)
+        {
+            Console.WriteLine("Title bar not copied: " + ex.Message);
+        }
     }
 
     /// <summary>Replaces the temporary folder (e.g. C:\Users\runneradmin\AppData\Local\Temp\...) in every text with

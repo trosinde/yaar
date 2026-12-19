@@ -20,8 +20,8 @@
       <TextBlock Text="{Binding Status}" Style="{StaticResource Subtle}" Margin="0,2,0,8" Visibility="{Binding Status, Converter={StaticResource Visible}}" />
     </StackPanel>
     <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
-      <TextBlock Text="{Binding Notes}" TextWrapping="Wrap" Visibility="{Binding Notes, Converter={StaticResource Visible}}" />
-      <TextBlock Text="{Binding Legend}" Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,6,0,0" />
+      <TextBlock views:Marks.Overview="{Binding Notes}" TextWrapping="Wrap" Visibility="{Binding Notes, Converter={StaticResource Visible}}" />
+      <TextBlock views:Marks.Overview="{Binding Legend}" Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,6,0,0" />
     </StackPanel>
     <Border DockPanel.Dock="Right" Style="{StaticResource Card}" Width="340" Margin="12,0,0,0"
             Visibility="{Binding CellTitle, Converter={StaticResource Visible}}">
@@ -37,7 +37,7 @@
             <ItemsControl.ItemTemplate>
               <DataTemplate DataType="{x:Type vm:CellFinding}">
                 <StackPanel Margin="0,0,0,10">
-                  <TextBlock><Run Text="{Binding Severity, Mode=OneWay}" FontWeight="SemiBold" /><Run Text="  " /><Run Text="{Binding Rule, Mode=OneWay}" /></TextBlock>
+                  <StackPanel Orientation="Horizontal"><TextBlock views:Marks.Text="{Binding Severity}" FontWeight="SemiBold" /><TextBlock Text="{Binding Rule}" Margin="8,0,0,0" /></StackPanel>
                   <TextBlock Text="{Binding Location}" Style="{StaticResource Subtle}" TextWrapping="Wrap" />
                   <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
                 </StackPanel>

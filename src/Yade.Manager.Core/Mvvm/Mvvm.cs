@@ -125,10 +125,19 @@ public interface IUiDispatcher
     void Post(Action action);
 }
 
-/// <summary>Runs the action at once; for tests and for code without a UI thread.</summary>
+/// <summary>Runs the action at once, one at a time like a UI thread; for tests and for code without a UI thread.</summary>
 public sealed class InlineDispatcher : IUiDispatcher
 {
+    private readonly Lock _gate = new();
+
     public static readonly InlineDispatcher Instance = new();
 
-    public void Post(Action action) => action();
+    public void Post(Action action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        lock (_gate)
+        {
+            action();
+        }
+    }
 }

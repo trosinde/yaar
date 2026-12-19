@@ -40,49 +40,52 @@
     <DataGrid ItemsSource="{Binding Rows}" AutomationProperties.Name="Rules">
       <DataGrid.Columns>
         <DataGridTextColumn Header="#" Binding="{Binding Number}" Width="36" />
-        <DataGridTemplateColumn Header="Rule" Width="90">
+        <DataGridTemplateColumn Header="Rule" Width="100">
           <DataGridTemplateColumn.CellTemplate>
             <DataTemplate>
-              <Button Style="{StaticResource Link}" Content="{Binding Row.Id}" HorizontalAlignment="Left"
+              <Button Style="{StaticResource CellLink}" Content="{Binding Row.Id}"
                       Command="{Binding DataContext.OpenCommand, ElementName=Root}" CommandParameter="{Binding}" />
             </DataTemplate>
           </DataGridTemplateColumn.CellTemplate>
         </DataGridTemplateColumn>
-        <DataGridTextColumn Binding="{Binding Row.Category}" Width="110" SortMemberPath="Row.Category">
+        <DataGridTextColumn Binding="{Binding Row.Category}" Width="120" SortMemberPath="Row.Category">
           <DataGridTextColumn.Header>
             <StackPanel>
-              <TextBlock Text="Category" />
+              <TextBlock Text="Category" Foreground="{DynamicResource SubtleTextBrush}" />
               <ComboBox ItemsSource="{Binding DataContext.Categories, RelativeSource={RelativeSource AncestorType=UserControl}}"
                         SelectedItem="{Binding DataContext.Category, Mode=TwoWay, RelativeSource={RelativeSource AncestorType=UserControl}}"
                         FontSize="11" Margin="0,2,0,0" MinWidth="70" AutomationProperties.Name="Filter Category" ToolTip="Filter by category" />
             </StackPanel>
           </DataGridTextColumn.Header>
         </DataGridTextColumn>
-        <DataGridTextColumn Header="Title" Binding="{Binding Row.Title}" Width="*" />
-        <DataGridTextColumn Binding="{Binding Row.Status}" Width="100" SortMemberPath="Row.Status">
-          <DataGridTextColumn.Header>
+        <DataGridTextColumn Header="Title" Binding="{Binding Row.Title}" Width="3*" MinWidth="180" ElementStyle="{StaticResource CellText}" />
+        <DataGridTemplateColumn Width="124" SortMemberPath="Row.Status">
+          <DataGridTemplateColumn.Header>
             <StackPanel>
-              <TextBlock Text="Status" />
+              <TextBlock Text="Status" Foreground="{DynamicResource SubtleTextBrush}" />
               <ComboBox ItemsSource="{Binding DataContext.Statuses, RelativeSource={RelativeSource AncestorType=UserControl}}"
                         SelectedItem="{Binding DataContext.Status, Mode=TwoWay, RelativeSource={RelativeSource AncestorType=UserControl}}"
                         FontSize="11" Margin="0,2,0,0" MinWidth="70" AutomationProperties.Name="Filter Status" ToolTip="Filter by status" />
             </StackPanel>
-          </DataGridTextColumn.Header>
-        </DataGridTextColumn>
-        <DataGridTextColumn Binding="{Binding Row.Level}" Width="80" SortMemberPath="Row.Level">
+          </DataGridTemplateColumn.Header>
+          <DataGridTemplateColumn.CellTemplate><DataTemplate><views:StatusPill Status="{Binding Row.Status}" /></DataTemplate></DataGridTemplateColumn.CellTemplate>
+        </DataGridTemplateColumn>
+        <DataGridTextColumn Binding="{Binding Row.Level}" Width="92" SortMemberPath="Row.Level">
           <DataGridTextColumn.Header>
             <StackPanel>
-              <TextBlock Text="Level" />
+              <TextBlock Text="Level" Foreground="{DynamicResource SubtleTextBrush}" />
               <ComboBox ItemsSource="{Binding DataContext.Levels, RelativeSource={RelativeSource AncestorType=UserControl}}"
                         SelectedItem="{Binding DataContext.Level, Mode=TwoWay, RelativeSource={RelativeSource AncestorType=UserControl}}"
                         FontSize="11" Margin="0,2,0,0" MinWidth="70" AutomationProperties.Name="Filter Level" ToolTip="Filter by level" />
             </StackPanel>
           </DataGridTextColumn.Header>
         </DataGridTextColumn>
-        <DataGridTextColumn Header="Severity" Binding="{Binding Row.Severity}" Width="70" />
-        <DataGridTextColumn Header="Cases" Binding="{Binding Cases}" Width="60" />
-        <DataGridTextColumn Header="Measured" Binding="{Binding Measured}" Width="190" />
-        <DataGridTemplateColumn Header="Next" Width="110">
+        <DataGridTemplateColumn Header="Severity" Width="92" SortMemberPath="Row.Severity">
+          <DataGridTemplateColumn.CellTemplate><DataTemplate><views:SeverityMark Severity="{Binding Row.Severity}" /></DataTemplate></DataGridTemplateColumn.CellTemplate>
+        </DataGridTemplateColumn>
+        <DataGridTextColumn Header="Cases" Binding="{Binding Cases}" Width="66" />
+        <DataGridTextColumn Header="Measured" Binding="{Binding Measured}" Width="2*" MinWidth="110" ElementStyle="{StaticResource CellText}" />
+        <DataGridTemplateColumn Header="Next" Width="116">
           <DataGridTemplateColumn.CellTemplate>
             <DataTemplate>
               <Button Content="{Binding ActionLabel}" Visibility="{Binding HasAction, Converter={StaticResource Visible}}" Padding="8,2"

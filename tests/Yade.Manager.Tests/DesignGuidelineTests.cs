@@ -130,6 +130,102 @@ public sealed partial class DesignGuidelineTests
         Assert.True(problems.Count == 0, $"{file} breaks the UI guideline:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");
     }
 
+    /// <summary>Controls whose Windows template paints light surfaces whatever Background says (owner test 19.12.2026:
+    /// white drop-downs, tabs and date pickers with light text).</summary>
+    private static readonly string[] _windowsControls =
+    [
+        "Calendar", "CheckBox", "ComboBox", "ContextMenu", "DatePicker", "Expander", "GroupBox", "ListBox", "ListView", "Menu", "PasswordBox",
+        "ProgressBar", "RadioButton", "RichTextBox", "ScrollBar", "Slider", "StatusBar", "TabControl", "TextBox", "ToggleButton", "ToolBar", "ToolTip", "TreeView",
+    ];
+
+    [Fact]
+    public void Every_standard_control_has_a_night_ops_template()
+    {
+        var styled = new[] { "Themes/Styles.xaml", "Themes/Controls.xaml" }
+            .SelectMany(f => Load(f).Root!.Elements())
+            .Where(e => e.Name.LocalName == "Style" && Key(e) is null
+                && e.Elements().Any(s => s.Name.LocalName == "Setter" && (string?)s.Attribute("Property") == "Template"))
+            .Select(e => ((string?)e.Attribute("TargetType") ?? "").Replace("{x:Type ", "", StringComparison.Ordinal).TrimEnd('}'))
+            .ToHashSet(StringComparer.Ordinal);
+
+        // Scroll bars and tooltips come with other controls and with ToolTip="…", so they are always needed.
+        var used = XamlFiles().Where(f => !f.StartsWith("Themes/", StringComparison.Ordinal))
+            .SelectMany(f => Load(f).Descendants().Select(e => (File: f, Control: e.Name.LocalName)))
+            .Where(u => _windowsControls.Contains(u.Control, StringComparer.Ordinal))
+            .Concat([(File: "every page", Control: "ScrollBar"), (File: "every page", Control: "ToolTip")]);
+
+        var missing = used.Where(u => !styled.Contains(u.Control)).Select(u => $"{u.Control} ({u.File})").Distinct(StringComparer.Ordinal).ToList();
+        Assert.True(missing.Count == 0, "Standard controls in the light Windows look; give them a template in Themes/Controls.xaml: " + string.Join(", ", missing));
+    }
+
+    /// <summary>The pairs under "contrast" in tokens.json: 4.5 : 1 for text, 3 : 1 for marks and input frames (WCAG 2.1).
+    /// Owner test 19.12.2026: the status pills could hardly be told from the page.</summary>
+    [Fact]
+    public void Contrast_of_the_tokens_is_high_enough()
+    {
+        var colors = _tokens.GetProperty("colors");
+        var problems = new List<string>();
+        foreach (var pair in _tokens.GetProperty("contrast").EnumerateArray())
+        {
+            var (text, on, min) = (pair.GetProperty("text").GetString()!, pair.GetProperty("on").GetString()!, pair.GetProperty("min").GetDouble());
+            var (a, b) = (Luminance(colors.GetProperty(text).GetString()!), Luminance(colors.GetProperty(on).GetString()!));
+            var ratio = (Math.Max(a, b) + 0.05) / (Math.Min(a, b) + 0.05);
+            if (ratio < min)
+            {
+                problems.Add(string.Create(CultureInfo.InvariantCulture, $"{text} on {on}: {ratio:0.0} : 1, at least {min}"));
+            }
+        }
+
+        Assert.True(problems.Count == 0, "Contrast too low in docs/design/tokens.json: " + string.Join("; ", problems));
+    }
+
+    private static double Luminance(string hex)
+    {
+        var digits = hex.TrimStart('#');
+        double Channel(int at)
+        {
+            var value = int.Parse(digits.AsSpan(digits.Length - 6 + at, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture) / 255d;
+            return value <= 0.03928 ? value / 12.92 : Math.Pow((value + 0.055) / 1.055, 2.4);
+        }
+
+        return (0.2126 * Channel(0)) + (0.7152 * Channel(2)) + (0.0722 * Channel(4));
+    }
+
+    [Fact]
+    public void Status_and_severity_are_shown_in_colour_in_tables()
+    {
+        var problems = XamlFiles()
+            .SelectMany(f => Load(f).Descendants().Where(e => e.Name.LocalName == "DataGridTextColumn"
+                    && PlainMark().IsMatch((string?)e.Attribute("Binding") ?? "") && f != "Views/SetupAssistantView.xaml")
+                .Select(e => string.Create(CultureInfo.InvariantCulture, $"{f} line {((IXmlLineInfo)e).LineNumber}")))
+            .ToList();
+
+        Assert.True(problems.Count == 0, "Use StatusPill or SeverityMark (Views/Marks.cs) instead of plain text: " + string.Join(", ", problems));
+    }
+
+    [Fact]
+    public void Column_headers_can_hold_controls()
+    {
+        var header = Load("Themes/Styles.xaml").Descendants().Single(e => e.Name.LocalName == "Style" && (string?)e.Attribute("TargetType") == "DataGridColumnHeader");
+        Assert.Contains(header.Descendants(), e => e.Name.LocalName == "ContentPresenter" && (string?)e.Attribute("Content") == "{Binding}");
+    }
+
+    [Fact]
+    public void Tables_have_no_fixed_height()
+    {
+        var problems = XamlFiles()
+            .SelectMany(f => Load(f).Descendants().Where(e => e.Name.LocalName is "DataGrid" or "GridTable")
+                .Where(e => new[] { "Height", "MaxHeight" }.Any(a => (string?)e.Attribute(a) is { } value && !value.StartsWith('{')))
+                .Select(e => string.Create(CultureInfo.InvariantCulture, $"{f} line {((IXmlLineInfo)e).LineNumber}")))
+            .ToList();
+
+        Assert.True(problems.Count == 0, "A table grows with the page or fills the window (converter Remaining), never a fixed height: " + string.Join(", ", problems));
+    }
+
+    [Fact]
+    public void Title_bar_takes_the_colours_of_the_window() =>
+        Assert.Contains("TitleBar.Apply(this)", File.ReadAllText(Path.Join(_manager, "MainWindow.xaml.cs")), StringComparison.Ordinal);
+
     [Fact]
     public void Code_behind_and_controls_take_colours_from_the_tokens()
     {
@@ -273,6 +369,9 @@ public sealed partial class DesignGuidelineTests
     /// Transparent, or "#RRGGBB" strings.</summary>
     [GeneratedRegex(@"Color\.FromA?Rgb\(\s*0x|\bColors\.[A-Z]|\bBrushes\.(?!Transparent\b)[A-Z]|""#[0-9A-Fa-f]{6,8}""")]
     private static partial Regex ColorLiteralInCode();
+
+    [GeneratedRegex(@"^\{Binding (Row\.)?(Status|Severity)[,}]")]
+    private static partial Regex PlainMark();
 
     [GeneratedRegex("^#[0-9A-Fa-f]{3,8}$")]
     private static partial Regex HexColor();

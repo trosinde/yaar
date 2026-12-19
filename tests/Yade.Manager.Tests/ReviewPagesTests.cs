@@ -79,6 +79,21 @@ public sealed class ReviewPagesTests : IDisposable
     }
 
     [Fact]
+    public async Task Finding_opens_its_pull_request_at_the_file()
+    {
+        var (main, _) = await Reviewed();
+        main.OpenQueue([42]);
+        var queue = (FindingQueueViewModel)main.Page;
+        await queue.Loading;
+        Assert.Equal("Open PR #42 in Azure DevOps ↗  (O)", queue.OpenInAzureLabel);
+
+        queue.OpenInAzureCommand.Execute(null);
+
+        Assert.Equal("src/Demo/OrderWorker.cs", queue.Current!.Finding.File);
+        Assert.Equal(TestManager.CodeRepository + "/pullrequest/42?_a=files&path=%2Fsrc%2FDemo%2FOrderWorker.cs", Assert.Single(_manager.Shell.Opened));
+    }
+
+    [Fact]
     public async Task Wrong_finding_becomes_a_good_case_and_offers_to_measure_again()
     {
         var (main, _) = await Reviewed();

@@ -48,7 +48,7 @@
               <DataTemplate DataType="{x:Type vm:ReviewerRow}">
                 <StackPanel Margin="0,2,8,2">
                   <CheckBox IsChecked="{Binding IsChosen, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Content="{Binding Name}" />
-                  <TextBlock Text="{Binding Note}" Style="{StaticResource Subtle}" Margin="20,0,0,0"
+                  <TextBlock Text="{Binding Note}" Style="{StaticResource Subtle}" Margin="26,0,0,0"
                              Visibility="{Binding Note, Converter={StaticResource Visible}}" />
                 </StackPanel>
               </DataTemplate>

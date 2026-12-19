@@ -7,7 +7,8 @@ the command line: what you set up in one is there in the other.
 
 The manager has one dark look, "Night Ops", whatever Windows uses for apps: dark surfaces, one light green accent for
 the next step, monospace for ids, paths, commits and numbers. Severity is always a coloured square and a word or a
-number: red critical, orange major, grey minor.
+number: red critical, orange major, grey minor. On Windows 11 the title bar has the same colours; Windows 10 shows its own
+dark title bar.
 
 ## Areas and navigation
 
@@ -22,9 +23,10 @@ The window has four parts: the **activity bar** on the far left, the **side bar*
   from. When the rule folder is on another branch than the project expects, the manager says so and offers **Copy
   command** with the `git checkout` – it never switches the branch itself.
 - The navigation of **Work**: **To do** (the start page), **Review** with **Open pull requests** and **Last run**,
-  **Train** with **Rules**, **Gym** and **New rules** (rules from review comments, see [Rules](06-rules.md)), and **Settings**.
-- The side bar shows the area at the top (WORK or REPORTING), then the project, the search and the navigation;
-  **Setup assistant** is at the bottom.
+  **Train** with **Rules**, **Gym** and **New rules** (rules from review comments, see [Rules](06-rules.md)).
+- The gear opens **Settings**: the **Setup assistant** on top, which goes through everything a project needs step by step,
+  and below it each section by itself.
+- The side bar shows the area at the top (WORK, REPORTING or SETTINGS), then the project, the search and the navigation.
 - The status bar shows the current project in the green segment, the status of the manager (for example "Ready ·
   1 project"), the running jobs and, on the right, the version and its update state (a click opens Settings › About
   and updates).
@@ -40,12 +42,12 @@ project. Escape closes the search.
 ## Jobs
 
 Everything that can take longer than a moment runs as a **job** in the background: measurements, review runs,
-releases, syncs, updates. The window stays usable, you can leave the page, and closing the window keeps jobs running.
+releases, syncs, updates, and reports that fetch data. The window stays usable, you can leave the page, and closing the window keeps jobs running.
 
 When a job runs longer than a second, a ring appears at the top right of every page: filled by the part done (for
 example "1 running · 75 %"), or spinning while the amount is not known. A click on the ring opens the list of jobs – running ones first, newest
 first; the list scrolls – with name, start time, a bar, the current step and the error of a failed job. The name of a
-review run, a refresh, a push or a wiki update is a link back to its page. **Stop** ends a job that can stop; **Clear
+review run, a report, a refresh, a push or a wiki update is a link back to its page. **Stop** ends a job that can stop; **Clear
 done** empties the list. A job that failed after you moved on stays in the list with its error ("1 failed" next to the
 ring). While a review runs, a bar above every other page shows its step; **Show** opens the run again.
 
@@ -55,6 +57,9 @@ ring). While a review runs, a bar above every other page shows its step; **Show*
 | Measurement (gym) | `12 / 40 calls · about 2 min left` | yes – nothing is saved |
 | Release | `committing …`, `pushing …` | no |
 | Update wiki | `writing examples and pages, committing, pushing …` | no |
+| Read costs | `fetching the usage records …`, `reading gym result 12 of 40 …` | yes – after the running git command |
+| Read quality report, comment threads, who wrote review comments | `reading the pull requests of the period …` | yes |
+| Read review coverage | `reading the completed pull requests and their votes …` | no |
 | Model check, GitHub Copilot sign-in | `checking the models …`, `waiting for the sign-in …` | no |
 | Update | `downloading 45 %`, `installing …` | no |
 
@@ -78,13 +83,13 @@ tile that the automation is paused.
 
 ## Settings
 
-**Settings** in the navigation has eight sections:
+The gear at the bottom left opens the settings. The side bar lists the **Setup assistant** and eight sections:
 
 | Section | What you do there | Chapter |
 |---|---|---|
 | Projects | add, edit, sync the rule folder, remove a project | [5](05-projects.md) |
 | Model sources and key | model source, endpoint, store or clear the key, sign in to GitHub Copilot | [11](11-models.md) |
-| Models and prices | all models of your sources with their price per million tokens | [11](11-models.md) |
+| Models and prices | the gym models and the default model of the project; all models of your sources with their price per million tokens | [11](11-models.md) |
 | Automation and posting | scheduled runs, budget, parallel model calls, posting per author | [9](09-automation.md) |
 | Notifications | tray notifications after automatic runs | [9](09-automation.md) |
 | Repository cache | size per repository, prune old ones | [12](12-troubleshooting.md) |

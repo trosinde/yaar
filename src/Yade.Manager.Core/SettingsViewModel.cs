@@ -23,6 +23,9 @@ public sealed class SettingsViewModel : ObservableObject
         Projects = new ProjectsSettingsViewModel(context, picker);
         ModelSource = new ModelSourceSettingsViewModel(context);
         Prices = new PricesSettingsViewModel(context);
+        GymModels = new GymModelSettingsViewModel(context, () => picker.Current);
+        picker.CurrentChanged += (_, _) => GymModels.ShowCurrent();
+        GymModels.ShowCurrent();
         Cache = new CacheSettingsViewModel(context);
         Assistant = new AssistantViewModel(context);
         Updates = updates;
@@ -39,6 +42,9 @@ public sealed class SettingsViewModel : ObservableObject
     public ModelSourceSettingsViewModel ModelSource { get; }
 
     public PricesSettingsViewModel Prices { get; }
+
+    /// <summary>Gym models and default model of the current project, the same card as on the gym page (decision 69).</summary>
+    public GymModelSettingsViewModel GymModels { get; }
 
     public CacheSettingsViewModel Cache { get; }
 
