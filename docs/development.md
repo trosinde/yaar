@@ -113,6 +113,18 @@ Push a tag `v<major>.<minor>.<patch>[-pre]` (owner only). The workflow `release.
 builds the manual PDF, packs the zip (`yade.exe`, skills, `docs` without the concept, `demo`, manual, license, README),
 writes and scans the SBOM, and creates the GitHub release with checksums.
 
+### Release checklist
+
+Before the tag, the owner checks:
+
+1. **List prices.** Compare `src/Yade.Core/Models/ReferencePrices.cs` with the price pages named in the class
+   ([Anthropic](https://platform.claude.com/docs/en/about-claude/pricing),
+   [OpenAI](https://developers.openai.com/api/docs/pricing)); update the prices and `AsOf` in a pull request when they
+   changed (decision 61).
+2. **Open changes.** Tasks of the changes in the release that wait for the owner (`- [ ]` with "owner" in
+   `openspec/changes/*/tasks.md`) are done or knowingly left for later.
+3. **CI on `main`** is green, including the screenshots job.
+
 ## Workflows
 
 | Workflow | When | What |

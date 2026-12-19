@@ -36,9 +36,67 @@ public abstract class ReportPageViewModel : BusyViewModel
 
     protected static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
 
-    public string From { get => _from; set => Set(ref _from, value ?? ""); }
+    public string From
+    {
+        get => _from;
+        set
+        {
+            if (Set(ref _from, value ?? ""))
+            {
+                OnPropertyChanged(nameof(FromDate));
+            }
+        }
+    }
 
-    public string To { get => _to; set => Set(ref _to, value ?? ""); }
+    public string To
+    {
+        get => _to;
+        set
+        {
+            if (Set(ref _to, value ?? ""))
+            {
+                OnPropertyChanged(nameof(ToDate));
+            }
+        }
+    }
+
+    /// <summary>The start for a date picker (owner test 19.12.2026: dates were typed as text); a new date reads again.</summary>
+    public DateTime? FromDate
+    {
+        get => AsDate(_from);
+        set
+        {
+            if (value != AsDate(_from))
+            {
+                PickDate(value, d => From = d);
+            }
+        }
+    }
+
+    /// <summary>The end for a date picker.</summary>
+    public DateTime? ToDate
+    {
+        get => AsDate(_to);
+        set
+        {
+            if (value != AsDate(_to))
+            {
+                PickDate(value, d => To = d);
+            }
+        }
+    }
+
+    private static DateTime? AsDate(string text) =>
+        DateTime.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? date : null;
+
+    private void PickDate(DateTime? value, Action<string> set)
+    {
+        if (value is { } date)
+        {
+            set(date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            Reload();
+        }
+    }
 
     public string? Problem { get => _problem; protected set => Set(ref _problem, value); }
 
@@ -361,7 +419,27 @@ public sealed class CoverageViewModel : ReportPageViewModel
 
     /// <summary>Display name of the reviewer group in Azure DevOps, for example "[Demo]\Architecture"; empty counts any
     /// person other than the author.</summary>
-    public string Group { get => _group; set => Set(ref _group, value ?? ""); }
+    public string Group
+    {
+        get => _group;
+        set
+        {
+            if (Set(ref _group, value ?? ""))
+            {
+                OnPropertyChanged(nameof(ShareTitle));
+                OnPropertyChanged(nameof(ShareNote));
+            }
+        }
+    }
+
+    /// <summary>Reviewer groups that voted in the period, to pick from.</summary>
+    public ObservableCollection<string> Groups { get; } = [];
+
+    /// <summary>"With a human review" without a group (anyone but the author counts), else "With a review of &lt;group&gt;"
+    /// (owner test 19.12.2026: "of the group" with no group was confusing).</summary>
+    public string ShareTitle => _report?.Group is { } g ? "With a review of " + g : "With a human review";
+
+    public string ShareNote => _report?.Group is null ? "a vote by someone other than the author" : "a vote of the group or for it";
 
     public CoverageReport? Report
     {
@@ -415,6 +493,17 @@ public sealed class CoverageViewModel : ReportPageViewModel
         {
             Report = loaded.report;
             Problem = loaded.problem;
+            if (loaded.report is { } report)
+            {
+                Groups.Clear();
+                foreach (var name in report.Groups)
+                {
+                    Groups.Add(name);
+                }
+            }
+
+            OnPropertyChanged(nameof(ShareTitle));
+            OnPropertyChanged(nameof(ShareNote));
         });
     }
 }
