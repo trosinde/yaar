@@ -13,7 +13,7 @@ public sealed class GymModelSettingsViewModel : ObservableObject
 {
     private readonly ManagerContext _context;
     private readonly Func<Project?> _project;
-    private readonly Action _saved;
+    private readonly Action? _saved;
     private string? _root;
     private bool _isOpen;
     private string _gymText = "";
@@ -22,8 +22,8 @@ public sealed class GymModelSettingsViewModel : ObservableObject
     private string? _message;
 
     /// <summary>The card for the current project of <paramref name="project"/>.</summary>
-    /// <param name="saved">Called after a save, so the page reads its data again.</param>
-    public GymModelSettingsViewModel(ManagerContext context, Func<Project?> project, Action saved)
+    /// <param name="saved">Called after a save, so the page reads its data again; without it the card reads its own.</param>
+    public GymModelSettingsViewModel(ManagerContext context, Func<Project?> project, Action? saved = null)
     {
         ArgumentNullException.ThrowIfNull(context);
         _context = context;
@@ -200,6 +200,13 @@ public sealed class GymModelSettingsViewModel : ObservableObject
         Message = commit is null
             ? "Saved in yade.json."
             : "Saved in yade.json and committed (" + commit[..Math.Min(7, commit.Length)] + "). Push it on the Rules page.";
-        _saved();
+        if (_saved is null)
+        {
+            ShowCurrent();
+        }
+        else
+        {
+            _saved();
+        }
     }
 }

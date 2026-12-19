@@ -23,14 +23,12 @@ public sealed class SettingsViewModel : ObservableObject
         Projects = new ProjectsSettingsViewModel(context, picker);
         ModelSource = new ModelSourceSettingsViewModel(context);
         Prices = new PricesSettingsViewModel(context);
-        GymModels = new GymModelSettingsViewModel(context, () => picker.Current, ShowGymModels);
-        picker.CurrentChanged += (_, _) => ShowGymModels();
-        ShowGymModels();
+        GymModels = new GymModelSettingsViewModel(context, () => picker.Current);
+        picker.CurrentChanged += (_, _) => GymModels.ShowCurrent();
+        GymModels.ShowCurrent();
         Cache = new CacheSettingsViewModel(context);
         Assistant = new AssistantViewModel(context);
         Updates = updates;
-
-        void ShowGymModels() => GymModels.ShowCurrent();
     }
 
     public string Section
