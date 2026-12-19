@@ -12,7 +12,7 @@ public static class CurrentProject
     {
         ArgumentNullException.ThrowIfNull(visible);
         var name = context?.Request.Cookies[CookieName];
-        return visible.FirstOrDefault(p => p.Name == name) ?? visible.FirstOrDefault();
+        return visible.FirstOrDefault(p => p.Name == name) ?? (visible.Count > 0 ? visible[0] : null);
     }
 }
 
