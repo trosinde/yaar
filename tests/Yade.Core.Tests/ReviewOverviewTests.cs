@@ -193,6 +193,25 @@ public sealed class ReviewOverviewTests
     }
 
     [Fact]
+    public void Wide_view_keeps_every_category_in_one_matrix_with_rule_and_pull_request_ids()
+    {
+        var reviews = Wide(out var rules);
+
+        var (hits, _) = ReviewOverview.Build("app", reviews, rules, null, all: false, Now, wide: true);
+        var (full, _) = ReviewOverview.Build("app", reviews, rules, null, all: true, Now, wide: true);
+
+        var table = Assert.Single(hits.Tables);
+        Assert.Equal(4 + 10 + 2, table.Columns.Count);
+        Assert.Equal(new string?[] { null, null, null, null, "API-01", "API-02" }, table.RuleIds!.Take(6));
+        Assert.Equal("API-02 ᵒ", table.Columns[5]);
+        Assert.Equal(new int?[] { 42, 41, null }, table.PullRequests);
+        var matrix = Assert.Single(full.Tables);
+        Assert.Equal(3 + 10 + 2, matrix.Columns.Count);
+        Assert.Equal(matrix.Columns.Count, matrix.RuleIds!.Count);
+        Assert.Equal(matrix.Rows.Count, matrix.PullRequests!.Count);
+    }
+
+    [Fact]
     public void Page_shows_every_rule_as_a_column_and_links_the_pull_request()
     {
         var reviews = Wide(out var rules);

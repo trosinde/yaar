@@ -88,11 +88,32 @@ public sealed class SetupAndSettingsTests : IDisposable
 
         Assert.Null(setup.Project.Problem);
         Assert.StartsWith("Saved. ", setup.Project.Result, StringComparison.Ordinal);
+        Assert.NotNull(setup.GymModels);
         await setup.Assistant!.Loading;
         Assert.Equal("OpenCode not found – rules are improved in OpenCode.", setup.Assistant?.OpenCodeText);
         Assert.Single(ProjectService.List(_manager.Variables[ProjectSettings.EnvironmentVariable]!));
         setup.FinishCommand.Execute(null);
         Assert.True(finished);
+    }
+
+    [Fact]
+    public async Task Gym_models_of_the_first_project_are_ticked_and_saved()
+    {
+        _manager.WithEndpoint(FakeEndpoint.Correct());
+        var rules = _manager.DemoCopy();
+        var picker = new GymModelPickerViewModel(_manager.Context(), rules);
+        Assert.False(picker.SaveCommand.CanExecute(null));
+
+        await picker.LoadCommand.ExecuteAsync(null);
+
+        Assert.Equal(4, picker.Choices.Count);
+        Assert.Equal(new[] { "model-a", "model-b" }, picker.Choices.Where(c => c.IsSelected).Select(c => c.Model).Order(StringComparer.Ordinal));
+        picker.Choices.Single(c => c.Model == "model-b").IsSelected = false;
+        picker.Choices.Single(c => c.Model == "gpt-4.1-mini").IsSelected = true;
+        picker.SaveCommand.Execute(null);
+
+        Assert.Equal(new[] { "gpt-4.1-mini", "model-a" }, RuleConfigFile.Settings(rules).GymModels.Order(StringComparer.Ordinal));
+        Assert.StartsWith("Gym models saved in yade.json: ", picker.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -148,6 +169,20 @@ public sealed class SetupAndSettingsTests : IDisposable
     }
 
     [Fact]
+    public async Task Refresh_of_a_project_without_rule_branch_validates_the_rules()
+    {
+        _manager.WithModels().WithProject("app");
+        var context = _manager.Context();
+        var picker = new ProjectPickerViewModel(context);
+        var projects = new ProjectsSettingsViewModel(context, picker);
+
+        await projects.SyncCommand.ExecuteAsync(picker.Projects[0]);
+
+        Assert.StartsWith("app: ", projects.Message, StringComparison.Ordinal);
+        Assert.EndsWith("rules, no errors.", projects.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Editing_a_project_runs_the_checks_and_replaces_a_renamed_entry()
     {
         _manager.WithModels().WithProject("app");
@@ -184,6 +219,24 @@ public sealed class SetupAndSettingsTests : IDisposable
 
         settings.ClearKeyCommand.Execute(null);
         Assert.Equal("No key", settings.KeyState);
+    }
+
+    [Fact]
+    public void Key_variable_is_editable_and_checked()
+    {
+        _manager.WithModels();
+        var settings = new ModelSourceSettingsViewModel(_manager.Context());
+        Assert.Equal("YADE_API_KEY", settings.KeyVariable);
+
+        settings.KeyVariable = "1BAD-NAME";
+        settings.SaveCommand.Execute(null);
+        Assert.StartsWith("key variable: expected", settings.Message, StringComparison.Ordinal);
+        Assert.Equal("YADE_API_KEY", SetupService.KeyVariable(_manager.Variables["YADE_MODELS"]!));
+
+        settings.KeyVariable = "TEAM_GATEWAY_KEY";
+        settings.SaveCommand.Execute(null);
+        Assert.Equal("TEAM_GATEWAY_KEY", SetupService.KeyVariable(_manager.Variables["YADE_MODELS"]!));
+        Assert.Contains("set it again", settings.Message, StringComparison.Ordinal);
     }
 
     [Fact]

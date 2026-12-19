@@ -132,6 +132,23 @@ public sealed class ReviewPagesTests : IDisposable
         await last.Loading;
         Assert.Contains("42", last.Text, StringComparison.Ordinal);
         Assert.True(last.OpenPageCommand.CanExecute(null));
+
+        var tab = Assert.IsType<OverviewTab>(last.SelectedTab);
+        Assert.Equal(new[] { "", "PR", "Title", "Author" }, tab.Columns.Take(tab.Frozen));
+        last.CellCommand.Execute(new GridCell(0, 1));
+        Assert.StartsWith("#42", last.CellTitle, StringComparison.Ordinal);
+        Assert.NotEmpty(last.CellFindings);
+        Assert.True(last.GoThroughCellCommand.CanExecute(null));
+        var rule = tab.Table.RuleIds!.ToList().FindIndex(id => id is not null);
+        last.CellCommand.Execute(new GridCell(0, rule));
+        Assert.Contains(" · " + tab.Table.RuleIds![rule], last.CellTitle, StringComparison.Ordinal);
+        last.CellCommand.Execute(new GridCell(tab.Rows.Count - 1, rule));
+        Assert.Null(last.CellTitle);
+
+        last.AllCommand.Execute(null);
+        await last.Loading;
+        Assert.True(last.ShowsAll);
+        Assert.Equal("Only hits", last.AllLabel);
     }
 
     [Fact]

@@ -126,6 +126,26 @@ public sealed class SetupService(YadeEnvironment environment)
         return normalized;
     }
 
+    /// <summary>Sets <c>apiKeyEnv</c>, the name of the API key's environment variable (complete-settings 1.7). Letters,
+    /// digits and <c>_</c>, not starting with a digit; returns the name written.</summary>
+    public static string SetKeyVariable(string file, string name)
+    {
+        var trimmed = name?.Trim() ?? "";
+        if (trimmed.Length == 0 || trimmed.Length > 100 || char.IsAsciiDigit(trimmed[0]) || !trimmed.All(c => char.IsAsciiLetterOrDigit(c) || c == '_'))
+        {
+            throw new ArgumentException("key variable: expected a name of letters, digits and _, not starting with a digit");
+        }
+
+        var json = File.Exists(file) ? JsonNode.Parse(File.ReadAllText(file), documentOptions: Lenient)!.AsObject() : new JsonObject
+        {
+            ["prices"] = new JsonObject(),
+        };
+        json["apiKeyEnv"] = trimmed;
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
+        File.WriteAllText(file, json.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+        return trimmed;
+    }
+
     /// <summary>Name of the API key's variable: from the settings file, else the default.</summary>
     public static string KeyVariable(string file) =>
         File.Exists(file) ? ModelSettings.Load(file).ApiKeyEnvironmentVariable : ModelSettings.DefaultKeyVariable;

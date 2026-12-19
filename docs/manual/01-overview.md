@@ -33,7 +33,7 @@ What YADE does not do:
 2. **Train** your rules: the page **Rules** shows each rule with its next step – add test cases, measure, release
    ([chapters 6](06-rules.md) and [7](07-gym.md)).
 3. **Review**: **Run review now** checks the open pull requests with the rules in review; **Go through findings**
-   shows one finding at a time, you post it, mark it wrong or skip it ([chapter 8](08-review.md)).
+   lists the findings and shows the chosen one; you post it, mark it wrong or skip it ([chapter 8](08-review.md)).
 4. **Automate** when you trust it: scheduled runs on weekdays, a budget per run, posting per author
    ([chapter 9](09-automation.md)).
 5. **Report**: quality of the pull requests, which rules earn their tokens, where nobody reviewed

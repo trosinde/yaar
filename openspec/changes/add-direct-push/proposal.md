@@ -55,6 +55,6 @@ itself. Where a branch policy still needs a reviewer, an exception is configured
   policies of the rule branch must let the user's own pull requests complete (exception for branches `yade-gym/*` or
   for the path `evaluation/results/`), configured by the Azure DevOps administrators.
 - Supersedes part of decision 37 (collection once a day) and the gym statement "commit it with the rule when
-  releasing". New decision 62.
+  releasing". New decision 67.
 - Docs: manual chapters 7 (gym), 8 (review), 9 (automation), 10 (reporting), 12 (troubleshooting), 13 and 15
   (command line, reference); decisions, roadmap.

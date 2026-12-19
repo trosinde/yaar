@@ -137,6 +137,9 @@ public sealed record CoverageReport(
 {
     public double GroupShare => Completed == 0 ? 0 : (double)WithGroupReview / Completed;
 
+    /// <summary>Reviewer groups that voted on the completed pull requests, to choose from.</summary>
+    public IReadOnlyList<string> Groups { get; init; } = [];
+
     public int WithoutReviewPullRequests => WithoutReview.Select(r => r.PullRequest).Distinct().Count();
 }
 
@@ -321,7 +324,11 @@ public sealed class ReportingService(YadeEnvironment environment)
             .Select(g => new CoverageMonth(g.Key, g.Count(Reviewed), g.Count(p => !Reviewed(p)), g.Key == today.ToString("yyyy-MM", CultureInfo.InvariantCulture)))
             .ToList();
         return new CoverageReport(project.Name, period, string.IsNullOrWhiteSpace(group) ? null : group, completed.Count,
-            completed.Count(p => saved.ContainsKey(p.PullRequest.Id)), completed.Count(Reviewed), without, months);
+            completed.Count(p => saved.ContainsKey(p.PullRequest.Id)), completed.Count(Reviewed), without, months)
+        {
+            Groups = [.. completed.SelectMany(p => p.Reviewers).Where(v => v.IsGroup).Select(v => v.Name)
+                .Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase)],
+        };
     }
 
     /// <summary>The rule id of a YADE comment: the first line is <c>🟠 **[major | L2] DEMO-001 Title**</c>.</summary>

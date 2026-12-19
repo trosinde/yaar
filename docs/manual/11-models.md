@@ -16,10 +16,12 @@ assistant:
 ![Settings › Model sources and key: the model source, the endpoint address with Save and Sign in to GitHub Copilot, and the API key with Store key and Clear key](images/settings-models.png)
 
 - **Endpoint** and **Save** – the address of the endpoint; the host is enough.
+- **Key variable** – the name of the environment variable that may hold the key (default `YADE_API_KEY`, saved with
+  **Save** as `apiKeyEnv` in `models.json`). A key stored for the old name is not moved: store it again.
 - **Sign in to GitHub Copilot** – once per computer, with a code in the browser.
 - **API key** – paste it and **Store key**; **Clear key** removes it. The key is stored encrypted for your Windows
   user, never in a repository and never shown. The line above the field says where the key comes from; an environment
-  variable `YADE_API_KEY` takes precedence over the stored key.
+  variable with the key variable's name takes precedence over the stored key.
 
 To test the models, open the **Setup assistant** (bottom left) and go to step 3, "Model check".
 
