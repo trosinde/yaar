@@ -62,7 +62,7 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
             _session = null;
             SetRun(null);
             _gym?.Refresh();
-            if (_pageKey is NavigationMap.Rules or NavigationMap.Gym or NavigationMap.ToDo or NavigationMap.PullRequests or NavigationMap.LastRun
+            if (_pageKey is NavigationMap.Rules or NavigationMap.Gym or NavigationMap.NewRules or NavigationMap.ToDo or NavigationMap.PullRequests or NavigationMap.LastRun
                 or NavigationMap.QualityReport or NavigationMap.Effectiveness or NavigationMap.Coverage)
             {
                 Navigate(_pageKey);
@@ -291,13 +291,14 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
             NavigationMap.Settings => SettingsPage(),
             NavigationMap.Rules when Picker.Current is not null => RulesPage(),
             NavigationMap.Gym when Picker.Current is not null => GymPage(),
+            NavigationMap.NewRules when Picker.Current is not null => new NewRulesPageViewModel(_context, Picker.Current),
             NavigationMap.ToDo when Picker.Current is not null => new ToDoPageViewModel(_context, Session(), this, this),
             NavigationMap.PullRequests when Picker.Current is not null => new PullRequestsPageViewModel(_context, Session(), this),
             NavigationMap.LastRun when Picker.Current is not null => new LastRunPageViewModel(_context, Session(), this),
             NavigationMap.QualityReport when Picker.Current is not null => new QualityReportViewModel(_context, Picker.Current, this),
             NavigationMap.Effectiveness when Picker.Current is not null => new EffectivenessViewModel(_context, Picker.Current, this),
             NavigationMap.Coverage when Picker.Current is not null => new CoverageViewModel(_context, Picker.Current),
-            _ when Picker.Current is null && entry.Key != "newrules" => new PlannedPageViewModel(entry, setup: ShowSetup),
+            _ when Picker.Current is null => new PlannedPageViewModel(entry, setup: ShowSetup),
             _ => new PlannedPageViewModel(entry),
         };
         var created = watch.Elapsed;

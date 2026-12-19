@@ -19,6 +19,33 @@ public sealed class TrainPagesTests : IDisposable
     }
 
     [Fact]
+    public async Task New_rules_scan_lists_reviewers_and_a_tick_saves_them_in_yade_json()
+    {
+        var azure = _manager.WithReview();
+        azure.ReviewThreads = true;
+        var main = new MainViewModel(_manager.Context(), new UpdateViewModel(new FakeUpdates("0.5.0", installed: false), _manager.Shell, () => 0));
+        await main.Picker.Loading;
+
+        main.Navigate("newrules");
+        var page = Assert.IsType<NewRulesPageViewModel>(main.Page);
+        await page.Loading;
+
+        Assert.Equal(new[] { "Ben Reviewer", "Zoe Reviewer" }, page.Rows.Select(r => r.Name));
+        Assert.DoesNotContain(page.Rows, r => r.Name == "Demo Author");
+        page.Rows[1].IsChosen = true;
+        var rules = main.Picker.Current!.Rules;
+        Assert.Equal("zoe@example.local", Assert.Single(Yade.Application.DiscoveryService.Chosen(rules)).Id);
+        Assert.True(page.FindCommand.CanExecute(null));
+
+        page.Filter = "ben";
+        Assert.Equal("Ben Reviewer", Assert.Single(page.Rows).Name);
+        page.Filter = "";
+        page.Months = 3;
+        await page.Loading;
+        Assert.True(page.Rows.Single(r => r.Name == "Zoe Reviewer").IsChosen);
+    }
+
+    [Fact]
     public async Task Rules_page_lists_the_demo_rules_with_one_next_step_each()
     {
         _manager.WithModels();

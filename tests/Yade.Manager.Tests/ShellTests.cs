@@ -38,16 +38,18 @@ public sealed class ShellTests : IDisposable
     }
 
     [Fact]
-    public void Planned_page_says_when_it_comes()
+    public async Task New_rules_page_scans_by_itself_and_stays_usable_without_azure_devops()
     {
         _manager.WithModels().WithProject("app");
         var main = Main();
 
         main.Navigate("newrules");
 
-        var page = Assert.IsType<PlannedPageViewModel>(main.Page);
-        Assert.Equal("New rules", page.Title);
-        Assert.Equal("Comes with rule development (later)", page.PhaseText);
+        var page = Assert.IsType<NewRulesPageViewModel>(main.Page);
+        await page.Loading;
+        Assert.StartsWith("Pull requests not readable", page.ScanText, StringComparison.Ordinal);
+        Assert.Empty(page.Rows);
+        Assert.False(page.FindCommand.CanExecute(null));
         Assert.Single(main.Groups.SelectMany(g => g.Items), i => i.IsSelected);
     }
 

@@ -19,6 +19,7 @@ installing or updating, so it reads both.
 | Rules | "show the rules of demo" | `yade rules list --project demo` |
 | Rules › Refresh | – | `yade projects sync demo`, `yade rules validate --project demo` |
 | Rules › Update wiki | "publish the wiki of demo" | `yade rules wiki --project demo --publish` (writes the examples too) |
+| New rules › Review comments | "find rules in the review comments of demo" (skill `yade-rule-discovery`) | `yade rules discover reviewers --project demo`, `yade rules discover collect --project demo` |
 | Rules › Update template | "write a new rule for demo" (skill `yade-new-rule` uses the templates) | `yade rules template --project demo --publish` |
 | Measure (gym) | "measure DEMO-001 in demo" | `yade gym measure --project demo DEMO-001` |
 | Gym › results | "show the gym results of DEMO-001" | `yade gym show --project demo DEMO-001` |
@@ -90,6 +91,17 @@ yade rules list --project demo
 
 prints the same table as the page Rules; `--active` shows only the rules in review. Ask your assistant "show the rules
 of demo" and it shows the table as it is.
+
+```text
+yade rules discover reviewers --project demo [--from 2026-01-01] [--to 2026-12-31]
+yade rules discover collect --project demo [--reviewers ada@example.local,ben@example.local] [--since-last]
+```
+
+`reviewers` lists, alphabetically and without counts, everyone who opened a review thread in the completed pull
+requests of the period (default: the last twelve months); `[x]` marks the people chosen in `yade.json`. `collect`
+keeps the review comments of the chosen people (or of `--reviewers` for one run) in `comments.jsonl` of the local data
+folder and prints what reading them would cost; `--since-last` adds only what was closed since the last run. Without
+anyone chosen it stops. The skill `yade-rule-discovery` does the rest.
 
 ## Measure and release in the terminal
 
@@ -183,6 +195,8 @@ that day on.
 | `yade-gym-improve` | "DEMO-001 does not pass, improve it" |
 | `yade-examples` | "write examples for DEMO-001" |
 | `yade-wiki` | "publish the wiki of demo" |
+| `yade-new-rule` | "write a rule that forbids empty catch blocks in demo" |
+| `yade-rule-discovery` | "find rules in the review comments of demo" |
 | `yade-review` | "review pull request 42 in demo" |
 | `yade-review-batch` | "run the open pull requests of demo against the code rules" |
 
