@@ -1,7 +1,8 @@
 # Reports
 
 **Reporting** at the top left switches to three read-only reports of the current project. They read the saved reviews
-and your decisions on this computer. Each report has a period (from – to) and **Apply**.
+and your decisions on this computer. Each report has a period: pick the first and the last day in the calendars; the report reads again at once. **Apply**
+reads again with the other filters.
 
 ## Quality report
 
@@ -61,7 +62,7 @@ How many completed pull requests had a human review – and what did YADE find w
 
 ![Review coverage: 7 completed pull requests, 71 % with a review of the group Demo Architects, pull requests per month with and without a review of the group, and the pull requests merged without such a review where YADE found critical or major](images/coverage.png)
 
-**Reviewer group** is the display name of a group in Azure DevOps, for example `[Demo]\Architecture`; it is kept per
-project. A pull request counts as reviewed when the group voted, or someone voted for it; without a group, any vote but
+**Reviewer group** is a group of Azure DevOps, picked from the groups that voted in the period (or typed, for example
+`[Demo]\Architecture`); it is kept per project. Without a group the card says **With a human review**. A pull request counts as reviewed when the group voted, or someone voted for it; without a group, any vote but
 the author's counts. Per month: with a review of the group, or YADE only. The table lists pull requests merged without
 such a review where YADE found critical or major, with their folder. Persons are not ranked.

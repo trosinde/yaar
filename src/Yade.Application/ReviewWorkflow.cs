@@ -221,7 +221,8 @@ public sealed class ReviewWorkflow : IDisposable
             }
 
             var decisions = TriageStore.Load(Reviews, _project.Repository, id);
-            items.AddRange(review.Findings.Where(f => !decisions.Any(d => d.Matches(review.SourceCommit, f))).Select(f => new QueueItem(review, f)));
+            var findings = ReviewService.WikiLinks(review.Findings, _project.Rules);
+            items.AddRange(findings.Where(f => !decisions.Any(d => d.Matches(review.SourceCommit, f))).Select(f => new QueueItem(review, f)));
         }
 
         return [.. items
@@ -252,7 +253,7 @@ public sealed class ReviewWorkflow : IDisposable
     private string PostOne(int pr, string number)
     {
         var posted = 0;
-        _service.Apply(pr, [number], _ => posted++);
+        _service.Apply(pr, [number], _ => posted++, _project.Rules);
         return posted == 1 ? string.Create(CultureInfo.InvariantCulture, $"Posted on pull request {pr}.") : "Nothing posted.";
     }
 

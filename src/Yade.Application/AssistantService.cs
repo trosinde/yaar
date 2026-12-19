@@ -34,8 +34,17 @@ public sealed class AssistantService(Func<IEnumerable<string>> installedPrograms
     public static AssistantService ForCurrentUser() =>
         new(InstalledProgramNames, Environment.GetEnvironmentVariable, SetupService.DefaultSkillsFolder);
 
+    /// <summary>The program the user named in Settings › Assistant when the search finds nothing (owner test 19.12.2026);
+    /// it is started in the rule folder like <c>opencode</c> from the PATH.</summary>
+    public string? OwnPath { get; set; }
+
     public AssistantInfo Detect()
     {
+        if (OwnPath is { Length: > 0 } own && File.Exists(own))
+        {
+            return new AssistantInfo(false, own, CountYadeSkills(skillsFolder), skillsFolder);
+        }
+
         var desktop = installedPrograms().Any(IsOpenCode);
         return new AssistantInfo(desktop, FindOnPath(), CountYadeSkills(skillsFolder), skillsFolder);
     }

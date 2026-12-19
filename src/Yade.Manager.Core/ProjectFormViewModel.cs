@@ -44,6 +44,7 @@ public sealed class ProjectFormViewModel : ObservableObject
             RuleBranches.Add(_ruleBranch);
         }
 
+        RepositorySettings = existing is not null && Directory.Exists(existing.Rules) ? new RepositorySettingsViewModel(context, existing.Rules) : null;
         CheckRepositoryCommand = new AsyncCommand(CheckRepositoryAsync, () => Repository.Length > 0);
         CheckRulesCommand = new AsyncCommand(CheckRulesAsync, () => RulesRepository.Length > 0);
         SaveCommand = new AsyncCommand(SaveAsync, CanSave);
@@ -54,6 +55,9 @@ public sealed class ProjectFormViewModel : ObservableObject
     }
 
     public bool IsEdit => _existing is not null;
+
+    /// <summary>Everything of <c>yade.json</c> in the rule folder, when an existing project is edited.</summary>
+    public RepositorySettingsViewModel? RepositorySettings { get; }
 
     public string Title => IsEdit ? $"Edit project '{_existing!.Name}'" : "New project";
 

@@ -219,9 +219,9 @@ public static class RuleDocsService
         {
             using var azure = environment.ConnectAzure();
             var wiki = azure.Host(origin.Output.Trim()).CodeWikiAsync(folder).GetAwaiter().GetResult();
-            return wiki is null
-                ? (WikiLink.NotPublished, null, $"The folder /{folder} is not published as a code wiki yet. " + publish)
-                : (WikiLink.Found, wiki + (wiki.Contains('?', StringComparison.Ordinal) ? "&" : "?") + "pagePath=/{category}/{id}", null);
+            return wiki is not { } found
+                ? (WikiLink.NotPublished, null, $"No code wiki of this repository covers the folder /{folder}. " + publish)
+                : (WikiLink.Found, found.Url + (found.Url.Contains('?', StringComparison.Ordinal) ? "&" : "?") + "pagePath=" + found.PagePrefix + "/{category}/{id}", null);
         }
         catch (ArgumentException)
         {
