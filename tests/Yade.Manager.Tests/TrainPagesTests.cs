@@ -232,7 +232,7 @@ public sealed class TrainPagesTests : IDisposable
         var measurement = Assert.Single(gym.Measurements);
         Assert.Equal(MeasurementState.Passed, measurement.State);
         Assert.NotNull(measurement.Proposal);
-        Assert.Contains(measurement.Models, m => m.Cells.All(c => c.Boxes == "■■■■■"));
+        Assert.Contains(measurement.Models, m => m.Cells.All(c => c.Summary == "5 of 5" && c.Runs.All(r => r.State == RunState.Hit)));
         Assert.True(measurement.ReleaseCommand.CanExecute(null));
         Assert.False(measurement.ImproveCommand.CanExecute(null));
         Assert.NotEmpty(Directory.GetFiles(Path.Join(rules, "evaluation", "results"), "*.json", SearchOption.AllDirectories));
@@ -266,8 +266,37 @@ public sealed class TrainPagesTests : IDisposable
         var measurement = Assert.Single(((GymPageViewModel)main.Page).Measurements);
         Assert.Equal(MeasurementState.NoModelPassed, measurement.State);
         Assert.Equal("No model passed gate 1", measurement.Ending);
+
+        // A case that ran and missed must not look like one that never ran (owner test 19.12.2026).
+        Assert.All(measurement.Models, m =>
+        {
+            Assert.Equal("0 of 5", m.Cells[0].Summary);
+            Assert.All(m.Cells[0].Runs, r => Assert.Equal(RunState.Miss, r.State));
+            Assert.All(m.Cells.Skip(1), c =>
+            {
+                Assert.Equal("skipped, gate 1 failed", c.Summary);
+                Assert.All(c.Runs, r => Assert.Equal(RunState.Skipped, r.State));
+            });
+        });
         Assert.True(measurement.ImproveCommand.CanExecute(null));
         Assert.False(measurement.ReleaseCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public void Runs_that_did_not_reach_the_model_are_not_counted()
+    {
+        var cell = new CaseCell("bad: sample", 5);
+        Assert.Equal("", cell.Summary);
+
+        cell.Set(1, RunState.Hit);
+        cell.Set(2, RunState.Miss);
+        Assert.Equal("1 of 2", cell.Summary);
+
+        cell.Set(3, RunState.NotReached);
+        cell.Skip("stopped");
+
+        Assert.Equal("1 of 2 · 1 not reached", cell.Summary);
+        Assert.Equal([RunState.Hit, RunState.Miss, RunState.NotReached, RunState.Skipped, RunState.Skipped], cell.Runs.Select(r => r.State));
     }
 
     [Fact]

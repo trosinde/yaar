@@ -41,13 +41,15 @@ At the top the plan: cases × runs × models = the most model calls. **Cheapest 
 cheapest of the gym models and the rule's own model, and tries the next one only when a model fails. A model that can
 no longer pass is stopped early, with the reason.
 
-How to read the boxes – one box per run:
+How to read the boxes – one box per run, below them the result in words, for example "0 of 5":
 
 | Box | Meaning |
 |---|---|
-| ■ | the run did what it should: bad case found, good case clean |
-| □ | it did not (or did not run yet) |
-| × | the run could not ask the model (network, time-out, error of the model source). YADE tried three times; such runs count neither way, and the model is "incomplete" |
+| green, filled | the run did what it should: bad case found, good case clean |
+| red outline | it ran, but did not do what it should |
+| grey, dashed | it was skipped and never ran; below stands why: "skipped, gate 1 failed" (the model could no longer pass), or "cheaper model passed" |
+| thin grey outline | it still waits for its turn |
+| yellow with × | the run could not ask the model (network, time-out, error of the model source). YADE tried three times; such runs count neither way, and the model is "incomplete" |
 
 **Gate 1 passed**: every bad case found in at least 4 of 5 runs. A finding on a good case is a false positive; the
 release refuses the model then (**gate 2**).
