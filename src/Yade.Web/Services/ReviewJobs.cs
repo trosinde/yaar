@@ -61,7 +61,7 @@ public sealed class WebJob
 
 /// <summary>The review queue of the container (concept: long runs do not depend on the browser). One review at a time;
 /// a pull request already waiting or running is not queued twice.</summary>
-public sealed class ReviewJobs(IServiceScopeFactory scopes, WorkspaceFactory workspaces) : BackgroundService
+public sealed partial class ReviewJobs(IServiceScopeFactory scopes, WorkspaceFactory workspaces, ILogger<ReviewJobs> logger) : BackgroundService
 {
     private readonly Channel<WebJob> _queue = Channel.CreateUnbounded<WebJob>();
     private readonly ConcurrentDictionary<int, WebJob> _jobs = new();
@@ -145,6 +145,7 @@ public sealed class ReviewJobs(IServiceScopeFactory scopes, WorkspaceFactory wor
             job.State = "failed";
             job.Error = ex.Message;
             job.Step = "failed";
+            LogFailed(logger, job.PullRequest, job.Project, ex.Message);
         }
         finally
         {
@@ -160,6 +161,9 @@ public sealed class ReviewJobs(IServiceScopeFactory scopes, WorkspaceFactory wor
     }
 
     private static string Version => typeof(ReviewJobs).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Review of pull request {PullRequest} in {Project} failed: {Error}")]
+    private static partial void LogFailed(ILogger logger, int pullRequest, string project, string error);
 }
 
 /// <summary>The scheduled review (change add-web-review): every minute it looks at the projects with automatic reviews

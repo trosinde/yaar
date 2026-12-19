@@ -106,7 +106,7 @@ public sealed class ProjectWorkspace
             }
             catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
             {
-                problems.Add($"{repository}: {Redact(ex.Message)}");
+                problems.Add(Redact($"{repository}: {ex.Message}"));
             }
         }
 

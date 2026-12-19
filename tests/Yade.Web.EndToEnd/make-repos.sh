@@ -39,6 +39,8 @@ git_ -C "$work/code" add --all
 git_ -C "$work/code" commit --quiet -m worker
 source=$(git -C "$work/code" rev-parse HEAD)
 git_ clone --quiet --bare "$work/code" "$root/code.git"
+git -C "$root/code.git" config uploadpack.allowFilter true
+git -C "$root/code.git" config uploadpack.allowAnySHA1InWant true
 
 mkdir -p "$work/rules"
 cp -R "$repo_root/demo/." "$work/rules/"

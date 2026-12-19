@@ -52,7 +52,10 @@ public sealed partial class ReviewTests : IAsyncDisposable
         await admin.GetByRole(AriaRole.Button, new() { Name = "Review selected", Exact = true }).ClickAsync();
         await Assertions.Expect(admin).ToHaveURLAsync(JobsUrl());
         await Assertions.Expect(admin.GetByTestId("job-state").First).ToHaveTextAsync(Done(), new() { Timeout = 180_000 });
-        await Assertions.Expect(admin.GetByTestId("job-state").First).ToHaveTextAsync("done");
+        if (await admin.GetByTestId("job-state").First.InnerTextAsync() != "done")
+        {
+            Assert.Fail("The review failed: " + await admin.Locator("tbody tr").First.InnerTextAsync());
+        }
 
         // The finding of the fake model; the admin posts the first one to the fake Azure DevOps.
         await admin.GotoAsync("/review/findings?repo=0&pr=42");
