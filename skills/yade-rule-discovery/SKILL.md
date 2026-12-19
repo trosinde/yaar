@@ -5,7 +5,7 @@ description: Find new YADE rules in the review comments of chosen people – col
 
 # YADE rule discovery
 
-Rule development from review comments (change add-rule-discovery, decision 64). Collecting is deterministic and done
+Rule development from review comments (change add-rule-discovery, decision 66). Collecting is deterministic and done
 by the `yade` command line; this skill reads and groups the comments. Talk in the user's language; write rules, the
 protocol and every file in English. Never commit or push.
 

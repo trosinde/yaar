@@ -16,7 +16,7 @@ public sealed record ReviewerScan(IReadOnlyList<DiscoveryReviewer> Reviewers, in
 public sealed record DiscoveryCollect(
     int PullRequests, int Threads, int Kept, int New, string File, int Tokens, string? Model, decimal? Usd, DateTimeOffset From, DateTimeOffset To);
 
-/// <summary>Rule discovery from review comments (change add-rule-discovery, decision 64): scans who wrote review comments,
+/// <summary>Rule discovery from review comments (change add-rule-discovery, decision 66): scans who wrote review comments,
 /// keeps the chosen people in <c>yade.json</c> and collects their comments into a local file for the skill
 /// <c>yade-rule-discovery</c>. Deterministic, without a model; comment texts stay on this computer.</summary>
 public sealed class DiscoveryService(YadeEnvironment environment)

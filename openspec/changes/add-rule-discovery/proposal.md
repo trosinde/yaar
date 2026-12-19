@@ -29,6 +29,6 @@ document "YADE – Skill «Regelfindung» aus Review-Kommentaren"; roadmap row 7
 ## Impact
 
 - Capability `rule-discovery` (new). Core `AzureDevOpsHost.ThreadsAsync`, `ReviewComments`, `YadeConfig`; Application
-  `DiscoveryService`, `RuleConfigFile`; CLI `RulesCommand.Discover`; manager page New rules; skill. Decision 64,
+  `DiscoveryService`, `RuleConfigFile`; CLI `RulesCommand.Discover`; manager page New rules; skill. Decision 66,
   roadmap row 7, manual chapters 04, 06 and 13.
 - Open: IT approval that review comments go to the model (same question as the review itself).

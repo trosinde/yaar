@@ -6,11 +6,11 @@ namespace Yade.Core.Review;
 public sealed record PullRequestThreads(PullRequestInfo PullRequest, DateTimeOffset Closed, IReadOnlyList<PullRequestThread> Threads);
 
 /// <summary>A review comment kept for rule discovery: where and when it was written, the thread state and the text. It
-/// names no person; the people only choose which comments are read (decision 64).</summary>
+/// names no person; the people only choose which comments are read (decision 66).</summary>
 public sealed record DiscoveredComment(
     int PullRequest, int Thread, string? File, int? Line, string SourceCommit, string Status, string Text, DateTimeOffset? Published);
 
-/// <summary>What rule discovery reads from review comments (change add-rule-discovery, decision 64): which people opened
+/// <summary>What rule discovery reads from review comments (change add-rule-discovery, decision 66): which people opened
 /// review threads, and the threads of the chosen people. Without a model; drops YADE's own comments, bots, system
 /// threads, short remarks without content and the author's own threads in their pull request.</summary>
 public static partial class ReviewComments

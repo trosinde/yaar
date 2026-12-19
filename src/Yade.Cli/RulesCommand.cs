@@ -168,7 +168,7 @@ internal static class RulesCommand
         "usage: yade rules discover reviewers <root> --repo <url> [--target-branch <branch>] [--from <yyyy-mm-dd>] [--to <yyyy-mm-dd>]\n"
         + "       yade rules discover collect <root> --repo <url> [--target-branch <branch>] [--from <yyyy-mm-dd>] [--to <yyyy-mm-dd>] [--reviewers <id,id>] [--since-last]";
 
-    /// <summary><c>yade rules discover reviewers|collect</c> (change add-rule-discovery, decision 64). <c>reviewers</c> lists
+    /// <summary><c>yade rules discover reviewers|collect</c> (change add-rule-discovery, decision 66). <c>reviewers</c> lists
     /// everyone who opened a review thread in the completed pull requests of the period, alphabetical and without counts;
     /// <c>collect</c> keeps the threads of the people in <c>discovery.reviewers</c> of <c>yade.json</c> (or
     /// <c>--reviewers</c>) in a local file and estimates reading them. Default period: the last twelve months.</summary>

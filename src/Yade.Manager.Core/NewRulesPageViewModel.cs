@@ -31,7 +31,7 @@ public sealed class ReviewerRow(DiscoveryReviewer reviewer, bool chosen, bool fo
     }
 }
 
-/// <summary>Train › New rules, tab "Review comments" (change add-rule-discovery, decision 64): the scan of who wrote review
+/// <summary>Train › New rules, tab "Review comments" (change add-rule-discovery, decision 66): the scan of who wrote review
 /// comments in a period runs by itself on opening; ticks are saved in <c>yade.json</c> at once; "Find candidates in
 /// OpenCode" collects the chosen people's comments locally and opens the skill <c>yade-rule-discovery</c>. No counts per
 /// person anywhere.</summary>

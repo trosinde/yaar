@@ -27,7 +27,7 @@ public sealed record YadeConfig(IReadOnlyList<RuleLevel> Levels, string? Default
     /// <summary>Wiki pages of the rules, key <c>wiki</c> (change add-rule-wiki, decision 45).</summary>
     public WikiSettings Wiki { get; init; } = WikiSettings.Default;
 
-    /// <summary>Rule discovery from review comments, key <c>discovery</c> (change add-rule-discovery, decision 64).</summary>
+    /// <summary>Rule discovery from review comments, key <c>discovery</c> (change add-rule-discovery, decision 66).</summary>
     public DiscoverySettings Discovery { get; init; } = DiscoverySettings.Default;
 
     /// <summary>Used when the root has no <c>yade.json</c>: levels L1 to L4, no default model.</summary>
@@ -559,7 +559,7 @@ public sealed record WikiSettings(string Folder, string? PageUrl)
 /// <summary>A person whose review comments rule discovery reads: display name and identity (unique name) from Azure DevOps.</summary>
 public sealed record DiscoveryReviewer(string Name, string Id);
 
-/// <summary>Rule discovery (decision 64): the people whose review comments are read, and the least comments and pull
+/// <summary>Rule discovery (decision 66): the people whose review comments are read, and the least comments and pull
 /// requests a candidate needs.</summary>
 public sealed record DiscoverySettings(IReadOnlyList<DiscoveryReviewer> Reviewers, int MinComments, int MinPullRequests)
 {

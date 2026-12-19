@@ -48,13 +48,13 @@
               <DataTemplate DataType="{x:Type vm:ReviewerRow}">
                 <StackPanel Margin="0,2,8,2">
                   <CheckBox IsChecked="{Binding IsChosen, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Content="{Binding Name}" />
-                  <TextBlock Text="{Binding Note}" Style="{StaticResource Subtle}" FontSize="11" Margin="20,0,0,0"
+                  <TextBlock Text="{Binding Note}" Style="{StaticResource Subtle}" Margin="20,0,0,0"
                              Visibility="{Binding Note, Converter={StaticResource Visible}}" />
                 </StackPanel>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
-          <TextBlock Style="{StaticResource Subtle}" FontSize="12" TextWrapping="Wrap" Margin="0,10,0,0"
+          <TextBlock Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,10,0,0"
                      Text="Only chooses which comments are read. Saved for the project in yade.json. Results never show names or counts per person." />
         </StackPanel>
       </Border>
@@ -67,7 +67,7 @@
           <Button Style="{StaticResource Primary}" Content="Find candidates in OpenCode" Command="{Binding FindCommand}" HorizontalAlignment="Left"
                   ToolTip="Collects the review comments of the chosen people on this computer (no model call, nothing is committed), then opens OpenCode with the skill yade-rule-discovery; it shows the cost before it reads them." />
           <TextBlock Text="{Binding Message}" Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="{Binding Message, Converter={StaticResource Visible}}" />
-          <TextBlock Style="{StaticResource Subtle}" FontSize="12" TextWrapping="Wrap" Margin="0,10,0,0"
+          <TextBlock Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,10,0,0"
                      Text="The skill groups the comments into candidates, checks them against your rules, writes the ones you choose as drafts with test cases and measures them in the gym." />
         </StackPanel>
       </Border>
