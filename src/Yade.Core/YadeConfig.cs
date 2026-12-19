@@ -413,6 +413,16 @@ public sealed record YadeConfig(IReadOnlyList<RuleLevel> Levels, string? Default
         return new Definition(text.GetString()!.Trim(), examples);
     }
 
+    private static DiscoveryReviewer? ReadReviewer(JsonElement entry) => entry.ValueKind switch
+    {
+        JsonValueKind.String when !string.IsNullOrWhiteSpace(entry.GetString()) => new DiscoveryReviewer(entry.GetString()!.Trim(), entry.GetString()!.Trim()),
+        JsonValueKind.Object when entry.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(id.GetString()) =>
+            new DiscoveryReviewer(
+                entry.TryGetProperty("name", out var name) && name.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(name.GetString()) ? name.GetString()!.Trim() : id.GetString()!.Trim(),
+                id.GetString()!.Trim()),
+        _ => null,
+    };
+
     private static DiscoverySettings ReadDiscovery(JsonElement json, ICollection<RuleError> errors)
     {
         if (!json.TryGetProperty("discovery", out var discovery) || discovery.ValueKind == JsonValueKind.Null)
@@ -435,17 +445,8 @@ public sealed record YadeConfig(IReadOnlyList<RuleLevel> Levels, string? Default
             }
             else
             {
-                foreach (var entry in list.EnumerateArray())
+                foreach (var reviewer in list.EnumerateArray().Select(ReadReviewer))
                 {
-                    var reviewer = entry.ValueKind switch
-                    {
-                        JsonValueKind.String when !string.IsNullOrWhiteSpace(entry.GetString()) => new DiscoveryReviewer(entry.GetString()!.Trim(), entry.GetString()!.Trim()),
-                        JsonValueKind.Object when entry.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(id.GetString()) =>
-                            new DiscoveryReviewer(
-                                entry.TryGetProperty("name", out var name) && name.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(name.GetString()) ? name.GetString()!.Trim() : id.GetString()!.Trim(),
-                                id.GetString()!.Trim()),
-                        _ => null,
-                    };
                     if (reviewer is null)
                     {
                         errors.Add(new RuleError(FileName, null, "discovery.reviewers: every entry needs an id, e.g. { \"name\": \"Ada Example\", \"id\": \"ada@example.local\" }"));
