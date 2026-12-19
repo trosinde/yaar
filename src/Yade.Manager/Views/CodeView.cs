@@ -42,7 +42,6 @@ public sealed class CodeView : Border
         {
             IsReadOnly = true,
             ShowLineNumbers = true,
-            FontFamily = new FontFamily("Cascadia Mono, Consolas"),
             FontSize = 12.5,
             Background = Brushes.Transparent,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
@@ -50,6 +49,7 @@ public sealed class CodeView : Border
             WordWrap = false,
         };
         _editor.SetResourceReference(Control.ForegroundProperty, "TextBrush");
+        _editor.SetResourceReference(Control.FontFamilyProperty, "MonoFont");
         _editor.SetResourceReference(TextEditor.LineNumbersForegroundProperty, "FaintTextBrush");
         _editor.TextArea.TextView.BackgroundRenderers.Add(_marker);
         // The page scrolls, not the excerpt: the lines before the excerpt only make the numbers right.
@@ -103,7 +103,7 @@ public sealed class CodeView : Border
         _editor.SyntaxHighlighting = Highlighting(FileName, CodeLanguage);
         _marker.Line = MarkedLine > 0 ? MarkedLine : 0;
         var lines = Math.Max(1, code.Split('\n').Length);
-        _editor.Height = lines * 17 + 24;
+        _editor.Height = (lines * 17.0) + 24;
         // After layout the line height is known: fit the height and show the first line of the excerpt.
         _ = Dispatcher.InvokeAsync(() =>
         {

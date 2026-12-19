@@ -835,7 +835,7 @@ public sealed class FindingQueueViewModel : BusyViewModel
     /// place it in the file.</summary>
     public string CodeText => _excerpt is null || _excerpt.NotInPullRequest ? "" : string.Join("\n", _excerpt.Lines.Select(l => l.Text));
 
-    public int CodeFirstLine => _excerpt?.Lines.FirstOrDefault()?.Number ?? 1;
+    public int CodeFirstLine => _excerpt is { Lines.Count: > 0 } excerpt ? excerpt.Lines[0].Number : 1;
 
     public int CodeMarkedLine => _excerpt?.Lines.FirstOrDefault(l => l.Marked)?.Number ?? 0;
 

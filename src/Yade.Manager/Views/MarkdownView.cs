@@ -50,24 +50,15 @@ public sealed class MarkdownView : FlowDocumentScrollViewer
         var document = new FlowDocument
         {
             PagePadding = new Thickness(0),
-            FontFamily = (FontFamily)FindResourceOrDefault("UiFont", new FontFamily("Segoe UI")),
             FontSize = 14,
             TextAlignment = TextAlignment.Left,
         };
         document.SetResourceReference(FlowDocument.ForegroundProperty, "TextBrush");
+        document.SetResourceReference(FlowDocument.FontFamilyProperty, "UiFont");
         var parsed = Markdig.Markdown.Parse(Markdown ?? "", Pipeline);
-        foreach (var block in parsed)
-        {
-            if (Convert(block) is { } converted)
-            {
-                document.Blocks.Add(converted);
-            }
-        }
-
+        document.Blocks.AddRange(parsed.Select(Convert).OfType<WpfBlock>());
         Document = document;
     }
-
-    private object FindResourceOrDefault(string key, object fallback) => TryFindResource(key) ?? fallback;
 
     private WpfBlock? Convert(MdBlock block)
     {
@@ -87,17 +78,14 @@ public sealed class MarkdownView : FlowDocumentScrollViewer
                 foreach (var item in list.OfType<ListItemBlock>())
                 {
                     var listItem = new ListItem();
-                    foreach (var inner in item)
+                    foreach (var converted in item.Select(Convert).OfType<WpfBlock>())
                     {
-                        if (Convert(inner) is { } converted)
+                        if (converted is Paragraph p)
                         {
-                            if (converted is Paragraph p)
-                            {
-                                p.Margin = new Thickness(0, 0, 0, 2);
-                            }
-
-                            listItem.Blocks.Add(converted);
+                            p.Margin = new Thickness(0, 0, 0, 2);
                         }
+
+                        listItem.Blocks.Add(converted);
                     }
 
                     result.ListItems.Add(listItem);
@@ -107,13 +95,7 @@ public sealed class MarkdownView : FlowDocumentScrollViewer
             case QuoteBlock quote:
                 var section = new Section { Padding = new Thickness(10, 0, 0, 0), BorderThickness = new Thickness(3, 0, 0, 0), Margin = new Thickness(0, 0, 0, 8) };
                 section.SetResourceReference(Section.BorderBrushProperty, "CardBorderBrush");
-                foreach (var inner in quote)
-                {
-                    if (Convert(inner) is { } converted)
-                    {
-                        section.Blocks.Add(converted);
-                    }
-                }
+                section.Blocks.AddRange(quote.Select(Convert).OfType<WpfBlock>());
 
                 return section;
             case FencedCodeBlock fenced:
@@ -186,13 +168,7 @@ public sealed class MarkdownView : FlowDocumentScrollViewer
             return;
         }
 
-        foreach (var inline in container)
-        {
-            if (Convert(inline) is { } converted)
-            {
-                target.Add(converted);
-            }
-        }
+        target.AddRange(container.Select(Convert).OfType<WpfInline>());
     }
 
     private WpfInline? Convert(MdInline inline)
@@ -202,7 +178,8 @@ public sealed class MarkdownView : FlowDocumentScrollViewer
             case LiteralInline literal:
                 return new Run(literal.Content.ToString());
             case CodeInline code:
-                var run = new Run(code.Content) { FontFamily = new FontFamily("Cascadia Mono, Consolas") };
+                var run = new Run(code.Content);
+                run.SetResourceReference(TextElement.FontFamilyProperty, "MonoFont");
                 run.SetResourceReference(TextElement.BackgroundProperty, "CodeBgBrush");
                 return run;
             case LineBreakInline lineBreak:
@@ -210,14 +187,7 @@ public sealed class MarkdownView : FlowDocumentScrollViewer
             case AutolinkInline auto:
                 return Link(auto.Url, [new Run(auto.Url)]);
             case LinkInline link when !link.IsImage:
-                var children = new List<WpfInline>();
-                foreach (var child in link)
-                {
-                    if (Convert(child) is { } converted)
-                    {
-                        children.Add(converted);
-                    }
-                }
+                var children = link.Select(Convert).OfType<WpfInline>().ToList();
 
                 return Link(link.Url ?? "", children.Count > 0 ? children : [new Run(link.Url ?? "")]);
             case LinkInline image:
