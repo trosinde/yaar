@@ -37,7 +37,9 @@ standard, in these colours.
 
 ## 3. Colours
 
-Dark only. The manager no longer follows the Windows light mode (decision 65 replaces "light and dark").
+Dark only, on **anthracite** instead of near-black (decision 74): neutral greys without a blue tint, so the light green stays the only
+colour that calls. Surfaces get lighter towards the user: inputs and code `#1F2226`, side bar `#212428`, page `#282B30`, cards `#30343A`,
+buttons `#3A3F46`. The design canvas still shows the first, darker values; `tokens.json` counts. The manager no longer follows the Windows light mode (decision 65 replaces "light and dark").
 
 | Token | Use |
 |---|---|
