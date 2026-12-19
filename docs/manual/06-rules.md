@@ -17,9 +17,10 @@ the number of errors in rule files. The buttons:
 | **Push** | only while local commits of the rule branch are not pushed: push them (fast-forward only, never forced) |
 | **Measure untested (n)** | only when there is something to measure: measure all rules that have test cases and no measurement yet, after one question that names the rules and the most model calls; otherwise the page says "All rules with test cases are measured." |
 
-Every button explains itself in a tooltip. The labelled filters choose the **View** – **All**, **In review** (rules
-that run in a review) or **Next step open** – and narrow by **Category**, **Status** and **Level**. A click on a column
-header sorts the table; the arrow shows the sorted column.
+Every button explains itself in a tooltip. **View** above the table chooses **All**, **In review** (rules that run in a
+review) or **Next step open**. **Category**, **Status** and **Level** are filtered in their column headers, as in
+Excel: pick a value in the small list below the column title, **All** shows everything again. A click on a column title
+sorts the table; the arrow shows the sorted column.
 
 | Column | Meaning |
 |---|---|
@@ -93,6 +94,8 @@ page names every category without instructions.
 When you ask OpenCode for a new rule, the skill `yade-new-rule` reads both files, chooses the category whose "Belongs
 here" fits, takes the next free id of its prefix and writes the rule in English as a draft; if no category fits, it
 proposes a new one and waits for your yes. Command line: `yade rules template --project demo [--write | --publish]`.
+`yade rules validate` warns when `templates/rule.md` is older than the rule format, so the skills never write from an
+outdated template.
 
 ## Examples and wiki
 

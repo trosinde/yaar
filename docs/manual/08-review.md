@@ -51,14 +51,17 @@ reviews finished before stay saved. While the run goes on you can open other pag
 
 ## Last run
 
-**Last run** shows the result of the saved reviews as one table per rule category: pull requests as rows, rules as
-columns, the worst finding first.
+**Last run** shows the result of the saved reviews with one tab per rule category. Each tab is one table: pull requests
+as rows, rules as columns, the worst finding first. Light, PR, title and author stay in place while you scroll through
+the rule columns. **Click a cell** and the panel on the right lists its findings – a rule cell the findings of that rule
+in that pull request, the PR or title the findings of the whole pull request – with **Go through these findings**.
 
 ![The page Last run: review overview per category with the pull requests that have findings, the rules with a hit and the clean pull requests in one line](images/last-run.png)
 
 ✓ checked, nothing found · – no file of the pull request for this rule · the coloured marks are critical, major and
 minor with the number of findings · × not run · ° rule in observe · **Hits**: pull requests with a finding / pull
-requests checked. **Full matrix** shows every pull request and every rule. The command line also writes the overview as
+requests checked. **Full matrix** shows every pull request and every rule in one wide table per category; **Only hits**
+goes back. The command line also writes the overview as
 a page for the browser (`yade review overview --open`).
 
 ## Going through findings

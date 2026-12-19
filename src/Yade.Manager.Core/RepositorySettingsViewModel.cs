@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using Yade.Application;
+using Yade.Core.Models;
 using Yade.Manager.Core.Mvvm;
 
 namespace Yade.Manager.Core;
@@ -20,6 +21,80 @@ public sealed class GymModelChoice(string model, string price, decimal? sort, bo
     {
         get => _isSelected;
         set => Set(ref _isSelected, value);
+    }
+
+    /// <summary>Every model of <paramref name="catalog"/>, cheapest first (models without price last), ticked when in
+    /// <paramref name="selected"/>.</summary>
+    public static IEnumerable<GymModelChoice> Cheapest(ModelCatalog catalog, IReadOnlySet<string> selected)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        return catalog.Models
+            .OrderBy(m => m.Price is null).ThenBy(m => m.Price?.InputPerMillion + m.Price?.OutputPerMillion).ThenBy(m => m.Id, StringComparer.Ordinal)
+            .Select(m => new GymModelChoice(m.Id,
+                m.Price is { } p ? string.Create(CultureInfo.InvariantCulture, $"{p.InputPerMillion:0.00} / {p.OutputPerMillion:0.00}") : "no price",
+                m.Price is { } q ? q.InputPerMillion + q.OutputPerMillion : null, selected.Contains(m.Id)));
+    }
+}
+
+/// <summary>Setup assistant, after the first project: the gym models of its <c>yade.json</c> to tick, cheapest first,
+/// written like <c>yade setup</c> step 5 (not committed; polish-manager-first-use 3.5).</summary>
+public sealed class GymModelPickerViewModel : ObservableObject
+{
+    private readonly ManagerContext _context;
+    private readonly string _root;
+    private string? _message;
+
+    public GymModelPickerViewModel(ManagerContext context, string rulesFolder)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        _context = context;
+        _root = rulesFolder;
+        LoadCommand = new AsyncCommand(LoadAsync);
+        SaveCommand = new RelayCommand(Save, () => Choices.Any(c => c.IsSelected));
+        LoadCommand.Failed += (_, ex) => Message = ex.Message;
+    }
+
+    /// <summary>Models to tick, cheapest first; empty until "List models".</summary>
+    public ObservableCollection<GymModelChoice> Choices { get; } = [];
+
+    public string? Message
+    {
+        get => _message;
+        private set => Set(ref _message, value);
+    }
+
+    public AsyncCommand LoadCommand { get; }
+
+    public RelayCommand SaveCommand { get; }
+
+    private async Task LoadAsync()
+    {
+        var (file, root) = (_context.ModelsFile, _root);
+        var (catalog, current) = await _context.Jobs.Run("List models", (_, _) =>
+            (_context.Models.CatalogIfSetUp(file), RuleConfigFile.Settings(root).GymModels));
+        Choices.Clear();
+        if (catalog is null)
+        {
+            Message = "No model source set up yet.";
+            return;
+        }
+
+        foreach (var choice in GymModelChoice.Cheapest(catalog, current.ToHashSet(StringComparer.Ordinal)))
+        {
+            choice.PropertyChanged += (_, _) => SaveCommand.Refresh();
+            Choices.Add(choice);
+        }
+
+        SaveCommand.Refresh();
+        Message = string.Create(CultureInfo.InvariantCulture, $"{catalog.Models.Count} models, cheapest first (USD per million tokens). Tick two or three of different price.");
+    }
+
+    private void Save()
+    {
+        var chosen = Choices.Where(c => c.IsSelected).Select(c => c.Model).ToList();
+        RuleConfigFile.WriteGymModels(_root, chosen);
+        _context.Log.Info("setup", "gym models: " + string.Join(", ", chosen));
+        Message = "Gym models saved in yade.json: " + string.Join(", ", chosen) + ". Commit and push it on the Rules page.";
     }
 }
 
@@ -228,12 +303,10 @@ public sealed class RepositorySettingsViewModel : BusyViewModel
         var selected = GymModels.Where(m => m.IsSelected).Select(m => m.Model).ToHashSet(StringComparer.Ordinal);
         Models.Clear();
         GymModels.Clear();
-        foreach (var model in catalog.Models.OrderBy(m => m.Price is null).ThenBy(m => m.Price?.InputPerMillion + m.Price?.OutputPerMillion).ThenBy(m => m.Id, StringComparer.Ordinal))
+        foreach (var choice in GymModelChoice.Cheapest(catalog, selected))
         {
-            Models.Add(model.Id);
-            GymModels.Add(new GymModelChoice(model.Id,
-                model.Price is { } p ? string.Create(CultureInfo.InvariantCulture, $"{p.InputPerMillion:0.00} / {p.OutputPerMillion:0.00}") : "no price",
-                model.Price is { } q ? q.InputPerMillion + q.OutputPerMillion : null, selected.Contains(model.Id)));
+            Models.Add(choice.Model);
+            GymModels.Add(choice);
         }
 
         Message = string.Create(CultureInfo.InvariantCulture, $"{catalog.Models.Count} models, cheapest first (USD per million tokens). Tick two or three of different price for the gym.");

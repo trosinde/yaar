@@ -1,6 +1,7 @@
 using System.Globalization;
 using Yade.Application;
 using Yade.Core;
+using Yade.Core.Docs;
 using Yade.Core.Models;
 
 namespace Yade.Cli;
@@ -130,6 +131,13 @@ internal static class CommandLine
         foreach (var error in result.Errors)
         {
             output.WriteLine(error.ToString());
+        }
+
+        // add-rule-templates 1.7: a warning only, the exit code stays.
+        var template = Directory.Exists(Path.Join(root, RuleTemplates.Folder)) ? RuleTemplateService.Plan(root) : null;
+        if (template is { RuleChanged: true } && File.Exists(Path.Join(root, template.RuleFile)))
+        {
+            output.WriteLine($"warning: {template.RuleFile} is older than the rule format; update it with yade rules template {root} --publish");
         }
 
         output.WriteLine(string.Create(CultureInfo.InvariantCulture,

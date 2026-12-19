@@ -44,7 +44,9 @@ On the first start the manager opens its **setup assistant**. It has four steps;
    folder). **Check** next to each field reads the branches and the open pull requests, so you see at once whether
    the address and your access are right. **Save** stores the project. Details: [Projects](05-projects.md).
 
-After "Save" the assistant shows whether it found OpenCode and the YADE skills. When OpenCode is missing,
+After "Save" the assistant offers the **gym models** of the project: **List models** shows your models cheapest first;
+tick two or three of different price and **Save gym models** (written into `yade.json` of the rule folder, not committed
+– push it later on the Rules page). It also shows whether it found OpenCode and the YADE skills. When OpenCode is missing,
 **Download OpenCode Desktop** opens <https://opencode.ai/download>; YADE downloads nothing itself. "Done" opens the
 page "To do".
 

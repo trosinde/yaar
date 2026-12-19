@@ -23,7 +23,7 @@
         <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
           <Button Style="{StaticResource Primary}" Content="Add project" Command="{Binding AddCommand}" />
           <Button Content="Edit" Margin="8,0,0,0" Command="{Binding EditCommand}" CommandParameter="{Binding SelectedItem, ElementName=ProjectGrid}" />
-          <Button Content="Sync rules" Margin="8,0,0,0" Command="{Binding SyncCommand}" CommandParameter="{Binding SelectedItem, ElementName=ProjectGrid}" />
+          <Button Content="Refresh" ToolTip="Same as Refresh on the Rules page: fetch and fast-forward the rule branch, then validate the rules" Margin="8,0,0,0" Command="{Binding SyncCommand}" CommandParameter="{Binding SelectedItem, ElementName=ProjectGrid}" />
           <Button Content="Remove" Margin="8,0,0,0" Command="{Binding RemoveCommand}" CommandParameter="{Binding SelectedItem, ElementName=ProjectGrid}" />
         </StackPanel>
         <TextBlock Text="{Binding Message}" Style="{StaticResource Subtle}" Margin="0,8,0,0" />
@@ -39,6 +39,9 @@
         <views:SourceChoice x:Name="SettingsSource" />
         <TextBlock Style="{StaticResource Label}" Text="Endpoint" Margin="0,12,0,4" />
         <TextBox Text="{Binding Endpoint, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Endpoint" />
+        <TextBlock Style="{StaticResource Label}" Text="Key variable" Margin="0,12,0,4" />
+        <TextBox Text="{Binding KeyVariable, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Key variable"
+                 ToolTip="Environment variable that may hold the API key (apiKeyEnv). A stored key belongs to this name." />
         <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
           <Button Style="{StaticResource Primary}" Content="Save" Command="{Binding SaveCommand}" />
           <Button Content="Sign in to GitHub Copilot" Margin="8,0,0,0" Command="{Binding SignInCommand}" />

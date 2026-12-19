@@ -35,7 +35,7 @@ error). **Save** runs all checks again; **nothing is saved before the checks pas
 | Button | What it does |
 |---|---|
 | **Edit** | the same form with the stored values |
-| **Sync rules** | fetches the newest rules of the rule branch; it only fast-forwards and stops if you have local changes in the rule folder |
+| **Refresh** | the same as Refresh on the Rules page: fetches the newest rules of the rule branch (only fast-forward; it says why when it cannot, e.g. local changes) and checks every rule and test case |
 | **Remove** | forgets the project; nothing in the repositories or the rule folder is deleted |
 
 The page **Rules** has **Refresh**, which syncs the same way and also checks the rules, and shows when the server has

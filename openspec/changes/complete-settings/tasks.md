@@ -6,4 +6,4 @@
 - [x] 1.4 Own OpenCode path in Settings › Assistant. Verify: CI build; owner names his OpenCode.exe.
 - [x] 1.5 Date pickers and reviewer group in reporting. Verify: CI build; owner.
 - [x] 1.6 Decision 62, manual. Verify: review in the pull request.
-- [ ] 1.7 Model sources: name of the key variable (`apiKeyEnv`) editable.
+- [x] 1.7 Model sources: name of the key variable (`apiKeyEnv`) editable, checked, saved with "Save". Verify: `SetupAndSettingsTests.Key_variable_is_editable_and_checked`; manual chapter 11.

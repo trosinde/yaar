@@ -279,7 +279,7 @@ public sealed class ReviewWorkflow : IDisposable
     }
 
     /// <summary>The overview of the saved reviews of the pull requests; also writes its HTML page.</summary>
-    public OverviewResult Overview(IReadOnlyList<int> pullRequests, bool all) => _service.Overview(_project.Rules, pullRequests, all);
+    public OverviewResult Overview(IReadOnlyList<int> pullRequests, bool all, bool wide = false) => _service.Overview(_project.Rules, pullRequests, all, wide);
 
     /// <summary>Pull requests into the project's branch completed since <paramref name="since"/>.</summary>
     public IReadOnlyList<CompletedPullRequest> Completed(DateTimeOffset since) => _service.CompletedPullRequests(_project.Branch, since);

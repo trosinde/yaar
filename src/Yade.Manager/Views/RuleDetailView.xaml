@@ -71,8 +71,20 @@
       </TabItem>
       <TabItem Header="Measurements">
         <StackPanel Margin="8">
-          <TextBox Style="{StaticResource Mono}" Text="{Binding LastMeasurement, Mode=OneWay}" IsReadOnly="True"
-                   Visibility="{Binding LastMeasurement, Converter={StaticResource Visible}}" Margin="0,0,0,10" />
+          <!-- The newest measurement as a table (change-review-pages-to-design 1.6), boxes per case and model. -->
+          <StackPanel DataContext="{Binding LastTable}" Visibility="{Binding Converter={StaticResource Visible}}" Margin="0,0,0,10">
+            <ItemsControl ItemsSource="{Binding Above}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" /></DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <views:GridTable ColumnTitles="{Binding Columns}" Rows="{Binding Rows}" Frozen="1" Margin="0,6,0,6" />
+            <ItemsControl ItemsSource="{Binding Below}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate><TextBlock Text="{Binding}" Style="{StaticResource Subtle}" TextWrapping="Wrap" /></DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
           <DataGrid ItemsSource="{Binding Measurements}" MaxHeight="260">
             <DataGrid.Columns>
               <DataGridTextColumn Header="When" Binding="{Binding When}" Width="130" />
