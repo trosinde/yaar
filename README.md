@@ -117,6 +117,14 @@ Next: new rules from review comments and architecture documents. Details: [roadm
 Every change is first described in [`openspec/changes/`](openspec/changes) and then implemented – see
 [Development](docs/development.md).
 
+## Sister project: PR-Agent
+
+[PR-Agent](https://github.com/The-PR-Agent/pr-agent) is the open-source AI pull request reviewer, originally from
+Qodo and now maintained by the community. YADE reads the rule files of an existing PR-Agent setup unchanged and only
+adds optional fields (`model`, `status`, `sets`), so one rule repository serves both: PR-Agent keeps reviewing as
+before, and YADE measures the same rules in the gym and runs them with the cheapest model that is good enough.
+Details: [rule format](docs/rules.md).
+
 ## Project
 
 Privacy: YADE talks only to your Azure DevOps and to your model source; no telemetry.
