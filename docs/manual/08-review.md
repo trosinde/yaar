@@ -49,6 +49,10 @@ nothing. **Start review** runs as a job: you can leave the page. Each pull reque
 clean, the number of findings, or the error; the number of the pull request opens its findings. **Stop** ends the run;
 reviews finished before stay saved. While the run goes on you can open other pages: a bar above them leads back.
 
+**Usage statistics** go to the rule repository right after the run: one push to the branch `yade-stats` per run, so
+the costs in Reporting › Costs include it for the whole team. Without network or rights they stay on this computer and
+the daily collection ([chapter 9](09-automation.md)) tries again; the run itself is never marked as failed for it.
+
 ## Last run
 
 **Last run** shows the result of the saved reviews with one tab per rule category. Each tab is one table: pull requests

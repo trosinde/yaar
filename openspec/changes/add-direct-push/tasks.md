@@ -30,7 +30,7 @@
 - [x] 3.6 Manager view "Costs and usage (team)". Verify: screenshot test of the view with synthetic data.
 
 ## 4. Docs
-- [ ] 4.1 Manual chapters 7, 8, 9, 10, 12, 13, 15; decision 67; roadmap row. Verify: `ManualTests`,
+- [x] 4.1 Manual chapters 7, 8, 9, 10, 12, 13, 15; decision 67; roadmap row. Verify: `ManualTests`,
   `build/check-docs.py`, review in the pull request.
 
 ## 5. Owner check

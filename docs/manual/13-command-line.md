@@ -111,7 +111,8 @@ yade gym measure --project demo DEMO-001
 
 prints one line per model call while it runs and the boxes per case at the end, exactly as the page Gym
 ([chapter 7](07-gym.md)). `--all` measures every model completely, for example to compare models. `yade gym status`
-shows running measurements, also those of the manager.
+shows running measurements, also those of the manager. As in the manager, the result goes to the rule branch through a
+pull request that completes by itself; `--no-push` keeps it local.
 
 ```text
 yade gym show --project demo DEMO-001          the last measurement as a table, with cost per model
@@ -122,7 +123,9 @@ yade gym release --project demo DEMO-001 --status released
 yade gym release --project demo DEMO-001 --status observe     demote
 ```
 
-The release makes a local commit; push the rule repository yourself (`git push`). A test case from a local file:
+The release goes to the rule branch through a pull request that completes by itself, as the gym results do;
+`--no-push` makes a local commit instead (push it yourself with `git push`), and a rule folder without a remote
+`origin` always gets the local commit. A test case from a local file:
 `yade gym add-case --project demo DEMO-001 --name "bad: exception swallowed" --expect finding --file src/OrderWorker.cs --from .\sample.cs --line 11`.
 
 ## Improve a rule on a pull request
@@ -179,7 +182,8 @@ yade stats show --project demo        one row per rule in review, with marks
 ```
 
 `collect` needs no input, so the manager's daily collection ([chapter 9](09-automation.md)), a scheduled task or a
-pipeline step can run it. From 20 reviews on, `show` marks rules that were **never applicable** or found **no
+pipeline step can run it; the manager also runs it at the end of every review run. `show` has a column **Training USD**
+with the cost of the rule's gym measurements. From 20 reviews on, `show` marks rules that were **never applicable** or found **no
 finding** – candidates for a cheaper model, narrower files, or retiring. `--since 2027-01-15` counts only reviews from
 that day on.
 
