@@ -52,25 +52,22 @@ public static class Program
         app.Resources["MinorBrush"] = new SolidColorBrush(Color.FromRgb(0x98, 0xA2, 0xB3));
         app.Resources["CleanBrush"] = new SolidColorBrush(Color.FromRgb(0xA6, 0xF4, 0xC5));
 
-        var exit = 0;
-        app.Startup += async (_, _) =>
+        // The pages run on the UI thread; when they are done or fail, the application ends and the failure is printed.
+        Task? pages = null;
+        app.Startup += (_, _) =>
         {
-            try
-            {
-                await RunAsync(manual, assets);
-            }
-            catch (Exception ex)
-            {
-                Console.Error.WriteLine(ex);
-                exit = 1;
-            }
-            finally
-            {
-                app.Shutdown(exit);
-            }
+            pages = RunAsync(manual, assets);
+            _ = pages.ContinueWith(
+                done => app.Dispatcher.Invoke(() => app.Shutdown(done.IsCompletedSuccessfully ? 0 : 1)), TaskScheduler.Default);
         };
         app.Run();
-        return exit;
+        if (pages is not { IsCompletedSuccessfully: true })
+        {
+            Console.Error.WriteLine(pages?.Exception?.ToString() ?? "The pages did not finish.");
+            return 1;
+        }
+
+        return 0;
     }
 
     private static async Task RunAsync(string manual, string assets)
@@ -309,11 +306,19 @@ public static class Program
         {
             dc.DrawRectangle(Brushes.White, null, new Rect(size));
             var rect = new Rect(pad, pad, element.ActualWidth, element.ActualHeight);
-            dc.DrawRectangle(Background(element), new Pen(new SolidColorBrush(Color.FromArgb(50, 0, 0, 0)), 1), rect);
+            dc.DrawRectangle(Background(element), FramePen(), rect);
             dc.DrawRectangle(new VisualBrush(element), null, rect);
         }
 
         return Bitmap(visual, size);
+    }
+
+    /// <summary>The thin grey frame around a small window; WPF pens hold no unmanaged resources and are frozen.</summary>
+    private static Pen FramePen()
+    {
+        var pen = new Pen(new SolidColorBrush(Color.FromArgb(50, 0, 0, 0)), 1);
+        pen.Freeze();
+        return pen;
     }
 
     private static Brush Background(FrameworkElement element) =>

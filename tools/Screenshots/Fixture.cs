@@ -458,17 +458,9 @@ public sealed class DemoAzure : HttpMessageHandler
                 }
                 else
                 {
-                    var value = new JsonArray();
-                    var n = 0;
-                    foreach (var body in list)
-                    {
-                        var thread = JsonNode.Parse(body)!.AsObject();
-                        thread["id"] = ++n;
-                        thread["status"] = n % 3 == 0 ? "wontFix" : n % 2 == 0 ? "active" : "fixed";
-                        value.Add(thread);
-                    }
-
-                    json = new JsonObject { ["value"] = value }.ToJsonString();
+                    // Posted threads come back with an id and a state: fixed, active or won't fix in turn.
+                    var threads = list.Select((body, i) => Thread(body, i + 1));
+                    json = new JsonObject { ["value"] = new JsonArray([.. threads]) }.ToJsonString();
                 }
             }
         }
@@ -495,6 +487,14 @@ public sealed class DemoAzure : HttpMessageHandler
 
         await Task.Yield();
         return Json(json);
+    }
+
+    private static JsonNode Thread(string body, int id)
+    {
+        var thread = JsonNode.Parse(body)!.AsObject();
+        thread["id"] = id;
+        thread["status"] = id % 3 == 0 ? "wontFix" : id % 2 == 0 ? "active" : "fixed";
+        return thread;
     }
 
     /// <summary>The response goes to the caller, which disposes it.</summary>
