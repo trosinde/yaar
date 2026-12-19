@@ -1,0 +1,55 @@
+@page "/account"
+@attribute [Authorize]
+@inherits WebPage
+@* Board "Arbeiten · Mein Konto". *@
+
+<Shell Area="account" Title="My account">
+    <div class="title-row"><div><h1>My account</h1><span class="subtle">@_user?.UserName · @_user?.DisplayName</span></div></div>
+    <div class="row">
+        <section class="card">
+            <h2>Password</h2>
+            <p class="hint">Change it here. Nobody else sees it; admins can only set a one-time password.</p>
+            <div><a class="btn" href="/account/password">Change password</a></div>
+            <form method="post" action="/logout">
+                <AntiforgeryToken />
+                <button type="submit" class="btn">Sign out</button>
+            </form>
+        </section>
+        <section class="card">
+            <h2>My projects and roles</h2>
+            @if (Rights.IsServerAdmin)
+            {
+                <div><span class="pill server">Server admin</span><span class="hint">for the whole server</span></div>
+            }
+            @if (_roles.Count == 0)
+            {
+                <p class="hint">No role in a project yet.</p>
+            }
+            else
+            {
+                <table class="list">
+                    <thead><tr><th scope="col">Project</th><th scope="col">Role</th></tr></thead>
+                    <tbody>
+                        @foreach (var (name, role) in _roles)
+                        {
+                            <tr><th scope="row">@name</th><td><span class="pill @(role == ProjectRole.ProjectAdmin ? "admin" : "reviewer")">@Permissions.Name(role)</span></td></tr>
+                        }
+                    </tbody>
+                </table>
+            }
+            <p class="hint">Roles are given by a server admin or by the project admin of a project.</p>
+        </section>
+    </div>
+</Shell>
+
+@code {
+    private WebUser? _user;
+    private List<(string Name, ProjectRole Role)> _roles = [];
+
+    protected override async Task OnPageAsync()
+    {
+        _user = await Users.FindByIdAsync(Rights.UserId);
+        var all = await Store.AllAsync();
+        _roles = [.. all.Where(p => Rights.RoleIn(p.Id) is not null).Select(p => (p.Name, Rights.RoleIn(p.Id)!.Value))];
+    }
+}

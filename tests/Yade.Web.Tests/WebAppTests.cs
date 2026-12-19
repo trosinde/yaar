@@ -1,0 +1,137 @@
+using System.Globalization;
+using System.Net;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Yade.Web.Services;
+
+namespace Yade.Web.Tests;
+
+/// <summary>The web application in memory with a data folder of its own per test.</summary>
+public sealed class WebAppTests : IDisposable
+{
+    private readonly string _data = Path.Join(Path.GetTempPath(), "yade-web-tests", Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+    private readonly WebApplicationFactory<Program> _base = new();
+    private readonly WebApplicationFactory<Program> _factory;
+
+    public WebAppTests()
+    {
+        _factory = _base.WithWebHostBuilder(b => b.UseSetting(WebPaths.DataVariable, _data));
+    }
+
+    public void Dispose()
+    {
+        _factory.Dispose();
+        _base.Dispose();
+        try
+        {
+            Directory.Delete(_data, recursive: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // SQLite may still hold the file for a moment; the temp folder is cleaned by the system.
+        }
+    }
+
+    private HttpClient Client() => _factory.CreateClient(new WebApplicationFactoryClientOptions
+    {
+        BaseAddress = new Uri("https://localhost"),
+        AllowAutoRedirect = false,
+    });
+
+    [Fact]
+    public async Task Health_answers_without_sign_in()
+    {
+        using var client = Client();
+
+        var answer = await client.GetStringAsync(new Uri("/health", UriKind.Relative), TestContext.Current.CancellationToken);
+
+        Assert.Equal("ok", answer);
+    }
+
+    [Fact]
+    public async Task Without_users_every_page_leads_to_the_first_start()
+    {
+        using var client = Client();
+
+        using var response = await client.GetAsync(new Uri("/admin/users", UriKind.Relative), TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal("/setup", response.Headers.Location?.OriginalString);
+    }
+
+    [Fact]
+    public async Task First_start_page_asks_for_the_server_admin()
+    {
+        using var client = Client();
+
+        var page = await client.GetStringAsync(new Uri("/setup", UriKind.Relative), TestContext.Current.CancellationToken);
+
+        Assert.Contains("Create the first server admin", page, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task First_start_page_is_gone_once_a_user_exists()
+    {
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var result = await scope.ServiceProvider.GetRequiredService<AccountService>().CreateFirstServerAdminAsync("admin", "Admin", "Secret-Passw0rd");
+            Assert.True(result.Ok, result.Error);
+        }
+
+        using var client = Client();
+        using var response = await client.GetAsync(new Uri("/setup", UriKind.Relative), TestContext.Current.CancellationToken);
+        using var home = await client.GetAsync(new Uri("/", UriKind.Relative), TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Redirect, home.StatusCode);
+        Assert.StartsWith("/login", home.Headers.Location?.PathAndQuery ?? home.Headers.Location?.OriginalString ?? "", StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void One_time_passwords_are_strong_and_differ()
+    {
+        var a = AccountService.NewOneTimePassword();
+        var b = AccountService.NewOneTimePassword();
+
+        Assert.Equal(16, a.Length);
+        Assert.NotEqual(a, b);
+        Assert.Contains(a, char.IsDigit);
+        Assert.DoesNotContain(a, c => "0O1lI".Contains(c, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Secrets_of_a_project_are_stored_encrypted()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var store = scope.ServiceProvider.GetRequiredService<ProjectStore>();
+        var (project, error) = await store.CreateAsync("demo", "test");
+        Assert.Null(error);
+
+        await store.SaveAsync(project!, new ProjectSettingsInput { NewToken = "pat-secret-123", NewApiKey = "key-secret-456" }, "test");
+        await store.SaveAsync(project!, new ProjectSettingsInput(), "test");
+
+        Assert.NotNull(project!.ProtectedToken);
+        Assert.DoesNotContain("pat-secret-123", project.ProtectedToken, StringComparison.Ordinal);
+        Assert.DoesNotContain("key-secret-456", project.ProtectedApiKey ?? "", StringComparison.Ordinal);
+        var box = scope.ServiceProvider.GetRequiredService<SecretBox>();
+        Assert.Equal("pat-secret-123", box.Unprotect(project.ProtectedToken));
+        Assert.Equal("key-secret-456", box.Unprotect(project.ProtectedApiKey));
+        // SQLite keeps the file open; read it shared, as Windows refuses an exclusive read.
+        await using var file = new FileStream(Path.Join(_data, "yade.db"), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var reader = new StreamReader(file, System.Text.Encoding.UTF8);
+        var raw = await reader.ReadToEndAsync(TestContext.Current.CancellationToken);
+        Assert.DoesNotContain("pat-secret-123", raw, StringComparison.Ordinal);
+        Assert.DoesNotContain("key-secret-456", raw, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Project_names_are_checked()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var store = scope.ServiceProvider.GetRequiredService<ProjectStore>();
+
+        Assert.NotNull((await store.CreateAsync("Not Valid", "test")).Error);
+        Assert.Null((await store.CreateAsync("demo-1", "test")).Error);
+        Assert.NotNull((await store.CreateAsync("demo-1", "test")).Error);
+    }
+}

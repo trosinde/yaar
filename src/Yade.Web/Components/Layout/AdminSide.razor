@@ -1,0 +1,30 @@
+@* Side bar of the area Admin: server pages only for server admins, project pages for the projects a person administers. *@
+<nav class="side" aria-label="Admin">
+    <h2>Admin</h2>
+    @if (Permissions.IsServerAdmin)
+    {
+        <div class="side-group">Server</div>
+        <a class="side-item @On("server")" href="/admin">Overview</a>
+        <a class="side-item @On("users")" href="/admin/users">Users</a>
+        <a class="side-item @On("projects")" href="/admin/projects">Projects</a>
+    }
+    @if (Project is not null && Permissions.CanEditProject(Project.Id))
+    {
+        <div class="side-group">Project · @Project.Name</div>
+        <a class="side-item @On("members")" href="/admin/members">Members</a>
+        <a class="side-item @On("settings")" href="/admin/settings">Settings</a>
+    }
+</nav>
+
+@code {
+    [Parameter, EditorRequired]
+    public Permissions Permissions { get; set; } = Permissions.Anonymous;
+
+    [Parameter]
+    public WebProject? Project { get; set; }
+
+    [Parameter]
+    public string Active { get; set; } = "";
+
+    private string On(string page) => page == Active ? "on" : "";
+}

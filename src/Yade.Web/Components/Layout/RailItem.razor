@@ -1,0 +1,19 @@
+@* One entry of the activity bar: icon with its name below (decision 79). *@
+<a class="rail-item @(On ? "on" : "")" href="@Href" aria-current="@(On ? "page" : null)">
+    <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="@Icon" /></svg>
+    @Label
+</a>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Href { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public string Icon { get; set; } = "";
+
+    [Parameter]
+    public bool On { get; set; }
+}

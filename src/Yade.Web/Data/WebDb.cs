@@ -1,0 +1,131 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+
+namespace Yade.Web.Data;
+
+/// <summary>A person who signs in to YADE Web (design D3). Roles per project are in <see cref="Membership"/>; the server
+/// admin role is an Identity role.</summary>
+public sealed class WebUser : IdentityUser
+{
+    public string DisplayName { get; set; } = "";
+
+    /// <summary>Company ID (UPN) for single sign-on later (concept section 5); optional.</summary>
+    public string? CompanyId { get; set; }
+
+    /// <summary>True after a one-time password: every page leads to "Change password" until a new one is saved.</summary>
+    public bool MustChangePassword { get; set; }
+
+    public string CreatedBy { get; set; } = "";
+
+    public DateTimeOffset CreatedAt { get; set; }
+
+    public DateTimeOffset? LastSignIn { get; set; }
+}
+
+/// <summary>Role of a user in one project.</summary>
+public enum ProjectRole
+{
+    Reviewer = 0,
+    ProjectAdmin = 1,
+}
+
+/// <summary>One project of the server: its Azure DevOps user, repositories and its own model key (design D3, D4).
+/// Secrets are stored only encrypted.</summary>
+public sealed class WebProject
+{
+    public int Id { get; set; }
+
+    /// <summary>Short name, unique, letters, digits and hyphens.</summary>
+    public string Name { get; set; } = "";
+
+    public string TechnicalUser { get; set; } = "";
+
+    public string? ProtectedToken { get; set; }
+
+    public string RulesRepository { get; set; } = "";
+
+    public string RulesBranch { get; set; } = "main";
+
+    /// <summary>Code repository addresses, one per line.</summary>
+    public string CodeRepositories { get; set; } = "";
+
+    public string ModelEndpoint { get; set; } = "";
+
+    public string? ProtectedApiKey { get; set; }
+
+    public int PollMinutes { get; set; } = 15;
+
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
+/// <summary>A user's role in a project.</summary>
+public sealed class Membership
+{
+    public int Id { get; set; }
+
+    public string UserId { get; set; } = "";
+
+    public int ProjectId { get; set; }
+
+    public ProjectRole Role { get; set; }
+
+    public string AddedBy { get; set; } = "";
+
+    public DateTimeOffset AddedAt { get; set; }
+}
+
+/// <summary>Who did what and when; metadata only, never secrets, code or findings.</summary>
+public sealed class AuditEntry
+{
+    public int Id { get; set; }
+
+    public DateTimeOffset At { get; set; }
+
+    public string Who { get; set; } = "";
+
+    public string What { get; set; } = "";
+}
+
+/// <summary>The database of YADE Web: Identity tables plus projects, memberships and the audit log.</summary>
+public sealed class WebDb(DbContextOptions<WebDb> options) : IdentityDbContext<WebUser>(options)
+{
+    public DbSet<WebProject> Projects => Set<WebProject>();
+
+    public DbSet<Membership> Memberships => Set<Membership>();
+
+    public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
+
+    protected override void OnModelCreating(ModelBuilder builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        base.OnModelCreating(builder);
+        builder.Entity<WebProject>().HasIndex(p => p.Name).IsUnique();
+        builder.Entity<Membership>().HasIndex(m => new { m.UserId, m.ProjectId }).IsUnique();
+        builder.Entity<Membership>().HasOne<WebUser>().WithMany().HasForeignKey(m => m.UserId).OnDelete(DeleteBehavior.Cascade);
+        builder.Entity<Membership>().HasOne<WebProject>().WithMany().HasForeignKey(m => m.ProjectId).OnDelete(DeleteBehavior.Cascade);
+    }
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        ArgumentNullException.ThrowIfNull(configurationBuilder);
+        // SQLite cannot order or compare DateTimeOffset; store it as text in round-trip format.
+        configurationBuilder.Properties<DateTimeOffset>().HaveConversion<DateTimeOffsetToStringConverter>();
+    }
+
+    /// <summary>The Identity role name of the server admins.</summary>
+    public const string ServerAdminRole = "ServerAdmin";
+
+    /// <summary>Creates the schema and the server admin role if missing.</summary>
+    public static async Task InitializeAsync(WebDb db, RoleManager<IdentityRole> roles)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(roles);
+        await db.Database.EnsureCreatedAsync().ConfigureAwait(false);
+        if (!await roles.RoleExistsAsync(ServerAdminRole).ConfigureAwait(false))
+        {
+            await roles.CreateAsync(new IdentityRole(ServerAdminRole)).ConfigureAwait(false);
+        }
+    }
+}

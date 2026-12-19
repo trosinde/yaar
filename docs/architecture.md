@@ -77,6 +77,26 @@ and `.`, `_`, `-`. The key is stored with DPAPI for the Windows user. Details: [
 - **Reports** – computed by `ReportingService` from the saved reviews and decisions; review coverage reads the
   completed pull requests and their votes from Azure DevOps.
 
+## YADE Web
+
+`src/Yade.Web` (decision 81) is ASP.NET Core with Blazor components rendered on the server and references only
+`Yade.Application`. Its own parts:
+
+- **Data** – `WebDb` (EF Core on SQLite, `/data/yade.db`): Identity tables, `Projects`, `Memberships` (user, project,
+  role) and `AuditEntries` (metadata only). The schema is created at the start; migrations come with the first change.
+- **Secrets** – `SecretBox` encrypts access tokens and API keys with ASP.NET Data Protection, keys in `/data/keys`.
+- **Rights** – `Permissions` answers every question (see a project, edit it, manage members, start a review, see Train);
+  pages check it on the server, the navigation hides what it refuses.
+- **Gates** – `WebGates` leads every request to the first start while no user exists and a user with a one-time
+  password to "Change password".
+- **HTTPS** – `CertificateStore` makes the key and the self-signed certificate at the first start in `/data/tls`;
+  Kestrel asks it for every connection, so a new certificate needs no restart.
+- **Connection test** – `ConnectionCheckService` in the application layer checks repositories with the project's token
+  and lists models with the project's key, never from the process environment.
+
+The container: `src/Yade.Web/Dockerfile`, `deploy/web/docker-compose.yml`, command `yade-web` (also `yade-web
+reset-admin`). End-to-end tests (`tests/Yade.Web.EndToEnd`, Playwright) run in CI against the started container.
+
 ## Files
 
 All under `%LOCALAPPDATA%\yade` unless set otherwise by an environment variable; the list is in the

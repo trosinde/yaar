@@ -1,0 +1,74 @@
+@page "/admin/projects"
+@attribute [Authorize(Roles = WebDb.ServerAdminRole)]
+@inherits WebPage
+@inject WebDb Db
+
+<Shell Area="admin" Title="Projects">
+    <Side><AdminSide Permissions="Rights" Project="Project" Active="projects" /></Side>
+    <ChildContent>
+        <div class="title-row"><div><h1>Projects</h1><span class="subtle">Only server admins add and delete projects</span></div></div>
+        @if (_error is not null)
+        {
+            <div class="notice error" role="alert">@_error</div>
+        }
+        <section class="card">
+            <h2>Add a project</h2>
+            <EditForm Model="Input" method="post" FormName="project-new" OnSubmit="CreateAsync">
+                <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end">
+                    <label class="field" style="flex:1 1 260px">Name<InputText class="input" @bind-Value="Input.Name" placeholder="weighing-platform" /></label>
+                    <button type="submit" class="btn primary">Add project</button>
+                </div>
+            </EditForm>
+            <p class="hint">Lower-case letters, digits and hyphens. Its settings, members and own API key come next.</p>
+        </section>
+        <section class="card flush" aria-label="Projects">
+            <div class="scroll">
+                <table class="list">
+                    <thead><tr><th scope="col">Project</th><th scope="col">Members</th><th scope="col">Created</th><th scope="col"><span class="hint">Open</span></th></tr></thead>
+                    <tbody>
+                        @foreach (var project in Visible)
+                        {
+                            <tr>
+                                <th scope="row">@project.Name</th>
+                                <td class="mono">@_members.GetValueOrDefault(project.Id)</td>
+                                <td>@project.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture)</td>
+                                <td><a class="btn small" href="@($"/project/select?name={Uri.EscapeDataString(project.Name)}&back=/admin/settings")">Settings</a></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </ChildContent>
+</Shell>
+
+@code {
+    private string? _error;
+    private Dictionary<int, int> _members = [];
+
+    [SupplyParameterFromForm]
+    private NameInput Input { get; set; } = default!;
+
+    protected override async Task OnPageAsync()
+    {
+        Input ??= new NameInput();
+        _members = await Db.Memberships.GroupBy(m => m.ProjectId).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(g => g.Key, g => g.Count);
+    }
+
+    private async Task CreateAsync()
+    {
+        var (project, error) = await Store.CreateAsync(Input.Name, Rights.UserName);
+        if (project is null)
+        {
+            _error = error;
+            return;
+        }
+
+        Navigation.NavigateTo($"/project/select?name={Uri.EscapeDataString(project.Name)}&back=/admin/settings", forceLoad: true);
+    }
+
+    private sealed class NameInput
+    {
+        public string Name { get; set; } = "";
+    }
+}

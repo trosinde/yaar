@@ -1,0 +1,19 @@
+@page "/review"
+@attribute [Authorize]
+@inherits WebPage
+
+<Shell Area="review" Title="Review">
+    @if (!Allowed)
+    {
+        <h1>No access</h1>
+        <p>@Refusal</p>
+    }
+    else
+    {
+        <div class="title-row"><div><h1>Review</h1><span class="subtle">@(Project?.Name ?? "No project yet")</span></div></div>
+        <section class="card">
+            <p>Comes with a later phase.</p>
+            <p class="hint">Open pull requests, the last run and going through findings come with the review phase (change add-web-review). Reviews start by schedule or webhook; only admins of a project start one by hand.</p>
+        </section>
+    }
+</Shell>

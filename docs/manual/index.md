@@ -26,6 +26,7 @@ shows how.
 13. [The command line and your AI assistant](13-command-line.md) – the zip, `yade setup`, skills, commands for every page
 14. [Pull request check in the pipeline](14-pipeline.md) – `yade review pipeline`, step template, branch policy, permissions
 15. [Reference](15-reference.md) – all commands, files, folders and environment variables
+16. [The web client](16-web-client.md) – YADE Web in a Docker container: running it, first start, roles, users, projects
 
 Conventions: buttons and page names are in **bold** or in quotes, what you type or what YADE prints is in `code`.
 Values in angle brackets such as `<project>` are to be replaced. Examples use placeholders only: the server

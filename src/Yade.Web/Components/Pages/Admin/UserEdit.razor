@@ -1,0 +1,164 @@
+@page "/admin/users/{UserName}"
+@attribute [Authorize(Roles = WebDb.ServerAdminRole)]
+@inherits WebPage
+@inject AccountService Accounts
+@inject WebDb Db
+
+<Shell Area="admin" Title="@($"User {UserName}")">
+    <Side><AdminSide Permissions="Rights" Project="Project" Active="users" /></Side>
+    <ChildContent>
+        @if (_user is null)
+        {
+            <h1>User not found</h1>
+            <p class="hint">There is no user @UserName.</p>
+        }
+        else
+        {
+            <div class="title-row">
+                <div><h1>@_user.DisplayName</h1><span class="subtle mono">@_user.UserName</span></div>
+                <div class="actions"><UserState User="_user" /></div>
+            </div>
+            @if (_error is not null)
+            {
+                <div class="notice error" role="alert">@_error</div>
+            }
+            @if (_message is not null)
+            {
+                <div class="notice ok" role="status">@_message</div>
+            }
+            @if (_password is not null)
+            {
+                <section class="card" aria-label="One-time password">
+                    <p>One-time password, shown only now:</p>
+                    <div><span class="secret" data-testid="one-time-password">@_password</span></div>
+                </section>
+            }
+            <EditForm Model="Input" method="post" FormName="user-edit" OnSubmit="SaveAsync">
+                <div class="row">
+                    <section class="card">
+                        <h2>Rights</h2>
+                        <label class="check"><input type="checkbox" name="server-admin" value="on" checked="@_serverAdmin" /><span>Server admin</span></label>
+                        <table class="list">
+                            <thead><tr><th scope="col">Project</th><th scope="col">Role</th></tr></thead>
+                            <tbody>
+                                @foreach (var project in Visible)
+                                {
+                                    var role = _roles.GetValueOrDefault(project.Id);
+                                    <tr>
+                                        <th scope="row">@project.Name</th>
+                                        <td>
+                                            <select class="input" name="@($"role-{project.Id}")" aria-label="@($"Role in {project.Name}")">
+                                                <option value="" selected="@(role is null)">none</option>
+                                                <option value="Reviewer" selected="@(role == ProjectRole.Reviewer)">Reviewer</option>
+                                                <option value="ProjectAdmin" selected="@(role == ProjectRole.ProjectAdmin)">Project admin</option>
+                                            </select>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                        <div><button type="submit" name="Input.Action" value="save" class="btn primary">Save rights</button></div>
+                    </section>
+                    <section class="card">
+                        <h2>Sign-in</h2>
+                        <dl class="facts">
+                            <dt>Created</dt><dd>@_user.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture) by @_user.CreatedBy</dd>
+                            <dt>Last sign-in</dt><dd>@(_user.LastSignIn?.ToLocalTime().ToString("dd.MM.yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture) ?? "never")</dd>
+                            <dt>Company ID</dt><dd>@(_user.CompanyId ?? "–")</dd>
+                        </dl>
+                        <div style="display:flex;flex-wrap:wrap;gap:10px">
+                            <button type="submit" name="Input.Action" value="reset" class="btn">New one-time password</button>
+                            @if (_locked)
+                            {
+                                <button type="submit" name="Input.Action" value="unlock" class="btn">Unlock</button>
+                            }
+                            else if (_user.Id != Rights.UserId)
+                            {
+                                <button type="submit" name="Input.Action" value="lock" class="btn danger">Lock</button>
+                            }
+                        </div>
+                        <p class="hint">A new one-time password unlocks the account and ends its sessions.</p>
+                    </section>
+                </div>
+            </EditForm>
+        }
+    </ChildContent>
+</Shell>
+
+@code {
+    private WebUser? _user;
+    private bool _serverAdmin;
+    private bool _locked;
+    private Dictionary<int, ProjectRole?> _roles = [];
+    private string? _error;
+    private string? _message;
+    private string? _password;
+
+    [Parameter]
+    public string UserName { get; set; } = "";
+
+    [SupplyParameterFromForm]
+    private ActionInput Input { get; set; } = default!;
+
+    protected override async Task OnPageAsync()
+    {
+        Input ??= new ActionInput();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _user = await Users.FindByNameAsync(UserName);
+        if (_user is null)
+        {
+            return;
+        }
+
+        _serverAdmin = await Users.IsInRoleAsync(_user, WebDb.ServerAdminRole);
+        _locked = _user.LockoutEnd is { } end && end > DateTimeOffset.UtcNow;
+        var memberships = await Db.Memberships.Where(m => m.UserId == _user.Id).ToListAsync();
+        _roles = memberships.ToDictionary(m => m.ProjectId, m => (ProjectRole?)m.Role);
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_user is null)
+        {
+            return;
+        }
+
+        switch (Input.Action)
+        {
+            case "reset":
+                var reset = await Accounts.ResetPasswordAsync(_user, Rights.UserName);
+                _password = reset.OneTimePassword;
+                _error = reset.Error;
+                break;
+            case "lock":
+                await Accounts.SetLockedAsync(_user, true, Rights.UserName);
+                _message = $"{_user.UserName} is locked.";
+                break;
+            case "unlock":
+                await Accounts.SetLockedAsync(_user, false, Rights.UserName);
+                _message = $"{_user.UserName} is unlocked.";
+                break;
+            default:
+                var admin = await Accounts.SetServerAdminAsync(_user, FormValues.Get(HttpContext, "server-admin") == "on", Rights.UserName);
+                _error = admin.Error;
+                foreach (var project in Visible)
+                {
+                    await Accounts.SetMembershipAsync(_user.Id, project.Id, FormValues.Role(HttpContext, project.Id), Rights.UserName);
+                }
+
+                _message = admin.Ok ? "Rights saved." : null;
+                break;
+        }
+
+        await LoadAsync();
+    }
+
+    private sealed class ActionInput
+    {
+        public string Action { get; set; } = "";
+    }
+}

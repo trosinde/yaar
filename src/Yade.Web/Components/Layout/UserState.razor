@@ -1,0 +1,18 @@
+@* Status of an account in words: locked, one-time password open, active. *@
+@if (User.LockoutEnd is { } end && end > DateTimeOffset.UtcNow)
+{
+    <span class="state bad">locked</span>
+}
+else if (User.MustChangePassword)
+{
+    <span class="state warn">one-time password open</span>
+}
+else
+{
+    <span class="state ok">active</span>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public WebUser User { get; set; } = default!;
+}

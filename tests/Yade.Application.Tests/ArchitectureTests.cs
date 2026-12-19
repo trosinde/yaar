@@ -46,6 +46,15 @@ public sealed partial class ArchitectureTests
     }
 
     [Fact]
+    public void Web_references_only_the_application_layer()
+    {
+        Assert.Equal(new[] { "Yade.Application" }, References("src/Yade.Web/Yade.Web.csproj"));
+    }
+
+    [Fact]
+    public void Web_builds_no_infrastructure() => Assert.Empty(InfrastructureIn("Yade.Web"));
+
+    [Fact]
     public void Core_assembly_does_not_know_copilot()
     {
         var names = typeof(Yade.Core.RuleLoader).Assembly.GetReferencedAssemblies().Select(a => a.Name).ToList();

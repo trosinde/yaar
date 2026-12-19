@@ -1,0 +1,97 @@
+@page "/admin"
+@attribute [Authorize(Roles = WebDb.ServerAdminRole)]
+@inherits WebPage
+@inject WebDb Db
+@inject CertificateStore Certificate
+@inject WebPaths Paths
+@* Board "Server-Admin · Server und Last je Projekt"; load figures come with the review phase. *@
+
+<Shell Area="admin" Title="Server">
+    <Side><AdminSide Permissions="Rights" Project="Project" Active="server" /></Side>
+    <ChildContent>
+        <div class="title-row">
+            <div><h1>Server</h1><span class="subtle">All projects of this container</span></div>
+            <div class="actions"><a class="btn" href="/admin/projects">Add project</a></div>
+        </div>
+        <section class="card flush" aria-label="Projects">
+            <h2>Projects</h2>
+            <div class="scroll">
+                <table class="list">
+                    <thead><tr><th scope="col">Project</th><th scope="col">Project admins</th><th scope="col">Members</th><th scope="col">Token</th><th scope="col">API key</th></tr></thead>
+                    <tbody>
+                        @foreach (var row in _rows)
+                        {
+                            <tr>
+                                <th scope="row">@row.Name</th>
+                                <td>@(row.Admins.Length == 0 ? "–" : row.Admins)</td>
+                                <td class="mono">@row.Members</td>
+                                <td>@Stored(row.Token)</td>
+                                <td>@Stored(row.Key)</td>
+                            </tr>
+                        }
+                        @if (_rows.Count == 0)
+                        {
+                            <tr><td colspan="5">No project yet.</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+        <div class="row">
+            <section class="card">
+                <h2>Container</h2>
+                <dl class="facts">
+                    <dt>Users</dt><dd class="mono">@_users</dd>
+                    <dt>Server admins</dt><dd class="mono">@_admins</dd>
+                    <dt>Data folder</dt><dd class="mono">@Paths.Root</dd>
+                    <dt>Database</dt><dd class="mono">@_databaseSize</dd>
+                    <dt>Certificate</dt><dd>@(Certificate.SelfSigned ? "self-signed" : "signed") · valid until <span class="mono">@Certificate.Current.NotAfter.ToString("dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture)</span></dd>
+                </dl>
+                @if (_admins < 2)
+                {
+                    <div class="notice info">Add a second server admin, so somebody can always get in.</div>
+                }
+            </section>
+            <section class="card">
+                <h2>Recent changes</h2>
+                <table class="list">
+                    <tbody>
+                        @foreach (var entry in _audit)
+                        {
+                            <tr><td class="mono">@entry.At.ToLocalTime().ToString("dd.MM. HH:mm", System.Globalization.CultureInfo.InvariantCulture)</td><td>@entry.Who @entry.What</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </section>
+        </div>
+    </ChildContent>
+</Shell>
+
+@code {
+    private sealed record Row(string Name, string Admins, int Members, bool Token, bool Key);
+
+    private List<Row> _rows = [];
+    private List<AuditEntry> _audit = [];
+    private int _users;
+    private int _admins;
+    private string _databaseSize = "";
+
+    private static string Stored(bool stored) => stored ? "stored" : "missing";
+
+    protected override async Task OnPageAsync()
+    {
+        var memberships = await Db.Memberships.ToListAsync();
+        var names = await Db.Users.ToDictionaryAsync(u => u.Id, u => u.UserName ?? "");
+        _rows = [.. (await Store.AllAsync()).Select(p => new Row(
+            p.Name,
+            string.Join(", ", memberships.Where(m => m.ProjectId == p.Id && m.Role == ProjectRole.ProjectAdmin).Select(m => names.GetValueOrDefault(m.UserId, "?")).Order(StringComparer.Ordinal)),
+            memberships.Count(m => m.ProjectId == p.Id),
+            p.ProtectedToken is not null,
+            p.ProtectedApiKey is not null))];
+        _users = names.Count;
+        _admins = (await Users.GetUsersInRoleAsync(WebDb.ServerAdminRole)).Count;
+        _audit = [.. (await Db.AuditEntries.OrderByDescending(a => a.Id).Take(10).ToListAsync())];
+        var file = new FileInfo(Paths.Database);
+        _databaseSize = file.Exists ? $"{file.Length / 1024} KB" : "–";
+    }
+}
