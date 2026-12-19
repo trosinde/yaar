@@ -12,7 +12,7 @@ public sealed class CertificateStore : IDisposable
     public const string FileName = "yade.pfx";
 
     private readonly string _folder;
-    private X509Certificate2 _current;
+    private readonly X509Certificate2 _current;
 
     public CertificateStore(string folder, string hostName)
     {

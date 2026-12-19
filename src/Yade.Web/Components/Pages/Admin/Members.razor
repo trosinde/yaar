@@ -147,12 +147,14 @@
         }
         else
         {
-            foreach (var (_, user) in _members.Where(m => m.User.Id != Rights.UserId))
+            var changes = _members
+                .Where(m => m.User.Id != Rights.UserId)
+                .Select(m => (m.User, Role: FormValues.Role(HttpContext, m.User.Id)))
+                .Where(c => c.Role is not null)
+                .ToList();
+            foreach (var (user, role) in changes)
             {
-                if (FormValues.Role(HttpContext, user.Id) is { } role)
-                {
-                    await Accounts.SetMembershipAsync(user.Id, Project.Id, role, Rights.UserName);
-                }
+                await Accounts.SetMembershipAsync(user.Id, Project.Id, role, Rights.UserName);
             }
 
             _message = "Roles saved.";

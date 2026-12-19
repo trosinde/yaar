@@ -6,12 +6,26 @@ public sealed class ConnectionCheckServiceTests
 {
     private sealed class Answer(HttpStatusCode status, string body) : HttpMessageHandler
     {
+        private readonly List<HttpResponseMessage> _responses = [];
+
         public List<string> Authorizations { get; } = [];
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Authorizations.Add(request.Headers.Authorization?.ToString() ?? "");
-            return Task.FromResult(new HttpResponseMessage(status) { Content = new StringContent(body) });
+            var response = new HttpResponseMessage(status) { Content = new StringContent(body) };
+            _responses.Add(response);
+            return Task.FromResult(response);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                _responses.ForEach(r => r.Dispose());
+            }
+
+            base.Dispose(disposing);
         }
     }
 

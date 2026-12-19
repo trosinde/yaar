@@ -10,16 +10,18 @@ namespace Yade.Web.Tests;
 public sealed class WebAppTests : IDisposable
 {
     private readonly string _data = Path.Join(Path.GetTempPath(), "yade-web-tests", Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+    private readonly WebApplicationFactory<Program> _base = new();
     private readonly WebApplicationFactory<Program> _factory;
 
     public WebAppTests()
     {
-        _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b.UseSetting(WebPaths.DataVariable, _data));
+        _factory = _base.WithWebHostBuilder(b => b.UseSetting(WebPaths.DataVariable, _data));
     }
 
     public void Dispose()
     {
         _factory.Dispose();
+        _base.Dispose();
         try
         {
             Directory.Delete(_data, recursive: true);

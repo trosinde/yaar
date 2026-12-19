@@ -6,8 +6,15 @@ namespace Yade.Web.Services;
 public static class FormValues
 {
     /// <summary>The raw value of a field of the posted form, or empty.</summary>
-    public static string Get(HttpContext? context, string name) =>
-        context?.Request.HasFormContentType == true ? context.Request.Form[name].ToString() : "";
+    public static string Get(HttpContext? context, string name)
+    {
+        if (context is null || !context.Request.HasFormContentType)
+        {
+            return "";
+        }
+
+        return context.Request.Form[name].ToString();
+    }
 
     /// <summary>The role chosen in the select <c>role-&lt;id&gt;</c>, or null for none.</summary>
     public static ProjectRole? Role(HttpContext? context, object id) =>

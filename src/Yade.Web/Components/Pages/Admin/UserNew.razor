@@ -94,12 +94,9 @@
             await Accounts.SetServerAdminAsync(user, true, Rights.UserName);
         }
 
-        foreach (var project in Visible)
+        foreach (var (project, role) in Visible.Select(p => (p, FormValues.Role(HttpContext, p.Id))).Where(c => c.Item2 is not null))
         {
-            if (FormValues.Role(HttpContext, project.Id) is { } role)
-            {
-                await Accounts.SetMembershipAsync(result.UserId, project.Id, role, Rights.UserName);
-            }
+            await Accounts.SetMembershipAsync(result.UserId, project.Id, role, Rights.UserName);
         }
 
         _created = Input.UserName.Trim();
