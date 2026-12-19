@@ -21,6 +21,9 @@
 ## 5. Docs
 - [x] 5.1 Decisions 51 (training before review) and 52 (responsive window), roadmap 11b/11c swapped, manual chapter of the manager, project document. Verify: review in the pull request.
 
+## 6. Code scanning
+- [x] 6.1 CodeQL notes of pull request #53 fixed instead of only resolved: `Array.Empty` in the search fallback, response helper in the model-list test handler, `using` for the measurement in the stop test, the gym's catch-all names its filter (every failure except cancel), rule filter split into `Shows`. Verify: CodeQL check shows no open note for these files; build and tests green.
+
 ## Verification notes
 - Tests: `ManagerTrainTests` (Application: actions, untested, detail, OpenCode start, cancelled measurement),
   `RuleRepositoryTests` (Core: state, fast-forward push, history), `TrainPagesTests` (Manager: rules page, add cases in

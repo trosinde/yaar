@@ -13,3 +13,6 @@
 
 ## 3. Docs
 - [x] 3.1 Decision 54, roadmap, concept section 6, manual. Verify: review in the pull request.
+
+## 4. Code scanning
+- [x] 4.1 CodeQL notes of pull request #57 fixed instead of only resolved: `Select`/`Where` in the scheduled-task lookup and creation, summary on the `AutomationController` constructor. Verify: CodeQL check shows no open note for these files; build and tests green; scheduled tasks are still created and removed (manual Windows check).
