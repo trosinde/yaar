@@ -141,8 +141,9 @@ public sealed class ReleaseViewModel : ObservableObject
         var root = _project.Rules;
         var id = _detail.Rule.Id;
         var (model, level, severity, target, push, project) = (Model, _level!.Id, Parse(_severity), Target, _push, _project);
-        var text = await _context.Jobs.Run($"Release {id} as {ProjectService.StatusName(target)}", (_, _) =>
+        var text = await _context.Jobs.Run($"Release {id} as {ProjectService.StatusName(target)}", (step, _) =>
         {
+            step.Report("committing …");
             var outcome = _context.Gym.Release(root, id, target, model, level, severity, commit: true);
             _context.Log.Info("release", $"{id}: {outcome.Message}");
             if (!push)
@@ -150,6 +151,7 @@ public sealed class ReleaseViewModel : ObservableObject
                 return outcome.Message;
             }
 
+            step.Report("pushing …");
             var pushed = _context.Train.Push(project);
             _context.Log.Info("release", $"{project.Name}: {pushed}");
             return outcome.Message + " " + pushed + ".";

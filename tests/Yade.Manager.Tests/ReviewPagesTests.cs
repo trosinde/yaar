@@ -29,6 +29,10 @@ public sealed class ReviewPagesTests : IDisposable
         Assert.False(line.Failed, line.Result);
         Assert.False(line.Skipped);
         Assert.EndsWith("Nothing was posted.", run.Result, StringComparison.Ordinal);
+        var job = main.Jobs.Jobs.First(j => j.Name == "Review #42");
+        Assert.Matches(@"^#42 · \d+ of \d+ rules$", job.Step);
+        Assert.True(job.CanStop);
+        Assert.Null(run.Step);
 
         main.OpenRunReview(null, start: true);
         await main.Reviewing;

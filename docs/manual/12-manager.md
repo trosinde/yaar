@@ -33,11 +33,29 @@ Without a model source or a project the manager opens its **setup assistant**:
   manager says so and offers "Copy command" with the `git checkout`; it never switches the branch itself.
 - **Search** (Ctrl+K) – rules of the current project by id or a word of the title, and projects by name. Enter opens
   the first hit.
-- Bottom left: running jobs, the version with the update state, "Setup assistant".
+- Bottom left: "2 running · 1 failed" (opens the jobs list), the version with the update state, "Setup assistant".
 
 Closing the window keeps the manager running in the tray. Click the tray icon for the menu (status, projects, "Open
 manager", "Start with Windows", "Exit"); double-click opens the window. A red dot on the icon means: no model source or
 no project.
+
+## Jobs
+
+Everything that can take longer than a moment runs as a job in the background; the window stays usable and you can
+leave the page. "<n> running · <n> failed" at the bottom left opens the list: name, start time, current step, error,
+"Stop" where the job can stop, "Clear done". A job that fails after you moved on stays in the list with its error.
+
+| Job | Step shown | Stop |
+|---|---|---|
+| Review run | `#12 · reading the pull request …`, `#12 · fetching the repository …`, `#12 · 3 of 9 rules` | yes – also during a pull request; reviews saved before stay, the current one is not saved |
+| Measurement (gym) | `12 / 40 calls · about 2 min left`, messages of the repository cache | yes – nothing is saved |
+| Release | `committing …`, `pushing …` | no |
+| Model check, GitHub Copilot sign-in | `checking the models …`, `waiting for the sign-in …` | no |
+| Update | `downloading 45 %`, `installing …` | no |
+| Sync rules, check repository, prune cache, examples and wiki | – | no |
+
+Short reads (rules, pull requests, overview, code of a finding, looking for OpenCode) show a wait indicator on the
+page itself.
 
 ## Train rules
 

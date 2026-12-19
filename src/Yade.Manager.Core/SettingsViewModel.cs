@@ -270,8 +270,13 @@ public sealed class ModelSourceSettingsViewModel : ObservableObject
     private async Task SignInAsync()
     {
         var file = File;
-        var outcome = await _context.Jobs.Run("GitHub Copilot sign-in", (_, _) => _context.Setup.RunModelCheck(
-            file, (page, code) => _context.Dispatcher.Post(() => SignInCode = $"Open {page} and enter {code}")));
+        var dispatcher = _context.Dispatcher;
+        var outcome = await _context.Jobs.Run("GitHub Copilot sign-in", (step, _) => _context.Setup.RunModelCheck(
+            file, (page, code) =>
+            {
+                step.Report("waiting for the sign-in …");
+                dispatcher.Post(() => SignInCode = $"Open {page} and enter {code}");
+            }));
         SignInCode = null;
         Message = outcome.Check is { } check
             ? string.Create(CultureInfo.InvariantCulture, $"Signed in. GitHub Copilot: {check.CopilotModels} models.")

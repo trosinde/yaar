@@ -87,8 +87,8 @@ public sealed class MeasurementViewModel : ObservableObject, IDisposable
         RuleId = ruleId;
         StopCommand = new RelayCommand(Stop, () => _state is MeasurementState.Preparing or MeasurementState.Running);
         ReleaseCommand = new RelayCommand(() => _navigator.OpenRule(RuleId, release: true), () => _state == MeasurementState.Passed);
-        ImproveCommand = new RelayCommand(
-            () => Message = OpenCodeLauncher.Open(_context, _project, AssistantService.ImprovePrompt(RuleId, _project.Name)),
+        ImproveCommand = new AsyncCommand(
+            async () => Message = await OpenCodeLauncher.OpenAsync(_context, _project, AssistantService.ImprovePrompt(RuleId, _project.Name)).ConfigureAwait(true),
             () => _state == MeasurementState.NoModelPassed);
         AgainCommand = new RelayCommand(() => _navigator.Measure([RuleId]), () => _state is MeasurementState.Incomplete or MeasurementState.Stopped or MeasurementState.Failed);
     }
@@ -156,7 +156,7 @@ public sealed class MeasurementViewModel : ObservableObject, IDisposable
 
     public RelayCommand ReleaseCommand { get; }
 
-    public RelayCommand ImproveCommand { get; }
+    public AsyncCommand ImproveCommand { get; }
 
     public RelayCommand AgainCommand { get; }
 
@@ -169,12 +169,20 @@ public sealed class MeasurementViewModel : ObservableObject, IDisposable
         var id = RuleId;
         var gym = _context.Gym;
         var dispatcher = _context.Dispatcher;
-        var events = new EventSink(e => dispatcher.Post(() => OnEvent(e)));
         try
         {
-            var result = await _context.Jobs.Run("Measure " + id, (_, jobToken) =>
+            var result = await _context.Jobs.Run("Measure " + id, (step, jobToken) =>
             {
                 using var linked = CancellationTokenSource.CreateLinkedTokenSource(jobToken, _stop.Token);
+                var events = new EventSink(e =>
+                {
+                    dispatcher.Post(() => OnEvent(e));
+                    if (StepOf(e) is { } text)
+                    {
+                        step.Report(text);
+                    }
+                });
+                step.Report("preparing …");
                 var prepared = gym.Prepare(new GymMeasureRequest(root, id));
                 if (prepared.Measurement is not { } measurement)
                 {
@@ -189,7 +197,7 @@ public sealed class MeasurementViewModel : ObservableObject, IDisposable
                     _context.Log.Info("gym", $"{id}: result {file}; proposal {measured.Proposal?.Model.Id ?? "none"}");
                     return measured;
                 }
-            });
+            }, canStop: true);
             Finish(result);
         }
         catch (OperationCanceledException)
@@ -314,6 +322,15 @@ public sealed class MeasurementViewModel : ObservableObject, IDisposable
             Log.RemoveAt(0);
         }
     }
+
+    /// <summary>The job's step for an event: "12 / 40 calls · about 2 min left", or the cache message.</summary>
+    public static string? StepOf(GymEvent gymEvent) => gymEvent switch
+    {
+        GymRunFinished f => string.Create(CultureInfo.InvariantCulture,
+            $"{f.Done} / {f.Total} calls{(f.Left is { } left ? " · about " + Minutes(left) + " left" : "")}"),
+        GymCacheMessage c => c.Message,
+        _ => null,
+    };
 
     private static string Minutes(TimeSpan left) => left.TotalMinutes < 1
         ? string.Create(CultureInfo.InvariantCulture, $"{Math.Max(1, (int)left.TotalSeconds)} s")

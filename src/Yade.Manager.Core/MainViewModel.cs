@@ -1,3 +1,4 @@
+using System.Globalization;
 using Yade.Application;
 using Yade.Manager.Core.Mvvm;
 
@@ -17,6 +18,7 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
     private RulesPageViewModel? _rules;
     private ReviewSession? _session;
     private bool _searchOpen;
+    private bool _jobsOpen;
     private ManagerStatus _status = new(ManagerState.Running, "");
 
     public MainViewModel(ManagerContext context, UpdateViewModel updates)
@@ -32,6 +34,8 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
         OpenSearchCommand = new RelayCommand(() => SearchOpen = true);
         CloseSearchCommand = new RelayCommand(() => SearchOpen = false);
         SetupCommand = new RelayCommand(ShowSetup);
+        ToggleJobsCommand = new RelayCommand(() => JobsOpen = !JobsOpen);
+        ClearDoneJobsCommand = new RelayCommand(() => _context.Jobs.ClearDone());
         Picker.CurrentChanged += (_, _) =>
         {
             RefreshStatus();
@@ -44,7 +48,12 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
                 Navigate(_pageKey);
             }
         };
-        context.Jobs.Changed += (_, _) => OnPropertyChanged(nameof(RunningJobs));
+        context.Jobs.Changed += (_, _) =>
+        {
+            OnPropertyChanged(nameof(RunningJobs));
+            OnPropertyChanged(nameof(JobsText));
+            OnPropertyChanged(nameof(HasJobs));
+        };
 
         if (NeedsSetup)
         {
@@ -67,6 +76,29 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
     public JobRegistry Jobs => _context.Jobs;
 
     public int RunningJobs => _context.Jobs.Running;
+
+    /// <summary>"2 running · 1 failed" in the sidebar (requirement "Jobs list"); empty without running or failed jobs.</summary>
+    public string JobsText => JobsSummary(_context.Jobs.Running, _context.Jobs.Failed);
+
+    /// <summary>True while the list has jobs (running or not cleared yet).</summary>
+    public bool HasJobs => _context.Jobs.Jobs.Count > 0;
+
+    /// <summary>The jobs list is open.</summary>
+    public bool JobsOpen
+    {
+        get => _jobsOpen;
+        set => Set(ref _jobsOpen, value);
+    }
+
+    public RelayCommand ToggleJobsCommand { get; }
+
+    public RelayCommand ClearDoneJobsCommand { get; }
+
+    public static string JobsSummary(int running, int failed) => string.Join(" · ", new[]
+    {
+        running > 0 ? running.ToString(CultureInfo.InvariantCulture) + " running" : null,
+        failed > 0 ? failed.ToString(CultureInfo.InvariantCulture) + " failed" : null,
+    }.OfType<string>());
 
     public Area Area
     {

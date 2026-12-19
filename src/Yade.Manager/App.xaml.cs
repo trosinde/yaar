@@ -68,7 +68,7 @@ public partial class App : System.Windows.Application
         };
 
         var context = new ManagerContext(environment, new WindowsShell(), new WpfDispatcher(Dispatcher), log: _log);
-        var updates = new UpdateViewModel(updater, context.Shell, () => context.Jobs.Running + RunningYade(), log: _log);
+        var updates = new UpdateViewModel(updater, context.Shell, () => context.Jobs.Running + RunningYade(), log: _log, jobs: context.Jobs);
         ViewModel = new MainViewModel(context, updates);
         var exe = Environment.ProcessPath ?? Path.Join(AppContext.BaseDirectory, "YadeManager.exe");
         Tray = new TrayViewModel(ViewModel, new RegistryAutostart(exe));

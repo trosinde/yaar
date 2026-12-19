@@ -87,6 +87,21 @@ public sealed class UpdaterStateTests : IDisposable
     }
 
     [Fact]
+    public async Task Update_runs_as_a_job_with_the_download_as_its_step()
+    {
+        var jobs = _manager.Context().Jobs;
+        var feed = new FakeUpdates("0.4.0", installed: true) { Next = "0.5.0" };
+        var updates = new UpdateViewModel(feed, _manager.Shell, () => 0, jobs: jobs);
+        await updates.CheckAsync(TestContext.Current.CancellationToken);
+        _manager.Shell.Answer = true;
+
+        Assert.True(await updates.UpdateAsync(TestContext.Current.CancellationToken));
+
+        var job = Assert.Single(jobs.Jobs);
+        Assert.Equal(("Update to 0.5.0", "installing …", "done"), (job.Name, job.Step, job.Status));
+    }
+
+    [Fact]
     public void Log_folder_is_offered_in_about()
     {
         var log = new Yade.Application.DiagnosticLog(Path.Join(_manager.Root, "logs"), "manager");

@@ -130,7 +130,7 @@ public sealed class ReviewWorkflow : IDisposable
     /// <paramref name="skipUnchanged"/> a pull request whose source commit is the one of its saved review is skipped.</summary>
     public IReadOnlyList<ReviewRunLine> Run(
         IReadOnlyList<PullRequestInfo> pullRequests, ReviewSelection selection, bool skipUnchanged, string version,
-        Action<ReviewRunLine>? done = null, CancellationToken cancel = default)
+        Action<ReviewRunLine>? done = null, IProgress<string>? steps = null, CancellationToken cancel = default)
     {
         ArgumentNullException.ThrowIfNull(pullRequests);
         var lines = new List<ReviewRunLine>();
@@ -146,9 +146,12 @@ public sealed class ReviewWorkflow : IDisposable
             {
                 try
                 {
+                    steps?.Report(Step(pr.Id, null));
                     var plan = _service.Plan(_project.Rules, pr.Id, selection);
                     var options = new ReviewRunOptions();
-                    var result = _service.Run(plan, options);
+                    var id = pr.Id;
+                    var result = _service.Run(plan, options, steps is null ? null : new StepReporter(p => steps.Report(Step(id, p))), cancel);
+                    cancel.ThrowIfCancellationRequested();
                     _service.Save(plan, result, options, version);
                     line = new ReviewRunLine(pr.Id, pr.Title, Describe(result), false, result.Errors.Count > 0);
                 }
@@ -163,6 +166,19 @@ public sealed class ReviewWorkflow : IDisposable
         }
 
         return lines;
+    }
+
+    /// <summary>"#12 · reading the pull request …", "#12 · fetching the repository …", "#12 · 3 of 9 rules".</summary>
+    public static string Step(int pullRequest, ReviewProgress? progress) => progress switch
+    {
+        null => string.Create(CultureInfo.InvariantCulture, $"#{pullRequest} · reading the pull request …"),
+        { Phase: ReviewPhase.Fetching } => string.Create(CultureInfo.InvariantCulture, $"#{pullRequest} · fetching the repository …"),
+        _ => string.Create(CultureInfo.InvariantCulture, $"#{pullRequest} · {progress.Done} of {progress.Total} rules"),
+    };
+
+    private sealed class StepReporter(Action<ReviewProgress> report) : IProgress<ReviewProgress>
+    {
+        public void Report(ReviewProgress value) => report(value);
     }
 
     private static string Describe(ReviewResult result)
