@@ -64,7 +64,8 @@ the wiki is published, and a note when the rule has no examples yet.
 
 **OpenCode**: OpenCode Desktop is found by its `opencode://` link, its installed program (also when it was installed
 without admin rights) or its folder under `%LOCALAPPDATA%\Programs`; if not, Settings › Assistant says where the manager
-looked. With OpenCode Desktop the manager opens the rule folder as a project; with only the command-line
+looked; if it still finds nothing, enter the path of `OpenCode.exe` (or `opencode.exe`) there. With OpenCode Desktop the
+manager opens the rule folder as a project; with only the command-line
 OpenCode it starts `opencode` in a console in that folder. The prompt is always on the clipboard – paste it into
 OpenCode. If the folder does not open, open the folder named in the message yourself.
 
@@ -102,7 +103,8 @@ released when it has both examples.
 **Update wiki** writes the examples into the rules and one page per rule into the folder `wiki/` of the rule
 repository, plus an overview page with all rules, commits the rule files whose examples changed, the wiki folder and the
 link template, pushes the rule branch and, the first time, asks Azure DevOps for the code wiki of that folder. From then
-on every review comment links its rule's wiki page. The message names every rule without examples and why ("no good
+on every review comment links its rule's wiki page – also findings of reviews made before. A code wiki of the whole
+rule repository works as well; the page path then starts with the wiki folder. The message names every rule without examples and why ("no good
 case with code"). Never edit the pages by hand; change the rule and update again.
 
 One step stays with you, once per rule repository: in Azure DevOps open Overview › Wiki › **Publish code as wiki**,

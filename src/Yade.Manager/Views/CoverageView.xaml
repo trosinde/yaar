@@ -8,11 +8,12 @@
     <TextBlock Style="{StaticResource PageTitle}" Text="Review coverage" />
     <TextBlock Style="{StaticResource Subtle}" Text="How many completed pull requests had a human review, and what did YADE find where nobody looked?" Margin="0,2,0,10" />
     <WrapPanel Margin="0,0,0,10">
-      <TextBox Text="{Binding From, UpdateSourceTrigger=PropertyChanged}" Width="100" AutomationProperties.Name="From (yyyy-MM-dd)" />
+      <DatePicker SelectedDate="{Binding FromDate, Mode=TwoWay}" SelectedDateFormat="Short" Width="140" AutomationProperties.Name="From" ToolTip="First day of the period" />
       <TextBlock Text=" – " VerticalAlignment="Center" />
-      <TextBox Text="{Binding To, UpdateSourceTrigger=PropertyChanged}" Width="100" AutomationProperties.Name="To (yyyy-MM-dd)" />
+      <DatePicker SelectedDate="{Binding ToDate, Mode=TwoWay}" SelectedDateFormat="Short" Width="140" AutomationProperties.Name="To" ToolTip="Last day of the period" />
       <TextBlock Text="Reviewer group:" VerticalAlignment="Center" Margin="12,0,6,0" />
-      <TextBox Text="{Binding Group, UpdateSourceTrigger=PropertyChanged}" Width="200" AutomationProperties.Name="Reviewer group as shown in Azure DevOps" ToolTip="For example [Project]\Architecture; empty counts anyone but the author" />
+      <ComboBox ItemsSource="{Binding Groups}" IsEditable="True" Text="{Binding Group, UpdateSourceTrigger=LostFocus}" Width="260"
+                AutomationProperties.Name="Reviewer group" ToolTip="The groups that voted in the period; empty counts anyone but the author" />
       <Button Content="Apply" Command="{Binding ApplyCommand}" Margin="8,0,0,0" />
     </WrapPanel>
     <views:BusyBar />
@@ -20,7 +21,7 @@
     <StackPanel Visibility="{Binding HasReport, Converter={StaticResource Visible}}">
       <UniformGrid Rows="1" Margin="0,0,0,12">
         <Border Style="{StaticResource Card}" Margin="0,0,12,0"><StackPanel><TextBlock Style="{StaticResource Subtle}" FontSize="13" Text="Completed pull requests" /><TextBlock FontSize="24" FontWeight="Bold" Text="{Binding Report.Completed}" /><TextBlock Style="{StaticResource Subtle}" FontSize="12"><Run Text="{Binding Report.ReviewedByYade, Mode=OneWay}" /><Run Text=" reviewed by YADE" /></TextBlock></StackPanel></Border>
-        <Border Style="{StaticResource Card}" Margin="0,0,12,0"><StackPanel><TextBlock Style="{StaticResource Subtle}" FontSize="13" Text="With a review of the group" /><TextBlock FontSize="24" FontWeight="Bold" Text="{Binding Report.GroupShare, StringFormat=P0}" /><TextBlock Style="{StaticResource Subtle}" FontSize="12" Text="a vote of the group or for it" /></StackPanel></Border>
+        <Border Style="{StaticResource Card}" Margin="0,0,12,0"><StackPanel><TextBlock Style="{StaticResource Subtle}" FontSize="13" Text="{Binding ShareTitle}" /><TextBlock FontSize="24" FontWeight="Bold" Text="{Binding Report.GroupShare, StringFormat=P0}" /><TextBlock Style="{StaticResource Subtle}" FontSize="12" Text="{Binding ShareNote}" /></StackPanel></Border>
         <Border Style="{StaticResource Card}" Margin="0,0,12,0"><StackPanel><TextBlock Style="{StaticResource Subtle}" FontSize="13" Text="Without, but YADE found critical or major" /><TextBlock FontSize="24" FontWeight="Bold" Foreground="{StaticResource CriticalBrush}" Text="{Binding Report.WithoutReviewPullRequests}" /><TextBlock Style="{StaticResource Subtle}" FontSize="12" Text="pull requests, merged with the finding" /></StackPanel></Border>
       </UniformGrid>
       <WrapPanel>
@@ -59,7 +60,7 @@
             <StackPanel>
               <TextBlock FontWeight="SemiBold" Text="Persons" />
               <TextBlock Style="{StaticResource Subtle}" FontSize="12" TextWrapping="Wrap"
-                         Text="Grouped by path and reviewer group, not ranked by author. Human comments compared with the rules come with rule development from review comments (roadmap 7)." />
+                         Text="Grouped by path and reviewer group, not ranked by author. Human comments compared with the rules come later, with new rules from review comments." />
             </StackPanel>
           </Border>
         </StackPanel>
