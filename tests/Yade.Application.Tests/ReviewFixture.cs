@@ -209,7 +209,7 @@ internal sealed class ReviewFixture : IDisposable
     }
 
     /// <summary>Model calls to the fake models, everything else to the fake Azure DevOps.</summary>
-    private sealed class Routing(HttpMessageHandler azure) : HttpMessageHandler
+    internal sealed class Routing(HttpMessageHandler azure) : HttpMessageHandler
     {
         private readonly HttpMessageInvoker _azure = new(azure, disposeHandler: false);
 

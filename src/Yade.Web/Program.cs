@@ -57,6 +57,13 @@ builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<AccountService>();
 builder.Services.AddScoped<ProjectStore>();
+builder.Services.AddScoped<ReviewBoard>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<WorkspaceFactory>();
+builder.Services.AddSingleton<ReviewJobs>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<ReviewJobs>());
+builder.Services.AddSingleton<ReviewScheduler>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<ReviewScheduler>());
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
 
 builder.WebHost.ConfigureKestrel((context, kestrel) =>

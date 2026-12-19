@@ -1,0 +1,49 @@
+@page "/jobs"
+@attribute [Authorize]
+@inherits WebPage
+@inject ReviewJobs Jobs
+@* Jobs that run in the container, also when the browser is closed. The page reloads itself while one runs. *@
+
+<Shell Area="review" Title="Jobs">
+    <Side><ReviewSide Active="jobs" /></Side>
+    <ChildContent>
+        @if (_jobs.Any(j => j.Active))
+        {
+            <HeadContent><meta http-equiv="refresh" content="3" /></HeadContent>
+        }
+        <div class="title-row"><div><h1>Jobs</h1><span class="subtle">@_jobs.Count(j => j.Active) running or waiting · runs on in the container when you close the browser</span></div></div>
+        <section class="card flush" aria-label="Jobs">
+            <div class="scroll">
+                <table class="list">
+                    <thead><tr><th scope="col">Job</th><th scope="col">Started by</th><th scope="col">State</th><th scope="col">Step</th><th scope="col">Findings</th></tr></thead>
+                    <tbody>
+                        @foreach (var job in _jobs)
+                        {
+                            <tr>
+                                <th scope="row">Review #@job.PullRequest @job.Title<div class="hint">@job.Project · @job.Queued.ToLocalTime().ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture)</div></th>
+                                <td>@(job.Trigger switch { ReviewTrigger.Schedule => "schedule", ReviewTrigger.Webhook => "webhook", _ => job.StartedBy })</td>
+                                <td><span class="state @(job.State switch { "done" => "ok", "failed" => "bad", "running" => "warn", _ => "off" })" data-testid="job-state">@job.State</span></td>
+                                <td>@job.Step@if (job.Error is not null) { <div class="hint">@job.Error</div> }</td>
+                                <td class="mono">@(job.State == "done" ? job.Findings.ToString(System.Globalization.CultureInfo.InvariantCulture) : "–")</td>
+                            </tr>
+                        }
+                        @if (_jobs.Count == 0)
+                        {
+                            <tr><td colspan="5">No job yet.</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </ChildContent>
+</Shell>
+
+@code {
+    private IReadOnlyList<WebJob> _jobs = [];
+
+    protected override Task OnPageAsync()
+    {
+        _jobs = [.. Jobs.All.Where(j => Rights.CanSeeProject(j.ProjectId))];
+        return Task.CompletedTask;
+    }
+}

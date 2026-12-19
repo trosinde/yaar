@@ -19,6 +19,7 @@ public class ProjectSettingsInput
     public string ModelEndpoint { get; set; } = "";
     public string NewApiKey { get; set; } = "";
     public int PollMinutes { get; set; } = 15;
+    public bool AutoReview { get; set; }
 }
 
 /// <summary>Result of "Test connection" of one project.</summary>
@@ -89,6 +90,7 @@ public sealed partial class ProjectStore(WebDb db, UserManager<WebUser> users, S
         project.CodeRepositories = string.Join('\n', Lines(input.CodeRepositories));
         project.ModelEndpoint = input.ModelEndpoint.Trim();
         project.PollMinutes = Math.Clamp(input.PollMinutes, 1, 1440);
+        project.AutoReview = input.AutoReview;
         if (!string.IsNullOrWhiteSpace(input.NewToken))
         {
             project.ProtectedToken = _secrets.Protect(input.NewToken.Trim());

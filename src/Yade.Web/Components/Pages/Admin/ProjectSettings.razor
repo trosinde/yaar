@@ -99,7 +99,8 @@
                     </section>
                     <section class="card">
                         <h2>New pull requests</h2>
-                        <label class="field" style="max-width:260px">Without webhook, ask every (minutes)<InputNumber class="input" @bind-Value="Input.PollMinutes" /></label>
+                        <label class="check"><InputCheckbox @bind-Value="Input.AutoReview" /><span>Review new pull requests and new commits automatically<span class="hint" style="display:block">Every review costs money. Reviewers see the results; they start no review themselves.</span></span></label>
+                        <label class="field" style="max-width:260px">Look for them every (minutes)<InputNumber class="input" @bind-Value="Input.PollMinutes" /></label>
                         <p class="hint">The webhook address with its own secret comes with the webhook phase.</p>
                     </section>
                     @if (Rights.CanDeleteProjects)
@@ -147,6 +148,7 @@
                 CodeRepositories = Project.CodeRepositories,
                 ModelEndpoint = Project.ModelEndpoint,
                 PollMinutes = Project.PollMinutes,
+                AutoReview = Project.AutoReview,
             };
         }
 

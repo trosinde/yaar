@@ -2,6 +2,7 @@
    bar, header with project, search, jobs and the signed-in person, status bar. Entries without rights are not there. *@
 @inject ProjectStore Store
 @inject CertificateStore Certificate
+@inject ReviewJobs Jobs
 
 <PageTitle>@Title · YADE</PageTitle>
 <div class="app">
@@ -47,7 +48,7 @@
                 <label class="search">
                     <input class="input" type="search" aria-label="Search rules and pull requests" placeholder="Search rules and pull requests" />
                 </label>
-                <span class="btn" aria-label="No job running"><span class="mono">0 running</span></span>
+                <a class="btn" href="/jobs" aria-label="Jobs, @Jobs.Running running"><span class="mono">@Jobs.Running running</span></a>
                 <a class="btn" href="/account" aria-label="Signed in as @_permissions.UserName, @_permissions.Title">
                     @_permissions.UserName
                     <span class="pill @(_permissions.IsServerAdmin ? "server" : _permissions.CanSeeAdmin ? "admin" : "reviewer")" style="margin:0">@_permissions.Title</span>

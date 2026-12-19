@@ -57,6 +57,10 @@ public sealed class WebProject
 
     public int PollMinutes { get; set; } = 15;
 
+    /// <summary>Reviews open pull requests with a new commit every <see cref="PollMinutes"/> (change add-web-review).
+    /// Off by default: every review costs money.</summary>
+    public bool AutoReview { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 }
 
@@ -74,6 +78,33 @@ public sealed class Membership
     public string AddedBy { get; set; } = "";
 
     public DateTimeOffset AddedAt { get; set; }
+}
+
+/// <summary>What a person decided about one finding of a saved review (change add-web-review).</summary>
+public sealed class FindingDecision
+{
+    public int Id { get; set; }
+
+    public int ProjectId { get; set; }
+
+    public string Repository { get; set; } = "";
+
+    public int PullRequest { get; set; }
+
+    public string SourceCommit { get; set; } = "";
+
+    public int Number { get; set; }
+
+    public string RuleId { get; set; } = "";
+
+    /// <summary>posted, wrong or skipped.</summary>
+    public string Decision { get; set; } = "";
+
+    public string? Reason { get; set; }
+
+    public string By { get; set; } = "";
+
+    public DateTimeOffset At { get; set; }
 }
 
 /// <summary>Who did what and when; metadata only, never secrets, code or findings.</summary>
@@ -97,6 +128,8 @@ public sealed class WebDb(DbContextOptions<WebDb> options) : IdentityDbContext<W
 
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 
+    public DbSet<FindingDecision> FindingDecisions => Set<FindingDecision>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
@@ -105,6 +138,8 @@ public sealed class WebDb(DbContextOptions<WebDb> options) : IdentityDbContext<W
         builder.Entity<Membership>().HasIndex(m => new { m.UserId, m.ProjectId }).IsUnique();
         builder.Entity<Membership>().HasOne<WebUser>().WithMany().HasForeignKey(m => m.UserId).OnDelete(DeleteBehavior.Cascade);
         builder.Entity<Membership>().HasOne<WebProject>().WithMany().HasForeignKey(m => m.ProjectId).OnDelete(DeleteBehavior.Cascade);
+        builder.Entity<FindingDecision>().HasIndex(d => new { d.ProjectId, d.Repository, d.PullRequest, d.SourceCommit, d.Number }).IsUnique();
+        builder.Entity<FindingDecision>().HasOne<WebProject>().WithMany().HasForeignKey(d => d.ProjectId).OnDelete(DeleteBehavior.Cascade);
     }
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
@@ -123,6 +158,7 @@ public sealed class WebDb(DbContextOptions<WebDb> options) : IdentityDbContext<W
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(roles);
         await db.Database.EnsureCreatedAsync().ConfigureAwait(false);
+        await SchemaUpgrade.ApplyAsync(db).ConfigureAwait(false);
         if (!await roles.RoleExistsAsync(ServerAdminRole).ConfigureAwait(false))
         {
             await roles.CreateAsync(new IdentityRole(ServerAdminRole)).ConfigureAwait(false);

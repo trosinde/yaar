@@ -170,7 +170,10 @@ Benutzerverwaltung".
 | `Components/Pages/Setup.razor` | Zugang · erster Start, erster Server-Admin, Zertifikat erzeugt |
 | `Components/Pages/Login.razor` | Zugang · Anmelden |
 | `Components/Pages/Todo.razor` | To do (board "To do" of "YADE Navigation"), blocks Review and Train |
-| `Components/Pages/Review.razor` | Arbeiten · Review im Web (content with add-web-review) |
+| `Components/Pages/Review.razor` | Arbeiten · Review im Web: open pull requests, "Review selected" only for admins of the project |
+| `Components/Pages/LastRun.razor` | Review · last run (as in the manager) |
+| `Components/Pages/Findings.razor` | Review · going through findings: Post, Wrong with a reason, Skip |
+| `Components/Pages/Jobs.razor` | jobs list: reviews running in the container |
 | `Components/Pages/Train.razor` | Train (content with add-web-gym) |
 | `Components/Pages/Reporting.razor` | Reporting (content later) |
 | `Components/Pages/Account/MyAccount.razor` | Arbeiten · Mein Konto |

@@ -15,12 +15,15 @@ public sealed class YadeEnvironment
     /// <param name="variables">Reads an environment variable; null when it is not set.</param>
     /// <param name="keyStore">The credential store, or null where there is none (not Windows).</param>
     /// <param name="handler">HTTP handler for tests; null uses the network.</param>
-    public YadeEnvironment(Func<string, string?> variables, IKeyStore? keyStore = null, HttpMessageHandler? handler = null)
+    /// <param name="gitEnvironment">Extra environment for git, e.g. the access header of one project (YADE Web).</param>
+    public YadeEnvironment(Func<string, string?> variables, IKeyStore? keyStore = null, HttpMessageHandler? handler = null,
+        IReadOnlyDictionary<string, string>? gitEnvironment = null)
     {
         ArgumentNullException.ThrowIfNull(variables);
         Variables = variables;
         KeyStore = keyStore;
         _handler = handler;
+        Git = new GitRunner { Environment = gitEnvironment ?? new Dictionary<string, string>() };
     }
 
     /// <summary>The environment of the current process and user, with the Windows credential store where available.</summary>
@@ -32,7 +35,7 @@ public sealed class YadeEnvironment
     public IKeyStore? KeyStore { get; }
 
     /// <summary>The git command line.</summary>
-    public GitRunner Git { get; } = new();
+    public GitRunner Git { get; }
 
     /// <summary>A new HTTP client; <paramref name="timeout"/> applies to the network only (tests keep their handler).</summary>
     public HttpClient CreateHttp(TimeSpan? timeout = null)

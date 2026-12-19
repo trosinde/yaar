@@ -1,0 +1,12 @@
+@* Side bar of the area Review (decision 79). *@
+<nav class="side" aria-label="Review">
+    <h2>Review</h2>
+    <a class="side-item @(Active == "open" ? "on" : "")" href="/review">Open pull requests</a>
+    <a class="side-item @(Active == "last" ? "on" : "")" href="/review/last">Last run</a>
+    <a class="side-item @(Active == "jobs" ? "on" : "")" href="/jobs">Jobs</a>
+</nav>
+
+@code {
+    [Parameter]
+    public string Active { get; set; } = "";
+}

@@ -4,8 +4,8 @@
 company network, or on your own computer to try it. It looks and works like the YADE Manager; this chapter covers what
 is different: running the container, signing in, roles, users and projects.
 
-Phase 1 is the frame: sign-in, roles, users, projects and their connection test. Review, gym and reports follow in the
-next phases; until then the pages Review, Train and Reporting say what comes, and you train and review in the manager.
+You sign in, see the projects you have a role in, go through the findings of reviews and decide them. Train and
+Reporting follow in the next phases; until then you train rules in the manager.
 
 ## Run the container
 
@@ -81,6 +81,22 @@ key. Only server admins delete a project; the rules stay in the rule repository.
 YADE sends no e-mail. Give the one-time password to the person yourself; at the first sign-in they have to choose
 their own password before anything else opens.
 
+## Review
+
+**Review** › **Open pull requests** lists the open pull requests of every code repository of the project: the findings of
+their last review by severity, how many are decided, and "new commit since" when the pull request changed after it.
+
+- **Who starts a review.** Every review costs money, so only admins of the project start one by hand: tick the pull
+  requests and click **Review selected**. Reviewers have no button; they see the results of the scheduled reviews.
+- **Scheduled reviews.** Under **Admin** › **Settings** › **New pull requests**, a project admin switches on "Review new
+  pull requests and new commits automatically" and sets how often YADE looks. A pull request whose current commit was
+  reviewed already is skipped.
+- **Jobs.** Reviews run in the container one after the other, also when you close the browser. **Jobs** shows who or what
+  started each one, its state and its step.
+- **Findings.** **Last run** lists every reviewed pull request; **Findings** shows each finding with its place, the code
+  and the fix. **Post** writes it as a comment into the pull request (under the project's technical user), **Wrong (false
+  positive)** needs a reason and becomes a test case for the gym, **Skip** leaves it. To do counts what nobody decided.
+
 ## Forgotten password
 
 Ask your project admin or a server admin for a one-time password. If the last server admin cannot sign in any more,
@@ -93,7 +109,6 @@ locked for 15 minutes.
 
 ## What comes next
 
-- Review: open pull requests, results of scheduled and webhook reviews, going through findings, posting.
 - Train: rules and gym as in the manager; "Improve in OpenCode" stays in the manager.
 - Webhook per project and the certificate page with signing request and import.
 - Later: sign-in with the company account (single sign-on); roles stay in YADE.
