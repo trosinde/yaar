@@ -180,6 +180,7 @@ public sealed class MeasurementViewModel : ObservableObject, IDisposable
         var root = _project.Rules;
         var id = RuleId;
         var gym = _context.Gym;
+        var parallel = (_context.Settings.Automation ?? new()).Parallel;
         var dispatcher = _context.Dispatcher;
         try
         {
@@ -202,7 +203,7 @@ public sealed class MeasurementViewModel : ObservableObject, IDisposable
                     }
                 });
                 step.Report("preparing …");
-                var prepared = gym.Prepare(new GymMeasureRequest(root, id));
+                var prepared = gym.Prepare(new GymMeasureRequest(root, id, Parallel: parallel));
                 if (prepared.Measurement is not { } measurement)
                 {
                     throw new InvalidOperationException(string.Join(" ", new[] { prepared.Error }.Concat(prepared.Problems).Where(s => s is not null)));

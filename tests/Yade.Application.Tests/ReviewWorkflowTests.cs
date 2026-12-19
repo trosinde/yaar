@@ -45,6 +45,7 @@ public sealed class ReviewWorkflowTests : IDisposable
     public void Run_reports_steps_per_pull_request()
     {
         using var workflow = Workflow();
+        workflow.Parallel = 1;
         var pr = Assert.Single(workflow.PullRequests()).PullRequest;
         var steps = new Steps(null);
 

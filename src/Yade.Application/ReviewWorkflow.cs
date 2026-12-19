@@ -107,6 +107,10 @@ public sealed class ReviewWorkflow : IDisposable
 
     public string Reviews => _service.Reviews;
 
+    /// <summary>Model calls at the same time within one pull request (change add-manager-parallel); pull requests are
+    /// reviewed one after the other.</summary>
+    public int Parallel { get; set; } = new ReviewRunOptions().Parallel;
+
     /// <summary>Open pull requests into the target branch with their saved review and decisions, newest first.</summary>
     public IReadOnlyList<PullRequestRow> PullRequests()
     {
@@ -162,7 +166,7 @@ public sealed class ReviewWorkflow : IDisposable
                 {
                     steps?.Report(new ReviewStep(pr.Id, index, count, null));
                     var plan = _service.Plan(_project.Rules, pr.Id, selection);
-                    var options = new ReviewRunOptions();
+                    var options = new ReviewRunOptions(Parallel: Math.Max(1, Parallel));
                     var id = pr.Id;
                     var result = _service.Run(plan, options, steps is null ? null : new StepReporter(p => steps.Report(new ReviewStep(id, index, count, p))), cancel);
                     cancel.ThrowIfCancellationRequested();

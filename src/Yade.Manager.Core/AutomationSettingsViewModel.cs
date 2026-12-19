@@ -88,6 +88,7 @@ public sealed class AutomationSettingsViewModel : ObservableObject
     private string _statsTime = "";
     private bool _polling;
     private string _pollMinutes = "";
+    private string _parallel = "";
     private string _newAuthor = "";
     private string? _message;
 
@@ -138,6 +139,9 @@ public sealed class AutomationSettingsViewModel : ObservableObject
 
     public string PollMinutes { get => _pollMinutes; set => Set(ref _pollMinutes, value ?? ""); }
 
+    /// <summary>"4": model calls at the same time for reviews and measurements (change add-manager-parallel).</summary>
+    public string Parallel { get => _parallel; set => Set(ref _parallel, value ?? ""); }
+
     public ObservableCollection<PostingRowViewModel> Authors { get; } = [];
 
     public string NewAuthor
@@ -179,6 +183,7 @@ public sealed class AutomationSettingsViewModel : ObservableObject
         StatsTime = s.StatsTime;
         Polling = s.Polling;
         PollMinutes = s.PollMinutes.ToString(CultureInfo.InvariantCulture);
+        Parallel = s.Parallel.ToString(CultureInfo.InvariantCulture);
         LoadAuthors();
     }
 
@@ -235,6 +240,8 @@ public sealed class AutomationSettingsViewModel : ObservableObject
                     : throw new ArgumentException("budget: a number of USD like 0.50, or empty for no limit");
             var minutes = int.TryParse(_pollMinutes, NumberStyles.None, CultureInfo.InvariantCulture, out var m) ? m
                 : throw new ArgumentException("minutes: a whole number like 15");
+            var parallel = int.TryParse(_parallel, NumberStyles.None, CultureInfo.InvariantCulture, out var p) && p is >= 1 and <= AutomationSettings.MaxParallel ? p
+                : throw new ArgumentException("model calls at the same time: 1 to 16");
             if (!TimeOnly.TryParse(_statsTime, CultureInfo.InvariantCulture, out _))
             {
                 throw new ArgumentException("statistics: a time like 18:00");
@@ -243,7 +250,7 @@ public sealed class AutomationSettingsViewModel : ObservableObject
             _automation.Save(_automation.Settings with
             {
                 Scheduled = _scheduled, Times = _times, ReleasedOnly = _rules == RuleOptions[1], Budget = budget, SkipUnchanged = _skipUnchanged,
-                CollectStats = _collectStats, StatsTime = _statsTime, Polling = _polling, PollMinutes = minutes,
+                CollectStats = _collectStats, StatsTime = _statsTime, Polling = _polling, PollMinutes = minutes, Parallel = parallel,
             });
             Message = _scheduled
                 ? "Saved. Scheduled run on weekdays at " + string.Join(", ", AutomationSettings.ParseTimes(_times).Select(t => t.ToString("HH:mm", CultureInfo.InvariantCulture))) + "."

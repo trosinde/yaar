@@ -131,6 +131,9 @@ Settings › **Automation and posting** lets reviews run without a click:
 - **Rules** – observe + released, or released only. **Budget per run** in USD: once it is used, no further pull
   request starts; the rest waits for the next run (one pull request can go over it). Empty means no limit.
 - **Skip pull requests without a new commit** – their saved results stay.
+- **Model calls at the same time** (1–16, default 4) – how many rules of one pull request, or calls of a measurement,
+  run at once; for reviews by hand, automatic runs and the gym. Pull requests are reviewed one after the other. Lower
+  it when the endpoint limits requests.
 - **Look for new pull requests every n minutes** – while the manager runs; the same run, so only new and changed pull
   requests cost model calls.
 - **Collect usage statistics daily** – as `yade stats collect`.

@@ -82,7 +82,7 @@ public static class PostingStore
 
 /// <summary>Options of an automatic run.</summary>
 /// <param name="Budget">USD per run; no further pull request starts once it is used. Null or 0: no limit.</param>
-public sealed record AutomationOptions(RuleStatus? Status = null, decimal? Budget = null, bool SkipUnchanged = true, string Version = "0.0.0");
+public sealed record AutomationOptions(RuleStatus? Status = null, decimal? Budget = null, bool SkipUnchanged = true, string Version = "0.0.0", int Parallel = 4);
 
 /// <summary>Result of an automatic run of one project.</summary>
 public sealed record AutomationResult(
@@ -110,7 +110,7 @@ public sealed class AutomationService(YadeEnvironment environment)
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(options);
-        using var workflow = new ReviewWorkflow(environment, project);
+        using var workflow = new ReviewWorkflow(environment, project) { Parallel = options.Parallel };
         var selection = new ReviewSelection(Status: options.Status);
         var open = workflow.PullRequests().Select(r => r.PullRequest).OrderBy(p => p.Id).ToList();
         var lines = new List<ReviewRunLine>();
