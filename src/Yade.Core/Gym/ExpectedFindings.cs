@@ -5,7 +5,8 @@ using Yade.Core.Cache;
 
 namespace Yade.Core.Gym;
 
-/// <summary>The cases of all rules in <c>evaluation/expected-findings.md</c>, and every error found.</summary>
+/// <summary>The cases of all rules in <c>evaluation/expected-findings.md</c> and <c>evaluation/feedback/</c>, and every error
+/// found.</summary>
 public sealed record ExpectedFindingsFile(IReadOnlyDictionary<string, IReadOnlyList<TestCase>> Cases, IReadOnlyList<RuleError> Errors)
 {
     public IReadOnlyList<TestCase> For(string ruleId) => Cases.GetValueOrDefault(ruleId) ?? [];
@@ -16,20 +17,61 @@ public static partial class ExpectedFindings
 {
     public const string RelativePath = "evaluation/expected-findings.md";
 
+    /// <summary>Cases from reviews, one file per decision below a folder per rule, in the same format (change
+    /// explain-false-positives): several people never change the same file.</summary>
+    public const string FeedbackFolder = "evaluation/feedback";
+
     [GeneratedRegex(@"^- ([A-Za-z][A-Za-z0-9_-]*):\s*(.*)$", RegexOptions.CultureInvariant)]
     private static partial Regex FieldPattern();
 
     [GeneratedRegex("^[0-9a-f]{40}([0-9a-f]{24})?$", RegexOptions.CultureInvariant)]
     private static partial Regex CommitPattern();
 
-    /// <summary>Reads the file below <paramref name="root"/>; a missing file means no cases.</summary>
+    /// <summary>Reads the file and the feedback below <paramref name="root"/>; missing files mean no cases. The same case
+    /// reported by two people counts once.</summary>
     public static ExpectedFindingsFile Load(string root)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(root);
         var file = Path.Join(root, RelativePath);
-        return File.Exists(file)
+        var main = File.Exists(file)
             ? Parse(File.ReadAllLines(file))
             : new ExpectedFindingsFile(new Dictionary<string, IReadOnlyList<TestCase>>(), []);
+        var feedback = FeedbackFiles(root);
+        if (feedback.Count == 0)
+        {
+            return main;
+        }
+
+        var errors = main.Errors.ToList();
+        var cases = main.Cases.ToDictionary(c => c.Key, c => c.Value.ToList(), StringComparer.Ordinal);
+        foreach (var relative in feedback)
+        {
+            var parsed = Parse(File.ReadAllLines(Path.Join(root, relative)));
+            errors.AddRange(parsed.Errors.Select(e => e with { File = relative }));
+            foreach (var testCase in parsed.Cases.Values.SelectMany(c => c))
+            {
+                if (!cases.TryGetValue(testCase.RuleId, out var list))
+                {
+                    cases[testCase.RuleId] = list = [];
+                }
+
+                if (!list.Exists(c => c.Name == testCase.Name))
+                {
+                    list.Add(testCase);
+                }
+            }
+        }
+
+        return new ExpectedFindingsFile(cases.ToDictionary(c => c.Key, c => (IReadOnlyList<TestCase>)c.Value, StringComparer.Ordinal), errors);
+    }
+
+    /// <summary>The feedback files of one rule or of all, as paths below <paramref name="root"/> with <c>/</c>.</summary>
+    public static IReadOnlyList<string> FeedbackFiles(string root, string? ruleId = null)
+    {
+        var folder = ruleId is null ? Path.Join(root, FeedbackFolder) : Path.Join(root, FeedbackFolder, ruleId);
+        return !Directory.Exists(folder) ? []
+            : [.. Directory.EnumerateFiles(folder, "*.md", SearchOption.AllDirectories)
+                .Select(f => Path.GetRelativePath(root, f).Replace('\\', '/')).Order(StringComparer.Ordinal)];
     }
 
     /// <summary>Parses the lines of the file.</summary>
@@ -200,9 +242,11 @@ public static partial class ExpectedFindings
             }
 
             return errors.Count == _errorsBefore && expect is { } e
-                ? new TestCase(rule, name, e, _firstFile, lineNumber, _files, pullRequest, line)
+                ? new TestCase(rule, name, e, _firstFile, lineNumber, _files, pullRequest, line, Text("reason"), Text("finding"))
                 : null;
         }
+
+        private string? Text(string key) => _fields.TryGetValue(key, out var field) && field.Value.Length > 0 ? field.Value : null;
 
         private Expectation? Expect(List<RuleError> errors)
         {

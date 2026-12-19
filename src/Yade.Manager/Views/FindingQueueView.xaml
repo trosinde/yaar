@@ -81,16 +81,38 @@
             <TextBlock Text="{Binding ObserveNote}" Style="{StaticResource Subtle}" Margin="0,6,0,0" Visibility="{Binding ObserveNote, Converter={StaticResource Visible}}" />
           </StackPanel>
         </Border>
-        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-          <TextBlock Style="{StaticResource Label}" Text="Reason (optional)" VerticalAlignment="Center" Margin="0,0,8,0" />
-          <ComboBox ItemsSource="{x:Static vm:FindingQueueViewModel.Reasons}" SelectedItem="{Binding Reason, Mode=TwoWay}" Width="280" IsTabStop="False" AutomationProperties.Name="Reason" />
+        <!-- "Wrong" asks why; the comment goes with the test case into the rule repository (change explain-false-positives). -->
+        <Border Style="{StaticResource Card}" Visibility="{Binding IsExplaining, Converter={StaticResource Visible}}">
+          <StackPanel>
+            <TextBlock Style="{StaticResource SectionTitle}" Text="Why is this finding wrong?" Margin="0,0,0,4" />
+            <TextBlock Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,0,0,8"
+                       Text="Your comment is stored with the finding as a good test case in the rule repository. The gym and the AI assistant use it to improve the rule; everyone with access to the repository can read it." />
+            <TextBox x:Name="WrongReason" Text="{Binding WrongReason, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72"
+                     VerticalContentAlignment="Top" AutomationProperties.Name="Why is this finding wrong?" IsVisibleChanged="OnReasonVisible">
+              <TextBox.InputBindings>
+                <KeyBinding Key="Enter" Modifiers="Control" Command="{Binding SaveWrongCommand}" />
+                <KeyBinding Key="Escape" Command="{Binding CancelWrongCommand}" />
+              </TextBox.InputBindings>
+            </TextBox>
+            <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+              <Button Style="{StaticResource Primary}" Content="Save as false positive  (Ctrl+Enter)" Command="{Binding SaveWrongCommand}" />
+              <Button Style="{StaticResource Link}" Content="Cancel  (Esc)" Command="{Binding CancelWrongCommand}" VerticalAlignment="Center" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+        <StackPanel Visibility="{Binding IsExplaining, Converter={StaticResource Visible}, ConverterParameter=invert}">
+          <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+            <TextBlock Style="{StaticResource Label}" Text="Reason to post or skip (optional)" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <ComboBox ItemsSource="{x:Static vm:FindingQueueViewModel.Reasons}" SelectedItem="{Binding Reason, Mode=TwoWay}" Width="280" IsTabStop="False" AutomationProperties.Name="Reason" />
+          </StackPanel>
+          <WrapPanel>
+            <Button Style="{StaticResource Primary}" Content="Post as comment  (P)" Command="{Binding PostCommand}" Margin="0,0,8,4" />
+            <Button Content="Wrong (false positive) …  (F)" Command="{Binding WrongCommand}" Margin="0,0,8,4" ToolTip="Asks why and stores the finding with your comment as a good test case" />
+            <Button Content="Skip  (S)" Command="{Binding SkipCommand}" Margin="0,0,8,4" />
+          </WrapPanel>
         </StackPanel>
-        <WrapPanel>
-          <Button Style="{StaticResource Primary}" Content="Post as comment  (P)" Command="{Binding PostCommand}" Margin="0,0,8,4" />
-          <Button Content="Wrong (false positive)  (F)" Command="{Binding WrongCommand}" Margin="0,0,8,4" />
-          <Button Content="Skip  (S)" Command="{Binding SkipCommand}" Margin="0,0,8,4" />
-        </WrapPanel>
         <TextBlock Text="{Binding Message}" Margin="0,8,0,0" TextWrapping="Wrap" Visibility="{Binding Message, Converter={StaticResource Visible}}" />
+        <TextBlock Text="{Binding PublishText}" Style="{StaticResource Subtle}" Margin="0,4,0,0" TextWrapping="Wrap" Visibility="{Binding PublishText, Converter={StaticResource Visible}}" />
         <Button Content="{Binding MeasureAgainLabel}" Command="{Binding MeasureAgainCommand}" HorizontalAlignment="Left" Margin="0,8,0,0"
                 Visibility="{Binding MeasureAgainLabel, Converter={StaticResource Visible}}" />
 

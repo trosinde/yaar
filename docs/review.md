@@ -96,8 +96,9 @@ The skill `yade-review-batch` runs the open pull requests and ends with this ove
 ## Apply and false positives
 
 `apply` posts each chosen finding as a comment thread on its file and line, under your account. It refuses when the
-pull request got new commits since the review. `false-positive` adds the location as a good case
-(`expect: clean`, pull request reference, no code copied) to `evaluation/expected-findings.md`; measure the rule again.
+pull request got new commits since the review. `false-positive` stores the location as a good case
+(`expect: clean`, pull request reference, no code copied) with the message of the finding and `--reason "<why it is
+wrong>"` in `evaluation/feedback/<rule-id>/` ([gym.md](gym.md)); measure the rule again.
 
 The skill `skills/yade-review/SKILL.md` guides through these steps in OpenCode or Copilot CLI.
 

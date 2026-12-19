@@ -1,5 +1,6 @@
 using System.Globalization;
 using Yade.Core.Cache;
+using Yade.Core.Gym;
 
 namespace Yade.Cli.Tests;
 
@@ -312,11 +313,13 @@ public sealed class ReviewCommandTests : IDisposable
     {
         Run("run", _rules, "--pr", "42", "--rule", "DEMO-001");
 
-        var (code, lines) = Run("false-positive", _rules, "--pr", "42", "--finding", "1");
+        var (code, lines) = Run("false-positive", _rules, "--pr", "42", "--finding", "1", "--reason", "Logged by the caller.");
 
         Assert.Equal(0, code);
         Assert.StartsWith("Added 'good: false positive in pull request 42 src/Demo/OrderWorker.cs:11' to DEMO-001", lines[0], StringComparison.Ordinal);
-        Assert.Contains("- repo: file://", File.ReadAllText(Path.Join(_rules, "evaluation", "expected-findings.md")), StringComparison.Ordinal);
+        var text = File.ReadAllText(Path.Join(_rules, Assert.Single(ExpectedFindings.FeedbackFiles(_rules, "DEMO-001"))));
+        Assert.Contains("- repo: file://", text, StringComparison.Ordinal);
+        Assert.Contains("- reason: Logged by the caller.", text, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -355,7 +358,7 @@ public sealed class ReviewCommandTests : IDisposable
 
         Assert.Equal(0, code);
         Assert.StartsWith("Added 'bad: missed in pull request 42 src/Demo/OrderWorker.cs:13' to DEMO-001", lines[0], StringComparison.Ordinal);
-        var cases = File.ReadAllText(Path.Join(_rules, "evaluation", "expected-findings.md"));
+        var cases = File.ReadAllText(Path.Join(_rules, Assert.Single(ExpectedFindings.FeedbackFiles(_rules, "DEMO-001"))));
         Assert.Contains("- expect: finding", cases, StringComparison.Ordinal);
         Assert.Contains("- line: 13", cases, StringComparison.Ordinal);
     }

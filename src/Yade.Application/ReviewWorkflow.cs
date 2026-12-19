@@ -295,7 +295,7 @@ public sealed class ReviewWorkflow : IDisposable
         var text = decision switch
         {
             TriageDecision.Post => PostOne(pr, number),
-            TriageDecision.Wrong => WrongOne(pr, number),
+            TriageDecision.Wrong => WrongOne(pr, number, reason),
             _ => "Skipped.",
         };
         TriageStore.Record(Reviews, _project.Repository, pr,
@@ -310,12 +310,8 @@ public sealed class ReviewWorkflow : IDisposable
         return posted == 1 ? string.Create(CultureInfo.InvariantCulture, $"Posted on pull request {pr}.") : "Nothing posted.";
     }
 
-    private string WrongOne(int pr, string number)
-    {
-        string? added = null;
-        _service.FalsePositive(_project.Rules, pr, [number], (rule, name) => added = $"{rule}: test case '{name}' added.");
-        return added ?? "No test case added.";
-    }
+    private string WrongOne(int pr, string number, string? reason) =>
+        _service.FalsePositive(_project.Rules, pr, [number], reason) is [var added, ..] ? $"{added.RuleId}: test case '{added.Name}' added." : "No test case added.";
 
     /// <summary>The code around the finding's line, read from the repository cache.</summary>
     public FindingExcerpt Excerpt(QueueItem item, int context = 3)
@@ -376,7 +372,7 @@ public sealed class ReviewWorkflow : IDisposable
     public IReadOnlyList<TriageEntry> Decisions(int pullRequest) => TriageStore.Load(Reviews, _project.Repository, pullRequest);
 
     /// <summary>A problem the rule did not find becomes a bad case of the pull request.</summary>
-    public string Missed(int pullRequest, string ruleId, string file, int? line) => _service.Missed(_project.Rules, pullRequest, ruleId, file, line);
+    public string Missed(int pullRequest, string ruleId, string file, int? line) => _service.Missed(_project.Rules, pullRequest, ruleId, file, line).Name;
 
     /// <summary>The pull request in the Azure DevOps web page; with <paramref name="file"/> its changes at that file.</summary>
     public string Url(int pullRequest, string? file = null) =>

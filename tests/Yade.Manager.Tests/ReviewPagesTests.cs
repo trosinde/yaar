@@ -1,4 +1,6 @@
+using Yade.Application;
 using Yade.Core;
+using Yade.Core.Gym;
 using Yade.Manager.Core;
 
 namespace Yade.Manager.Tests;
@@ -140,13 +142,38 @@ public sealed class ReviewPagesTests : IDisposable
         var queue = (FindingQueueViewModel)main.Page;
         await queue.Loading;
         var rule = queue.Current!.Finding.RuleId;
-        queue.Reason = "Wrong: context not seen";
+        var index = queue.Position;
 
-        await queue.WrongCommand.ExecuteAsync(null);
+        queue.WrongCommand.Execute(null);
+        Assert.True(queue.IsExplaining);
+        Assert.False(queue.SaveWrongCommand.CanExecute(null)); // the comment is what the gym needs
+        queue.CancelWrongCommand.Execute(null);
+        Assert.False(queue.IsExplaining);
+        Assert.Equal(index, queue.Position);
 
+        queue.WrongCommand.Execute(null);
+        queue.WrongReason = "The exception is logged\nby the caller.";
+        await queue.SaveWrongCommand.ExecuteAsync();
+        await queue.Publishing;
+
+        Assert.False(queue.IsExplaining);
+        Assert.Equal("", queue.WrongReason);
         Assert.Equal($"Measure {rule} again now", queue.MeasureAgainLabel);
-        var cases = File.ReadAllText(Path.Join(main.Picker.Current!.Rules, "evaluation", "expected-findings.md"));
-        Assert.Contains("good: false positive in pull request 42", cases, StringComparison.Ordinal);
+        Assert.Equal("Test cases stay local: the rule folder has no remote 'origin'", queue.PublishText);
+        var rules = main.Picker.Current!.Rules;
+        var added = ExpectedFindings.Load(rules).For(rule).Single(c => c.Reason is not null);
+        Assert.StartsWith("good: false positive in pull request 42", added.Name, StringComparison.Ordinal);
+        Assert.Equal("The exception is logged by the caller.", added.Reason);
+        Assert.Equal(Assert.Single(ExpectedFindings.FeedbackFiles(rules, rule)), Assert.Single(new PublishService(_manager.Context().Environment).FeedbackFiles(rules)));
+
+        TestManager.Git(rules, "add", "-A");
+        TestManager.Git(rules, "commit", "-m", "feedback");
+        Assert.Empty(new PublishService(_manager.Context().Environment).FeedbackFiles(rules));
+
+        main.OpenRule(rule);
+        var detail = (RuleDetailViewModel)main.Page;
+        await detail.Loading;
+        Assert.Contains(detail.Cases, c => c.Reason == "The exception is logged by the caller.");
     }
 
     [Fact]

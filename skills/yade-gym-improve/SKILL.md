@@ -13,7 +13,8 @@ already measures several models (`yade-gym`).
 
 0. **Rule and measurement.** If the user names no rule, show `yade rules list --project <name>` exactly as printed
    and let them pick. Show `yade gym show <rule-id> --project <name>` unchanged. Without a measurement, offer
-   `yade-gym` first and stop. Read the rule file, its section in `evaluation/expected-findings.md`, the case files and
+   `yade-gym` first and stop. Read the rule file, its section in `evaluation/expected-findings.md`, its
+   feedback from reviews in `evaluation/feedback/<rule-id>/` (`finding`: what the rule said, `reason`: why that was wrong), the case files and
    the runs of the latest result file (`evaluation/results/<rule-id>/…json`: per case and run hit or miss and the
    findings). Read `evaluation/results/<rule-id>/improvements.md` if it exists: do not propose again what was tried.
 1. **Overlap.** Does another rule find the same problem? Compare with the rules of the same category and with the
@@ -23,7 +24,8 @@ already measures several models (`yade-gym`).
    - too specific: the rule hangs on names, files or wording the case does not have; misses on the bad case, the
      findings do not mention the problem at all. Fix: describe the core of the problem instead of the single example.
    - too general: findings at the wrong place, vague findings, a finding on a good case (false positive), hits only by
-     chance. Fix: clear `Fail when` criteria, a sharper `Do not flag`, one counterexample.
+     chance. Fix: clear `Fail when` criteria, a sharper `Do not flag`, one counterexample. Start from the `reason` lines
+     of the feedback: several with the same reason are one missing `Do not flag`.
    Propose the change to the rule text as a diff (Instructions, Fail when, Do not flag); edit only after the user
    agreed.
 3. **The case is the problem.** If neither applies: is the expected finding unambiguous, is the case typical, is there

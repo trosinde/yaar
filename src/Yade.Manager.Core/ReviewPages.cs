@@ -934,7 +934,7 @@ public sealed class FindingRow(int index, QueueItem item) : ObservableObject
 public sealed class FindingQueueViewModel : BusyViewModel
 {
     public static readonly IReadOnlyList<string> Reasons =
-        ["", "Correct and important", "Correct, but not worth a comment", "Wrong: rule too broad", "Wrong: context not seen"];
+        ["", "Correct and important", "Correct, but not worth a comment"];
 
     private readonly ManagerContext _context;
     private readonly ReviewSession _session;
@@ -949,6 +949,9 @@ public sealed class FindingQueueViewModel : BusyViewModel
     private string? _message;
     private string? _wrongRule;
     private string? _wikiProblem;
+    private bool _isExplaining;
+    private string _wrongReason = "";
+    private string? _publishText;
     private string _missedRule = "";
     private string _missedFile = "";
     private string _missedLine = "";
@@ -963,7 +966,9 @@ public sealed class FindingQueueViewModel : BusyViewModel
         _review = review;
         _train = train;
         PostCommand = new AsyncCommand(() => DecideAsync(TriageDecision.Post), () => Current is not null && !IsDecided);
-        WrongCommand = new AsyncCommand(() => DecideAsync(TriageDecision.Wrong), () => Current is not null && !IsDecided);
+        WrongCommand = new RelayCommand(() => IsExplaining = true, () => Current is not null && !IsDecided);
+        SaveWrongCommand = new AsyncCommand(() => DecideAsync(TriageDecision.Wrong), () => IsExplaining && !IsDecided && _wrongReason.Trim().Length > 0);
+        CancelWrongCommand = new RelayCommand(StopExplaining);
         SkipCommand = new AsyncCommand(() => DecideAsync(TriageDecision.Skip), () => Current is not null && !IsDecided);
         BackCommand = new RelayCommand(() => Move(_index - 1), () => _index > 0);
         NextCommand = new RelayCommand(() => Move(_index + 1), () => _index < _items.Count - 1);
@@ -973,7 +978,7 @@ public sealed class FindingQueueViewModel : BusyViewModel
         RunAgainCommand = new RelayCommand(() => _review.OpenRunReview([Current!.Review.PullRequest], start: false), () => Current is not null);
         ToDoCommand = new RelayCommand(() => _review.OpenToDo());
         MissedCommand = new AsyncCommand(MissedAsync, () => Current is not null && _missedRule.Length > 0 && _missedFile.Length > 0);
-        foreach (var command in new[] { PostCommand, WrongCommand, SkipCommand, MissedCommand })
+        foreach (var command in new[] { PostCommand, SaveWrongCommand, SkipCommand, MissedCommand })
         {
             command.Failed += (_, ex) => Message = ex.Message;
         }
@@ -1092,6 +1097,38 @@ public sealed class FindingQueueViewModel : BusyViewModel
         private set => Set(ref _message, value);
     }
 
+    /// <summary>"Wrong" was chosen: the finding asks why (owner request 19.12.2026).</summary>
+    public bool IsExplaining
+    {
+        get => _isExplaining;
+        private set
+        {
+            Set(ref _isExplaining, value);
+            SaveWrongCommand.Refresh();
+        }
+    }
+
+    /// <summary>Why the finding is wrong; stored with the test case in the rule repository for the training in the gym.</summary>
+    public string WrongReason
+    {
+        get => _wrongReason;
+        set
+        {
+            Set(ref _wrongReason, value ?? "");
+            SaveWrongCommand.Refresh();
+        }
+    }
+
+    /// <summary>"Test case published to main (pull request 418)." or why it stays local.</summary>
+    public string? PublishText
+    {
+        get => _publishText;
+        private set => Set(ref _publishText, value);
+    }
+
+    /// <summary>The publishing of the last test case; tests await it.</summary>
+    public Task Publishing { get; private set; } = Task.CompletedTask;
+
     /// <summary>"Measure DEMO-003 again now" after a wrong finding.</summary>
     public string? MeasureAgainLabel => _wrongRule is null ? null : $"Measure {_wrongRule} again now";
 
@@ -1123,7 +1160,12 @@ public sealed class FindingQueueViewModel : BusyViewModel
 
     public AsyncCommand PostCommand { get; }
 
-    public AsyncCommand WrongCommand { get; }
+    /// <summary>Asks why the finding is wrong; <see cref="SaveWrongCommand"/> stores it.</summary>
+    public RelayCommand WrongCommand { get; }
+
+    public AsyncCommand SaveWrongCommand { get; }
+
+    public RelayCommand CancelWrongCommand { get; }
 
     public AsyncCommand SkipCommand { get; }
 
@@ -1144,7 +1186,7 @@ public sealed class FindingQueueViewModel : BusyViewModel
     private async Task DecideAsync(TriageDecision decision)
     {
         var item = Current!;
-        var reason = _reason.Length > 0 ? _reason : null;
+        var reason = decision == TriageDecision.Wrong ? _wrongReason.Trim() : _reason.Length > 0 ? _reason : null;
         var text = await _context.Jobs.Run($"{decision} finding {item.Finding.Number} of #{item.Review.PullRequest}",
             (_, _) => _session.Workflow.Decide(item, decision, reason));
         _context.Log.Info("triage", $"#{item.Review.PullRequest} {item.Finding.RuleId} {Location}: {decision}{(reason is null ? "" : " (" + reason + ")")}");
@@ -1160,6 +1202,12 @@ public sealed class FindingQueueViewModel : BusyViewModel
         }
 
         _wrongRule = decision == TriageDecision.Wrong ? item.Finding.RuleId : null;
+        if (decision == TriageDecision.Wrong)
+        {
+            PublishFeedback();
+        }
+
+        StopExplaining();
         Message = text + (IsDone ? " All findings decided." : "");
         Reason = "";
         OnPropertyChanged(nameof(MeasureAgainLabel));
@@ -1175,6 +1223,19 @@ public sealed class FindingQueueViewModel : BusyViewModel
         }
     }
 
+    private void StopExplaining()
+    {
+        IsExplaining = false;
+        WrongReason = "";
+    }
+
+    /// <summary>In the background: the next finding does not wait for the pull request.</summary>
+    private void PublishFeedback()
+    {
+        PublishText = null;
+        Publishing = _session.PublishFeedbackAsync(text => PublishText = text);
+    }
+
     private async Task MissedAsync()
     {
         var pr = Current!.Review.PullRequest;
@@ -1184,6 +1245,7 @@ public sealed class FindingQueueViewModel : BusyViewModel
         _context.Log.Info("triage", $"#{pr}: missed {rule} {file}:{line}");
         Message = $"{rule}: test case '{name}' added. Measure the rule again to see if it finds it.";
         _wrongRule = rule;
+        PublishFeedback();
         OnPropertyChanged(nameof(MeasureAgainLabel));
         MeasureAgainCommand.Refresh();
     }
@@ -1239,6 +1301,7 @@ public sealed class FindingQueueViewModel : BusyViewModel
     {
         _index = Math.Clamp(index, 0, Math.Max(0, _items.Count - 1));
         _excerpt = null;
+        StopExplaining();
         Refresh();
         if (Current is { } item)
         {
@@ -1277,11 +1340,12 @@ public sealed class FindingQueueViewModel : BusyViewModel
             OnPropertyChanged(name);
         }
 
-        foreach (var command in new[] { PostCommand, WrongCommand, SkipCommand, MissedCommand })
+        foreach (var command in new[] { PostCommand, SaveWrongCommand, SkipCommand, MissedCommand })
         {
             command.Refresh();
         }
 
+        WrongCommand.Refresh();
         BackCommand.Refresh();
         NextCommand.Refresh();
         OpenInAzureCommand.Refresh();

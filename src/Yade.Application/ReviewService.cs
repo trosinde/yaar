@@ -33,6 +33,9 @@ public enum UsageRecording
 /// <summary>A saved review: its file and the usage record's fate; <paramref name="UsageProblem"/> when it failed.</summary>
 public sealed record ReviewSaved(string File, UsageRecording Usage, string? UsageProblem);
 
+/// <summary>A test case made from a review: its rule, its name and its file below the rule folder.</summary>
+public sealed record AddedCase(string RuleId, string Name, string File);
+
 /// <summary>An overview: what the client prints, and the file of the same overview as an HTML page (null with
 /// <paramref name="PageProblem"/> when it could not be written).</summary>
 public sealed record OverviewResult(OverviewView View, string? Page, string? PageProblem);
@@ -379,11 +382,12 @@ public sealed class ReviewService : IDisposable
 
     private static string FirstLine(string text) => text.Split('\n', 2)[0].Trim();
 
-    /// <summary>Wrong findings become good cases of their rules; <paramref name="added"/> gets the rule and the case name.</summary>
-    public void FalsePositive(string root, int pullRequest, IReadOnlyList<string> numbers, Action<string, string> added)
+    /// <summary>Wrong findings become good cases of their rules, each with what the rule reported and
+    /// <paramref name="reason"/>, why that is wrong (change explain-false-positives).</summary>
+    public IReadOnlyList<AddedCase> FalsePositive(string root, int pullRequest, IReadOnlyList<string> numbers, string? reason = null)
     {
-        ArgumentNullException.ThrowIfNull(added);
         var review = Load(pullRequest);
+        var added = new List<AddedCase>();
         foreach (var finding in SelectFindings(review, numbers))
         {
             if (finding.File is null)
@@ -393,14 +397,15 @@ public sealed class ReviewService : IDisposable
             }
 
             var name = string.Create(CultureInfo.InvariantCulture, $"good: false positive in pull request {pullRequest} {finding.File}:{finding.Line}");
-            AddCase.AddPullRequest(root, finding.RuleId, name, Expectation.Clean,
-                new PullRequestRef(review.CloneUrl, review.SourceRef, review.BaseCommit, review.SourceCommit), finding.File, null);
-            added(finding.RuleId, name);
+            added.Add(new AddedCase(finding.RuleId, name, AddCase.AddFeedback(root, finding.RuleId, name, Expectation.Clean,
+                new PullRequestRef(review.CloneUrl, review.SourceRef, review.BaseCommit, review.SourceCommit), pullRequest, finding.File, null, finding.Message, reason)));
         }
+
+        return added;
     }
 
-    /// <summary>A problem the rule did not find becomes a bad case of the pull request; returns the case name.</summary>
-    public string Missed(string root, int pullRequest, string ruleId, string file, int? line)
+    /// <summary>A problem the rule did not find becomes a bad case of the pull request.</summary>
+    public AddedCase Missed(string root, int pullRequest, string ruleId, string file, int? line)
     {
         var review = Load(pullRequest);
         if (!RuleLoader.Load(root).Rules.Any(r => r.Id == ruleId))
@@ -410,9 +415,8 @@ public sealed class ReviewService : IDisposable
 
         var at = line is { } number ? ":" + number.ToString(CultureInfo.InvariantCulture) : "";
         var name = string.Create(CultureInfo.InvariantCulture, $"bad: missed in pull request {pullRequest} {file}{at}");
-        AddCase.AddPullRequest(root, ruleId, name, Expectation.Finding,
-            new PullRequestRef(review.CloneUrl, review.SourceRef, review.BaseCommit, review.SourceCommit), file, line);
-        return name;
+        return new AddedCase(ruleId, name, AddCase.AddFeedback(root, ruleId, name, Expectation.Finding,
+            new PullRequestRef(review.CloneUrl, review.SourceRef, review.BaseCommit, review.SourceCommit), pullRequest, file, line, null, null));
     }
 
     public void Dispose() => _azure.Dispose();

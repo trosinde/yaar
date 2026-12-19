@@ -49,7 +49,7 @@ internal static class CommandLine
                 yade review overview <root> --repo <url> --pr <id>[,<id>…] [--all] [--open]   (matrix of the saved reviews per category, no model call; also as HTML page)
                 yade review overview <root> --repo <url> --open   (page of the last overview in the browser)
                 yade review apply --repo <url> --pr <id> --finding <n>[,<n>]
-                yade review false-positive <root> --repo <url> --pr <id> --finding <n>
+                yade review false-positive <root> --repo <url> --pr <id> --finding <n> [--reason "<why it is wrong>"]
                 yade review show --repo <url> --pr <id> [--finding <n>[,<n>]] [--context <lines>]
                 yade review missed <root> --repo <url> --pr <id> --rule <id> --file <path> [--line <n>]
                 yade stats collect [<root>]   (usage records of reviews into the rule repository's branch yade-stats)

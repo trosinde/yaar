@@ -20,7 +20,7 @@ public sealed record LadderStep(string Name, bool Reached, bool Current)
 public sealed record RuleSection(string Heading, string Text);
 
 /// <summary>A test case as the detail lists it.</summary>
-public sealed record CaseRow(string Kind, string Name, string Source);
+public sealed record CaseRow(string Kind, string Name, string Source, string Reason);
 
 /// <summary>A stored measurement as the detail lists it.</summary>
 public sealed record MeasurementRow(string When, string Proposal, string Models, string File);
@@ -236,7 +236,7 @@ public sealed class RuleDetailViewModel : BusyViewModel
         foreach (var testCase in loaded.Detail?.Cases ?? [])
         {
             Cases.Add(new CaseRow(testCase.Expect == Expectation.Finding ? "bad" : "good", testCase.Name,
-                testCase.PullRequest is { } pr ? $"pull request {pr.Ref} ({pr.Base}..{pr.Head})" : "dry run" + (testCase.File is null ? "" : " · " + testCase.File)));
+                testCase.PullRequest is { } pr ? $"pull request {pr.Ref} ({pr.Base}..{pr.Head})" : "dry run" + (testCase.File is null ? "" : " · " + testCase.File), testCase.Reason ?? ""));
         }
 
         Measurements.Clear();

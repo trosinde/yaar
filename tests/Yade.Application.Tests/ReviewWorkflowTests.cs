@@ -1,4 +1,5 @@
 using Yade.Core;
+using Yade.Core.Gym;
 using Yade.Core.Review;
 
 namespace Yade.Application.Tests;
@@ -143,12 +144,14 @@ public sealed class ReviewWorkflowTests : IDisposable
         workflow.Run([pr], ReviewFixture.DemoRule, skipUnchanged: false, "0.0.0-test", cancel: TestContext.Current.CancellationToken);
         var item = Assert.Single(workflow.Queue([42]));
 
-        Assert.StartsWith("DEMO-001: test case 'good: false positive in pull request 42", workflow.Decide(item, TriageDecision.Wrong, null), StringComparison.Ordinal);
+        Assert.StartsWith("DEMO-001: test case 'good: false positive in pull request 42", workflow.Decide(item, TriageDecision.Wrong, "Logged by the caller."), StringComparison.Ordinal);
         Assert.StartsWith("bad: missed in pull request 42 src/Demo/OrderWorker.cs:5", workflow.Missed(42, "DEMO-001", "src/Demo/OrderWorker.cs", 5), StringComparison.Ordinal);
 
-        var cases = File.ReadAllText(Path.Join(_fixture.Rules, "evaluation", "expected-findings.md"));
-        Assert.Contains("good: false positive in pull request 42", cases, StringComparison.Ordinal);
-        Assert.Contains("bad: missed in pull request 42", cases, StringComparison.Ordinal);
+        var cases = ExpectedFindings.Load(_fixture.Rules).For("DEMO-001");
+        var wrong = cases.Single(c => c.Name.StartsWith("good: false positive in pull request 42", StringComparison.Ordinal));
+        Assert.Equal("Logged by the caller.", wrong.Reason);
+        Assert.Equal(item.Finding.Message, wrong.Reported);
+        Assert.Contains(cases, c => c.Name.StartsWith("bad: missed in pull request 42", StringComparison.Ordinal));
         Assert.DoesNotContain(_fixture.Azure.Requests, r => r.Method == HttpMethod.Post);
     }
 

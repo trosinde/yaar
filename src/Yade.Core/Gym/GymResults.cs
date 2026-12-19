@@ -101,7 +101,8 @@ public static class GymResults
             ? File.Exists(ruleFile) && RuleFingerprint(File.ReadAllText(ruleFile)) != fingerprint
             : Changed(root, ruleRelativePath, git) is { } changed && changed > result.Started;
         var casesStale = Changed(root, ExpectedFindings.RelativePath, git) is { } cases && cases > result.Started;
-        var stale = ruleStale ? ruleRelativePath : casesStale ? ExpectedFindings.RelativePath : null;
+        var stale = ruleStale ? ruleRelativePath : casesStale ? ExpectedFindings.RelativePath
+            : ExpectedFindings.FeedbackFiles(root, result.RuleId).FirstOrDefault(f => Changed(root, f, git) is { } added && added > result.Started);
         if (stale is not null)
         {
             throw new InvalidOperationException($"measurement is older than {stale}; measure again");

@@ -6,7 +6,7 @@ using Yade.Manager.Core;
 
 namespace Yade.Manager.Views;
 
-/// <summary>The finding queue; takes the keyboard focus so P (post), F (wrong), S (skip), J (next) and K (previous) work
+/// <summary>The finding queue; takes the keyboard focus so P (post), F (wrong, asks why), S (skip), J (next) and K (previous) work
 /// at once; ↓ / ↑ move in the list.
 /// WPF key bindings do not take letters without a modifier, so the keys are handled here, except while typing.</summary>
 public partial class FindingQueueView : UserControl
@@ -17,6 +17,10 @@ public partial class FindingQueueView : UserControl
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e) => Focus();
+
+    /// <summary>The comment field takes the focus when it appears and gives it back for the keys when it goes.</summary>
+    private void OnReasonVisible(object sender, DependencyPropertyChangedEventArgs e) =>
+        Dispatcher.BeginInvoke(() => _ = e.NewValue is true ? WrongReason.Focus() : IsVisible && Focus(), System.Windows.Threading.DispatcherPriority.Input);
 
     private void OnKey(object sender, KeyEventArgs e)
     {

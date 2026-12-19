@@ -81,6 +81,17 @@ the rule repository. Real pull requests are optional but an advantage; the resul
 - line: 88
 ````
 
+### Feedback from reviews: `evaluation/feedback/<rule-id>/`
+
+A finding marked wrong and a missed problem become pull request cases in a file of their own, in the same format, named
+`pr<id>-<hash>.md`. So several people never change the same file. Two more fields, only for people and the skills:
+
+- `finding` – what the rule had reported,
+- `reason` – why that is wrong, in the words of the reviewer.
+
+The gym measures these cases like the others; the same case from two people counts once. Delete a file to take its case
+back.
+
 Unknown fields and text between the fields are ignored. Example: `demo/evaluation/expected-findings.md`.
 
 ## Settings in `yade.json`
