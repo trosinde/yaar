@@ -45,14 +45,20 @@
             <DataTemplate DataType="{x:Type vm:RuleSection}">
               <StackPanel Margin="0,0,0,10">
                 <TextBlock Text="{Binding Heading}" FontWeight="SemiBold" />
-                <TextBlock Text="{Binding Text}" />
+                <views:MarkdownView Markdown="{Binding Text}" />
               </StackPanel>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
       </TabItem>
       <TabItem Header="Rule text">
-        <TextBox Style="{StaticResource Mono}" Text="{Binding Text, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" Margin="8" />
+        <!-- Rendered; the header is shown as code above, the file itself under "Markdown source". -->
+        <StackPanel Margin="8">
+          <views:MarkdownView Markdown="{Binding Text}" />
+          <Expander Header="Markdown source" Margin="0,8,0,0">
+            <views:CodeView Code="{Binding Text}" CodeLanguage="markdown" Margin="0,4,0,0" />
+          </Expander>
+        </StackPanel>
       </TabItem>
       <TabItem Header="Test cases">
         <DataGrid ItemsSource="{Binding Cases}" Margin="8">
@@ -93,8 +99,9 @@
             <Button Style="{StaticResource Link}" Content="Generate pages again" Command="{Binding WikiCommand}"
                     ToolTip="Writes the wiki pages into the rule repository (no commit)." />
           </StackPanel>
-          <TextBox Text="{Binding WikiPage, Mode=OneWay}" IsReadOnly="True" FontFamily="Cascadia Mono, Consolas" FontSize="12.5"
-                   TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" MaxHeight="520" AutomationProperties.Name="Wiki page" />
+          <Border Style="{StaticResource Card}">
+            <views:MarkdownView Markdown="{Binding WikiPage}" AutomationProperties.Name="Wiki page" />
+          </Border>
         </StackPanel>
       </TabItem>
       <TabItem Header="History">

@@ -602,6 +602,7 @@ public sealed class LastRunPageViewModel : BusyViewModel
     private readonly ReviewSession _session;
     private readonly IReviewNavigator _navigator;
     private string _text = "";
+    private string _markdown = "";
     private string? _page;
     private string? _problem;
     private List<int> _withFindings = [];
@@ -626,6 +627,13 @@ public sealed class LastRunPageViewModel : BusyViewModel
         private set => Set(ref _text, value);
     }
 
+    /// <summary>The same overview as Markdown from the core; the window renders it as tables (owner test 19.12.2026).</summary>
+    public string Markdown
+    {
+        get => _markdown;
+        private set => Set(ref _markdown, value);
+    }
+
     public string? Problem
     {
         get => _problem;
@@ -647,17 +655,18 @@ public sealed class LastRunPageViewModel : BusyViewModel
             var rows = _session.Workflow.PullRequests();
             var reviewed = rows.Where(r => r.Reviewed).Select(r => r.PullRequest.Id).ToList();
             var overview = _session.Workflow.Overview(reviewed, all);
-            return (text: Render(overview.View), page: overview.Page, problem: overview.PageProblem,
+            return (text: Render(overview.View), markdown: OverviewMarkdown.Render(overview.View), page: overview.Page, problem: overview.PageProblem,
                 withFindings: rows.Where(r => r.Undecided > 0 && !r.Changed).Select(r => r.PullRequest.Id).ToList());
         }
         catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or IOException or ArgumentException or TaskCanceledException)
         {
             _context.Log.Warning("review", "overview not built", ex);
-            return (text: "", page: Loaded.None, problem: Loaded.Problem(ex.Message), withFindings: new List<int>());
+            return (text: "", markdown: "", page: Loaded.None, problem: Loaded.Problem(ex.Message), withFindings: new List<int>());
         }
     }, loaded =>
     {
         Text = loaded.text;
+        Markdown = loaded.markdown;
         _page = loaded.page;
         Problem = loaded.problem;
         _withFindings = loaded.withFindings;
@@ -704,7 +713,42 @@ public sealed class LastRunPageViewModel : BusyViewModel
     }
 }
 
-/// <summary>"Going through findings" (requirements "Going through findings" and "Missed problem").</summary>
+/// <summary>A finding in the list of the findings page: severity, rule, place and what was decided.</summary>
+public sealed class FindingRow(int index, QueueItem item) : ObservableObject
+{
+    private string _decision = "open";
+
+    public int Index { get; } = index;
+
+    public QueueItem Item { get; } = item;
+
+    /// <summary>"🔴 critical", "🟠 major", "🟡 minor".</summary>
+    public string Severity => Reviewer.Mark(Item.Finding.Severity) + " " + GymClassify.Name(Item.Finding.Severity);
+
+    public string Level => Item.Finding.Level;
+
+    public string Rule => Item.Finding.RuleId;
+
+    public string RuleTitle => Item.Finding.RuleTitle;
+
+    public string PullRequest => "#" + Item.Review.PullRequest.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>"OrderWorker.cs:11" (file name only; the tooltip has the path).</summary>
+    public string Location => Item.Finding.File is not { } file ? "(no file)"
+        : Path.GetFileName(file) + (Item.Finding.Line is { } line ? ":" + line.ToString(CultureInfo.InvariantCulture) : "");
+
+    public string FilePath => Item.Finding.File ?? "";
+
+    /// <summary>"open", "posted", "wrong", "skipped".</summary>
+    public string Decision
+    {
+        get => _decision;
+        set => Set(ref _decision, value);
+    }
+}
+
+/// <summary>"Going through findings" (requirements "Going through findings" and "Missed problem"): a list of all
+/// findings left and the chosen one right, with Previous / Next, as the design board "PRDetail" (owner test 19.12.2026).</summary>
 public sealed class FindingQueueViewModel : BusyViewModel
 {
     public static readonly IReadOnlyList<string> Reasons =
@@ -739,6 +783,7 @@ public sealed class FindingQueueViewModel : BusyViewModel
         WrongCommand = new AsyncCommand(() => DecideAsync(TriageDecision.Wrong), () => Current is not null && !IsDecided);
         SkipCommand = new AsyncCommand(() => DecideAsync(TriageDecision.Skip), () => Current is not null && !IsDecided);
         BackCommand = new RelayCommand(() => Move(_index - 1), () => _index > 0);
+        NextCommand = new RelayCommand(() => Move(_index + 1), () => _index < _items.Count - 1);
         MeasureAgainCommand = new RelayCommand(() => _train.Measure([_wrongRule!]), () => _wrongRule is not null);
         OpenInAzureCommand = new RelayCommand(() => _context.Shell.OpenUrl(_session.Workflow.Url(Current!.Review.PullRequest)), () => Current is not null);
         RunAgainCommand = new RelayCommand(() => _review.OpenRunReview([Current!.Review.PullRequest], start: false), () => Current is not null);
@@ -752,11 +797,54 @@ public sealed class FindingQueueViewModel : BusyViewModel
         Loading = LoadLatest("Reading findings …", () => _session.Workflow.Queue(_pullRequests), queue =>
         {
             _items.AddRange(queue);
+            foreach (var (item, i) in _items.Select((item, i) => (item, i)))
+            {
+                Items.Add(new FindingRow(i, item));
+            }
+
             Move(0);
         });
     }
 
     public QueueItem? Current => _index < _items.Count ? _items[_index] : null;
+
+    /// <summary>All findings of the pull requests, most severe first; the list on the left.</summary>
+    public ObservableCollection<FindingRow> Items { get; } = [];
+
+    /// <summary>The finding chosen in the list; choosing one shows it.</summary>
+    public FindingRow? Selected
+    {
+        get => _index < Items.Count ? Items[_index] : null;
+        set
+        {
+            if (value is not null && value.Index != _index)
+            {
+                Move(value.Index);
+            }
+        }
+    }
+
+    /// <summary>"Next ›": the next finding, decided or not.</summary>
+    public RelayCommand NextCommand { get; }
+
+    /// <summary>Message and fix as Markdown, rendered by the window.</summary>
+    public string FindingMarkdown => Current is not { Finding: var f } ? ""
+        : f.Message + (string.IsNullOrWhiteSpace(f.Fix) ? "" : "\n\n**Fix:** " + f.Fix);
+
+    /// <summary>The code of the excerpt, without numbers; <see cref="CodeFirstLine"/> and <see cref="CodeMarkedLine"/>
+    /// place it in the file.</summary>
+    public string CodeText => _excerpt is null || _excerpt.NotInPullRequest ? "" : string.Join("\n", _excerpt.Lines.Select(l => l.Text));
+
+    public int CodeFirstLine => _excerpt?.Lines.FirstOrDefault()?.Number ?? 1;
+
+    public int CodeMarkedLine => _excerpt?.Lines.FirstOrDefault(l => l.Marked)?.Number ?? 0;
+
+    public string CodeFile => Current?.Finding.File ?? "";
+
+    public bool HasCode => CodeText.Length > 0;
+
+    /// <summary>"(the file is not in the pull request)" when there is no code to show.</summary>
+    public string? CodeNote => _excerpt is { NotInPullRequest: true } ? "The file is not in the pull request." : null;
 
     public bool IsDecided => _decided.Contains(_index);
 
@@ -860,6 +948,16 @@ public sealed class FindingQueueViewModel : BusyViewModel
             (_, _) => _session.Workflow.Decide(item, decision, reason));
         _context.Log.Info("triage", $"#{item.Review.PullRequest} {item.Finding.RuleId} {Location}: {decision}{(reason is null ? "" : " (" + reason + ")")}");
         _decided.Add(_index);
+        if (_index < Items.Count)
+        {
+            Items[_index].Decision = decision switch
+            {
+                TriageDecision.Post => "posted",
+                TriageDecision.Wrong => "wrong",
+                _ => "skipped",
+            };
+        }
+
         _wrongRule = decision == TriageDecision.Wrong ? item.Finding.RuleId : null;
         Message = text + (IsDone ? " All findings decided." : "");
         Reason = "";
@@ -908,7 +1006,10 @@ public sealed class FindingQueueViewModel : BusyViewModel
             if (ReferenceEquals(Current, item))
             {
                 _excerpt = excerpt;
-                OnPropertyChanged(nameof(Code));
+                foreach (var name in new[] { nameof(Code), nameof(CodeText), nameof(CodeFirstLine), nameof(CodeMarkedLine), nameof(HasCode), nameof(CodeNote) })
+                {
+                    OnPropertyChanged(name);
+                }
             }
         }
         catch (Exception ex) when (ex is InvalidOperationException or IOException or ArgumentException)
@@ -920,7 +1021,9 @@ public sealed class FindingQueueViewModel : BusyViewModel
     private void Refresh()
     {
         foreach (var name in new[] { nameof(Current), nameof(IsDecided), nameof(IsDone), nameof(Position), nameof(PullRequest), nameof(Rule),
-            nameof(Location), nameof(FindingMessage), nameof(Fix), nameof(ObserveNote), nameof(Code), nameof(Comment) })
+            nameof(Location), nameof(FindingMessage), nameof(Fix), nameof(ObserveNote), nameof(Code), nameof(Comment),
+            nameof(Selected), nameof(FindingMarkdown), nameof(CodeText), nameof(CodeFirstLine), nameof(CodeMarkedLine), nameof(CodeFile),
+            nameof(HasCode), nameof(CodeNote) })
         {
             OnPropertyChanged(name);
         }
@@ -931,6 +1034,7 @@ public sealed class FindingQueueViewModel : BusyViewModel
         }
 
         BackCommand.Refresh();
+        NextCommand.Refresh();
         OpenInAzureCommand.Refresh();
         RunAgainCommand.Refresh();
     }

@@ -9,10 +9,12 @@
       <Button Style="{StaticResource Primary}" Content="Go through all findings" Command="{Binding GoThroughCommand}" />
       <Button Content="Run again" Command="{Binding RunAgainCommand}" Margin="8,0,0,0" />
       <Button Content="Full matrix" Command="{Binding AllCommand}" Margin="8,0,0,0" />
-      <Button Content="Open as page" Command="{Binding OpenPageCommand}" Margin="8,0,0,0" />
     </StackPanel>
     <views:BusyBar />
     <TextBlock Text="{Binding Problem}" Foreground="{DynamicResource RedFgBrush}" Margin="0,0,0,10" Visibility="{Binding Problem, Converter={StaticResource Visible}}" />
-    <TextBox Style="{StaticResource Mono}" Text="{Binding Text, Mode=OneWay}" IsReadOnly="True" HorizontalScrollBarVisibility="Auto" />
+    <!-- The overview as tables (owner test 19.12.2026: it was the console text); "Open as page" is gone in the manager. -->
+    <Border Style="{StaticResource Card}">
+      <views:MarkdownView Markdown="{Binding Markdown}" />
+    </Border>
   </StackPanel>
 </UserControl>

@@ -16,6 +16,52 @@ public sealed record OverviewTable(string Title, IReadOnlyList<string> Columns, 
 public sealed record OverviewView(
     string Header, string? Status, IReadOnlyList<OverviewTable> Tables, IReadOnlyList<string> Notes, string Legend);
 
+/// <summary>The overview as Markdown, the same for every client (decision 43): the manager renders it, an agent shows
+/// it as tables (owner test 19.12.2026: the manager showed the console text).</summary>
+public static class OverviewMarkdown
+{
+    public static string Render(OverviewView view)
+    {
+        ArgumentNullException.ThrowIfNull(view);
+        var text = new System.Text.StringBuilder();
+        text.Append("**").Append(Cell(view.Header)).Append("**\n\n");
+        if (!string.IsNullOrEmpty(view.Status))
+        {
+            text.Append(view.Status).Append("\n\n");
+        }
+
+        foreach (var table in view.Tables)
+        {
+            if (table.Title.Length > 0)
+            {
+                text.Append("### ").Append(table.Title).Append("\n\n");
+            }
+
+            text.Append("| ").Append(string.Join(" | ", table.Columns.Select(Cell))).Append(" |\n");
+            text.Append('|').Append(string.Concat(table.Columns.Select(_ => "---|"))).Append('\n');
+            foreach (var row in table.Rows)
+            {
+                text.Append("| ").Append(string.Join(" | ", row.Select(Cell))).Append(" |\n");
+            }
+
+            text.Append('\n');
+            if (table.Note is { } note)
+            {
+                text.Append(note).Append("\n\n");
+            }
+        }
+
+        foreach (var note in view.Notes.Append(view.Legend))
+        {
+            text.Append(note).Append("\n\n");
+        }
+
+        return text.ToString().TrimEnd() + "\n";
+    }
+
+    private static string Cell(string text) => text.Replace("|", "\\|", StringComparison.Ordinal).ReplaceLineEndings(" ");
+}
+
 /// <summary>Pull requests and findings of the last overview of one selection, to mark what is new.</summary>
 public sealed record OverviewSnapshot(IReadOnlyList<int> PullRequests, IReadOnlyList<string> Findings);
 
