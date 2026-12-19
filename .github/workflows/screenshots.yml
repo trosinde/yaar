@@ -1,0 +1,50 @@
+name: Screenshots
+
+# Renders the real manager views with synthetic demo data (tools/Screenshots) on a Windows runner and uploads
+# docs/manual/images and docs/assets as artifact "screenshots". Commit the files from the artifact when the UI
+# changed; nothing is committed or published by this workflow. Same as the owner's MCP servers.
+on:
+  pull_request:
+    paths:
+      - 'src/Yade.Manager/**'
+      - 'src/Yade.Manager.Core/**'
+      - 'tools/Screenshots/**'
+      - 'demo/**'
+      - '.github/workflows/screenshots.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+
+jobs:
+  render:
+    name: Render screenshots (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Render
+        shell: pwsh
+        run: dotnet run -c Release --project tools/Screenshots -- .
+
+      - name: Upload screenshots
+        uses: actions/upload-artifact@v7
+        with:
+          name: screenshots
+          path: |
+            docs/manual/images/*.png
+            docs/assets/*.png
+          if-no-files-found: error
