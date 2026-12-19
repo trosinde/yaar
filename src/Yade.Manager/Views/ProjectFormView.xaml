@@ -1,6 +1,7 @@
 <UserControl x:Class="Yade.Manager.Views.ProjectFormView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Yade.Manager.Core;assembly=Yade.Manager.Core">
   <StackPanel MaxWidth="680" HorizontalAlignment="Left">
     <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding Title}" />
     <TextBlock Style="{StaticResource Label}" Text="Name" Margin="0,10,0,4" />
