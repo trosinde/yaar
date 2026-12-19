@@ -114,7 +114,7 @@ public sealed class JobRegistry(IUiDispatcher dispatcher, DiagnosticLog? log = n
     public async Task<T> Run<T>(string name, Func<IProgress<string>, CancellationToken, T> work, bool canStop = false)
     {
         ArgumentNullException.ThrowIfNull(work);
-        var job = new Job(name, canStop, DateTimeOffset.Now);
+        using var job = new Job(name, canStop, DateTimeOffset.Now);
         dispatcher.Post(() =>
         {
             Jobs.Add(job);
@@ -148,7 +148,6 @@ public sealed class JobRegistry(IUiDispatcher dispatcher, DiagnosticLog? log = n
                 job.IsDone = true;
                 Changed?.Invoke(this, EventArgs.Empty);
             });
-            job.Dispose();
         }
     }
 

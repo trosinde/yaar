@@ -31,6 +31,7 @@ public sealed partial class DiagnosticLog
     private readonly string _component;
     private readonly TimeProvider _time;
 
+    /// <summary>Creates a log that writes daily files into <paramref name="folder"/>.</summary>
     /// <param name="folder">The log folder.</param>
     /// <param name="component">"manager", "cli" or "install": who writes.</param>
     public DiagnosticLog(string folder, string component, TimeProvider? time = null)

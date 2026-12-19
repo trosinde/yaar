@@ -138,8 +138,12 @@ internal sealed class ReviewFixture : IDisposable
                 : path.EndsWith("/pullrequests", StringComparison.OrdinalIgnoreCase) ? "{\"value\":[" + PullRequest(42) + (Second ? "," + PullRequest(43) : "") + "]}"
                 : path.Contains("/pullrequests/", StringComparison.OrdinalIgnoreCase) ? PullRequest(path.EndsWith("/43", StringComparison.Ordinal) ? 43 : 42)
                 : """{"defaultBranch":"refs/heads/main"}""";
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") });
+            return Task.FromResult(Json(json));
         }
+
+        /// <summary>The response goes to the caller, which disposes it.</summary>
+        private static HttpResponseMessage Json(string json) =>
+            new(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
     }
 
     /// <summary>Model calls to the fake models, everything else to the fake Azure DevOps.</summary>
