@@ -28,6 +28,8 @@ public sealed class Fixture : IDisposable
 
     private readonly Dictionary<string, string?> _variables = [];
 
+    private static readonly JsonSerializerOptions _indented = new() { WriteIndented = true };
+
     private Fixture(string root) => Root = root;
 
     /// <summary>The temporary folder; shown as <see cref="DisplayRoot"/> in the pictures.</summary>
@@ -51,6 +53,7 @@ public sealed class Fixture : IDisposable
         v["YADE_STATS"] = Path.Join(fx.Root, "stats");
         v["YADE_API_KEY"] = "synthetic-screenshot-key";
         SetupService.SetEndpoint(v["YADE_MODELS"]!, "https://llm.example.local/v1");
+        AddPrices(v["YADE_MODELS"]!);
 
         fx.Rules = fx.DemoRules();
         var azure = fx.CodeRepositoryWithPullRequests();
@@ -91,6 +94,20 @@ public sealed class Fixture : IDisposable
         }
     }
 
+    /// <summary>Prices per million tokens, so the gym starts with the cheapest model and costs are shown.</summary>
+    private static void AddPrices(string file)
+    {
+        var json = JsonNode.Parse(File.ReadAllText(file))!.AsObject();
+        var prices = new JsonObject();
+        foreach (var (model, input, output) in new[] { ("model-a", 0.10, 0.40), ("model-b", 0.40, 1.60), ("gpt-4.1-mini", 0.80, 3.20), ("gpt-4.1", 2.00, 8.00) })
+        {
+            prices[model] = new JsonObject { ["inputPerMillion"] = input, ["outputPerMillion"] = output };
+        }
+
+        json["prices"] = prices;
+        File.WriteAllText(file, json.ToJsonString(_indented));
+    }
+
     /// <summary>A git copy of the demo rules on <c>main</c>, so releases can commit.</summary>
     private string DemoRules()
     {
@@ -107,6 +124,7 @@ public sealed class Fixture : IDisposable
         var dispose = Path.Join(target, "rules", "resources", "dispose-fields.md");
         File.WriteAllText(dispose, File.ReadAllText(dispose).Replace("status: observe", "status: released", StringComparison.Ordinal));
         Git(target, "init", "-b", "main");
+        Identity(target);
         Git(target, "add", "-A");
         Git(target, "commit", "-m", "Demo rules");
         return target;
@@ -118,6 +136,7 @@ public sealed class Fixture : IDisposable
         var source = Path.Join(Root, "app");
         Directory.CreateDirectory(source);
         Git(source, "init", "-b", "main");
+        Identity(source);
         Write(source, "README.md", "# Demo shop\n");
         Write(source, "src/Shop/Order.cs", "namespace Shop;\n\npublic sealed record Order(int Id, decimal Total);\n");
         Git(source, "add", "-A");
@@ -156,14 +175,21 @@ public sealed class Fixture : IDisposable
             ("Demo Architects", 0));
         Completed(33, "Order history page", "Max Muster", "feature/order-history", "src/Shop/OrderHistory.cs", Code.Clean("OrderHistory"), 48,
             ("Demo Architects", 10), ("Erika Muster", 5));
-        Completed(34, "Nightly report stream", "Erika Muster", "feature/nightly-report", "src/Shop/NightlyReport.cs", Code.UndisposedField2, 34,
-            ("Demo Architects", 5));
+        Completed(34, "Nightly report stream", "Erika Muster", "feature/nightly-report", "src/Shop/NightlyReport.cs", Code.UndisposedField2, 34);
         Completed(35, "Discount rules", "Jonas Beispiel", "feature/discounts", "src/Shop/Discounts.cs", Code.Clean("Discounts"), 20,
             ("Demo Architects", 10));
         Completed(36, "Stock sync", "Max Muster", "feature/stock-sync", "src/Shop/StockSync.cs", Code.SilentCatch3, 9);
         Completed(37, "Invoice numbers", "Erika Muster", "feature/invoice-numbers", "src/Shop/InvoiceNumbers.cs", Code.Clean("InvoiceNumbers"), 4,
             ("Demo Architects", 10), ("Jonas Beispiel", 10));
         return azure;
+    }
+
+    /// <summary>The release commits in the rule folder with the user's git identity; the runner has none.</summary>
+    private static void Identity(string folder)
+    {
+        Git(folder, "config", "user.name", "Max Muster");
+        Git(folder, "config", "user.email", "max.muster@example.local");
+        Git(folder, "config", "commit.gpgsign", "false");
     }
 
     private static void Write(string folder, string relative, string content)
@@ -501,10 +527,14 @@ public sealed class DemoModels : HttpMessageHandler
         var model = body["model"]?.GetValue<string>() ?? "";
         var system = body["messages"]![0]!["content"]!.GetValue<string>();
         var user = body["messages"]![1]!["content"]!.GetValue<string>();
+        // Calls are counted per model and case, so "model-a" misses the same runs every time.
+        var key = model + "\n" + user;
         int call;
+        int delay;
         lock (_calls)
         {
-            call = _calls[model] = _calls.GetValueOrDefault(model) + 1;
+            call = _calls[key] = _calls.GetValueOrDefault(key) + 1;
+            delay = 200 + ((call * 137) + (user.Length % 97 * 31)) % 500;
         }
 
         var findings = new JsonArray();
@@ -530,7 +560,7 @@ public sealed class DemoModels : HttpMessageHandler
             choices = new[] { new { message = new { role = "assistant", content } } },
             usage = new { prompt_tokens = 1800, completion_tokens = 120 },
         });
-        await Task.Delay(15, cancellationToken);
+        await Task.Delay(delay, cancellationToken);
         return Text(answer);
     }
 

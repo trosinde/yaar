@@ -173,12 +173,6 @@ public static class Program
         todo.GoThroughCommand.Execute(null);
         await Shot(M("finding.png"), A("feature-review.png"));
 
-        // The jobs list over "To do".
-        vm.OpenToDo();
-        vm.JobsOpen = true;
-        await Shot(M("jobs.png"));
-        vm.JobsOpen = false;
-
         // Search.
         vm.SearchOpen = true;
         vm.Search.Query = "dispose";
