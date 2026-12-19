@@ -24,7 +24,7 @@ public sealed class WebAppTests : IDisposable
         {
             Directory.Delete(_data, recursive: true);
         }
-        catch (IOException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // SQLite may still hold the file for a moment; the temp folder is cleaned by the system.
         }
@@ -114,8 +114,12 @@ public sealed class WebAppTests : IDisposable
         var box = scope.ServiceProvider.GetRequiredService<SecretBox>();
         Assert.Equal("pat-secret-123", box.Unprotect(project.ProtectedToken));
         Assert.Equal("key-secret-456", box.Unprotect(project.ProtectedApiKey));
-        var raw = await File.ReadAllBytesAsync(Path.Join(_data, "yade.db"), TestContext.Current.CancellationToken);
-        Assert.DoesNotContain("pat-secret-123", System.Text.Encoding.UTF8.GetString(raw), StringComparison.Ordinal);
+        // SQLite keeps the file open; read it shared, as Windows refuses an exclusive read.
+        await using var file = new FileStream(Path.Join(_data, "yade.db"), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var reader = new StreamReader(file, System.Text.Encoding.UTF8);
+        var raw = await reader.ReadToEndAsync(TestContext.Current.CancellationToken);
+        Assert.DoesNotContain("pat-secret-123", raw, StringComparison.Ordinal);
+        Assert.DoesNotContain("key-secret-456", raw, StringComparison.Ordinal);
     }
 
     [Fact]
