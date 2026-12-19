@@ -17,6 +17,7 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
     private GymPageViewModel? _gym;
     private RulesPageViewModel? _rules;
     private ReviewSession? _session;
+    private RunReviewViewModel? _run;
     private bool _searchOpen;
     private bool _jobsOpen;
     private ManagerStatus _status = new(ManagerState.Running, "");
@@ -25,6 +26,7 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
     {
         ArgumentNullException.ThrowIfNull(context);
         _context = context;
+        BusyViewModel.PerfLog = context.Log;
         Updates = updates;
         Picker = new ProjectPickerViewModel(context);
         Automation = new AutomationController(context, () => [.. Picker.Projects], ShowFindings);
@@ -44,12 +46,21 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
         SetupCommand = new RelayCommand(ShowSetup);
         ToggleJobsCommand = new RelayCommand(() => JobsOpen = !JobsOpen);
         ClearDoneJobsCommand = new RelayCommand(() => _context.Jobs.ClearDone());
+        ShowRunCommand = new RelayCommand(() =>
+        {
+            if (_run is not null)
+            {
+                ShowRun(_run);
+            }
+        });
+        context.Jobs.Opened += (_, _) => JobsOpen = false;
         Picker.CurrentChanged += (_, _) =>
         {
             RefreshStatus();
             _rules = null;
             _session?.Dispose();
             _session = null;
+            SetRun(null);
             _gym?.Refresh();
             if (_pageKey is NavigationMap.Rules or NavigationMap.Gym or NavigationMap.ToDo or NavigationMap.PullRequests or NavigationMap.LastRun
                 or NavigationMap.QualityReport or NavigationMap.Effectiveness or NavigationMap.Coverage)
@@ -166,7 +177,60 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
     public object Page
     {
         get => _page!;
-        private set => Set(ref _page, value);
+        private set
+        {
+            if (Set(ref _page, value))
+            {
+                OnPropertyChanged(nameof(ShowRunBar));
+            }
+        }
+    }
+
+    /// <summary>A review runs and another page is shown: the bar over every page leads back to it.</summary>
+    public bool ShowRunBar => _run is { IsRunning: true } && !ReferenceEquals(_page, _run);
+
+    /// <summary>"Review running · #12 · 3 of 9 rules".</summary>
+    public string RunBarText => "Review running" + (_run?.Step is { Length: > 0 } step ? " · " + step : "");
+
+    public RelayCommand ShowRunCommand { get; }
+
+    /// <summary>Shows a run again: the page "Run review" with its lines and progress.</summary>
+    public void ShowRun(RunReviewViewModel run)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        if (!ReferenceEquals(run, _run))
+        {
+            SetRun(run);
+        }
+
+        Navigate(NavigationMap.PullRequests);
+        Page = run;
+    }
+
+    private void SetRun(RunReviewViewModel? run)
+    {
+        if (_run is not null)
+        {
+            _run.PropertyChanged -= OnRunChanged;
+        }
+
+        _run = run;
+        if (_run is not null)
+        {
+            _run.PropertyChanged += OnRunChanged;
+        }
+
+        OnPropertyChanged(nameof(ShowRunBar));
+        OnPropertyChanged(nameof(RunBarText));
+    }
+
+    private void OnRunChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(RunReviewViewModel.IsRunning) or nameof(RunReviewViewModel.Step))
+        {
+            OnPropertyChanged(nameof(ShowRunBar));
+            OnPropertyChanged(nameof(RunBarText));
+        }
     }
 
     public bool SearchOpen
@@ -219,6 +283,7 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
     public void Navigate(string key)
     {
         var entry = NavigationMap.Entries.FirstOrDefault(e => e.Key == key) ?? NavigationMap.Find(NavigationMap.ToDo);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
         Area = entry.Area;
         _pageKey = entry.Key;
         Page = entry.Key switch
@@ -232,8 +297,10 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
             NavigationMap.QualityReport when Picker.Current is not null => new QualityReportViewModel(_context, Picker.Current, this),
             NavigationMap.Effectiveness when Picker.Current is not null => new EffectivenessViewModel(_context, Picker.Current, this),
             NavigationMap.Coverage when Picker.Current is not null => new CoverageViewModel(_context, Picker.Current),
+            _ when Picker.Current is null && entry.Key != "newrules" => new PlannedPageViewModel(entry, setup: ShowSetup),
             _ => new PlannedPageViewModel(entry),
         };
+        var created = watch.Elapsed;
         foreach (var item in _groups.Values.SelectMany(g => g).SelectMany(g => g.Items))
         {
             item.IsSelected = item.Entry.Key == entry.Key;
@@ -243,7 +310,14 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
             ? _context.Settings with { LastWorkPage = entry.Key }
             : _context.Settings with { LastReportingPage = entry.Key };
         OnPropertyChanged(nameof(PageKey));
+        _context.Log.Info("perf", string.Create(CultureInfo.InvariantCulture,
+            $"navigate {entry.Key} · {_page?.GetType().Name} · page created {created.TotalMilliseconds:0} ms · settings saved {(watch.Elapsed - created).TotalMilliseconds:0} ms"));
     }
+
+    /// <summary>The window reports how long the page took until it was drawn (layout and rendering on the UI thread).</summary>
+    public void ReportRendered(string page, TimeSpan duration, int visibleRows) =>
+        _context.Log.Info("perf", string.Create(CultureInfo.InvariantCulture,
+            $"rendered {page} · {duration.TotalMilliseconds:0} ms on the UI thread · {visibleRows} table rows"));
 
     /// <summary>Opens a settings section directly (tray menu, links).</summary>
     public void OpenSettings(string section)
@@ -387,8 +461,16 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
             return;
         }
 
+        if (_run is { IsRunning: true } running)
+        {
+            // One run at a time per project: show the one that is going instead of a second form.
+            ShowRun(running);
+            return;
+        }
+
         Navigate(NavigationMap.PullRequests);
         var run = new RunReviewViewModel(_context, Session(), this, pullRequests);
+        SetRun(run);
         Page = run;
         if (start)
         {

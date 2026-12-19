@@ -13,7 +13,9 @@
         <TextBlock Style="{StaticResource Subtle}" Margin="0,4,0,0"><Run Text="Next: " /><Run Text="{Binding Rule.Next, Mode=OneWay}" /></TextBlock>
       </StackPanel>
     </Border>
-    <Border Background="{DynamicResource InfoBgBrush}" CornerRadius="8" Padding="14,10">
+    <Button Style="{StaticResource Primary}" Content="Set up a project" Command="{Binding SetupCommand}" HorizontalAlignment="Left"
+            Visibility="{Binding NoProject, Converter={StaticResource Visible}}" />
+    <Border Background="{DynamicResource InfoBgBrush}" CornerRadius="8" Padding="14,10" Visibility="{Binding PhaseText, Converter={StaticResource Visible}}">
       <TextBlock Text="{Binding PhaseText}" FontWeight="SemiBold" />
     </Border>
   </StackPanel>

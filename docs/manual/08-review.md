@@ -23,12 +23,14 @@ saves the findings on your computer. **Nothing is posted** until you decide, fin
 
 | Column | Meaning |
 |---|---|
+| Created | age of the pull request ("3 days ago"; the tooltip has the date) |
 | Last review | when, with how many rules, which category and status |
 | State | **up to date**, or **changed since review** – a new commit came in; its findings cannot be posted until it is reviewed again |
 | Findings | ✓ clean, or the findings by severity |
 | Decided | findings decided / all findings |
 
-Select pull requests and **Review selected** to review only those. The number of a pull request opens it in Azure
+Tick pull requests in the first column (the box in its header ticks all shown ones) and press **Review 2 selected …**
+to choose category and status for a review of only those. The number of a pull request opens it in Azure
 DevOps.
 
 ## Run review
@@ -44,7 +46,8 @@ DevOps.
 
 Before you start, the page shows the most model calls it can take; a rule without a changed file it applies to costs
 nothing. **Start review** runs as a job: you can leave the page. Each pull request gets one line with its result –
-clean, the number of findings, or the error. **Stop** ends the run; reviews finished before stay saved.
+clean, the number of findings, or the error; the number of the pull request opens its findings. **Stop** ends the run;
+reviews finished before stay saved. While the run goes on you can open other pages: a bar above them leads back.
 
 ## Last run
 

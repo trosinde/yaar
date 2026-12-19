@@ -203,13 +203,36 @@
     <Setter Property="Padding" Value="10,8" />
     <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
     <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <!-- Sorting is visible (owner test 19.12.2026): hand cursor, hover, tooltip and a clear arrow on the sorted column. -->
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="ToolTip" Value="Click to sort" />
     <Setter Property="ContentTemplate">
       <Setter.Value>
         <DataTemplate>
-          <TextBlock Text="{Binding}" TextWrapping="NoWrap" Foreground="{DynamicResource SubtleTextBrush}" />
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Text="{Binding}" TextWrapping="NoWrap" Foreground="{DynamicResource SubtleTextBrush}" />
+            <TextBlock x:Name="SortArrow" Margin="5,0,0,0" FontSize="10" VerticalAlignment="Center" Foreground="{DynamicResource AccentBrush}" />
+          </StackPanel>
+          <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding SortDirection, RelativeSource={RelativeSource AncestorType=DataGridColumnHeader}}" Value="Ascending">
+              <Setter TargetName="SortArrow" Property="Text" Value="▲" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding SortDirection, RelativeSource={RelativeSource AncestorType=DataGridColumnHeader}}" Value="Descending">
+              <Setter TargetName="SortArrow" Property="Text" Value="▼" />
+            </DataTrigger>
+          </DataTemplate.Triggers>
         </DataTemplate>
       </Setter.Value>
     </Setter>
+    <Style.Triggers>
+      <Trigger Property="IsMouseOver" Value="True">
+        <Setter Property="Background" Value="{DynamicResource ButtonHoverBrush}" />
+      </Trigger>
+      <Trigger Property="CanUserSort" Value="False">
+        <Setter Property="Cursor" Value="Arrow" />
+        <Setter Property="ToolTip" Value="{x:Null}" />
+      </Trigger>
+    </Style.Triggers>
   </Style>
   <!-- Cells do not wrap: a wrapping TextBlock makes auto-sized columns and rows grow. -->
   <Style x:Key="CellText" TargetType="TextBlock">

@@ -55,7 +55,7 @@ public sealed class TrainPagesTests : IDisposable
 
         _manager.Shell.Answer = false;
         await page.PublishWikiCommand.ExecuteAsync(null);
-        Assert.StartsWith("Write the wiki pages of demo, commit", Assert.Single(_manager.Shell.Questions), StringComparison.Ordinal);
+        Assert.StartsWith("Write the examples and wiki pages of demo, commit", Assert.Single(_manager.Shell.Questions), StringComparison.Ordinal);
         Assert.False(Directory.Exists(Path.Join(rules, "wiki")));
 
         _manager.Shell.Answer = true;

@@ -36,9 +36,19 @@ public sealed class AssistantService(Func<IEnumerable<string>> installedPrograms
 
     public AssistantInfo Detect()
     {
-        var desktop = installedPrograms().Any(name => name.StartsWith("OpenCode", StringComparison.OrdinalIgnoreCase));
+        var desktop = installedPrograms().Any(IsOpenCode);
         return new AssistantInfo(desktop, FindOnPath(), CountYadeSkills(skillsFolder), skillsFolder);
     }
+
+    /// <summary>True for every name that contains "opencode" in any case: installers name the program "OpenCode",
+    /// "opencode" or "@opencode-ai/desktop", depending on version and on whether it was installed without admin rights
+    /// (owner test 19.12.2026).</summary>
+    public static bool IsOpenCode(string name) =>
+        name is not null && name.Contains("opencode", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Where <see cref="Detect"/> looks; shown when nothing is found.</summary>
+    public const string SearchedPlaces =
+        "the opencode:// link, the installed programs (per user and per machine), %LOCALAPPDATA%\\Programs and the PATH";
 
     /// <summary>OpenCode Desktop by its project link, else <c>opencode</c> from the PATH started in
     /// <paramref name="folder"/>, else nothing.</summary>
@@ -72,24 +82,43 @@ public sealed class AssistantService(Func<IEnumerable<string>> installedPrograms
             .FirstOrDefault(File.Exists);
     }
 
-    /// <summary>Display names under the uninstall keys of the current user and the machine (Windows only).</summary>
+    /// <summary>Display names under the uninstall keys of the current user and the machine (64- and 32-bit view), the
+    /// registered <c>opencode://</c> link and program folders under <c>%LOCALAPPDATA%\Programs</c> (Windows only). The
+    /// link is what the manager uses to open OpenCode Desktop, so it is the surest sign.</summary>
     private static List<string> InstalledProgramNames() =>
         OperatingSystem.IsWindows() ? WindowsProgramNames() : [];
 
     [SupportedOSPlatform("windows")]
     private static List<string> WindowsProgramNames()
     {
-        const string Uninstall = @"Software\Microsoft\Windows\CurrentVersion\Uninstall";
+        string[] uninstall =
+        [
+            @"Software\Microsoft\Windows\CurrentVersion\Uninstall",
+            @"Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall",
+        ];
         var names = new List<string>();
-        foreach (var key in new[] { Registry.CurrentUser, Registry.LocalMachine }.Select(root => root.OpenSubKey(Uninstall)))
+        foreach (var root in new[] { Registry.CurrentUser, Registry.LocalMachine })
         {
-            using (key)
+            foreach (var path in uninstall)
             {
+                using var key = root.OpenSubKey(path);
                 if (key is not null)
                 {
                     names.AddRange(key.GetSubKeyNames().Select(sub => DisplayName(key, sub)).OfType<string>());
                 }
             }
+
+            using var link = root.OpenSubKey(@"Software\Classes\opencode");
+            if (link is not null)
+            {
+                names.Add("opencode:// link");
+            }
+        }
+
+        var programs = Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs");
+        if (Directory.Exists(programs))
+        {
+            names.AddRange(Directory.EnumerateDirectories(programs).Select(Path.GetFileName).OfType<string>());
         }
 
         return names;

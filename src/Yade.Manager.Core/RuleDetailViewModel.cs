@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text;
 using Yade.Application;
 using Yade.Core;
+using Yade.Core.Docs;
 using Yade.Core.Gym;
 using Yade.Manager.Core.Mvvm;
 
@@ -55,6 +56,7 @@ public sealed class RuleDetailViewModel : BusyViewModel
             command.Failed += (_, ex) => Message = ex.Message;
         }
 
+        OpenWikiCommand = new RelayCommand(() => _context.Shell.OpenUrl(WikiUrl!), () => WikiUrl is not null);
         Load();
     }
 
@@ -169,7 +171,24 @@ public sealed class RuleDetailViewModel : BusyViewModel
     /// <summary>Reads rule, cases, measurements and history again, in the background.</summary>
     public void Load() => Loading = LoadAsync();
 
-    private sealed record Loaded(RuleDetail? Detail, string? Problem, GymShowResult? List, string Table, IReadOnlyList<RuleCommit> History);
+    private sealed record Loaded(RuleDetail? Detail, string? Problem, GymShowResult? List, string Table, IReadOnlyList<RuleCommit> History,
+        string WikiPage = "", string? WikiUrl = null);
+
+    /// <summary>The wiki page of the rule as it is published (owner test 19.12.2026: the tab showed only buttons).</summary>
+    public string WikiPage { get; private set; } = "";
+
+    /// <summary>The page in Azure DevOps, from <c>wiki.pageUrl</c>; null until the wiki is published.</summary>
+    public string? WikiUrl { get; private set; }
+
+    public bool HasWikiUrl => WikiUrl is not null;
+
+    public RelayCommand OpenWikiCommand { get; }
+
+    /// <summary>"The rule has no examples yet …" when the section <c>## Examples</c> is missing or empty.</summary>
+    public string ExamplesNote => _detail is null ? ""
+        : _detail.Rule.Sections.TryGetValue(RuleExamples.Section, out var examples) && examples.Trim().Length > 0 ? ""
+        : "This rule has no examples yet. They come from the first synthetic bad and good case with code under Test cases; "
+            + "\"Update wiki\" on the rules page writes them and publishes the page.";
 
     private Task LoadAsync()
     {
@@ -190,7 +209,9 @@ public sealed class RuleDetailViewModel : BusyViewModel
 
             var list = _context.Gym.Show(root, id, list: true, modelsFile: null);
             var table = list.Files.Count > 0 && _context.Gym.Show(root, id, list: false, modelsFile: null).Table is { } t ? Render(t) : "";
-            return new Loaded(detail, null, list, table, _context.Train.History(root, detail.Rule));
+            var config = YadeConfig.Load(root, new List<RuleError>());
+            return new Loaded(detail, null, list, table, _context.Train.History(root, detail.Rule),
+                RuleWiki.Page(detail.Rule, config), config.Wiki.UrlOf(detail.Rule));
         }, Apply);
     }
 
@@ -218,13 +239,16 @@ public sealed class RuleDetailViewModel : BusyViewModel
         }
 
         LastMeasurement = loaded.Table;
+        WikiPage = loaded.WikiPage;
+        WikiUrl = loaded.WikiUrl;
+        OpenWikiCommand.Refresh();
         History.Clear();
         foreach (var commit in loaded.History)
         {
             History.Add(commit);
         }
 
-        foreach (var name in new[] { nameof(LoadProblem), nameof(Title), nameof(Facts), nameof(Status), nameof(Ladder), nameof(NextStatus), nameof(ReleaseLabel), nameof(Sections), nameof(Text) })
+        foreach (var name in new[] { nameof(LoadProblem), nameof(Title), nameof(Facts), nameof(Status), nameof(Ladder), nameof(NextStatus), nameof(ReleaseLabel), nameof(Sections), nameof(Text), nameof(WikiPage), nameof(WikiUrl), nameof(HasWikiUrl), nameof(ExamplesNote) })
         {
             OnPropertyChanged(name);
         }

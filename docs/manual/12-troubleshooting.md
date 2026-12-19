@@ -19,6 +19,16 @@ Each line holds time, level, who wrote it (`manager`, `cli`, `install`) and what
 details. Every job and every `yade` command is there with its duration and result. Keys, tokens and passwords are
 masked. Files older than 30 days are deleted. When you report a problem, attach the file of the day.
 
+**Timing** (source `perf`): when navigation feels slow, the log shows where the time goes – one line per page load
+(background read, UI update, number of rows), per navigation (building the page, saving the settings) and per drawing
+of a page on the UI thread (with the number of table rows), for example:
+
+```text
+perf  navigate rules · RulesPageViewModel · page created 3 ms · settings saved 1 ms
+perf  RulesPageViewModel · Reading rules · read 840 ms · apply 120 ms · rows 412 · item2 5
+perf  rendered RulesPageViewModel (loaded) · 650 ms on the UI thread · 412 table rows
+```
+
 ## Repository cache
 
 YADE keeps a local copy of each code repository it reviews and reads only the changed files of a pull request.
@@ -51,7 +61,7 @@ with `error:`. The most common ones:
 | `rule folder is on 'X', project expects 'Y'` | someone switched branches in the rule folder | **Copy command** under the project and run it in the rule folder |
 | `unknown model '…'; available: …` | the model of a rule or of the gym does not exist here | choose another model for the gym ([chapter 5](05-projects.md#gym-models-and-default-model)), or set up the other source ([chapter 11](11-models.md)) |
 | `model: missing, and yade.json has no defaultModel` | a rule has no model and the project has no default model | set the default model ([chapter 5](05-projects.md#gym-models-and-default-model)) |
-| **Validate** lists errors | a rule file has a wrong header | fix the named line; the message says which field |
+| **Refresh** lists errors | a rule file has a wrong header | fix the named line; the message says which field |
 
 ### Gym
 

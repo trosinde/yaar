@@ -17,9 +17,8 @@ installing or updating, so it reads both.
 | Setup assistant | – | `yade setup` |
 | Settings › Projects | – | `yade projects add`, `yade projects edit demo`, `yade projects sync demo` |
 | Rules | "show the rules of demo" | `yade rules list --project demo` |
-| Rules › Validate | – | `yade rules validate --project demo` |
-| Rules › Generate examples and wiki | "write the wiki of demo" | `yade rules examples --project demo`, `yade rules wiki --project demo` |
-| Rules › Publish wiki | "publish the wiki of demo" | `yade rules wiki --project demo --publish` |
+| Rules › Refresh | – | `yade projects sync demo`, `yade rules validate --project demo` |
+| Rules › Update wiki | "publish the wiki of demo" | `yade rules wiki --project demo --publish` (writes the examples too) |
 | Measure (gym) | "measure DEMO-001 in demo" | `yade gym measure --project demo DEMO-001` |
 | Gym › results | "show the gym results of DEMO-001" | `yade gym show --project demo DEMO-001` |
 | Measure untested | "work through the untested rules of demo" | skill `yade-gym-batch` |

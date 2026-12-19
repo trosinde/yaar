@@ -79,11 +79,22 @@
       </TabItem>
       <TabItem Header="Examples and wiki">
         <StackPanel Margin="8">
-          <TextBlock Text="Examples come from the synthetic bad and good case with code; released rules need both. Wiki pages are generated into the rule repository and published as a code wiki." />
-          <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-            <Button Content="Write examples" Command="{Binding ExamplesCommand}" />
-            <Button Content="Generate wiki pages" Command="{Binding WikiCommand}" Margin="8,0,0,0" />
+          <!-- The page itself, as it is published (owner test 19.12.2026: the tab showed only two buttons). -->
+          <TextBlock Text="{Binding ExamplesNote}" Foreground="{DynamicResource YellowFgBrush}" TextWrapping="Wrap" Margin="0,0,0,8"
+                     Visibility="{Binding ExamplesNote, Converter={StaticResource Visible}}" />
+          <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+            <Button Style="{StaticResource Link}" Content="Open in Azure DevOps" Command="{Binding OpenWikiCommand}" Margin="-4,0,12,0"
+                    Visibility="{Binding HasWikiUrl, Converter={StaticResource Visible}}" ToolTip="{Binding WikiUrl}" />
+            <TextBlock Style="{StaticResource Subtle}" VerticalAlignment="Center" Margin="0,0,12,0"
+                       Text="Not published yet: &quot;Update wiki&quot; on the rules page publishes it."
+                       Visibility="{Binding HasWikiUrl, Converter={StaticResource Visible}, ConverterParameter=invert}" />
+            <Button Style="{StaticResource Link}" Content="Write examples again" Command="{Binding ExamplesCommand}" Margin="0,0,12,0"
+                    ToolTip="Copies the first synthetic bad and good case with code into the rule's section Examples (no commit)." />
+            <Button Style="{StaticResource Link}" Content="Generate pages again" Command="{Binding WikiCommand}"
+                    ToolTip="Writes the wiki pages into the rule repository (no commit)." />
           </StackPanel>
+          <TextBox Text="{Binding WikiPage, Mode=OneWay}" IsReadOnly="True" FontFamily="Cascadia Mono, Consolas" FontSize="12.5"
+                   TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" MaxHeight="520" AutomationProperties.Name="Wiki page" />
         </StackPanel>
       </TabItem>
       <TabItem Header="History">

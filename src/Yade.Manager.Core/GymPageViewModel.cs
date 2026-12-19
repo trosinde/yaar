@@ -375,6 +375,7 @@ public sealed class GymPageViewModel : BusyViewModel
     private MeasurementViewModel? _current;
     private string? _message;
     private string _models = "";
+    private string _measuredText = "";
 
     public GymPageViewModel(ManagerContext context, Func<Project?> project, ITrainNavigator navigator)
     {
@@ -383,6 +384,8 @@ public sealed class GymPageViewModel : BusyViewModel
         _project = project;
         _navigator = navigator;
         ShowCommand = new RelayCommand(m => Current = m as MeasurementViewModel, m => m is MeasurementViewModel);
+        OpenRuleCommand = new RelayCommand(r => _navigator.OpenRule(((RuleRowViewModel)r!).Row.Id), r => r is RuleRowViewModel);
+        CloseCurrentCommand = new RelayCommand(() => Current = null);
         MeasureUntestedCommand = new AsyncCommand(MeasureUntestedAsync, () => _project() is not null);
         MeasureUntestedCommand.Failed += (_, ex) => Message = ex.Message;
         Refresh();
@@ -393,6 +396,22 @@ public sealed class GymPageViewModel : BusyViewModel
 
     /// <summary>Measurements of the rule folder from the status files (also those of the command line).</summary>
     public ObservableCollection<MeasurementLine> Recent { get; } = [];
+
+    /// <summary>Every rule with its last measurement from the rule repository, newest first (owner test 19.12.2026: the
+    /// page showed only what ran in the last day on this computer).</summary>
+    public ObservableCollection<RuleRowViewModel> Measured { get; } = [];
+
+    /// <summary>"12 of 40 rules measured".</summary>
+    public string MeasuredText
+    {
+        get => _measuredText;
+        private set => Set(ref _measuredText, value);
+    }
+
+    public RelayCommand OpenRuleCommand { get; }
+
+    /// <summary>Back to the overview after a measurement has ended.</summary>
+    public RelayCommand CloseCurrentCommand { get; }
 
     /// <summary>"Gym models: model-a, model-b".</summary>
     public string GymModels
@@ -431,13 +450,24 @@ public sealed class GymPageViewModel : BusyViewModel
         if (_project() is not { } project || !Directory.Exists(project.Rules))
         {
             Recent.Clear();
+            Measured.Clear();
+            MeasuredText = "";
             GymModels = "";
             return;
         }
 
         Loading = LoadLatest("Reading measurements …", () =>
-            (status: _context.Gym.Status(project.Rules, null), models: YadeConfig.Load(project.Rules, []).Gym.Models), loaded =>
+            (status: _context.Gym.Status(project.Rules, null), models: YadeConfig.Load(project.Rules, []).Gym.Models,
+                rows: ProjectService.Overview(project.Rules, activeOnly: false).Rows), loaded =>
         {
+            Measured.Clear();
+            foreach (var (row, i) in loaded.rows.Select((r, i) => (r, i)).Where(x => x.r.Measured is not null)
+                .OrderByDescending(x => x.r.Measured, StringComparer.Ordinal).ThenBy(x => x.r.Id, StringComparer.Ordinal))
+            {
+                Measured.Add(new RuleRowViewModel(row, i + 1));
+            }
+
+            MeasuredText = string.Create(CultureInfo.InvariantCulture, $"{Measured.Count} of {loaded.rows.Count} rules measured");
             Recent.Clear();
             foreach (var run in loaded.status.OrderByDescending(r => r.Updated))
             {

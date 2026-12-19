@@ -48,6 +48,21 @@ public static class RuleDocsService
         return rules.Select(rule => Write(root, rule, expected.For(rule.Id))).ToList();
     }
 
+    /// <summary>Rules of <paramref name="examples"/> that have no examples, with the reason, as "API-001 (no good case
+    /// with code)".</summary>
+    public static IReadOnlyList<string> WithoutExamples(IEnumerable<RuleExamplesResult> examples) =>
+        [.. examples.Where(e => e.Outcome is ExamplesOutcome.MissingBad or ExamplesOutcome.MissingGood or ExamplesOutcome.MissingBoth)
+            .Select(e => e.RuleId + " (" + MissingReason(e.Outcome) + ")")];
+
+    /// <summary>"no bad case with code", "no good case with code" or "no synthetic case with code".</summary>
+    public static string MissingReason(ExamplesOutcome outcome) => outcome switch
+    {
+        ExamplesOutcome.MissingBad => "no bad case with code",
+        ExamplesOutcome.MissingGood => "no good case with code",
+        ExamplesOutcome.MissingBoth => "no synthetic case with code",
+        _ => "",
+    };
+
     /// <summary>Writes the examples of one rule; the file is restored when the rule no longer loads afterwards.</summary>
     private static RuleExamplesResult Write(string root, Rule rule, IReadOnlyList<TestCase> cases)
     {
@@ -138,11 +153,11 @@ public static class RuleDocsService
     private static readonly JsonSerializerOptions ConfigJson = new() { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     /// <summary>Commit message of <see cref="PublishWiki"/>.</summary>
-    public const string PublishMessage = "Wiki pages of the rules (yade rules wiki --publish)";
+    public const string PublishMessage = "Examples and wiki pages of the rules (yade rules wiki --publish)";
 
-    /// <summary>Writes the wiki pages, sets <c>wiki.pageUrl</c> in <c>yade.json</c> when it is missing (from
+    /// <summary>Writes the examples of every rule (decision 44) and the wiki pages, sets <c>wiki.pageUrl</c> in <c>yade.json</c> when it is missing (from
     /// <paramref name="pageUrl"/>, or from the code wiki that Azure DevOps publishes from the wiki folder), commits the
-    /// wiki folder and <c>yade.json</c> and pushes the branch as a fast-forward (change add-wiki-publish). Publishing the
+    /// wiki folder, <c>yade.json</c> and the rule files whose examples changed (decision 59) and pushes the branch as a fast-forward (change add-wiki-publish). Publishing the
     /// folder as a code wiki stays a one-time step in Azure DevOps; until then <see cref="WikiPublishResult.Hint"/> says
     /// how.</summary>
     public static WikiPublishResult PublishWiki(YadeEnvironment environment, string root, string? pageUrl)
@@ -156,6 +171,7 @@ public static class RuleDocsService
         }
 
         var branch = repository.CurrentBranch(root) ?? throw new InvalidOperationException($"{root} is on no branch; check out the rule branch first");
+        var examples = WriteExamples(root, null);
         var pages = WriteWiki(root);
         var config = RuleLoader.Load(root).Config;
         var link = WikiLink.Kept;
@@ -175,7 +191,9 @@ public static class RuleDocsService
             SetPageUrl(root, url!);
         }
 
-        var paths = new[] { config.Wiki.Folder, YadeConfig.FileName };
+        var paths = new[] { config.Wiki.Folder, YadeConfig.FileName }
+            .Concat(examples.Where(e => e.Outcome == ExamplesOutcome.Written).Select(e => e.RuleFile.Replace('\\', '/')))
+            .ToArray();
         git.Check(root, ["add", "--", .. paths]);
         string? committed = null;
         if (!git.Run(root, ["diff", "--cached", "--quiet", "--", .. paths]).Succeeded)
@@ -185,7 +203,7 @@ public static class RuleDocsService
         }
 
         var pushed = repository.Push(root, branch);
-        return new WikiPublishResult(pages, url, link, committed, pushed, hint);
+        return new WikiPublishResult(pages, url, link, committed, pushed, hint, examples);
     }
 
     private static (WikiLink Link, string? Url, string? Hint) FindCodeWiki(YadeEnvironment environment, string root, string folder, string branch)
@@ -265,5 +283,11 @@ public enum WikiLink
 }
 
 /// <summary>Result of <see cref="RuleDocsService.PublishWiki"/>: the pages, the link template and where it came from,
-/// the commit (null when nothing changed), git's push summary and, when the link is missing, what to do.</summary>
-public sealed record WikiPublishResult(WikiResult Pages, string? PageUrl, WikiLink Link, string? Committed, string Pushed, string? Hint);
+/// the commit (null when nothing changed), git's push summary, when the link is missing, what to do, and the examples
+/// written before the pages (also the rules that have none, with the reason).</summary>
+public sealed record WikiPublishResult(WikiResult Pages, string? PageUrl, WikiLink Link, string? Committed, string Pushed, string? Hint,
+    IReadOnlyList<RuleExamplesResult> Examples)
+{
+    /// <summary>Rules without examples, as "API-001 (no good case)".</summary>
+    public IReadOnlyList<string> WithoutExamples => RuleDocsService.WithoutExamples(Examples);
+}

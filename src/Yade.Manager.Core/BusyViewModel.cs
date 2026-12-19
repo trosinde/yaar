@@ -1,3 +1,8 @@
+using System.Collections;
+using System.Diagnostics;
+using System.Globalization;
+using System.Runtime.CompilerServices;
+using Yade.Application;
 using Yade.Manager.Core.Mvvm;
 
 namespace Yade.Manager.Core;
@@ -10,6 +15,10 @@ public abstract class BusyViewModel : ObservableObject
     private int _busy;
     private string? _busyText;
     private int _generation;
+
+    /// <summary>Diagnostic log for the timing lines (source "perf"); set once by the window's view model. Null in
+    /// tests that do not care.</summary>
+    public static DiagnosticLog? PerfLog { get; set; }
 
     /// <summary>True while background work of this page runs.</summary>
     public bool IsBusy => _busy > 0;
@@ -44,10 +53,61 @@ public abstract class BusyViewModel : ObservableObject
     {
         ArgumentNullException.ThrowIfNull(apply);
         var generation = Interlocked.Increment(ref _generation);
+        var watch = Stopwatch.StartNew();
         var result = await InBackground(text, work).ConfigureAwait(true);
+        var read = watch.Elapsed;
         if (generation == Volatile.Read(ref _generation))
         {
             apply(result);
+            // One line per load of a page: background read, UI update and how much data (owner request 19.12.2026:
+            // navigation is slow with many rules; the log must show times and amounts).
+            PerfLog?.Info("perf", string.Create(CultureInfo.InvariantCulture,
+                $"{GetType().Name} · {text.TrimEnd(' ', '…')} · read {read.TotalMilliseconds:0} ms · apply {(watch.Elapsed - read).TotalMilliseconds:0} ms · {Amount(result)}"));
+        }
+        else
+        {
+            PerfLog?.Info("perf", string.Create(CultureInfo.InvariantCulture,
+                $"{GetType().Name} · {text.TrimEnd(' ', '…')} · read {read.TotalMilliseconds:0} ms · dropped (a newer load started)"));
+        }
+    }
+
+    /// <summary>"rows 412 · untested 5" – counts of the lists in a load result (a list, or a tuple of lists and objects
+    /// with a list property such as <c>Rows</c>).</summary>
+    public static string Amount(object? result)
+    {
+        var parts = new List<string>();
+        if (result is ITuple tuple)
+        {
+            for (var i = 0; i < tuple.Length; i++)
+            {
+                Describe(tuple[i], "item" + (i + 1).ToString(CultureInfo.InvariantCulture), parts);
+            }
+        }
+        else
+        {
+            Describe(result, "items", parts);
+        }
+
+        return parts.Count == 0 ? "no lists" : string.Join(" · ", parts);
+    }
+
+    private static void Describe(object? value, string name, List<string> parts)
+    {
+        switch (value)
+        {
+            case null or string:
+                return;
+            case ICollection collection:
+                parts.Add(string.Create(CultureInfo.InvariantCulture, $"{name} {collection.Count}"));
+                return;
+        }
+
+        foreach (var property in value.GetType().GetProperties().Where(p => p.GetIndexParameters().Length == 0 && typeof(ICollection).IsAssignableFrom(p.PropertyType)))
+        {
+            if (property.GetValue(value) is ICollection inner)
+            {
+                parts.Add(string.Create(CultureInfo.InvariantCulture, $"{property.Name.ToLowerInvariant()} {inner.Count}"));
+            }
         }
     }
 

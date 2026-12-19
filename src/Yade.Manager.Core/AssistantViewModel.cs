@@ -30,6 +30,12 @@ public sealed class AssistantViewModel : BusyViewModel
         _ => "OpenCode not found – rules are improved in OpenCode.",
     };
 
+    /// <summary>Where the manager looked and how to fix it; only while OpenCode is missing.</summary>
+    public string OpenCodeHint => _info is { OpenCodeFound: false }
+        ? "Looked at " + AssistantService.SearchedPlaces + ". Install OpenCode Desktop (link below) and press Check again; "
+            + "an installation without admin rights is found as well. If it is still missing, put opencode.exe on the PATH."
+        : "";
+
     public bool OpenCodeMissing => _info is { OpenCodeFound: false };
 
     /// <summary>"YADE skills installed (&lt;n&gt;)" or "YADE skills missing in &lt;folder&gt; – reinstall YADE."</summary>
@@ -54,6 +60,7 @@ public sealed class AssistantViewModel : BusyViewModel
         _info = info;
         OnPropertyChanged(nameof(OpenCodeText));
         OnPropertyChanged(nameof(OpenCodeMissing));
+        OnPropertyChanged(nameof(OpenCodeHint));
         OnPropertyChanged(nameof(SkillsText));
         OnPropertyChanged(nameof(SkillsMissing));
     }

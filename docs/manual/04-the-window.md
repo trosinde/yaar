@@ -30,16 +30,18 @@ Everything that can take longer than a moment runs as a **job** in the backgroun
 releases, syncs, updates. The window stays usable, you can leave the page, and closing the window keeps jobs running.
 
 When a job runs longer than a second, a ring appears at the top right of every page: filled by the part done (for
-example "1 running · 75 %"), or spinning while the amount is not known. A click on the ring opens the list of jobs with
-name, start time, a bar, the current step and the error of a failed job. **Stop** ends a job that can stop; **Clear
+example "1 running · 75 %"), or spinning while the amount is not known. A click on the ring opens the list of jobs – running ones first, newest
+first; the list scrolls – with name, start time, a bar, the current step and the error of a failed job. The name of a
+review run, a refresh, a push or a wiki update is a link back to its page. **Stop** ends a job that can stop; **Clear
 done** empties the list. A job that failed after you moved on stays in the list with its error ("1 failed" next to the
-ring).
+ring). While a review runs, a bar above every other page shows its step; **Show** opens the run again.
 
 | Job | Step shown | Stop |
 |---|---|---|
 | Review run | `#12 · fetching the repository …`, `#12 · 3 of 9 rules` | yes – reviews finished before stay saved |
 | Measurement (gym) | `12 / 40 calls · about 2 min left` | yes – nothing is saved |
 | Release | `committing …`, `pushing …` | no |
+| Update wiki | `writing examples and pages, committing, pushing …` | no |
 | Model check, GitHub Copilot sign-in | `checking the models …`, `waiting for the sign-in …` | no |
 | Update | `downloading 45 %`, `installing …` | no |
 

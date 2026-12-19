@@ -8,19 +8,30 @@
       <TextBlock Style="{StaticResource PageTitle}" Text="Rules" />
       <TextBlock Style="{StaticResource Subtle}" Text="{Binding State}" Margin="0,2,0,10" />
       <WrapPanel Margin="0,0,0,10">
-        <Button Content="Sync rules" Command="{Binding SyncCommand}" Margin="0,0,8,4" />
-        <Button Content="Check server" Command="{Binding RefreshCommand}" Margin="0,0,8,4" />
-        <Button Content="Validate" Command="{Binding ValidateCommand}" Margin="0,0,8,4" />
-        <Button Content="Generate examples and wiki" Command="{Binding DocsCommand}" Margin="0,0,8,4" />
-        <Button Content="Publish wiki" Command="{Binding PublishWikiCommand}" Margin="0,0,8,4" ToolTip="Pages, link template in yade.json, commit and push" />
-        <Button Style="{StaticResource Primary}" Content="{Binding MeasureUntestedLabel}" Command="{Binding MeasureUntestedCommand}" Margin="0,0,8,4" />
+        <!-- Three buttons instead of six (owner test 19.12.2026); Push only while local commits are not pushed. -->
+        <Button Content="Refresh" Command="{Binding RefreshAllCommand}" Margin="0,0,8,4"
+                ToolTip="Fetches the rule repository, takes new commits when that needs no merge, checks every rule and test case and reads the rules again. Commits and pushes nothing." />
+        <Button Content="Update wiki" Command="{Binding PublishWikiCommand}" Margin="0,0,8,4"
+                ToolTip="Writes the good and bad example into every rule, writes the wiki pages, commits rule files, wiki folder and link template and pushes the rule branch – after one question." />
+        <Button Content="Push" Command="{Binding PushCommand}" Margin="0,0,8,4" Visibility="{Binding CanPush, Converter={StaticResource Visible}}"
+                ToolTip="Pushes the local commits of the rule branch (fast-forward only, never forced)." />
+        <Button Style="{StaticResource Primary}" Content="{Binding MeasureUntestedLabel}" Command="{Binding MeasureUntestedCommand}" Margin="0,0,8,4"
+                Visibility="{Binding HasUntested, Converter={StaticResource Visible}}"
+                ToolTip="Measures every rule that has test cases and no measurement yet, after one question with the number of model calls." />
+        <TextBlock Style="{StaticResource Subtle}" Text="All rules with test cases are measured." VerticalAlignment="Center" Margin="0,0,8,4"
+                   Visibility="{Binding HasUntested, Converter={StaticResource Visible}, ConverterParameter=invert}" />
       </WrapPanel>
       <views:BusyBar />
       <TextBlock Text="{Binding Message}" Style="{StaticResource Subtle}" Margin="0,0,0,10" Visibility="{Binding Message, Converter={StaticResource Visible}}" />
       <WrapPanel Margin="0,0,0,10">
-        <ComboBox ItemsSource="{x:Static vm:RulesPageViewModel.Views}" SelectedItem="{Binding View, Mode=TwoWay}" Width="150" Margin="0,0,8,0" AutomationProperties.Name="View" />
-        <ComboBox ItemsSource="{Binding Categories}" SelectedItem="{Binding Category, Mode=TwoWay}" Width="140" Margin="0,0,8,0" AutomationProperties.Name="Category" />
-        <ComboBox ItemsSource="{Binding Statuses}" SelectedItem="{Binding Status, Mode=TwoWay}" Width="120" Margin="0,0,8,0" AutomationProperties.Name="Status" />
+        <!-- Every filter says what it filters (owner test 19.12.2026). -->
+        <TextBlock Style="{StaticResource Subtle}" Text="View" VerticalAlignment="Center" Margin="0,0,6,0" />
+        <ComboBox ItemsSource="{x:Static vm:RulesPageViewModel.Views}" SelectedItem="{Binding View, Mode=TwoWay}" Width="150" Margin="0,0,14,0" AutomationProperties.Name="View" />
+        <TextBlock Style="{StaticResource Subtle}" Text="Category" VerticalAlignment="Center" Margin="0,0,6,0" />
+        <ComboBox ItemsSource="{Binding Categories}" SelectedItem="{Binding Category, Mode=TwoWay}" Width="140" Margin="0,0,14,0" AutomationProperties.Name="Category" />
+        <TextBlock Style="{StaticResource Subtle}" Text="Status" VerticalAlignment="Center" Margin="0,0,6,0" />
+        <ComboBox ItemsSource="{Binding Statuses}" SelectedItem="{Binding Status, Mode=TwoWay}" Width="120" Margin="0,0,14,0" AutomationProperties.Name="Status" />
+        <TextBlock Style="{StaticResource Subtle}" Text="Level" VerticalAlignment="Center" Margin="0,0,6,0" />
         <ComboBox ItemsSource="{Binding Levels}" SelectedItem="{Binding Level, Mode=TwoWay}" Width="90" AutomationProperties.Name="Level" />
         <TextBlock Style="{StaticResource Subtle}" Margin="12,0,0,0" VerticalAlignment="Center" Text="{Binding Counts}" />
       </WrapPanel>

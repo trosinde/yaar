@@ -29,7 +29,7 @@
         <TextBlock Text="{Binding Message}" Style="{StaticResource Subtle}" Margin="0,8,0,0" />
         <StackPanel Margin="0,16,0,0" Visibility="{Binding Form, Converter={StaticResource Visible}}">
           <views:ProjectFormView DataContext="{Binding Form}" />
-          <Button Style="{StaticResource Link}" Content="Close form" Command="{Binding CloseFormCommand}" HorizontalAlignment="Left" Margin="-4,8,0,0" />
+          <Button Style="{StaticResource Link}" Content="Cancel" ToolTip="Closes the form without saving" Command="{Binding CloseFormCommand}" HorizontalAlignment="Left" Margin="-4,8,0,0" />
         </StackPanel>
       </StackPanel>
 
@@ -44,6 +44,8 @@
           <Button Content="Sign in to GitHub Copilot" Margin="8,0,0,0" Command="{Binding SignInCommand}" />
         </StackPanel>
         <TextBlock Text="{Binding SignInCode}" FontWeight="SemiBold" Margin="0,8,0,0" Visibility="{Binding SignInCode, Converter={StaticResource Visible}}" />
+        <TextBlock Text="{Binding SignInStatus}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,8,0,0"
+                   Visibility="{Binding SignInStatus, Converter={StaticResource Visible}}" />
         <TextBlock Style="{StaticResource Label}" Text="API key" Margin="0,16,0,4" />
         <TextBlock Text="{Binding KeyState}" Margin="0,0,0,6" />
         <DockPanel>
@@ -152,17 +154,27 @@
       <!-- Notifications -->
       <StackPanel DataContext="{Binding Notifications}"
                   Visibility="{Binding DataContext.Section, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource EqualsTo}, ConverterParameter=Notifications}">
+        <!-- Each setting says what it does (owner test 19.12.2026). -->
+        <TextBlock Style="{StaticResource Lead}" TextWrapping="Wrap" MaxWidth="680" HorizontalAlignment="Left" Margin="0,0,0,12"
+                   Text="Windows notifications after the automatic review run (Settings › Automation and posting). Reviews you start yourself on Run review do not notify." />
         <CheckBox IsChecked="{Binding NotifySevere}" Content="After an automatic run with new critical or major findings" />
-        <CheckBox IsChecked="{Binding NotifyWaiting}" Content="After an automatic run that left findings for you" Margin="0,6,0,0" />
+        <TextBlock Style="{StaticResource Subtle}" FontSize="12" TextWrapping="Wrap" MaxWidth="680" HorizontalAlignment="Left" Margin="24,2,0,0"
+                   Text="Counts only new critical and major findings, so they do not wait until you open the manager." />
+        <CheckBox IsChecked="{Binding NotifyWaiting}" Content="After an automatic run that left findings for you" Margin="0,10,0,0" />
+        <TextBlock Style="{StaticResource Subtle}" FontSize="12" TextWrapping="Wrap" MaxWidth="680" HorizontalAlignment="Left" Margin="24,2,0,0"
+                   Text="Counts every finding the run did not post itself, for example observe findings or findings of authors set to Ask." />
         <TextBlock Style="{StaticResource Subtle}" FontSize="12" Text="A click on the notification opens the findings of that run." Margin="0,8,0,0" />
       </StackPanel>
 
       <!-- Repository cache -->
       <StackPanel DataContext="{Binding Cache}"
                   Visibility="{Binding DataContext.Section, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource EqualsTo}, ConverterParameter='Repository cache'}">
+        <TextBlock Style="{StaticResource Lead}" TextWrapping="Wrap" MaxWidth="680" HorizontalAlignment="Left" Margin="0,0,0,12"
+                   Text="YADE does not clone your code into a project folder. It keeps one copy per code repository in this cache and fetches the commits of the pull requests it reviews; reviews and measurements on real pull requests read the changes from here. Pruning removes only what YADE fetches again when needed." />
         <StackPanel Orientation="Horizontal">
-          <Button Content="Show sizes" Command="{Binding LoadCommand}" />
-          <Button Content="Prune (older than 7 days, over 10 GB)" Margin="8,0,0,0" Command="{Binding PruneCommand}" />
+          <Button Content="Show sizes" Command="{Binding LoadCommand}" ToolTip="Reads the size of every cached repository (can take a moment)." />
+          <Button Content="Prune (older than 7 days, over 10 GB)" Margin="8,0,0,0" Command="{Binding PruneCommand}"
+                  ToolTip="Removes work trees older than 7 days, then the least recently used ones until the cache is at most 10 GB, then copies unused for 30 days. A work tree in use is never removed." />
         </StackPanel>
         <TextBlock Text="{Binding Summary}" Style="{StaticResource Subtle}" Margin="0,8,0,8" />
         <DataGrid ItemsSource="{Binding Repositories}" MaxHeight="440">
@@ -180,6 +192,8 @@
                   Visibility="{Binding DataContext.Section, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource EqualsTo}, ConverterParameter=Assistant}">
         <views:BusyBar />
         <TextBlock Text="{Binding OpenCodeText}" FontWeight="SemiBold" />
+        <TextBlock Text="{Binding OpenCodeHint}" Style="{StaticResource Subtle}" TextWrapping="Wrap" MaxWidth="680" HorizontalAlignment="Left" Margin="0,4,0,0"
+                   Visibility="{Binding OpenCodeMissing, Converter={StaticResource Visible}}" />
         <TextBlock Text="{Binding SkillsText}" Style="{StaticResource Subtle}" Margin="0,4,0,0" />
         <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
           <Button Style="{StaticResource Primary}" Content="Download OpenCode Desktop" Command="{Binding DownloadCommand}"
