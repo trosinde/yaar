@@ -35,10 +35,10 @@ findings), `feature-report.png` (quality report).
 
 ## Rendering the pictures again
 
-Nothing to do by hand: after every merge that changes the manager, `tools/Screenshots` or `demo`, the workflow
+No picture is made by hand: after every merge that changes the manager, `tools/Screenshots` or `demo`, the workflow
 [Screenshots](../../../.github/workflows/screenshots.yml) renders the pictures again on a GitHub Windows runner and
 brings changed ones to `main` through its own pull request from `bot/screenshots`, which it merges when the checks are
-green. On pull requests it only renders them (artifact `screenshots`). Details: [development.md](../../development.md#screenshots).
+green; without the owner's token the owner approves them once. On pull requests it only renders them (artifact `screenshots`). Details: [development.md](../../development.md#screenshots).
 Locally on Windows, from the repository root:
 
 ```powershell
