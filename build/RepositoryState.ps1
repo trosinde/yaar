@@ -40,7 +40,9 @@ $script:DesiredActions = [ordered]@{
 
 $script:DesiredWorkflow = [ordered]@{
     default_workflow_permissions     = 'read'
-    can_approve_pull_request_reviews = $false
+    # true: the workflow "Screenshots" opens and merges its own pull request (change-actions-create-prs). main needs no
+    # approving review, so this adds no way around a review.
+    can_approve_pull_request_reviews = $true
 }
 
 $script:DesiredForkApproval = 'first_time_contributors'
