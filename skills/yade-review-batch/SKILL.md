@@ -51,4 +51,4 @@ posting is `yade-review`, finding by finding, after the user's approval. For one
   Findings of rules marked `ᵒ` (observe) are not released yet: say so before posting one.
 - One pull request at a time.
 - Never change a rule, its status or its cases in the batch; wrong findings are handled later in `yade-review`
-  (`yade review false-positive`).
+  (`yade review false-positive … --reason "<why>"`; ask why).

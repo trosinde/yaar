@@ -48,6 +48,54 @@ public sealed class ReviewSession(ManagerContext context, Project project) : IDi
         }
     }
 
+    private bool _publishing;
+    private bool _publishAgain;
+
+    /// <summary>Brings new feedback files (change explain-false-positives) to the rule branch as a job, like gym results:
+    /// one pull request that completes by itself. Feedback that comes while it runs goes with the next one.
+    /// <paramref name="say"/> gets what happened. Called on the UI thread.</summary>
+    public async Task PublishFeedbackAsync(Action<string> say)
+    {
+        ArgumentNullException.ThrowIfNull(say);
+        if (_publishing)
+        {
+            _publishAgain = true;
+            return;
+        }
+
+        _publishing = true;
+        try
+        {
+            do
+            {
+                _publishAgain = false;
+                var outcome = await context.Jobs.Run("Publish review feedback", (step, token) =>
+                {
+                    step.Report("publishing the test cases …");
+                    var files = context.Publish.FeedbackFiles(Project.Rules);
+                    return context.Publish.Publish(Project, files, "yade review feedback: " + (files.Count == 1 ? "1 test case" : files.Count + " test cases"),
+                        "Test cases from reviews, with the reason why a finding was wrong. Opened by YADE; completes by itself.", cancel: token);
+                }, canStop: true);
+                var text = outcome.Describe("Test case", "Test cases");
+                context.Log.Info("triage", $"{Project.Name}: {text}");
+                say(text);
+            }
+            while (_publishAgain);
+        }
+        catch (OperationCanceledException)
+        {
+            say("Test cases stay local: stopped. They go with the next one.");
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or HttpRequestException or ArgumentException or UnauthorizedAccessException)
+        {
+            say("Test cases stay local: " + ex.Message);
+        }
+        finally
+        {
+            _publishing = false;
+        }
+    }
+
     /// <summary>The last category and status of this project, or all categories with observe and released.</summary>
     public ReviewFilter LastFilter =>
         context.Settings.ReviewFilters?.GetValueOrDefault(Project.Name) ?? new ReviewFilter(null, StatusOptions[0]);

@@ -23,7 +23,7 @@ finding. Never posts on its own.
 5. **Go through the findings one by one.** For each: show it with file, line, message and fix, look at the code if
    the user asks (`read` the file in the cache folder or the repository), and ask: post, false positive or skip.
 6. **Apply.** `yade review apply --project <name> --pr <id> --finding <n>[,<n>]` for the approved ones.
-   `yade review false-positive --project <name> --pr <id> --finding <n>` for false positives; then suggest measuring
+   `yade review false-positive --project <name> --pr <id> --finding <n> --reason "<why>"` for false positives (ask why); then suggest measuring
    that rule again in the gym.
 
 ## Rules

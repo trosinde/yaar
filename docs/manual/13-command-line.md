@@ -163,7 +163,7 @@ status; `--category <name>`, `--status released|observe` and `--set <name>` narr
 ```text
 yade review show --project demo --pr 42 --finding 1      the finding with its code
 yade review apply --project demo --pr 42 --finding 1     post it as a comment
-yade review false-positive --project demo --pr 42 --finding 1   wrong: a good test case
+yade review false-positive --project demo --pr 42 --finding 1 --reason "The caller logs it."   wrong: a good test case
 yade review overview --project demo --pr 42,43,44,45     the table of the page Last run
 yade review overview --project demo --open               the same as a page in the browser
 ```

@@ -81,4 +81,36 @@ public class AddCaseTests
         Assert.Equal(pr, added.PullRequest);
         Assert.Empty(added.Files);
     }
+
+    [Fact]
+    public void Feedback_is_a_file_of_its_own_per_decision_and_counts_as_a_case()
+    {
+        using var root = new TempRoot();
+        GymTestData.CopyDemo(root.Root);
+        var before = ExpectedFindings.Load(root.Root).For("DEMO-001").Count;
+        var pr = new PullRequestRef("https://devops.example.local/tfs/C/Demo/_git/app", "refs/heads/feature", new string('1', 40), new string('2', 40));
+        string Add(string reason) => AddCase.AddFeedback(root.Root, "DEMO-001", "good: false positive in pull request 42 src/A.cs:3", Expectation.Clean, pr, 42,
+            "src/A.cs", null, "Exception is\nswallowed.", reason);
+
+        var first = Add("Logged by\r\nthe caller.");
+        var second = Add("Expected during shutdown.");
+
+        Assert.StartsWith("evaluation/feedback/DEMO-001/pr42-", first, StringComparison.Ordinal);
+        Assert.NotEqual(first, second);
+        var file = ExpectedFindings.Load(root.Root);
+        Assert.Empty(file.Errors);
+        Assert.Equal(before + 1, file.For("DEMO-001").Count); // the same finding counts once, both comments stay
+        var added = file.For("DEMO-001")[^1];
+        Assert.Equal("Exception is swallowed.", added.Reported);
+        Assert.Contains(added.Reason, new[] { "Logged by the caller.", "Expected during shutdown." });
+    }
+
+    [Fact]
+    public void Broken_feedback_names_its_file()
+    {
+        using var root = new TempRoot().With("evaluation/feedback/DEMO-001/pr1-x.md", "## DEMO-001\n\n### good: one\n- file: a.cs\n");
+
+        Assert.All(ExpectedFindings.Load(root.Root).Errors, e => Assert.Equal("evaluation/feedback/DEMO-001/pr1-x.md", e.File));
+        Assert.NotEmpty(ExpectedFindings.Load(root.Root).Errors);
+    }
 }

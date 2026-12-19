@@ -16,9 +16,12 @@ namespace Yade.Application;
 public sealed record PublishOutcome(int? PullRequest, bool Completed, IReadOnlyList<string> Blocking, string? Problem, string RuleBranch, bool NoRemote = false)
 {
     /// <summary>"Result published to main (pull request 418)", "… waits for Minimum number of reviewers", or why not.</summary>
-    public string Text => Problem is not null ? "Results stay local: " + Problem
-        : PullRequest is not { } id ? $"Results already on {RuleBranch}."
-        : Completed ? string.Create(CultureInfo.InvariantCulture, $"Result published to {RuleBranch} (pull request {id}).")
+    public string Text => Describe("Result", "Results");
+
+    /// <summary><see cref="Text"/> for something else than results, for example "Test case", "Test cases".</summary>
+    public string Describe(string one, string many) => Problem is not null ? many + " stay local: " + Problem
+        : PullRequest is not { } id ? $"{many} already on {RuleBranch}."
+        : Completed ? string.Create(CultureInfo.InvariantCulture, $"{one} published to {RuleBranch} (pull request {id}).")
         : Blocking.Count > 0 ? string.Create(CultureInfo.InvariantCulture, $"Pull request {id} into {RuleBranch} waits for: {string.Join(", ", Blocking)}. It completes by itself once they pass.")
         : string.Create(CultureInfo.InvariantCulture, $"Pull request {id} into {RuleBranch} is open and completes by itself.");
 }
@@ -46,6 +49,16 @@ public sealed class PublishService(YadeEnvironment environment)
     {
         ArgumentNullException.ThrowIfNull(ruleIds);
         return [.. ruleIds.Distinct(StringComparer.Ordinal).SelectMany(id => GymReport.ResultFiles(root, id))];
+    }
+
+    /// <summary>The feedback files (<see cref="ExpectedFindings.FeedbackFolder"/>) that are new or changed in the rule folder.
+    /// Committed ones are left out, so a file somebody removed on the rule branch does not come back.</summary>
+    public IReadOnlyList<string> FeedbackFiles(string root)
+    {
+        var status = _environment.Git.RunUntrimmed(root, "status", "--porcelain", "--untracked-files=all", "--", ExpectedFindings.FeedbackFolder);
+        return !status.Succeeded ? []
+            : [.. status.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.TrimEnd('\r'))
+                .Where(l => l.Length > 3 && l[3] != '"' && l[0] != 'D' && l[1] != 'D').Select(l => l[3..].Trim())];
     }
 
     /// <summary>True when the rule folder is a git work tree with a remote <c>origin</c>.</summary>

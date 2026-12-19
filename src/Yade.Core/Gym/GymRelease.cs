@@ -202,6 +202,11 @@ public static class AddCase
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentException.ThrowIfNullOrWhiteSpace(file);
         ArgumentNullException.ThrowIfNull(pullRequest);
+        Insert(root, ruleId, name, PullRequestBlock(name, expect, pullRequest, file, line).ToString());
+    }
+
+    private static StringBuilder PullRequestBlock(string name, Expectation expect, PullRequestRef pullRequest, string file, int? line)
+    {
         var block = new StringBuilder()
             .Append("### ").Append(name).Append('\n')
             .Append("- expect: ").Append(expect == Expectation.Finding ? "finding" : "clean").Append('\n')
@@ -215,8 +220,50 @@ public static class AddCase
             block.Append("- line: ").Append(number.ToString(CultureInfo.InvariantCulture)).Append('\n');
         }
 
-        Insert(root, ruleId, name, block.ToString());
+        return block;
     }
+
+    /// <summary>Stores what a person said about a finding as a pull request case in a file of its own below
+    /// <c>evaluation/feedback/&lt;rule&gt;/</c>; returns the path below <paramref name="root"/>. No code is copied.
+    /// <paramref name="reported"/> is the message of the finding, <paramref name="reason"/> why it is wrong.</summary>
+    public static string AddFeedback(string root, string ruleId, string name, Expectation expect, PullRequestRef pullRequest, int pullRequestId, string file,
+        int? line, string? reported, string? reason)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(root);
+        ArgumentException.ThrowIfNullOrWhiteSpace(ruleId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(file);
+        if (!ruleId.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_'))
+        {
+            throw new ArgumentException($"rule id '{ruleId}' cannot be a folder name", nameof(ruleId));
+        }
+
+        var block = PullRequestBlock(name, expect, pullRequest, file, line);
+        foreach (var (field, value) in new[] { ("finding", OneLine(reported)), ("reason", OneLine(reason)) })
+        {
+            if (value.Length > 0)
+            {
+                block.Append("- ").Append(field).Append(": ").Append(value).Append('\n');
+            }
+        }
+
+        var text = "# Feedback from a review\n\nAdded by YADE, one file per decision. The gym measures it like the cases in "
+            + ExpectedFindings.RelativePath + ".\n\n## " + ruleId + "\n\n" + block;
+        var check = ExpectedFindings.Parse(text.Split('\n'));
+        if (check.Errors.Count > 0 || check.For(ruleId).Count != 1)
+        {
+            throw new InvalidOperationException("the feedback cannot be stored as a test case: " + string.Join("; ", check.Errors));
+        }
+
+        var hash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..8];
+        var relative = string.Create(CultureInfo.InvariantCulture, $"{ExpectedFindings.FeedbackFolder}/{ruleId}/pr{pullRequestId}-{hash}.md");
+        var path = Path.Join(root, relative);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, text);
+        return relative;
+    }
+
+    private static string OneLine(string? text) =>
+        string.Join(' ', (text ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
     private static void Insert(string root, string ruleId, string name, string blockText)
     {

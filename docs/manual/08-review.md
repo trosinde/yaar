@@ -83,16 +83,29 @@ key; the list shows the decision and the next open finding comes up:
 | Key | Button | What happens |
 |---|---|---|
 | P | **Post as comment** | the comment is posted on that line of the pull request under your Azure DevOps account; refused if the pull request changed since the review |
-| F | **Wrong (false positive)** | the finding becomes a good test case of its rule; the manager offers to measure the rule again |
+| F | **Wrong (false positive) …** | asks why, then stores the finding with your comment as a good test case of its rule ([below](#why-a-finding-is-wrong)); the manager offers to measure the rule again |
 | S | **Skip** | nothing is posted |
 | K / J | **‹ Previous** / **Next ›** | to the previous or next finding |
 | O | **Open PR #… in Azure DevOps** | the pull request opens in the browser, at the file of the finding |
 | W | **Rule … in the wiki** | the wiki page of the rule opens in the browser; without a wiki the finding says why and the rule opens in the manager |
 
-A **Reason** (optional) is kept with the decision. Decisions are stored with the saved review; after a new commit and
+A **Reason to post or skip** (optional) is kept with the decision on your computer. Decisions are stored with the saved review; after a new commit and
 a new review the findings are undecided again. **Report a missed problem** adds a bad test case for a rule, file and
 line of this pull request – the rule should have found something there. **Run again** reviews the
 pull request again.
+
+## Why a finding is wrong
+
+**Wrong** opens a field for your comment: say in a sentence or two why the finding is wrong, for example "The caller logs the
+exception." **Save as false positive** (Ctrl+Enter) stores it, **Cancel** (Esc) goes back.
+
+YADE writes a file into `evaluation/feedback/<rule>/` of the rule repository: the place in the pull request, what the rule said
+and your comment – no code and not your name, but everyone with access to the repository can read it. Then it brings the file to the
+rule branch by itself, through a pull request that completes on its own like gym results; the line below the buttons says when
+it is there. Go on with the next finding meanwhile.
+
+In the gym the place counts as a good case from then on: the rule must stay silent there. **Improve in OpenCode** reads the
+comments to sharpen "Do not flag". You see them in the rule detail, tab **Test cases**. A missed problem takes the same way.
 
 ## The comment
 

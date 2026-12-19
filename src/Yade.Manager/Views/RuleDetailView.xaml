@@ -89,8 +89,9 @@
         <DataGrid ItemsSource="{Binding Cases}" Margin="8">
           <DataGrid.Columns>
             <DataGridTextColumn Header="Kind" Binding="{Binding Kind}" Width="60" />
-            <DataGridTextColumn Header="Case" Binding="{Binding Name}" Width="*" />
-            <DataGridTextColumn Header="Source" Binding="{Binding Source}" Width="2*" />
+            <DataGridTextColumn Header="Case" Binding="{Binding Name}" Width="2*" ElementStyle="{StaticResource CellText}" />
+            <DataGridTextColumn Header="Why the finding was wrong" Binding="{Binding Reason}" Width="2*" ElementStyle="{StaticResource CellText}" />
+            <DataGridTextColumn Header="Source" Binding="{Binding Source}" Width="*" ElementStyle="{StaticResource CellText}" />
           </DataGrid.Columns>
         </DataGrid>
       </TabItem>

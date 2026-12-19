@@ -13,7 +13,7 @@ internal static class ReviewCommand
 {
     private static readonly string[] Options =
         ["--repo", "--pr", "--rule", "--set", "--category", "--status", "--finding", "--models-file", "--cache", "--reviews", "--parallel",
-         "--api-version", "--target-branch", "--context", "--file", "--line", "--stats", "--fail-on"];
+         "--api-version", "--target-branch", "--context", "--file", "--line", "--stats", "--fail-on", "--reason"];
 
     /// <summary>Options without a value.</summary>
     private static readonly string[] Flags = ["--all", "--open", "--no-comments"];
@@ -413,8 +413,7 @@ internal static class ReviewCommand
         int? line = options.TryGetValue("--line", out var text)
             ? int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n >= 1 ? n : throw new ArgumentException("--line expects a line number")
             : null;
-        var name = review.Missed(root, id, ruleId, file, line);
-        output.WriteLine($"Added '{name}' to {ruleId} in {ExpectedFindings.RelativePath}; measure the rule again.");
+        WriteAdded(review.Missed(root, id, ruleId, file, line), output);
         return 0;
     }
 
@@ -426,10 +425,16 @@ internal static class ReviewCommand
 
     private static int FalsePositive(ReviewService review, string root, Dictionary<string, string> options, TextWriter output)
     {
-        review.FalsePositive(root, PullRequest(options), Numbers(options),
-            (ruleId, name) => output.WriteLine($"Added '{name}' to {ruleId} in {ExpectedFindings.RelativePath}; measure the rule again."));
+        foreach (var added in review.FalsePositive(root, PullRequest(options), Numbers(options), options.GetValueOrDefault("--reason")))
+        {
+            WriteAdded(added, output);
+        }
+
         return 0;
     }
+
+    private static void WriteAdded(AddedCase added, TextWriter output) =>
+        output.WriteLine($"Added '{added.Name}' to {added.RuleId} in {added.File}; measure the rule again.");
 
     private static int PullRequest(Dictionary<string, string> options) =>
         options.TryGetValue("--pr", out var text) && int.TryParse(text.TrimStart('#'), NumberStyles.None, CultureInfo.InvariantCulture, out var id)

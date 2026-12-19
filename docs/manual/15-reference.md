@@ -33,7 +33,7 @@
 | `yade review overview <root> --repo <url> --open` | open the page of the last overview in the browser |
 | `yade review show --repo <url> --pr <id> [--finding <n>] [--context <lines>]` | findings with code |
 | `yade review apply --repo <url> --pr <id> --finding <n>[,<n>]` | post findings as comments |
-| `yade review false-positive <root> --repo <url> --pr <id> --finding <n>` | wrong finding → good case |
+| `yade review false-positive <root> --repo <url> --pr <id> --finding <n> [--reason "<why it is wrong>"]` | wrong finding → good case with the reason |
 | `yade review missed <root> --repo <url> --pr <id> --rule <id> --file <path> [--line <n>]` | missed problem → bad case |
 | `yade review pipeline <root> [--repo <url>] [--pr <id>] [--category <name>] [--fail-on major\|critical\|minor\|none] [--no-comments]` | pull request check in the build pipeline: released rules, posts their findings, fails the build (chapter 14) |
 | `yade stats collect [--project <name>]` | move the usage notes of reviews into branch `yade-stats` of the rule repository |
@@ -72,6 +72,7 @@ In the **rule repository**:
 |---|---|
 | `rules/<category>/<name>.md` | the rules ([rules.md](../rules.md)) |
 | `evaluation/expected-findings.md` | test cases ([gym.md](../gym.md)) |
+| `evaluation/feedback/<rule>/` | test cases from reviews with the reason why a finding was wrong |
 | `evaluation/results/<rule>/<time>.json` | gym results, committed with the release |
 | `yade.json` | gym models, default model, levels, severities, `stats` |
 | branch `yade-stats`: `records/<yyyy>/<MM>/<time>-<id>.json` | usage notes of reviews, one file per review |
