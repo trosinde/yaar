@@ -27,6 +27,7 @@ public static class NavigationMap
     public const string QualityReport = "report";
     public const string Effectiveness = "impact";
     public const string Coverage = "coverage";
+    public const string Costs = "costs";
 
     public static IReadOnlyList<NavEntry> Entries { get; } =
     [
@@ -40,6 +41,7 @@ public static class NavigationMap
         new(QualityReport, "Quality report", null, Area.Reporting, "Pull request quality against the released rules over a period.", null),
         new(Effectiveness, "Rule effectiveness", null, Area.Reporting, "Which rules earn their tokens on real pull requests.", null),
         new(Coverage, "Review coverage", null, Area.Reporting, "Human reviews and YADE side by side.", null),
+        new(Costs, "Costs", null, Area.Reporting, "Execution and training of the whole team, per month and year, with projections.", null),
     ];
 
     public static NavEntry Find(string key) =>

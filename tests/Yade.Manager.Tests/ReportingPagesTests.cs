@@ -19,6 +19,21 @@ public sealed class ReportingPagesTests : IDisposable
     }
 
     [Fact]
+    public async Task Costs_page_says_why_without_a_rule_repository()
+    {
+        var main = await Main();
+        main.Navigate("costs");
+        var page = Assert.IsType<CostsPageViewModel>(main.Page);
+        await page.Loading;
+
+        Assert.False(page.HasReport);
+        Assert.StartsWith("Rule repository not reachable", page.Problem, StringComparison.Ordinal);
+        page.PlannedRules = "many";
+        page.PlanCommand.Execute(null);
+        Assert.StartsWith("Planned rules: a whole number", page.Problem, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Quality_report_reviews_new_pull_requests_after_a_question_and_exports_markdown()
     {
         var main = await Main();

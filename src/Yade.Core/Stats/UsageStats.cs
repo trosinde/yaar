@@ -7,9 +7,11 @@ namespace Yade.Core.Stats;
 /// <param name="CostUsd">Summed cost; null when no call had a price.</param>
 /// <param name="CostComplete">False when some calls had no price, so <paramref name="CostUsd"/> is a lower bound.</param>
 /// <param name="Mark"><c>never applicable</c>, <c>no finding</c> or null.</param>
+/// <param name="TrainingUsd">Cost of the rule's gym measurements (change add-direct-push).</param>
 public sealed record RuleUsage(
     string RuleId, int Reviews, int Applicable, int CheckedWithoutFinding, int WithFinding, int Findings, int Errors,
-    long InputTokens, long OutputTokens, decimal? CostUsd, bool CostComplete, DateTimeOffset? LastApplied, string? Mark);
+    long InputTokens, long OutputTokens, decimal? CostUsd, bool CostComplete, DateTimeOffset? LastApplied, string? Mark,
+    decimal TrainingUsd = 0m);
 
 /// <summary>The usage view: one row per rule in review, plus the sum over rules that are no longer in review.</summary>
 public sealed record UsageReport(IReadOnlyList<RuleUsage> Rules, int ReviewCount, int OtherRuleEntries, long OtherRuleTokens);

@@ -23,6 +23,7 @@
     <DataTemplate DataType="{x:Type vm:QualityReportViewModel}"><views:QualityReportView /></DataTemplate>
     <DataTemplate DataType="{x:Type vm:EffectivenessViewModel}"><views:EffectivenessView /></DataTemplate>
     <DataTemplate DataType="{x:Type vm:CoverageViewModel}"><views:CoverageView /></DataTemplate>
+    <DataTemplate DataType="{x:Type vm:CostsPageViewModel}"><views:CostsPageView /></DataTemplate>
     <DataTemplate DataType="{x:Type vm:FindingQueueViewModel}"><views:FindingQueueView /></DataTemplate>
     <Style x:Key="AreaButton" TargetType="Button">
       <Setter Property="Cursor" Value="Hand" />

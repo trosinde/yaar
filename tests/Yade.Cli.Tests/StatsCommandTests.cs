@@ -90,8 +90,8 @@ public sealed class StatsCommandTests : IDisposable
         Assert.Equal(0, showCode);
         Assert.Contains("Usage of 2 rules in review over 3 reviews (1 not collected yet)", table, StringComparison.Ordinal);
         var lines = table.Split('\n', StringSplitOptions.TrimEntries);
-        Assert.Matches(@"^DEMO-003\s+3\s+3\s+2\s+1\s+1\s+0\s+3,300\s+0\.030\s+2026-12-04\s*$", lines.Single(l => l.StartsWith("DEMO-003", StringComparison.Ordinal)));
-        Assert.Matches(@"^DEMO-004\s+2\s+0\s+0\s+0\s+0\s+0\s+0\s+0\.000\s+never\s*$", lines.Single(l => l.StartsWith("DEMO-004", StringComparison.Ordinal)));
+        Assert.Matches(@"^DEMO-003\s+3\s+3\s+2\s+1\s+1\s+0\s+3,300\s+0\.030\s+0\.000\s+2026-12-04\s*$", lines.Single(l => l.StartsWith("DEMO-003", StringComparison.Ordinal)));
+        Assert.Matches(@"^DEMO-004\s+2\s+0\s+0\s+0\s+0\s+0\s+0\s+0\.000\s+0\.000\s+never\s*$", lines.Single(l => l.StartsWith("DEMO-004", StringComparison.Ordinal)));
     }
 
     [Fact]
@@ -107,6 +107,27 @@ public sealed class StatsCommandTests : IDisposable
         using var document = JsonDocument.Parse(json);
         var rows = document.RootElement.EnumerateArray().ToDictionary(r => r.GetProperty("ruleId").GetString()!, r => r.GetProperty("mark").GetString());
         Assert.Equal(new Dictionary<string, string?> { ["DEMO-003"] = "no finding", ["DEMO-004"] = "never applicable" }, rows);
+        Assert.All(document.RootElement.EnumerateArray(), r => Assert.Equal(0m, r.GetProperty("trainingUsd").GetDecimal()));
+    }
+
+    [Fact]
+    public void Show_json_has_training_usd()
+    {
+        Write(1, ("DEMO-003", RuleOutcome.Checked));
+        var results = Path.Join(_rules, "evaluation", "results", "DEMO-003");
+        Directory.CreateDirectory(results);
+        File.WriteAllText(Path.Join(results, "20261202-080000.json"), """
+            {"rule":"DEMO-003","started":"2026-12-02T08:00:00Z","runs":2,"models":[
+              {"model":"model-a","cases":[{"name":"bad","runs":[{"costUsd":0.25},{"costUsd":0.25}]}]},
+              {"model":"copilot/model-b","cases":[{"name":"bad","runs":[{"costUsd":null},{"costUsd":null}]}]}]}
+            """);
+
+        var (code, json) = Run("show", _rules, "--json");
+
+        Assert.Equal(0, code);
+        using var document = JsonDocument.Parse(json);
+        var row = document.RootElement.EnumerateArray().Single(r => r.GetProperty("ruleId").GetString() == "DEMO-003");
+        Assert.Equal(0.5m, row.GetProperty("trainingUsd").GetDecimal());
     }
 
     [Fact]

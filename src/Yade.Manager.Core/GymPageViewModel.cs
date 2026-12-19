@@ -226,7 +226,7 @@ public sealed class MeasurementViewModel : ObservableObject, IDisposable
                         // One pull request per measurement (change add-direct-push, design D3); never fails the measurement.
                         step.Report("publishing the result …");
                         var outcome = _context.Publish.Publish(_project, PublishService.ResultFiles(root, [id]), "yade gym: " + id,
-                            $"Gym result of {id}, proposal {measured.Proposal?.Model.Id ?? "none"}. Opened by YADE; completes by itself.");
+                            $"Gym result of {id}, proposal {measured.Proposal?.Model.Id ?? "none"}. Opened by YADE; completes by itself.", cancel: linked.Token);
                         published = outcome.Text;
                         _context.Log.Info("gym", $"{id}: {outcome.Text}");
                     }

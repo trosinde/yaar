@@ -36,7 +36,12 @@ public sealed class PublishServiceTests : IDisposable
     public void Dispose()
     {
         _azure.Dispose();
-        CacheFiles.DeleteDirectory(_root);
+        foreach (var file in Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories))
+        {
+            File.SetAttributes(file, FileAttributes.Normal);
+        }
+
+        Directory.Delete(_root, recursive: true);
     }
 
     private Project Project => new("demo", "https://devops.example.local/tfs/DefaultCollection/Demo/_git/app", _rules, "main", Repository, "main");
@@ -61,7 +66,7 @@ public sealed class PublishServiceTests : IDisposable
         Assert.Contains(Branches(), b => b.StartsWith("yade-gym/", StringComparison.Ordinal));
         Assert.Contains(_azure.Requests, r => r.Method == HttpMethod.Patch && r.Body!.Contains("autoCompleteSetBy", StringComparison.Ordinal));
         Assert.Equal("?? evaluation/", _git.Check(_rules, "status", "--porcelain"));
-        Assert.Empty(Service().Open());
+        Assert.Empty(Service().Open(cancel: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -75,11 +80,11 @@ public sealed class PublishServiceTests : IDisposable
         Assert.False(outcome.Completed);
         Assert.Equal(new[] { "Minimum number of reviewers" }, outcome.Blocking);
         Assert.Contains("waits for: Minimum number of reviewers", outcome.Text, StringComparison.Ordinal);
-        var open = Assert.Single(Service().Open());
+        var open = Assert.Single(Service().Open(cancel: TestContext.Current.CancellationToken));
         Assert.Equal((418, Repository), (open.Id, open.Repository));
 
         _azure.Status = "completed";
-        Assert.Empty(Service().Open());
+        Assert.Empty(Service().Open(cancel: TestContext.Current.CancellationToken));
     }
 
     [Fact]

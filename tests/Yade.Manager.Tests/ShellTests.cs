@@ -33,7 +33,7 @@ public sealed class ShellTests : IDisposable
 
         main.ShowArea(Area.Reporting);
 
-        Assert.Equal(new[] { "Quality report", "Rule effectiveness", "Review coverage" }, main.Groups.SelectMany(g => g.Items).Select(i => i.Label));
+        Assert.Equal(new[] { "Quality report", "Rule effectiveness", "Review coverage", "Costs" }, main.Groups.SelectMany(g => g.Items).Select(i => i.Label));
         Assert.Equal("report", main.PageKey);
     }
 
