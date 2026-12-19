@@ -211,7 +211,7 @@ public sealed class SetupAndSettingsTests : IDisposable
     public void Settings_offer_the_six_sections()
     {
         Assert.Equal(
-            new[] { "Projects", "Model sources and key", "Models and prices", "Repository cache", "Assistant", "About and updates" },
+            new[] { "Projects", "Model sources and key", "Models and prices", "Automation and posting", "Notifications", "Repository cache", "Assistant", "About and updates" },
             SettingsViewModel.Sections);
     }
 }

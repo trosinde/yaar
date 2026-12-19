@@ -14,6 +14,7 @@ public sealed class TrayIcon : IDisposable
 {
     private readonly Forms.NotifyIcon _icon = new();
     private Icon? _current;
+    private Action? _balloonAction;
 
     public TrayIcon()
     {
@@ -32,6 +33,8 @@ public sealed class TrayIcon : IDisposable
                 OpenRequested?.Invoke(this, EventArgs.Empty);
             }
         };
+        _icon.BalloonTipClicked += (_, _) => _balloonAction?.Invoke();
+        _icon.BalloonTipClosed += (_, _) => _balloonAction = null;
         SetStatus(ManagerState.Running, TrayViewModel.AppName);
         _icon.Visible = true;
     }
@@ -49,8 +52,12 @@ public sealed class TrayIcon : IDisposable
         old?.Dispose();
     }
 
-    public void ShowBalloon(string title, string text) =>
+    /// <summary>Shows a notification; <paramref name="open"/> runs when it is clicked.</summary>
+    public void ShowBalloon(string title, string text, Action? open = null)
+    {
+        _balloonAction = open;
         _icon.ShowBalloonTip(8000, title, text, Forms.ToolTipIcon.Info);
+    }
 
     public static Icon CreateIcon(ManagerState state, int size)
     {

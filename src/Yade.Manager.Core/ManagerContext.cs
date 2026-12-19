@@ -21,7 +21,7 @@ public interface IShell
 /// <summary>State of the window kept for the next start (design D7): last project and last page per area. Only the
 /// manager writes this file.</summary>
 public sealed record ManagerSettings(string? LastProject = null, string? LastWorkPage = null, string? LastReportingPage = null,
-    IReadOnlyDictionary<string, ReviewFilter>? ReviewFilters = null)
+    IReadOnlyDictionary<string, ReviewFilter>? ReviewFilters = null, AutomationSettings? Automation = null)
 {
     public const string FileName = "manager.json";
 
@@ -67,12 +67,15 @@ public sealed class ManagerContext
         Cache = new CacheService(environment);
         Gym = new GymService(environment);
         Train = new TrainService(environment);
+        Automation = new AutomationService(environment);
+        Stats = new StatsService(environment);
         Assistant = assistant ?? AssistantService.ForCurrentUser();
         Log = log ?? new DiagnosticLog(DiagnosticLog.ResolveFolder(environment.Variables), "manager");
         Jobs = new JobRegistry(dispatcher, Log);
         ProjectsFile = Projects.ProjectsFile(null);
         ModelsFile = Models.SettingsPath(null);
         SettingsFile = Path.Join(Path.GetDirectoryName(ProjectsFile) ?? ".", ManagerSettings.FileName);
+        PostingFile = Path.Join(Path.GetDirectoryName(ProjectsFile) ?? ".", PostingStore.FileName);
         _settings = ManagerSettings.Load(SettingsFile);
     }
 
@@ -93,6 +96,19 @@ public sealed class ManagerContext
     public GymService Gym { get; }
 
     public TrainService Train { get; }
+
+    public AutomationService Automation { get; }
+
+    public StatsService Stats { get; }
+
+    /// <summary>Tray notifications; none by default (tests, command line).</summary>
+    public INotifier Notifier { get; set; } = NoNotifier.Instance;
+
+    /// <summary>The Windows task scheduler; none by default.</summary>
+    public IScheduledTasks ScheduledTasks { get; set; } = NoScheduledTasks.Instance;
+
+    /// <summary><c>posting.json</c> next to <c>projects.json</c>: Allow, Ask or Block per author.</summary>
+    public string PostingFile { get; }
 
     public AssistantService Assistant { get; }
 

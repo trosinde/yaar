@@ -7,17 +7,19 @@ using Yade.Manager.Core.Mvvm;
 
 namespace Yade.Manager.Core;
 
-/// <summary>"Settings" (requirement "Settings"): six sections on the files shared with the command line. The API key is
+/// <summary>"Settings" (requirement "Settings"): eight sections on the files shared with the command line. The API key is
 /// never shown, only where it comes from.</summary>
 public sealed class SettingsViewModel : ObservableObject
 {
     public static readonly IReadOnlyList<string> Sections =
-        ["Projects", "Model sources and key", "Models and prices", "Repository cache", "Assistant", "About and updates"];
+        ["Projects", "Model sources and key", "Models and prices", "Automation and posting", "Notifications", "Repository cache", "Assistant", "About and updates"];
 
     private string _section = Sections[0];
 
-    public SettingsViewModel(ManagerContext context, ProjectPickerViewModel picker, UpdateViewModel updates)
+    public SettingsViewModel(ManagerContext context, ProjectPickerViewModel picker, UpdateViewModel updates, AutomationController automation)
     {
+        Automation = new AutomationSettingsViewModel(context, automation);
+        Notifications = new NotificationSettingsViewModel(automation);
         Projects = new ProjectsSettingsViewModel(context, picker);
         ModelSource = new ModelSourceSettingsViewModel(context);
         Prices = new PricesSettingsViewModel(context);
@@ -39,6 +41,10 @@ public sealed class SettingsViewModel : ObservableObject
     public PricesSettingsViewModel Prices { get; }
 
     public CacheSettingsViewModel Cache { get; }
+
+    public AutomationSettingsViewModel Automation { get; }
+
+    public NotificationSettingsViewModel Notifications { get; }
 
     public AssistantViewModel Assistant { get; }
 

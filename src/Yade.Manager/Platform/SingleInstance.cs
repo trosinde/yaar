@@ -28,14 +28,23 @@ public sealed class SingleInstance : IDisposable
         return null;
     }
 
+    /// <summary>Message of a second process: open the window.</summary>
+    public const byte ShowMessage = 1;
+
+    /// <summary>Message of a second process: run the scheduled automation (change add-manager-automation, design D4).</summary>
+    public const byte RunScheduledMessage = 2;
+
     /// <summary>Asks the running manager to show its window; false when it did not answer.</summary>
-    public static bool SignalShow()
+    public static bool SignalShow() => Signal(ShowMessage);
+
+    /// <summary>Sends <paramref name="message"/> to the running manager; false when it did not answer.</summary>
+    public static bool Signal(byte message)
     {
         try
         {
             using var client = new NamedPipeClientStream(".", Name, PipeDirection.Out, PipeOptions.CurrentUserOnly);
             client.Connect(3000);
-            client.WriteByte(1);
+            client.WriteByte(message);
             return true;
         }
         catch (Exception ex) when (ex is IOException or TimeoutException or UnauthorizedAccessException)
@@ -44,8 +53,8 @@ public sealed class SingleInstance : IDisposable
         }
     }
 
-    /// <summary>Calls <paramref name="show"/> whenever a second process asks.</summary>
-    public void Listen(Action show)
+    /// <summary>Calls <paramref name="received"/> with the message whenever a second process sends one.</summary>
+    public void Listen(Action<int> received)
     {
         _ = Task.Run(async () =>
         {
@@ -56,7 +65,8 @@ public sealed class SingleInstance : IDisposable
                     await using var server = new NamedPipeServerStream(Name, PipeDirection.In, 1, PipeTransmissionMode.Byte,
                         PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
                     await server.WaitForConnectionAsync(_stop.Token).ConfigureAwait(false);
-                    show();
+                    var message = server.ReadByte();
+                    received(message < 0 ? ShowMessage : message);
                 }
                 catch (OperationCanceledException)
                 {

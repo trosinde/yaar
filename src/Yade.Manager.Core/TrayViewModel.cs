@@ -15,8 +15,8 @@ public interface IAutostart
 /// <summary>A project line of the tray menu: name and target branch.</summary>
 public sealed record TrayProject(string Name, string Hint);
 
-/// <summary>The tray menu (requirement "Tray menu"): status header, one line per project, "Open manager", "Start with
-/// Windows", "Exit".</summary>
+/// <summary>The tray menu (requirement "Tray menu"): status header, one line per project, "Open manager", "Run
+/// automation now", "Pause automation" / "Resume automation", "Start with Windows", "Exit".</summary>
 public sealed class TrayViewModel : ObservableObject
 {
     public const string AppName = "YADE Manager";
@@ -32,6 +32,14 @@ public sealed class TrayViewModel : ObservableObject
         _main.StatusChanged += (_, _) => Refresh();
         Refresh();
     }
+
+    /// <summary>"Pause automation" or "Resume automation".</summary>
+    public string PauseLabel => _main.Automation.Paused ? "Resume automation" : "Pause automation";
+
+    public void TogglePause() => _main.Automation.SetPaused(!_main.Automation.Paused);
+
+    /// <summary>"Run automation now"; nothing while paused.</summary>
+    public Task RunNow() => _main.Automation.RunAsync("tray");
 
     public ObservableCollection<TrayProject> Projects { get; } = [];
 
@@ -63,5 +71,6 @@ public sealed class TrayViewModel : ObservableObject
         OnPropertyChanged(nameof(Status));
         OnPropertyChanged(nameof(Tooltip));
         OnPropertyChanged(nameof(Autostart));
+        OnPropertyChanged(nameof(PauseLabel));
     }
 }

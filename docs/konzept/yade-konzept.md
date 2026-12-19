@@ -150,6 +150,9 @@ UI-Design: Artefakt „YADE Fat Client – durchgängiges UI-Design“.
 - Verbindungen: API-Key und Repo-Token im Windows-Anmeldeinformationsspeicher, nur maskiert angezeigt.
 - Freigabe pro Benutzer: Allow (automatisch kommentieren), Ask (vorlegen), Block (nie); lokal beim Benutzer des
   Managers. Regeln auf `observe` kommentieren nie automatisch.
+- Automatik (Entscheidung 54): geplanter Lauf über die Windows-Aufgabenplanung an Werktagen und Polling, solange der
+  Manager läuft; unveränderte PRs überspringen, Budget in USD pro Lauf, danach postet nur Allow und nur `released`.
+  Pause im Tray, Benachrichtigung bei neuen critical/major-Befunden, Nutzungsstatistik täglich einsammeln.
 
 ## 7. Umsetzungsreihenfolge
 
