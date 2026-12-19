@@ -11,6 +11,8 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- Own Main (Program.cs) so Velopack runs its hooks before WPF starts. -->
     <StartupObject>Yade.Manager.Program</StartupObject>
+    <!-- Check-Y on the YADE tile: exe, taskbar and window icon; the tray draws the same glyph in code. -->
+    <ApplicationIcon>Assets\yade.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <!-- WPF and WinForms both define Application, MessageBox, ...; keep WPF's. -->
@@ -19,6 +21,10 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Velopack" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Also as a WPF resource: every window sets it explicitly, so title bar, taskbar and Alt+Tab never fall back. -->
+    <Resource Include="Assets\yade.ico" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Yade.Application\Yade.Application.csproj" />
