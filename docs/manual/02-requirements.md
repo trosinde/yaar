@@ -7,7 +7,7 @@
 | Azure DevOps | Azure DevOps Server (on-prem) or Services; read access to the code repository, "Contribute to pull requests" to post comments | open the repository in the browser |
 | Rule repository | A git repository with `rules/<category>/<name>.md`, or a local folder | – |
 | Model source | An API key for an endpoint in the OpenAI format, **or** a GitHub Copilot license, or both | see [Models and costs](09-models.md) |
-| AI assistant | OpenCode or GitHub Copilot CLI (optional; everything also works on the command line) | `opencode --version` or `copilot --version` |
+| AI assistant | OpenCode Desktop (install it yourself from <https://opencode.ai/download>; the YADE setup does not include it) or GitHub Copilot CLI – needed only to improve rules | `opencode --version` or `copilot --version` |
 
 ## Sign-in to Azure DevOps
 

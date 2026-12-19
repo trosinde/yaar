@@ -22,6 +22,10 @@ public sealed record ModelProbe(ModelInfo Model, string? Problem, double Seconds
 /// <param name="EndpointModels">Models the endpoint lists (Copilot models are not probed: each call counts).</param>
 public sealed record ModelCheck(ModelSettings Settings, int EndpointModels, int CopilotModels, IReadOnlyList<ModelProbe> Probes);
 
+/// <summary>Result of the model check of the manager: the check, or what went wrong and what to do. NeedsCopilotSignIn:
+/// Copilot is on and nobody is signed in on this computer.</summary>
+public sealed record ModelCheckOutcome(ModelCheck? Check, bool NeedsCopilotSignIn, string? Problem, string? Hint);
+
 /// <summary>Setup of YADE for a user: skills for OpenCode and Copilot CLI, model source, endpoint, key, model check, PATH
 /// (change add-release, decision 26). The command line asks the questions; a later tray uses the same steps.</summary>
 public sealed class SetupService(YadeEnvironment environment)
@@ -166,6 +170,98 @@ public sealed class SetupService(YadeEnvironment environment)
         var watch = System.Diagnostics.Stopwatch.StartNew();
         var problem = await gateway.ProbeAsync(model).ConfigureAwait(false);
         return (problem, watch.Elapsed.TotalSeconds);
+    }
+
+    /// <summary>The model check of the manager's setup assistant: reads settings and key, signs in to Copilot when
+    /// <paramref name="showCode"/> is given and nobody is signed in, then lists and probes the models. Never throws for
+    /// network, key or sign-in problems; they come back as problem and hint.</summary>
+    public ModelCheckOutcome RunModelCheck(string file, Action<string, string>? showCode = null)
+    {
+        if (LoadSettings(file) is not { } settings)
+        {
+            return new(null, false, "No model source set up.", "Choose a model source first.");
+        }
+
+        string key;
+        try
+        {
+            key = ReadKey(settings);
+        }
+        catch (InvalidOperationException)
+        {
+            return new(null, false, "No API key.", $"Enter the key, or set {settings.ApiKeyEnvironmentVariable}.");
+        }
+
+        try
+        {
+            if (settings.Copilot)
+            {
+                using var signIn = OpenForCheck(settings, key);
+                if (signIn.CopilotNeedsSignIn())
+                {
+                    if (showCode is null)
+                    {
+                        return new(null, true, "You are not signed in to GitHub Copilot on this computer.", "Sign in with a code in the browser.");
+                    }
+
+                    signIn.SignInCopilot(showCode);
+                }
+            }
+
+            using var access = OpenForCheck(settings, key);
+            return new(CheckModels(access), false, null, null);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or TaskCanceledException)
+        {
+            var (what, hint) = ExplainModelProblem(ex, settings.BaseUrl ?? new Uri("https://api.githubcopilot.com/"));
+            return new(null, false, what, hint);
+        }
+    }
+
+    /// <summary>What went wrong in a model check and what to do, for a person (DNS, timeout, key, URL, Copilot).</summary>
+    public static (string What, string Hint) ExplainModelProblem(Exception ex, Uri url)
+    {
+        ArgumentNullException.ThrowIfNull(ex);
+        ArgumentNullException.ThrowIfNull(url);
+        var host = url.Host;
+        if (ex is TaskCanceledException)
+        {
+            return ($"{host} did not answer in time.", "Check the network or VPN connection.");
+        }
+
+        if (ex is HttpRequestException { InnerException: System.Net.Sockets.SocketException socket })
+        {
+            return socket.SocketErrorCode switch
+            {
+                System.Net.Sockets.SocketError.HostNotFound or System.Net.Sockets.SocketError.NoData or System.Net.Sockets.SocketError.TryAgain =>
+                    ($"The host name {host} cannot be resolved (DNS).",
+                     "Usually you are not in the company network or VPN, or the host name is wrong. Test: nslookup " + host),
+                System.Net.Sockets.SocketError.ConnectionRefused or System.Net.Sockets.SocketError.TimedOut or System.Net.Sockets.SocketError.NetworkUnreachable
+                    or System.Net.Sockets.SocketError.HostUnreachable =>
+                    ($"{host} is not reachable ({socket.SocketErrorCode}).", "Check the network, VPN or proxy."),
+                _ => ($"Connection to {host} failed ({socket.SocketErrorCode}).", "Check the network, VPN or proxy."),
+            };
+        }
+
+        if (ex.Message.StartsWith("GitHub Copilot models not available", StringComparison.Ordinal))
+        {
+            return (ex.InnerException?.Message.Contains(CopilotBackend.NotSignedIn, StringComparison.Ordinal) == true
+                    ? "You are not signed in to GitHub Copilot on this computer."
+                    : ex.Message,
+                "Sign in: yade models copilot login (a code in the browser), or set YADE_COPILOT_TOKEN; then run 'yade setup' again.");
+        }
+
+        if (ex.Message.StartsWith("model endpoint answered 401", StringComparison.Ordinal) || ex.Message.StartsWith("model endpoint answered 403", StringComparison.Ordinal))
+        {
+            return ($"The endpoint rejected the API key ({ex.Message["model endpoint answered ".Length..][..3]}).", "Enter a valid key: run 'yade setup' and type the key at step 2.");
+        }
+
+        if (ex.Message.StartsWith("model endpoint answered 404", StringComparison.Ordinal))
+        {
+            return ("The endpoint has no model list at this URL (404).", $"Check the URL; expected {url.AbsoluteUri}models. A host alone is enough.");
+        }
+
+        return (ex.Message, "Check the URL, the key and the network.");
     }
 
     /// <summary>The folder of the running program, as it would appear in PATH.</summary>

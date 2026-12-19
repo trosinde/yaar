@@ -1,6 +1,7 @@
 using System.Globalization;
 using Yade.Core;
 using Yade.Core.Gym;
+using Yade.Core.Review;
 
 namespace Yade.Application;
 
@@ -12,6 +13,20 @@ public sealed record ProjectDetails(Project Project, IReadOnlyList<string> GymMo
 public sealed record ProjectRequest(
     string Name, string Repository, string? Branch, string? Rules, string? RulesRepository, string? RulesBranch, string RulesRoot,
     string? ApiVersion = null);
+
+/// <summary>What the code repository check found: default branch, branches, open pull requests (or why they are not
+/// readable) and how YADE signed in.</summary>
+public sealed record CodeRepositoryCheck(
+    string? DefaultBranch, IReadOnlyList<string> Branches, int? OpenPullRequests, string? PullRequestProblem, string SignIn);
+
+/// <summary>Default branch and branches of a remote rule repository.</summary>
+public sealed record RulesRepositoryCheck(string? DefaultBranch, IReadOnlyList<string> Branches);
+
+/// <summary>Result of cloning or reusing a rule folder: what was done and the head commit.</summary>
+public sealed record RulesFolderPrepared(string Result, string? Head);
+
+/// <summary>A local rule folder: a git work tree or not, its branches and the branch checked out.</summary>
+public sealed record LocalRulesFolderInfo(bool IsGitWorkTree, IReadOnlyList<string> Branches, string? CurrentBranch);
 
 /// <summary>Result of synchronising a project's rule folder.</summary>
 public sealed record ProjectSync(Project Project, string Branch, string Result);
@@ -53,6 +68,62 @@ public sealed class ProjectService(YadeEnvironment environment)
         var project = ProjectSettings.Find(file, name);
         var config = RuleConfigFile.Load(project.Rules);
         return new ProjectDetails(project, config.Gym.Models, config.DefaultModel);
+    }
+
+    /// <summary>Checks access to a code repository: branches and, when readable, the number of open pull requests
+    /// (change add-manager-shell, design D4). Errors of the branch query propagate.</summary>
+    public CodeRepositoryCheck CheckCodeRepository(string url, string? apiVersion = null)
+    {
+        using var azure = _environment.ConnectAzure(apiVersion);
+        return CheckCodeRepository(azure.Host(url), azure.SignIn);
+    }
+
+    /// <summary>The same check on a host the caller already has.</summary>
+    public static CodeRepositoryCheck CheckCodeRepository(AzureDevOpsHost host, string signIn)
+    {
+        ArgumentNullException.ThrowIfNull(host);
+        var (defaultBranch, branches) = host.BranchesAsync().GetAwaiter().GetResult();
+        try
+        {
+            var open = host.ListActiveAsync().GetAwaiter().GetResult().Count;
+            return new CodeRepositoryCheck(defaultBranch, branches, open, null, signIn);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or TaskCanceledException)
+        {
+            return new CodeRepositoryCheck(defaultBranch, branches, null, ex.Message, signIn);
+        }
+    }
+
+    /// <summary>Default branch and branches of a remote rule repository.</summary>
+    public RulesRepositoryCheck CheckRulesRepository(string url) => CheckRulesRepository(Rules, url);
+
+    public static RulesRepositoryCheck CheckRulesRepository(RuleRepository rules, string url)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        var (defaultBranch, branches) = rules.RemoteBranches(url);
+        return new RulesRepositoryCheck(defaultBranch, branches);
+    }
+
+    /// <summary>Clones the rule repository into <paramref name="folder"/> or reuses a clone there.</summary>
+    public RulesFolderPrepared PrepareRulesFolder(string url, string branch, string folder) =>
+        PrepareRulesFolder(Rules, url, branch, folder);
+
+    public static RulesFolderPrepared PrepareRulesFolder(RuleRepository rules, string url, string branch, string folder)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        var result = rules.CloneOrReuse(url, branch, folder);
+        return new RulesFolderPrepared(result, rules.Head(folder));
+    }
+
+    /// <summary>A local rule folder: git work tree or not, its branches and the branch checked out.</summary>
+    public LocalRulesFolderInfo LocalRulesFolder(string folder) => LocalRulesFolder(Rules, folder);
+
+    public static LocalRulesFolderInfo LocalRulesFolder(RuleRepository rules, string folder)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        return rules.IsWorkTree(folder)
+            ? new LocalRulesFolderInfo(true, rules.LocalBranches(folder), rules.CurrentBranch(folder))
+            : new LocalRulesFolderInfo(false, [], null);
     }
 
     /// <summary>Checks the target branch, clones or checks the rule folder and saves the project.</summary>
@@ -102,6 +173,20 @@ public sealed class ProjectService(YadeEnvironment environment)
 
         var project = new Project(request.Name, request.Repository, folder, request.Branch, request.RulesRepository, rulesBranch);
         ProjectSettings.Save(file, project);
+        return project;
+    }
+
+    /// <summary>Same checks as <see cref="Add"/> for a changed project; removes the old entry when the name changed
+    /// (manager, Settings › Projects).</summary>
+    public Project Replace(string file, ProjectRequest request, Project existing)
+    {
+        ArgumentNullException.ThrowIfNull(existing);
+        var project = Add(file, request);
+        if (!existing.Name.Equals(project.Name, StringComparison.OrdinalIgnoreCase))
+        {
+            ProjectSettings.Remove(file, existing.Name);
+        }
+
         return project;
     }
 

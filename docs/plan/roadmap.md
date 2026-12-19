@@ -24,7 +24,11 @@ Status 2026-12-17: changes 0–4 are merged. Changes 1, 3 and 4 wait for the own
 | 9 | `add-batch-review` | Scheduled run over open PRs (skip unchanged), overview, apply; quality report over a period (JSON/Markdown). Run by hand over all open PRs with category/status filters and the overview matrix comes first with `add-review-batch-skill` (decision 42) | 8 | report over synthetic PRs; unchanged PR skipped | open |
 | 7 | `add-rule-development` | Rule development: new rules from review comments, free text and architecture docs (incl. draw.io PNG); baseline search with cost confirmation (decision 31; improving an existing rule is `add-rule-improvement`) | 5, 6 | each source produces a `draft` with baselines on synthetic data | open (after 9, decision 24) |
 | 10 | `add-pipeline` | Pipeline template, only `released`, comments, exit code gate | 8 | template run on a synthetic PR fails on `action_required` | open |
-| 11 | `add-tray` | .NET tray (MCP tray standard): connections, credential store, scheduled task, new pull requests by polling (decision 22), PR drilldown, Allow/Ask/Block per user | 9 | follows the tray design; owner acceptance | open |
+| 11a | `add-manager-shell` | YADE Manager phase 1: WPF window and tray on `Yade.Application`, areas Work and Reporting, project picker, search, setup assistant, settings, one Velopack setup with manager, `yade.exe` and skills, updates, diagnostic log (decisions 48–50) | 8c | CI green; owner installs the prerelease, updates it and runs the setup assistant | in progress (#52) |
+| 11b | `add-manager-review` | To do, open pull requests, queue triage of findings, last run, batch run from the manager | 11a, 9 | review of the demo pull requests from the manager; findings decided and posted to a fake host | open |
+| 11c | `add-manager-train` | Rules, gym, "Improve in OpenCode", release with the overridable readiness hint | 11a | demo rule measured and released from the manager | open |
+| 11d | `add-manager-automation` | Scheduled run, new pull requests by polling (decision 22), Allow/Ask/Block per user, notifications | 11b | scheduled run over synthetic pull requests; Ask shows a finding | open |
+| 11e | `add-manager-reporting` | Quality report, rule effectiveness, review coverage (by path and team, no ranking of persons) | 11b, 8b | reports over synthetic data match the design | open |
 
 Rules for every change: English only, no project data (synthetic data under `demo/` only), every task states
 how it is verified, tests run in CI (`Build and test (Windows)`).

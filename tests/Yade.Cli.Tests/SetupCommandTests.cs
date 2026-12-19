@@ -307,6 +307,32 @@ public sealed class SetupCommandTests : IDisposable
     }
 
     [Fact]
+    public void Setup_from_the_installation_asks_nothing_about_the_path()
+    {
+        using var output = new StringWriter();
+        using var input = new StringReader("");
+        var added = new List<string>();
+
+        SetupCommand.AddToPath(output, input, @"C:\Users\me\AppData\Local\Yade\current", _ => true, added.Add);
+
+        Assert.Equal(@"PATH already contains C:\Users\me\AppData\Local\Yade\current" + Environment.NewLine, output.ToString());
+        Assert.Empty(added);
+    }
+
+    [Fact]
+    public void Setup_from_the_zip_still_offers_the_path()
+    {
+        using var output = new StringWriter();
+        using var input = new StringReader("y\n");
+        var added = new List<string>();
+
+        SetupCommand.AddToPath(output, input, @"C:\tools\yade", _ => false, added.Add);
+
+        Assert.Contains("Add C:\\tools\\yade to your PATH", output.ToString(), StringComparison.Ordinal);
+        Assert.Equal(new[] { @"C:\tools\yade" }, added);
+    }
+
+    [Fact]
     public void Version_names_commit_build_time_and_path()
     {
         var text = SetupCommand.Describe();
