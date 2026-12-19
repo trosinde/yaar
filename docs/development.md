@@ -101,7 +101,8 @@ to date:
 
 Pull requests made with the workflow token start no workflows by themselves, so the job starts CI on the bot branch with
 a dispatch; its checks count for the commit. The job needs the repository setting "Allow GitHub Actions to create and
-approve pull requests" (Settings › Actions › General); without it, it stops with that message. Renders differ in
+approve pull requests"; `build/RepositoryState.ps1` sets it (`/setup-repository`). Without it, it stops with that
+message. Renders differ in
 times and durations, so every merge that changes the manager brings one screenshot pull request.
 [images/README.md](manual/images/README.md) lists the pictures.
 

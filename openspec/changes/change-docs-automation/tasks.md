@@ -9,4 +9,4 @@
 - [x] 2.2 `CLAUDE.md`, pull request template, `docs/development.md`, `docs/manual/images/README.md`. Verify: review.
 
 ## 3. Owner
-- [ ] 3.1 If the screenshot job stops with "GitHub Actions may not create pull requests": Settings › Actions › General › "Allow GitHub Actions to create and approve pull requests". Verify: the next merge of a manager change brings a merged screenshot pull request.
+- [ ] 3.1 The first run on `main` stopped with "GitHub Actions is not permitted to create or approve pull requests"; the pictures came by hand (#72). The owner allowed it: change-actions-create-prs, applied with `/setup-repository`. Verify: the next merge of a manager change brings a merged screenshot pull request.
