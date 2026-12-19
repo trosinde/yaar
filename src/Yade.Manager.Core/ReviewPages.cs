@@ -771,20 +771,20 @@ public sealed class LastRunPageViewModel : BusyViewModel
 
     public RelayCommand AllCommand { get; }
 
-    public void Reload(bool all) => Loading = LoadLatest("Building the overview …", () =>
+    public void Reload(bool all) => Loading = LoadLatest<(string text, string markdown, OverviewView? view, string? page, string? problem, List<int> withFindings)>("Building the overview …", () =>
     {
         try
         {
             var rows = _session.Workflow.PullRequests();
             var reviewed = rows.Where(r => r.Reviewed).Select(r => r.PullRequest.Id).ToList();
             var overview = _session.Workflow.Overview(reviewed, all, wide: true);
-            return (text: Render(overview.View), markdown: OverviewMarkdown.Render(overview.View), view: (OverviewView?)overview.View, page: overview.Page,
+            return (text: Render(overview.View), markdown: OverviewMarkdown.Render(overview.View), view: overview.View, page: overview.Page,
                 problem: overview.PageProblem, withFindings: rows.Where(r => r.Undecided > 0 && !r.Changed).Select(r => r.PullRequest.Id).ToList());
         }
         catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or IOException or ArgumentException or TaskCanceledException)
         {
             _context.Log.Warning("review", "overview not built", ex);
-            return (text: "", markdown: "", view: (OverviewView?)null, page: Loaded.None, problem: Loaded.Problem(ex.Message), withFindings: new List<int>());
+            return (text: "", markdown: "", view: null, page: Loaded.None, problem: Loaded.Problem(ex.Message), withFindings: new List<int>());
         }
     }, loaded =>
     {
