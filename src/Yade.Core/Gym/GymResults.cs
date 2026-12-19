@@ -14,8 +14,10 @@ public sealed record StoredModel(string Id, IReadOnlyList<StoredCase> Cases, int
 /// <summary>A result file of <c>yade gym measure</c>, read back for the release (design D1).</summary>
 /// <param name="RelativePath">Path below the rule root with forward slashes.</param>
 /// <param name="RuleFingerprint">Hash of the rule file without the release fields at measuring time; null in older files.</param>
+/// <param name="PromptVersion"><see cref="GymMeasure.PromptVersion"/> at measuring time; 1 in older files.</param>
 public sealed record StoredResult(string RelativePath, string RuleId, DateTimeOffset Started, int Runs, int RequiredHits,
-    string? Proposal, IReadOnlyList<StoredModel> Models, string? RuleFingerprint = null);
+    string? Proposal, IReadOnlyList<StoredModel> Models, string? RuleFingerprint = null,
+    int PromptVersion = 1);
 
 /// <summary>Reads result files and checks gate 1 and gate 2 (design D1, D2).</summary>
 public static class GymResults
@@ -60,7 +62,8 @@ public static class GymResults
                 json.GetProperty("requiredHits").GetInt32(),
                 json.TryGetProperty("proposal", out var p) && p.ValueKind == JsonValueKind.String ? p.GetString() : null,
                 models,
-                json.TryGetProperty("ruleFingerprint", out var f) && f.ValueKind == JsonValueKind.String ? f.GetString() : null);
+                json.TryGetProperty("ruleFingerprint", out var f) && f.ValueKind == JsonValueKind.String ? f.GetString() : null,
+                json.TryGetProperty("promptVersion", out var v) && v.ValueKind == JsonValueKind.Number ? v.GetInt32() : 1);
         }
         catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
         {

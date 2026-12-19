@@ -13,7 +13,8 @@ tool's repository. For one rule with discussion (improving the text, classifying
 
 1. **Project.** If the user names no project, run `yade projects` and ask which one.
 2. **Rules.** Run `yade rules list --project <name>` and show it unchanged (Markdown, not in a code block).
-   The batch is every rule whose **Next** is `measure` (status draft, enough cases), unless the user narrows it to a
+   The batch is every rule whose **Next** is `measure` (status draft, enough cases) or ends with
+   `measure again (older prompt)` (any status: measure only, keep its status), unless the user narrows it to a
    category, a set, row numbers or ids. Rules whose Next is `add cases` cannot be measured yet: list them as skipped.
 3. **One confirmation for the whole batch.** Say which rules, in which order, and the most model calls it can take:
    for each rule (gym models in `yade.json` + the rule's own model) × its cases × 5 runs; the real number is usually

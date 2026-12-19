@@ -70,7 +70,10 @@ public sealed class ReviewerTests : IDisposable
         Assert.Equal("DEMO-001", finding.RuleId);
         Assert.Equal("src/Demo/OrderWorker.cs", finding.File);
         Assert.Equal(11, finding.Line);
-        Assert.Equal("Log it.", finding.Fix);
+        Assert.Equal("Log the InvalidOperationException.", finding.Fix);
+        Assert.Equal("catch (InvalidOperationException)", finding.Code);
+        Assert.True(finding.CodeFound);
+        Assert.Null(finding.CodeWarning);
         Assert.Equal(Target, result.BaseCommit);
         Assert.Empty(result.Errors);
         Assert.Equal("[1] [major | L2] DEMO-001 src/Demo/OrderWorker.cs:11 Exception is swallowed.", Core.Review.Reviewer.Line(finding));
@@ -225,6 +228,43 @@ public sealed class ReviewerTests : IDisposable
         Assert.Equal("category resources · released", Core.Review.Reviewer.Describe(null, null, "resources", RuleStatus.Released));
         Assert.Equal("all categories · observe + released · set nightly", Core.Review.Reviewer.Describe(null, "nightly", null, null));
         Assert.Equal("rule DEMO-001", Core.Review.Reviewer.Describe("DEMO-001", null, null, null));
+    }
+
+    [Fact]
+    public async Task Finding_without_a_real_line_is_kept_and_marked()
+    {
+        using var endpoint = new GymFakeEndpoint(["model-a"], (_, _, _) =>
+            (200, """{"findings":[{"file":"src/Demo/OrderWorker.cs","line":11,"code":"catch (Exception)","message":"Swallowed.","fix":"Log it."}]}"""));
+        using var http = new HttpClient(endpoint);
+        var settings = new ModelSettings(new Uri("https://llm.example.local/v1/"), "YADE_API_KEY", new Dictionary<string, ModelPrice>());
+        var reviewer = new Core.Review.Reviewer(new ModelGateway(settings, http, "test-key"),
+            new RepoCache(new CacheLayout(Path.Join(_temp.Root, "cache")), _git), _git);
+        var rules = Core.Review.Reviewer.Select(RuleLoader.Load(Repo.Demo()).Rules, "DEMO-001", null);
+
+        var result = await reviewer.ReviewAsync("https://devops.example.local/tfs/C/Demo/_git/app", Pr, rules, AnyModel, null,
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        var finding = Assert.Single(result.Findings);
+        Assert.Equal(2, endpoint.ChatModels.Count);
+        Assert.Equal(11, finding.Line);
+        Assert.Null(finding.Code);
+        Assert.False(finding.CodeFound);
+        Assert.NotNull(finding.CodeWarning);
+        Assert.DoesNotContain(finding.CodeWarning!, Core.Review.Reviewer.Comment(finding, null), StringComparison.Ordinal);
+        var run = Assert.Single(result.Runs!);
+        Assert.Equal((2000L, 200L), (run.InputTokens, run.OutputTokens));
+    }
+
+    [Theory]
+    [InlineData("catch (InvalidOperationException)", "```")]
+    [InlineData("var fence = \"```\";", "``````")]
+    public void Comment_quotes_the_line(string code, string fence)
+    {
+        var finding = new ReviewFinding(1, "DEMO-001", "No silent catch", "L2", Severity.Major, RuleStatus.Released, "src/A.cs", 11, "Swallowed.", "Log it.",
+            Code: code, CodeFound: true);
+
+        Assert.StartsWith($"🟠 **[major | L2] DEMO-001 No silent catch**\n\n{fence}\n{code}\n{fence}\n\nSwallowed.\n\n**Fix:** Log it.\n",
+            Core.Review.Reviewer.Comment(finding, null), StringComparison.Ordinal);
     }
 
     [Fact]

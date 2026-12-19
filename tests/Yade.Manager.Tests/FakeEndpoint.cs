@@ -12,7 +12,7 @@ internal sealed class FakeEndpoint(Func<string, string> answer) : HttpMessageHan
 
     /// <summary>Finds the swallowed exception of the demo bad case and nothing else.</summary>
     public static FakeEndpoint Correct() => new(user => user.Contains("// ignored", StringComparison.Ordinal)
-        ? JsonSerializer.Serialize(new { findings = new[] { new { file = "src/Demo/OrderWorker.cs", line = 11, message = "Exception is swallowed.", fix = "Log it." } } })
+        ? JsonSerializer.Serialize(new { findings = new[] { new { file = "src/Demo/OrderWorker.cs", line = 11, code = "catch (InvalidOperationException)", message = "Exception is swallowed.", fix = "Log the InvalidOperationException." } } })
         : NoFindings);
 
     /// <summary>Never finds anything: no model passes gate 1.</summary>

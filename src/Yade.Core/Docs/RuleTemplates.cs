@@ -86,10 +86,9 @@ public static partial class RuleTemplates
 
             Each finding contains:
 
-            - Affected file and line.
-            - The violated principle, in one sentence.
-            - The source document from `sources`.
-            - A concrete recommended fix.
+            - The line that breaks the rule, quoted, with its file and number.
+            - Why the code at this place breaks the rule, with the names of the code.
+            - The concrete change at this place.
 
             """).Append('\n');
         text.Append("<!-- Do not write ## Examples: YADE copies them from the first synthetic bad and good case with code. -->\n\n");

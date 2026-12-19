@@ -474,7 +474,9 @@ public sealed class GymPageViewModel : BusyViewModel
     public static string UntestedQuestion(IReadOnlyList<UntestedRule> rules)
     {
         ArgumentNullException.ThrowIfNull(rules);
-        return string.Create(CultureInfo.InvariantCulture,
+        var again = rules.Count(r => r.Again);
+        return (again == 0 ? "" : string.Create(CultureInfo.InvariantCulture, $"{again} of these rules {(again == 1 ? "was" : "were")} measured with an older prompt of YADE.\n\n"))
+            + string.Create(CultureInfo.InvariantCulture,
             $"Measure {rules.Count} rules ({string.Join(", ", rules.Select(r => r.RuleId))}) with up to {rules.Sum(r => r.Calls)} model calls?");
     }
 

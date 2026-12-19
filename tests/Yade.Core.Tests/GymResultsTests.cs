@@ -22,6 +22,22 @@ public class GymResultsTests
     }
 
     [Fact]
+    public void Result_knows_the_prompt_version_and_holds_no_code()
+    {
+        using var root = new TempRoot();
+        GymTestData.CopyDemo(root.Root);
+        var file = Path.Join(root.Root, GymReport.WriteResult(root.Root, GymTestData.Result(root.Root, 5)));
+        var json = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(file))!.AsObject();
+
+        Assert.Equal(GymMeasure.PromptVersion, GymResults.Latest(root.Root, "DEMO-001").PromptVersion);
+        Assert.DoesNotContain("\"code\"", json.ToJsonString(), StringComparison.Ordinal);
+
+        json.Remove("promptVersion");
+        File.WriteAllText(file, json.ToJsonString());
+        Assert.Equal(1, GymResults.Latest(root.Root, "DEMO-001").PromptVersion);
+    }
+
+    [Fact]
     public void No_result_is_reported()
     {
         using var root = new TempRoot();

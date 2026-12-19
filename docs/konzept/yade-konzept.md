@@ -83,6 +83,9 @@ ausschliesslich Bedienung und Anzeige. Ein neuer Client baut keine Ablauflogik n
   anwenden“. Keine eigene Oberfläche vor dem Tray.
 - Befund beginnt mit `[severity | level]`, nennt Regel-ID (Link auf den Commit-Stand der Regel), Datei, Zeile,
   verletztes Kriterium.
+- Befund spricht über die Codestelle, nicht über die Regel: zitierte Codezeile, warum genau diese Stelle verstösst,
+  konkrete Änderung; die Regel selbst nur als Link. Prüfung ohne Modell (Zeile steht in der Datei, Namen aus dem Code
+  kommen vor), sonst genau eine Nachfrage (Entscheidung 80).
 - Lokal: Befund für Befund bestätigen oder als False Positive markieren (wird Testfall fürs Gym), dann auf
   Anweisung als PR-Kommentar unter dem eigenen Benutzer.
 - Pipeline: nur `released`, Kommentare direkt, Build rot bei `critical` und `major`.

@@ -15,7 +15,7 @@ the number of errors in rule files. The buttons:
 | **Update wiki** | after one question: write the examples into the rules and one wiki page per rule, commit rule files, wiki folder and link template, push the rule branch; names every rule without examples and why ([below](#examples-and-wiki)) |
 | **Update template** | after one question: bring the rule template in `templates/` to the current rule format and add a section per category to `templates/categories.md`; commit and push ([below](#template-and-categories)) |
 | **Push** | only while local commits of the rule branch are not pushed: push them (fast-forward only, never forced) |
-| **Measure untested (n)** | only when there is something to measure: measure all rules that have test cases and no measurement yet, after one question that names the rules and the most model calls; otherwise the page says "All rules with test cases are measured." |
+| **Measure untested (n)** | only when there is something to measure: measure all rules that have test cases and no measurement yet, after one question that names the rules and the most model calls; after an update of YADE that changes its questions to the models the button says **Measure untested and outdated (n)** and takes the rules measured before along ([chapter 7](07-gym.md#measured-with-an-older-prompt)); otherwise the page says "All rules with test cases are measured." |
 
 Every button explains itself in a tooltip. **View** above the table chooses **All**, **In review** (rules that run in a
 review) or **Next step open**. **Category**, **Status** and **Level** are filtered in their column headers, as in

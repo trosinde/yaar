@@ -4,7 +4,7 @@ using Yade.Core.Gym;
 namespace Yade.Application;
 
 /// <summary>A rule the manager can measure without a measurement yet, with the most calls it may take.</summary>
-public sealed record UntestedRule(string RuleId, string Title, int Calls);
+public sealed record UntestedRule(string RuleId, string Title, int Calls, bool Again = false);
 
 /// <summary>Everything the rule detail shows of one rule.</summary>
 /// <param name="Text">The rule file as it is.</param>
@@ -20,18 +20,18 @@ public sealed class TrainService(YadeEnvironment environment)
 
     private RuleRepository Rules => new(_environment.Git);
 
-    /// <summary>Rules whose next step is "measure", with cases × gym models × runs as the most calls.</summary>
+    /// <summary>Rules whose next step is "measure" and rules measured with an older prompt (decision 80), with cases × gym models × runs as the most calls.</summary>
     public static IReadOnlyList<UntestedRule> Untested(string root, int runs = GymMeasure.DefaultRuns)
     {
         var loaded = RuleLoader.Load(root);
         var expected = ExpectedFindings.Load(root);
         return [.. ProjectService.Overview(root, activeOnly: false).Rows
-            .Where(r => r.Action == RuleAction.Measure)
+            .Where(r => r.Action == RuleAction.Measure || r.OldPrompt)
             .Select(r =>
             {
                 var rule = loaded.Rules.First(x => x.Id == r.Id);
                 var models = GymMeasure.SelectModels(rule, loaded.Config.Gym, null).Count;
-                return new UntestedRule(r.Id, r.Title, expected.For(r.Id).Count * models * runs);
+                return new UntestedRule(r.Id, r.Title, expected.For(r.Id).Count * models * runs, r.OldPrompt);
             })];
     }
 

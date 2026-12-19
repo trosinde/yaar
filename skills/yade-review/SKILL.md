@@ -19,8 +19,8 @@ finding. Never posts on its own.
    or id. For rules that are not ready, offer the gym skill (`yade-gym`).
 3. **Pull requests.** `yade review prs --project <name>`. Show the list; ask which pull request.
 4. **Run.** Ask: one rule (`--rule <id>`), a set (`--set <name>`) or the active rules (default). Say that it makes one
-   model call per rule. Then `yade review run --project <name> --pr <id> [--rule <id> | --set <name>]`.
-5. **Go through the findings one by one.** For each: show it with file, line, message and fix, look at the code if
+   model call per rule, a second one when a finding lacks its code line. Then `yade review run --project <name> --pr <id> [--rule <id> | --set <name>]`.
+5. **Go through the findings one by one.** For each: show it with file, line, quoted code, message and fix (say so when a note tells that no real line was quoted), look at the code if
    the user asks (`read` the file in the cache folder or the repository), and ask: post, false positive or skip.
 6. **Apply.** `yade review apply --project <name> --pr <id> --finding <n>[,<n>]` for the approved ones.
    `yade review false-positive --project <name> --pr <id> --finding <n> --reason "<why>"` for false positives (ask why); then suggest measuring

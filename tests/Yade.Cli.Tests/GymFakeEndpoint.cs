@@ -21,7 +21,7 @@ internal sealed class GymFakeEndpoint(string[] models, Func<string, string, int,
     public const string NoFindings = """{"findings":[]}""";
 
     public static string Finding(string file, int line) =>
-        JsonSerializer.Serialize(new { findings = new[] { new { file, line, message = "Exception is swallowed.", fix = "Log it." } } });
+        JsonSerializer.Serialize(new { findings = new[] { new { file, line, code = "catch (InvalidOperationException)", message = "Exception is swallowed.", fix = "Log the InvalidOperationException." } } });
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
