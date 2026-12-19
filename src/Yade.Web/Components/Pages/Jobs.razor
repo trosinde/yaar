@@ -1,7 +1,7 @@
 @page "/jobs"
 @attribute [Authorize]
 @inherits WebPage
-@inject ReviewJobs Jobs
+@inject ReviewJobs Queue
 @* Jobs that run in the container, also when the browser is closed. The page reloads itself while one runs. *@
 
 <Shell Area="review" Title="Jobs">
@@ -43,7 +43,7 @@
 
     protected override Task OnPageAsync()
     {
-        _jobs = [.. Jobs.All.Where(j => Rights.CanSeeProject(j.ProjectId))];
+        _jobs = [.. Queue.All.Where(j => Rights.CanSeeProject(j.ProjectId))];
         return Task.CompletedTask;
     }
 }

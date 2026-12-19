@@ -26,7 +26,7 @@ public sealed class ProjectWorkspaceTests : IDisposable
         Assert.Equal(42, open.PullRequest.Id);
         Assert.True(workspace.NeedsReview(open));
 
-        var review = workspace.Review(ReviewFixture.Repo, 42, "test");
+        var review = workspace.Review(ReviewFixture.Repo, 42, "test", cancel: TestContext.Current.CancellationToken);
 
         Assert.Contains(review.Result.Findings, f => f.Message == "Exception is swallowed.");
         Assert.True(File.Exists(Path.Join(workspace.RulesFolder, "yade.json")));
@@ -44,7 +44,7 @@ public sealed class ProjectWorkspaceTests : IDisposable
         var bare = _fixture.RulesWithRemote();
         using var routing = new ReviewFixture.Routing(_fixture.Azure);
         var workspace = Workspace(routing, new Uri(bare).AbsoluteUri);
-        workspace.Review(ReviewFixture.Repo, 42, "test");
+        workspace.Review(ReviewFixture.Repo, 42, "test", cancel: TestContext.Current.CancellationToken);
 
         _fixture.Azure.SourceCommit = new string('a', 40);
         var open = Assert.Single(workspace.OpenPullRequests().PullRequests);
