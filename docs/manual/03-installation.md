@@ -49,11 +49,22 @@ to open it.
 4. **Gym models** – the models the gym compares, cheapest first; tick two or three of different price and choose the
    **default model**. "Next" writes them into `yade.json` of the rule folder and commits it; push it later on the Rules page.
 5. **OpenCode** – whether OpenCode and the YADE skills are found. When OpenCode is missing,
-   **Download OpenCode Desktop** opens <https://opencode.ai/download>; YADE downloads nothing itself. "Done" opens the
+   **Download OpenCode Desktop** opens <https://opencode.ai/download>; YADE downloads nothing itself. **Open OpenCode** tries it at once. "Done" opens the
    page "To do".
 
 Every step is also a section of the settings with the same name and the same form; **More in Settings › …** at the bottom opens
 it. There you find what the assistant does not ask for, for example prices or the wiki. What you typed stays.
+
+### OpenCode does not open
+
+The step "OpenCode" of the setup assistant and Settings › OpenCode have the same form:
+
+| Field | Use |
+|---|---|
+| **Open with** | "Automatic" takes your path when you entered one, else OpenCode Desktop, else `opencode` on the PATH. When OpenCode Desktop only comes to the front and shows no new session, choose "OpenCode Desktop, only the folder (older versions)" |
+| **Open OpenCode** | opens it with a harmless prompt that lists the YADE skills, or says why it did not open |
+| **Path** | `opencode.exe` or `OpenCode.exe`, when the search finds nothing or you want another program |
+| **Environment variables** | settings of OpenCode that only exist as a variable, for example `HTTPS_PROXY`. They are set for your Windows user, so OpenCode Desktop gets them too. Close OpenCode completely and open it again afterwards. Passwords and keys are refused, because Windows stores variables unencrypted |
 
 You can open the assistant again at any time: the gear at the bottom left, then **Setup assistant**.
 

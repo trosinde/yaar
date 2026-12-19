@@ -41,7 +41,7 @@ public sealed class SettingsViewModel : ObservableObject
         Prices = new PricesSettingsViewModel(context);
         GymModels = new GymModelSettingsViewModel(context, () => picker.Current);
         Cache = new CacheSettingsViewModel(context);
-        OpenCode = new OpenCodeViewModel(context);
+        OpenCode = new OpenCodeViewModel(context, () => picker.Current?.Rules);
         Updates = updates;
         Steps =
         [
@@ -49,7 +49,7 @@ public sealed class SettingsViewModel : ObservableObject
             new SetupStepViewModel(ModelsSection, "prices"),
             new SetupStepViewModel(ProjectSection, "all projects, wiki, thresholds, levels", required: true),
             new SetupStepViewModel(GymModelsSection, "minimum cases"),
-            new SetupStepViewModel(OpenCodeSection, "own path"),
+            new SetupStepViewModel(OpenCodeSection, ""),
         ];
         OpenAssistantCommand = new RelayCommand(() => AssistantRequested?.Invoke(this, StepIndex), () => StepIndex >= 0);
 

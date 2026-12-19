@@ -115,25 +115,9 @@
         </Border>
       </StackPanel>
 
-      <!-- OpenCode -->
-      <StackPanel DataContext="{Binding OpenCode}"
-                  Visibility="{Binding DataContext.Section, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource EqualsTo}, ConverterParameter=OpenCode}">
-        <views:OpenCodeView />
-        <Border BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="0,1,0,0" Margin="0,24,0,0" Padding="0,16,0,0">
-          <StackPanel MaxWidth="680" HorizontalAlignment="Left">
-            <TextBlock Style="{StaticResource SectionTitle}" Text="Own path" />
-            <TextBlock Style="{StaticResource Label}" Text="Only when the search finds nothing: OpenCode.exe of OpenCode Desktop, or opencode.exe of the command line" Margin="0,0,0,4" />
-            <DockPanel>
-              <Button DockPanel.Dock="Right" Content="Remove" Margin="8,0,0,0" Command="{Binding ClearPathCommand}" ToolTip="Forget the path and search again" />
-              <Button DockPanel.Dock="Right" Content="Use this path" Margin="8,0,0,0" Command="{Binding SetPathCommand}" />
-              <TextBox Text="{Binding OwnPath, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Path to OpenCode"
-                       ToolTip="For example C:\Users\you\AppData\Local\Programs\OpenCode\OpenCode.exe – in Explorer: Shift + right click › Copy as path" />
-            </DockPanel>
-            <TextBlock Text="{Binding PathProblem}" Foreground="{DynamicResource RedFgBrush}" Margin="0,4,0,0"
-                       Visibility="{Binding PathProblem, Converter={StaticResource Visible}}" />
-          </StackPanel>
-        </Border>
-      </StackPanel>
+      <!-- OpenCode: all of it is in the form shared with the setup assistant (decision 78) -->
+      <views:OpenCodeView DataContext="{Binding OpenCode}"
+                          Visibility="{Binding DataContext.Section, RelativeSource={RelativeSource AncestorType={x:Type views:SettingsView}}, Converter={StaticResource EqualsTo}, ConverterParameter=OpenCode}" />
 
       <!-- Automation and posting (change add-manager-automation) -->
       <ScrollViewer DataContext="{Binding Automation}" VerticalScrollBarVisibility="Auto"

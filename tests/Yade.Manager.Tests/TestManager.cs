@@ -42,7 +42,24 @@ internal sealed class TestManager : IDisposable
 
     public ManagerContext Context() =>
         new(new YadeEnvironment(name => Variables.GetValueOrDefault(name), Keys, Endpoint), Shell, new InlineDispatcher(),
-            new AssistantService(() => InstalledPrograms, name => Variables.GetValueOrDefault(name), Skills));
+            new AssistantService(() => InstalledPrograms, name => Variables.GetValueOrDefault(name), Skills))
+        {
+            // Never the variables of the person or runner that executes the tests.
+            UserVariables = new UserVariables(name => WindowsVariables.GetValueOrDefault(name), (name, value) =>
+            {
+                if (value is null)
+                {
+                    WindowsVariables.Remove(name);
+                }
+                else
+                {
+                    WindowsVariables[name] = value;
+                }
+            }),
+        };
+
+    /// <summary>Stands in for the environment variables of the Windows user.</summary>
+    public Dictionary<string, string> WindowsVariables { get; } = [];
 
     /// <summary>A model settings file with an endpoint, so the setup assistant is not needed.</summary>
     public TestManager WithModels()
@@ -204,7 +221,18 @@ internal sealed class FakeShell : IShell
 
     public bool Answer { get; set; } = true;
 
-    public void OpenUrl(string url) => Opened.Add(url);
+    /// <summary>Thrown by the next start, as Windows does for a link nobody handles.</summary>
+    public Exception? Fails { get; set; }
+
+    public void OpenUrl(string url)
+    {
+        if (Fails is { } ex)
+        {
+            throw ex;
+        }
+
+        Opened.Add(url);
+    }
 
     public void CopyText(string text) => Copied.Add(text);
 

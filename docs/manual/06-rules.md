@@ -65,10 +65,10 @@ the wiki is published, and a note when the rule has no examples yet.
 
 **OpenCode**: OpenCode Desktop is found by its `opencode://` link, its installed program (also when it was installed
 without admin rights) or its folder under `%LOCALAPPDATA%\Programs`; if not, Settings › OpenCode says where the manager
-looked; if it still finds nothing, enter the path of `OpenCode.exe` (or `opencode.exe`) there. With OpenCode Desktop the
-manager opens the rule folder as a project; with only the command-line
-OpenCode it starts `opencode` in a console in that folder. The prompt is always on the clipboard – paste it into
-OpenCode. If the folder does not open, open the folder named in the message yourself.
+looked; if it still finds nothing, enter the path of `opencode.exe` (or `OpenCode.exe`) there. With OpenCode Desktop the
+manager opens a new session in the rule folder with the prompt filled in; OpenCode may ask first, and you send the prompt
+yourself. With only the command-line OpenCode it starts `opencode` in a console in that folder. The prompt is always on the
+clipboard as well – paste it when it is missing. How to change the way it opens: [chapter 3](03-installation.md#opencode-does-not-open).
 
 ## What a rule looks like
 

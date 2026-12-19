@@ -104,10 +104,58 @@ public sealed class ManagerTrainTests : IDisposable
         var terminal = new AssistantService(() => [], name => name == "PATH" ? bin : null, _temp).StartIn(folder);
         var none = new AssistantService(() => [], _ => null, _temp).StartIn(folder);
 
-        Assert.Equal("opencode://open-project?directory=" + Uri.EscapeDataString(folder), desktop.Url);
+        Assert.Equal("opencode://new-session?directory=" + Uri.EscapeDataString(folder), desktop.Url);
         Assert.Equal(Path.Join(bin, "opencode.cmd"), terminal.Program);
         Assert.False(none.Possible);
         Assert.Equal("Use the skill yade-gym-improve for rule DEMO-005 in project demo.", AssistantService.ImprovePrompt("DEMO-005", "demo"));
+    }
+
+    [Fact]
+    public void Opencode_is_opened_the_way_the_user_chose()
+    {
+        const string Folder = "C:/my rules";
+        var bin = Directory.CreateDirectory(Path.Join(_temp, "bin")).FullName;
+        File.WriteAllText(Path.Join(bin, "opencode.cmd"), "rem synthetic");
+        var service = new AssistantService(() => ["OpenCode 2.1.0"], name => name == "PATH" ? bin : null, _temp);
+
+        var automatic = service.StartIn(Folder, "Improve a & b");
+        Assert.Equal("opencode://new-session?directory=C%3A%2Fmy%20rules&prompt=Improve%20a%20%26%20b", automatic.Url);
+        Assert.True(automatic.HasPrompt);
+
+        service.Way = OpenCodeWay.DesktopFolder;
+        Assert.Equal(("opencode://open-project?directory=C%3A%2Fmy%20rules", false), (service.StartIn(Folder, "x").Url, service.StartIn(Folder, "x").HasPrompt));
+
+        service.Way = OpenCodeWay.Program;
+        Assert.Equal((null, Path.Join(bin, "opencode.cmd")), (service.StartIn(Folder, "x").Url, service.StartIn(Folder, "x").Program));
+
+        // Windows does not take very long links: the prompt stays on the clipboard then.
+        service.Way = OpenCodeWay.Desktop;
+        var longPrompt = service.StartIn(Folder, new string('x', 5000));
+        Assert.Equal(("opencode://new-session?directory=C%3A%2Fmy%20rules", false), (longPrompt.Url, longPrompt.HasPrompt));
+    }
+
+    [Theory]
+    [InlineData("HTTPS_PROXY", "http://proxy.example.local:8080", null)]
+    [InlineData("1ABC", "x", "letters, digits")]
+    [InlineData("Path", "x", "belongs to Windows")]
+    [InlineData("OPENCODE_PASSWORD", "x", "looks like a password or key")]
+    [InlineData("ANTHROPIC_API_KEY", "x", "looks like a password or key")]
+    [InlineData("OPENCODE_LOG_LEVEL", " ", "Enter a value")]
+    public void Only_harmless_variables_are_set(string name, string value, string? problem)
+    {
+        var set = new Dictionary<string, string?>();
+        var variables = new UserVariables(set.GetValueOrDefault, (n, v) => set[n] = v);
+        if (problem is null)
+        {
+            Assert.Null(UserVariables.Problem(name, value));
+            variables.Set(name, value);
+            Assert.Equal(value, variables.Read(name));
+            return;
+        }
+
+        Assert.Contains(problem, UserVariables.Problem(name, value), StringComparison.Ordinal);
+        Assert.Throws<ArgumentException>(() => variables.Set(name, value));
+        Assert.Empty(set);
     }
 
     [Fact]

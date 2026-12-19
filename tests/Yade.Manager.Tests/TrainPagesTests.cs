@@ -165,12 +165,12 @@ public sealed class TrainPagesTests : IDisposable
         var demo002 = page.Rows.Single(r => r.Row.Id == "DEMO-002");
 
         await page.ActionCommand.ExecuteAsync(demo002);
-        Assert.Equal("OpenCode not found – Settings › OpenCode has the download link.", page.Message);
+        Assert.Equal("OpenCode not found – Settings › OpenCode has the download link and a field for its path.", page.Message);
         Assert.Empty(_manager.Shell.Copied);
 
         _manager.InstalledPrograms.Add("OpenCode 1.2.3");
         await page.ActionCommand.ExecuteAsync(demo002);
-        Assert.Equal(new[] { "opencode://open-project?directory=" + Uri.EscapeDataString(rules) }, _manager.Shell.Opened);
+        Assert.Equal(new[] { "opencode://new-session?directory=" + Uri.EscapeDataString(rules) + "&prompt=" + Uri.EscapeDataString(AssistantService.AddCasesPrompt("DEMO-002", "demo")) }, _manager.Shell.Opened);
         Assert.Equal(AssistantService.AddCasesPrompt("DEMO-002", "demo"), Assert.Single(_manager.Shell.Copied));
     }
 
