@@ -8,8 +8,8 @@ using Forms = System.Windows.Forms;
 namespace Yade.Manager.Tray;
 
 /// <summary>Notification-area icon (requirement "Tray icon"): a click shows the menu, a double-click opens the manager.
-/// The glyph is a white "Y" on the YADE tile #3538CD, with a yellow or red dot for attention and error, grey when
-/// stopped.</summary>
+/// The glyph is a dark "Y" on the Night Ops accent tile (tray colours of docs/design/tokens.json, decision 62), with a
+/// yellow or red dot for attention and error; a grey tile with a white "Y" when stopped.</summary>
 public sealed class TrayIcon : IDisposable
 {
     private readonly Forms.NotifyIcon _icon = new();
@@ -68,7 +68,8 @@ public sealed class TrayIcon : IDisposable
             g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
             g.Clear(Color.Transparent);
             var s = size / 24f;
-            var tile = state == ManagerState.Stopped ? Color.FromArgb(0x8A, 0x8A, 0x8A) : Color.FromArgb(0x35, 0x38, 0xCD);
+            var stopped = state == ManagerState.Stopped;
+            var tile = stopped ? Color.FromArgb(0x8A, 0x8A, 0x8A) : Color.FromArgb(0xC6, 0xF3, 0x6B);
             using (var bg = new SolidBrush(tile))
             using (var path = Rounded(1 * s, 1 * s, 22 * s, 22 * s, 5 * s))
             {
@@ -76,10 +77,10 @@ public sealed class TrayIcon : IDisposable
             }
 
             using (var font = new Font("Segoe UI", 15 * s, FontStyle.Bold, GraphicsUnit.Pixel))
-            using (var white = new SolidBrush(Color.White))
+            using (var glyph = new SolidBrush(stopped ? Color.White : Color.FromArgb(0x0B, 0x0D, 0x12)))
             using (var format = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
             {
-                g.DrawString("Y", font, white, new RectangleF(0, 0.5f * s, 24 * s, 24 * s), format);
+                g.DrawString("Y", font, glyph, new RectangleF(0, 0.5f * s, 24 * s, 24 * s), format);
             }
 
             if (state is ManagerState.Attention or ManagerState.Error)

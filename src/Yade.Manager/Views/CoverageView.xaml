@@ -35,7 +35,7 @@
                     <TextBlock DockPanel.Dock="Right" Text="{Binding Value}" Width="40" TextAlignment="Right" />
                     <StackPanel Orientation="Horizontal" Height="18">
                       <Rectangle Fill="{DynamicResource AccentBrush}" Width="{Binding Part1, Converter={StaticResource Scale}, ConverterParameter=300}" />
-                      <Rectangle Fill="#A4BCFD" Width="{Binding Part2, Converter={StaticResource Scale}, ConverterParameter=300}" />
+                      <Rectangle Fill="{DynamicResource InfoFgBrush}" Width="{Binding Part2, Converter={StaticResource Scale}, ConverterParameter=300}" />
                     </StackPanel>
                   </DockPanel>
                 </DataTemplate>

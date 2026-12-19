@@ -1,0 +1,133 @@
+# YADE UI guideline – "Night Ops"
+
+Binding for every user interface of YADE: the manager today, a web client later (decision 62). Every OpenSpec change
+that adds or changes a screen follows this guideline, and `DesignGuidelineTests` checks the manager in every pull
+request. A change that needs something the guideline does not have changes the guideline and `tokens.json` in the
+same pull request – never a screen alone.
+
+Reference design: the design canvas "YADE Fat Client – durchgängiges UI-Design", page "4 · Night Ops · alle Screens"
+(owner's choice, 19.12.2026). The tokens in [`tokens.json`](tokens.json) are the single source of colours, fonts,
+sizes and radii.
+
+## 1. Idea
+
+A dark developer tool in the spirit of a code editor: calm dark surfaces, one bright accent for what to do next,
+dense tables, monospace for everything that is an id, a path, a number or a key. The user works with the keyboard as
+much as with the mouse.
+
+- **One primary action per page**, in the accent colour. Everything else is a normal or a link button.
+- **Severity is colour plus text**: a coloured square and the word or number, never colour alone.
+- **Ids, paths, commits, costs and counts are monospace** (`MonoFont`).
+- **No emoji, no gradients as decoration, no coloured left borders on cards.** Exception: the comment text posted to
+  Azure DevOps keeps its severity marks (decision 46); that is content, not UI.
+
+## 2. Window layout
+
+| Part | Where | What it holds |
+|---|---|---|
+| Activity bar | far left, 52 px | logo tile, **Work**, **Reporting**, at the bottom **Settings**; icons from `IconFont` with a tooltip and an automation name |
+| Side bar | left, 248 px | project picker and its state, search (Ctrl+K), the navigation of the area, **Setup assistant** at the bottom |
+| Page | rest | page title (`PageTitle`), lead (`Lead`), cards, tables; the jobs ring at the top right |
+| Status bar | bottom, 26 px | accent segment with the project state, manager status, jobs, version and updates |
+
+Dialogs and the setup assistant sit on `ScrimBrush` over the window. The tray menu follows the owner's MCP tray
+standard, in these colours.
+
+## 3. Colours
+
+Dark only. The manager no longer follows the Windows light mode (decision 62 replaces "light and dark").
+
+| Token | Use |
+|---|---|
+| `ContentBgBrush` | page background |
+| `WindowBgBrush` | activity bar, side bar, status bar |
+| `CardBgBrush`, `CardBorderBrush` | cards, tables, popups |
+| `TextBrush`, `SubtleTextBrush`, `FaintTextBrush` | text, secondary text, captions (all ≥ 4.5:1 on cards) |
+| `AccentBrush` on `OnAccentBrush` | primary button, selection bar, links, focus, progress |
+| `GreenBg/Fg`, `YellowBg/Fg`, `RedBg/Fg`, `GreyBg/Fg`, `InfoBg/Fg` | pills and hints: ready / attention / problem / neutral / observe |
+| `CriticalBrush`, `MajorBrush`, `MinorBrush`, `CleanBrush` | severity squares and cells |
+| `CodeBgBrush` | code and logs |
+| `ScrimBrush` | behind dialogs and search |
+
+No colour literal in a view: every colour is a `{DynamicResource …}` of a token. Values live only in
+`Themes/Dark.xaml`, which equals `tokens.json`.
+
+## 4. Type
+
+| Key | Font | Use |
+|---|---|---|
+| `UiFont` | Segoe UI Variable Text | all text |
+| `HeadingFont` | Segoe UI Variable Display | page titles and big numbers |
+| `MonoFont` | Cascadia Mono, Consolas | ids, paths, commits, numbers in tables, code, key hints |
+| `IconFont` | Segoe Fluent Icons | icons; no image icons in the UI |
+
+Sizes only from the scale 11 · 12 · 13 · 14 · 16 · 20 · 24 · 28 (page title 28, big numbers 24, section 16, body 14,
+tables 13, captions 12, labels 11). The design canvas uses Space Grotesk, Inter and JetBrains Mono for the web; the
+manager uses the Windows fonts above with the same roles.
+
+## 5. Shapes and spacing
+
+- Radii only 0 · 2 · 4 · 6 · 8 · 12: cards and popups 12, buttons and inputs 8, nav items 6, pills 4.
+- Spacing on a 4 px grid; page padding 28, card padding 16–20, gap between cards 12–16.
+- Buttons at least 32 px high, primary buttons on a page 36 px.
+
+## 6. Components
+
+| Component | Rule |
+|---|---|
+| Button | `ButtonBgBrush`, border `ButtonBorderBrush`, radius 8; `Primary` in the accent; `Link` text only |
+| Key hint | monospace, small border, e.g. `P` `F` `S` `K`, `Enter`, `Ctrl+K` |
+| Pill | `Pill` with `Tag` Green / Yellow / Red / Grey; status of a rule: released green, observe info, draft grey |
+| Table | `DataGrid` style: monospace upper-case headers in `SubtleTextBrush`, rows 34 px, horizontal lines only, sorted column with ▲ ▼ |
+| Gym boxes | filled accent square = did what it should, red outline = did not, dashed = not run, grey outline = waiting |
+| Code | `CodeBgBrush`, `MonoFont`, line numbers, hit line in `RedBgBrush`, added lines in `GreenBgBrush` |
+| Progress | jobs ring in the header, bars in the accent; never a modal wait |
+| Allow / Ask / Block | segmented switch: Allow accent, Ask `MajorBrush`, Block `CriticalBrush`, text `OnAccentBrush` |
+
+## 7. Screens
+
+Every XAML file of the manager is listed here with the board of the design canvas it follows. A new screen is added
+to this list in the same pull request; the test fails for a screen that is not listed.
+
+| File | Board |
+|---|---|
+| `MainWindow.xaml` | shell: activity bar, side bar, status bar, search, jobs list |
+| `Tray/TrayMenuWindow.xaml` | Tray menu |
+| `Views/ToDoPageView.xaml` | Work · To do |
+| `Views/PlannedPageView.xaml` | To do · no project, pages that come later |
+| `Views/PullRequestsPageView.xaml` | Review · open pull requests |
+| `Views/FindingQueueView.xaml` | Review · triage |
+| `Views/RunReviewView.xaml` | Review · run review |
+| `Views/LastRunPageView.xaml` | Review · last run |
+| `Views/RulesPageView.xaml` | Train · rules |
+| `Views/RuleDetailView.xaml` | Rule detail · overview, rule text, test cases, wiki, history |
+| `Views/ReleaseView.xaml` | part: release panel of the rule detail (board "Dialog · release as released") |
+| `Views/GymPageView.xaml` | Train · gym |
+| `Views/QualityReportView.xaml` | Reporting · quality report |
+| `Views/EffectivenessView.xaml` | Reporting · rule effectiveness |
+| `Views/CoverageView.xaml` | Reporting · review coverage |
+| `Views/SetupAssistantView.xaml` | Setup · steps 1–4 |
+| `Views/SourceChoice.xaml` | part: model source choice of setup step 1 and Settings |
+| `Views/ProjectFormView.xaml` | part: project form of setup step 4 and Settings › Projects |
+| `Views/SettingsView.xaml` | Settings · all sections |
+| `Views/BusyBar.xaml` | component: wait indicator of a page |
+| `Views/JobRing.xaml` | component: jobs ring |
+
+Every listed view whose board does not start with "part:" or "component:" is a page and starts with a `PageTitle`;
+parts and components are shown inside a page.
+
+## 8. What the test checks
+
+`tests/Yade.Manager.Tests/DesignGuidelineTests.cs`, part of every CI run:
+
+1. `Themes/Dark.xaml` holds exactly the colours of `tokens.json`, and `Themes/Styles.xaml` the fonts.
+2. No colour literal (`#…` or a named colour) and no font name in any other XAML file.
+3. Font sizes and corner radii only from the scales in `tokens.json`.
+4. Every XAML file of the manager is listed in section 7, and every page view uses `PageTitle`.
+5. No emoji in XAML.
+6. The tray icon and the tray menu dot use the tray colours of `tokens.json`.
+
+## 9. Designs and screenshots
+
+Designs and screenshots use synthetic data only (CLAUDE.md). New screens are designed on the canvas first, with
+realistic synthetic content, then built.

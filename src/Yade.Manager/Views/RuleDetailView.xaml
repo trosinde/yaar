@@ -20,7 +20,7 @@
       <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
       <ItemsControl.ItemTemplate>
         <DataTemplate DataType="{x:Type vm:LadderStep}">
-          <Border CornerRadius="10" Padding="10,3" Margin="0,0,6,0">
+          <Border CornerRadius="4" Padding="10,3" Margin="0,0,6,0">
             <Border.Style>
               <Style TargetType="Border">
                 <Setter Property="Background" Value="{DynamicResource GreyBgBrush}" />
@@ -93,7 +93,7 @@
             <Button Style="{StaticResource Link}" Content="Generate pages again" Command="{Binding WikiCommand}"
                     ToolTip="Writes the wiki pages into the rule repository (no commit)." />
           </StackPanel>
-          <TextBox Text="{Binding WikiPage, Mode=OneWay}" IsReadOnly="True" FontFamily="Cascadia Mono, Consolas" FontSize="12.5"
+          <TextBox Text="{Binding WikiPage, Mode=OneWay}" IsReadOnly="True" FontFamily="{StaticResource MonoFont}" FontSize="12"
                    TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" MaxHeight="520" AutomationProperties.Name="Wiki page" />
         </StackPanel>
       </TabItem>

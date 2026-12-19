@@ -11,7 +11,7 @@
     </DockPanel>
     <views:BusyBar />
     <TextBlock Style="{StaticResource Subtle}" Margin="0,4,0,0"><Run Text="Going through · " /><Run Text="{Binding Position, Mode=OneWay}" /><Run Text=" · most severe first" /></TextBlock>
-    <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding PullRequest}" Margin="0,6,0,0" />
+    <TextBlock Style="{StaticResource PageTitle}" Text="{Binding PullRequest}" Margin="0,6,0,0" />
     <Border Style="{StaticResource Card}" Margin="0,10,0,10" Visibility="{Binding Current, Converter={StaticResource Visible}}">
       <StackPanel>
         <TextBlock Text="{Binding Rule}" FontWeight="SemiBold" />
