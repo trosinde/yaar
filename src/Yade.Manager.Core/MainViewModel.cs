@@ -15,6 +15,7 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
     private string _pageKey = NavigationMap.ToDo;
     private object? _page;
     private SettingsViewModel? _settings;
+    private SetupAssistantViewModel? _setup;
     private GymPageViewModel? _gym;
     private RulesPageViewModel? _rules;
     private ReviewSession? _session;
@@ -320,7 +321,7 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
             NavigationMap.Effectiveness when Picker.Current is not null => Loaded(entry.Key, (p, open) => new EffectivenessViewModel(_context, p, this, open)),
             NavigationMap.Coverage when Picker.Current is not null => Loaded(entry.Key, (p, open) => new CoverageViewModel(_context, p, open)),
             NavigationMap.Costs when Picker.Current is not null => Loaded(entry.Key, (p, open) => new CostsPageViewModel(_context, p, open)),
-            _ when Picker.Current is null => new PlannedPageViewModel(entry, setup: ShowSetup),
+            _ when Picker.Current is null => new PlannedPageViewModel(entry, setup: () => ShowSetup()),
             _ => new PlannedPageViewModel(entry),
         };
         var created = watch.Elapsed;
@@ -375,17 +376,24 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
         }
     }
 
-    public void ShowSetup()
+    /// <summary>Opens the setup assistant on a step; it shares its forms with the settings sections (decision 71).</summary>
+    public void ShowSetup(int step = 0)
     {
-        var setup = new SetupAssistantViewModel(_context);
-        setup.Finished += (_, _) =>
+        if (_setup is null)
         {
-            Picker.Reload();
-            RefreshStatus();
-            Navigate(NavigationMap.ToDo);
-        };
+            _setup = new SetupAssistantViewModel(_context, Settings());
+            _setup.Finished += (_, _) =>
+            {
+                Picker.Reload();
+                RefreshStatus();
+                Navigate(NavigationMap.ToDo);
+            };
+            _setup.DetailsRequested += (_, section) => OpenSettings(section);
+        }
+
         Area = Area.Settings;
-        Page = setup;
+        _setup.Open(step);
+        Page = _setup;
         _pageKey = NavigationMap.Setup;
         Select(NavigationMap.Setup);
         OnPropertyChanged(nameof(PageKey));
@@ -407,9 +415,25 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
 
     private SettingsViewModel SettingsPage(string section)
     {
-        _settings ??= new SettingsViewModel(_context, Picker, Updates, Automation);
-        _settings.Section = section;
-        _settings.GymModels.ShowCurrent();
+        var settings = Settings();
+        settings.Show(section);
+        return settings;
+    }
+
+    /// <summary>The settings of the window, created when they or the setup assistant are opened first.</summary>
+    private SettingsViewModel Settings()
+    {
+        if (_settings is null)
+        {
+            _settings = new SettingsViewModel(_context, Picker, Updates, Automation);
+            _settings.AssistantRequested += (_, step) => ShowSetup(step);
+            _settings.StepsRefreshed += (_, _) => RefreshStatus();
+            foreach (var item in _groups[Area.Settings].SelectMany(g => g.Items))
+            {
+                item.Step = _settings.Steps.FirstOrDefault(s => s.Title == item.Label);
+            }
+        }
+
         return _settings;
     }
 

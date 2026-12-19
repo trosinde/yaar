@@ -4,16 +4,17 @@ using Yade.Manager.Core.Mvvm;
 
 namespace Yade.Manager.Core;
 
-/// <summary>"Settings › Assistant" and the hint after the first project (requirement "OpenCode check"). The manager
-/// only opens the download page; it installs nothing itself.</summary>
-public sealed class AssistantViewModel : BusyViewModel
+/// <summary>"OpenCode", the last step of the setup assistant and the settings section (requirement "OpenCode check", decision
+/// 71): whether OpenCode and the YADE skills are found. The settings add an own path. The manager only opens the download
+/// page; it installs nothing itself.</summary>
+public sealed class OpenCodeViewModel : BusyViewModel
 {
     private readonly ManagerContext _context;
     private AssistantInfo? _info;
     private string _ownPath;
     private string? _pathProblem;
 
-    public AssistantViewModel(ManagerContext context)
+    public OpenCodeViewModel(ManagerContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
         _context = context;
@@ -39,7 +40,7 @@ public sealed class AssistantViewModel : BusyViewModel
     /// <summary>Where the manager looked and how to fix it; only while OpenCode is missing.</summary>
     public string OpenCodeHint => _info is { OpenCodeFound: false }
         ? "Looked at " + AssistantService.SearchedPlaces + ". Install OpenCode Desktop (link below) and press Check again; "
-            + "an installation without admin rights is found as well. If it is still missing, put opencode.exe on the PATH."
+            + "an installation without admin rights is found as well. If it is still missing, put opencode.exe on the PATH or give its path in Settings › OpenCode."
         : "";
 
     public bool OpenCodeMissing => _info is { OpenCodeFound: false };
@@ -53,6 +54,18 @@ public sealed class AssistantViewModel : BusyViewModel
     };
 
     public bool SkillsMissing => _info is { YadeSkills: 0 };
+
+    /// <summary>Found both, something missing, or still looking.</summary>
+    public StepState State => _info is null ? StepState.Unknown : OpenCodeMissing || SkillsMissing ? StepState.Missing : StepState.Done;
+
+    /// <summary>The state in a few words.</summary>
+    public string StateText => _info switch
+    {
+        null => OpenCodeText,
+        { OpenCodeFound: false } => "OpenCode not found",
+        { YadeSkills: 0 } => "YADE skills missing",
+        _ => "OpenCode and the YADE skills found",
+    };
 
     public RelayCommand DownloadCommand { get; }
 
@@ -70,9 +83,6 @@ public sealed class AssistantViewModel : BusyViewModel
         get => _pathProblem;
         private set => Set(ref _pathProblem, value);
     }
-
-    /// <summary>The path field is shown while OpenCode is missing or an own path is set.</summary>
-    public bool ShowPath => OpenCodeMissing || _context.Settings.OpenCodePath is not null;
 
     public RelayCommand SetPathCommand { get; }
 
@@ -114,8 +124,9 @@ public sealed class AssistantViewModel : BusyViewModel
         OnPropertyChanged(nameof(OpenCodeText));
         OnPropertyChanged(nameof(OpenCodeMissing));
         OnPropertyChanged(nameof(OpenCodeHint));
-        OnPropertyChanged(nameof(ShowPath));
         OnPropertyChanged(nameof(SkillsText));
         OnPropertyChanged(nameof(SkillsMissing));
+        OnPropertyChanged(nameof(StateText));
+        OnPropertyChanged(nameof(State));
     }
 }

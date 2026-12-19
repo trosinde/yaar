@@ -225,9 +225,15 @@
                 </ItemsControl.Style>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate DataType="{x:Type vm:NavItemViewModel}">
-                    <Button Style="{StaticResource NavButton}" Content="{Binding Label}"
+                    <!-- Settings sections that are steps of the setup assistant show ✓ or ! (decision 71). -->
+                    <Button Style="{StaticResource NavButton}" AutomationProperties.Name="{Binding Label}" ToolTip="{Binding Step.Text}"
                             Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                            CommandParameter="{Binding Entry.Key}" />
+                            CommandParameter="{Binding Entry.Key}">
+                      <DockPanel>
+                        <views:StepMark DockPanel.Dock="Right" State="{Binding Step.State, FallbackValue={x:Static vm:StepState.Unknown}}" />
+                        <TextBlock Text="{Binding Label}" />
+                      </DockPanel>
+                    </Button>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>

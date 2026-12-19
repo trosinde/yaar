@@ -36,16 +36,20 @@ public sealed class ShellTests : IDisposable
         Assert.Equal(
             new[]
             {
-                "(none): Setup assistant", "Project and models: Projects, Model sources and key, Models and prices",
-                "Automation: Automation and posting, Notifications", "This computer: Repository cache, Assistant, About and updates",
+                "(none): Setup assistant", "Setup: Model source, Models, Project, Gym models, OpenCode",
+                "Automation: Automation and posting, Notifications", "This computer: Repository cache, About and updates",
             },
             main.Groups.Select(g => $"{g.Title ?? "(none)"}: {string.Join(", ", g.Items.Select(i => i.Label))}"));
         Assert.Equal(SettingsViewModel.Sections, main.Groups.Skip(1).SelectMany(g => g.Items).Select(i => i.Label));
-        Assert.Equal("Projects", Assert.IsType<SettingsViewModel>(main.Page).Section);
+        Assert.Equal("Model source", Assert.IsType<SettingsViewModel>(main.Page).Section);
+        var items = main.Groups.SelectMany(g => g.Items).ToDictionary(i => i.Label, i => i.Step);
+        Assert.Equal((StepState.Missing, "No API key yet"), (items["Model source"]!.State, items["Model source"]!.Text));
+        Assert.Equal(StepState.Done, items["Project"]!.State);
+        Assert.Null(items["Notifications"]);
 
-        main.OpenSettings("Models and prices");
-        Assert.Equal("Models and prices", ((SettingsViewModel)main.Page).Section);
-        Assert.Equal("Models and prices", Assert.Single(main.Groups.SelectMany(g => g.Items), i => i.IsSelected).Label);
+        main.OpenSettings("Gym models");
+        Assert.Equal("Gym models", ((SettingsViewModel)main.Page).Section);
+        Assert.Equal("Gym models", Assert.Single(main.Groups.SelectMany(g => g.Items), i => i.IsSelected).Label);
 
         main.Navigate("setup");
         Assert.IsType<SetupAssistantViewModel>(main.Page);

@@ -13,7 +13,7 @@ and in-memory models. No real servers, repositories, people or keys appear. Alon
 | `setup.png` | setup assistant, step "Model source" | 3 |
 | `search.png` | search (Ctrl+K) over "To do" | 4 |
 | `tray.png` | tray menu | 4 |
-| `settings-projects.png` | Settings › Projects | 5 |
+| `settings-projects.png` | Settings › Project | 5 |
 | `rules.png` | Rules | 6 |
 | `rule-detail.png` | rule detail of DEMO-001 after the release | 6 |
 | `gym.png` | Gym with the measurement of DEMO-001 | 7 |
@@ -27,8 +27,8 @@ and in-memory models. No real servers, repositories, people or keys appear. Alon
 | `quality-report.png` | Quality report after "Review new PRs" | 10 |
 | `effectiveness.png` | Rule effectiveness | 10 |
 | `coverage.png` | Review coverage | 10 |
-| `settings-models.png` | Settings › Model sources and key | 11 |
-| `settings-prices.png` | Settings › Models and prices | 11 |
+| `settings-models.png` | Settings › Model source | 11 |
+| `settings-prices.png` | Settings › Models | 11 |
 
 README pictures in `docs/assets/`: `hero.png` (To do), `feature-gym.png`, `feature-review.png` (going through
 findings), `feature-report.png` (quality report).

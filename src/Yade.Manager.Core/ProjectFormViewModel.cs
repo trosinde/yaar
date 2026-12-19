@@ -6,12 +6,13 @@ using Yade.Manager.Core.Mvvm;
 
 namespace Yade.Manager.Core;
 
-/// <summary>The project form of the setup assistant ("First project") and of Settings › Projects: the same checks as
-/// <c>yade projects add|edit</c>, saved only on "Save".</summary>
+/// <summary>The form of the step "Project" in the setup assistant and of the settings section (decision 71): the same checks
+/// as <c>yade projects add|edit</c>, saved only on "Save" (settings) or "Next" (assistant).</summary>
 public sealed class ProjectFormViewModel : ObservableObject
 {
     private readonly ManagerContext _context;
     private readonly Project? _existing;
+    private readonly (string, string, string, string, string, string) _stored;
     private string _name;
     private string _repository;
     private string? _targetBranch;
@@ -44,10 +45,11 @@ public sealed class ProjectFormViewModel : ObservableObject
             RuleBranches.Add(_ruleBranch);
         }
 
+        _stored = Values();
         RepositorySettings = existing is not null && Directory.Exists(existing.Rules) ? new RepositorySettingsViewModel(context, existing.Rules) : null;
         CheckRepositoryCommand = new AsyncCommand(CheckRepositoryAsync, () => Repository.Length > 0);
         CheckRulesCommand = new AsyncCommand(CheckRulesAsync, () => RulesRepository.Length > 0);
-        SaveCommand = new AsyncCommand(SaveAsync, CanSave);
+        SaveCommand = new AsyncCommand(SaveAsync, () => IsComplete);
         foreach (var command in new[] { CheckRepositoryCommand, CheckRulesCommand, SaveCommand })
         {
             command.Failed += (_, ex) => Problem = ex.Message; // the job registry logged it
@@ -56,10 +58,19 @@ public sealed class ProjectFormViewModel : ObservableObject
 
     public bool IsEdit => _existing is not null;
 
+    /// <summary>The project being edited, or null for a new one.</summary>
+    public Project? Existing => _existing;
+
+    /// <summary>Something was typed that is not saved yet.</summary>
+    public bool HasChanges => Values() != _stored;
+
+    /// <summary>All fields a project needs are filled.</summary>
+    public bool IsComplete => Name.Length > 0 && Repository.Length > 0 && (RulesRepository.Length > 0 || Folder.Length > 0);
+
     /// <summary>Everything of <c>yade.json</c> in the rule folder, when an existing project is edited.</summary>
     public RepositorySettingsViewModel? RepositorySettings { get; }
 
-    public string Title => IsEdit ? $"Edit project '{_existing!.Name}'" : "New project";
+    public string Title => IsEdit ? $"Project '{_existing!.Name}'" : "New project";
 
     public string Name
     {
@@ -164,20 +175,29 @@ public sealed class ProjectFormViewModel : ObservableObject
 
     public event EventHandler<Project>? Saved;
 
-    private bool CanSave() => Name.Length > 0 && Repository.Length > 0 && (RulesRepository.Length > 0 || Folder.Length > 0);
+    private (string, string, string, string, string, string) Values() =>
+        (_name, _repository, _targetBranch ?? "", _rulesRepository, _ruleBranch ?? "", _folder);
+
+    /// <summary>Fills a branch list and keeps what is chosen: an emptied list takes the text of its drop-down with it.</summary>
+    private static string Fill(ObservableCollection<string> list, IReadOnlyList<string> branches, string? chosen, string fallback)
+    {
+        list.Clear();
+        foreach (var branch in branches)
+        {
+            list.Add(branch);
+        }
+
+        return string.IsNullOrWhiteSpace(chosen) ? fallback : chosen;
+    }
+
+    private static string? OrNull(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
     private async Task CheckRepositoryAsync()
     {
         Problem = null;
         var url = Repository;
         var check = await _context.Jobs.Run("Check code repository", (_, _) => _context.Projects.CheckCodeRepository(url));
-        Branches.Clear();
-        foreach (var branch in check.Branches)
-        {
-            Branches.Add(branch);
-        }
-
-        TargetBranch ??= check.DefaultBranch;
+        TargetBranch = Fill(Branches, check.Branches, TargetBranch, check.DefaultBranch ?? "");
         var pulls = check.OpenPullRequests is { } open
             ? string.Create(CultureInfo.InvariantCulture, $", {open} open pull requests")
             : "; open pull requests not readable: " + check.PullRequestProblem;
@@ -189,13 +209,7 @@ public sealed class ProjectFormViewModel : ObservableObject
         Problem = null;
         var url = RulesRepository;
         var check = await _context.Jobs.Run("Check rule repository", (_, _) => _context.Projects.CheckRulesRepository(url));
-        RuleBranches.Clear();
-        foreach (var branch in check.Branches)
-        {
-            RuleBranches.Add(branch);
-        }
-
-        RuleBranch ??= check.DefaultBranch ?? "main";
+        RuleBranch = Fill(RuleBranches, check.Branches, RuleBranch, check.DefaultBranch ?? "main");
         RulesCheck = "ok, branches: " + string.Join(", ", check.Branches);
     }
 
@@ -204,8 +218,8 @@ public sealed class ProjectFormViewModel : ObservableObject
         Problem = null;
         var name = Name;
         var request = new ProjectRequest(
-            name, Repository, TargetBranch, Folder.Length > 0 ? Folder : null,
-            RulesRepository.Length > 0 ? RulesRepository : null, RuleBranch, ProjectService.DefaultRulesRoot);
+            name, Repository, OrNull(TargetBranch), Folder.Length > 0 ? Folder : null,
+            RulesRepository.Length > 0 ? RulesRepository : null, OrNull(RuleBranch), ProjectService.DefaultRulesRoot);
         var file = _context.ProjectsFile;
         var existing = _existing;
         var saved = await _context.Jobs.Run("Save project " + name, (_, _) => existing is null ? _context.Projects.Add(file, request) : _context.Projects.Replace(file, request, existing));

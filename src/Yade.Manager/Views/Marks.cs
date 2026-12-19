@@ -2,6 +2,7 @@ using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
+using Yade.Manager.Core;
 
 namespace Yade.Manager.Views;
 
@@ -134,5 +135,33 @@ public sealed class StatusPill : Border
     {
         _text.Text = Status?.ToString() ?? "";
         Tag = _text.Text.ToUpperInvariant() switch { "RELEASED" => "Green", "OBSERVE" => "Info", "DEPRECATED" => "Red", _ => "Grey" };
+    }
+}
+
+/// <summary>The state of a setup step or a checked model: a green ✓, a yellow ! or nothing; the words stand next to it.</summary>
+public sealed class StepMark : TextBlock
+{
+    public static readonly DependencyProperty StateProperty = DependencyProperty.Register(
+        nameof(State), typeof(StepState), typeof(StepMark), new PropertyMetadata(StepState.Unknown, (d, _) => ((StepMark)d).Show()));
+
+    public StepMark()
+    {
+        FontWeight = FontWeights.SemiBold;
+        VerticalAlignment = VerticalAlignment.Center;
+        Show();
+    }
+
+    public StepState State
+    {
+        get => (StepState)GetValue(StateProperty);
+        set => SetValue(StateProperty, value);
+    }
+
+    private void Show()
+    {
+        Text = State switch { StepState.Done => "✓", StepState.Missing => "!", _ => "" };
+        Visibility = State == StepState.Unknown ? Visibility.Collapsed : Visibility.Visible;
+        SetResourceReference(ForegroundProperty, State == StepState.Done ? "GreenFgBrush" : "YellowFgBrush");
+        System.Windows.Automation.AutomationProperties.SetName(this, State switch { StepState.Done => "done", StepState.Missing => "missing", _ => "" });
     }
 }

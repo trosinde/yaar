@@ -28,8 +28,8 @@ What YADE does not do:
 
 ## The way through YADE
 
-1. **Install** the setup and answer the four steps of the setup assistant: where the models come from, the key, a
-   model check, your first project ([chapter 3](03-installation.md)).
+1. **Install** the setup and go through the five steps of the setup assistant: where the models come from, a
+   model check, your first project, the gym models, OpenCode ([chapter 3](03-installation.md)).
 2. **Train** your rules: the page **Rules** shows each rule with its next step – add test cases, measure, release
    ([chapters 6](06-rules.md) and [7](07-gym.md)).
 3. **Review**: **Run review now** checks the open pull requests with the rules in review; **Go through findings**

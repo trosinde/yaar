@@ -32,7 +32,8 @@ internal sealed class FakeEndpoint(Func<string, string> answer) : HttpMessageHan
 
         Interlocked.Increment(ref _calls);
         var body = JsonNode.Parse(await request.Content!.ReadAsStringAsync(cancellationToken))!;
-        var user = body["messages"]![1]!["content"]!.GetValue<string>();
+        // The probe of the model check has one message, a review or measurement a system and a user prompt.
+        var user = body["messages"]!.AsArray()[^1]!["content"]!.GetValue<string>();
         var content = JsonSerializer.Serialize(new
         {
             choices = new[] { new { message = new { role = "assistant", content = answer(user) } } },

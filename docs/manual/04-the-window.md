@@ -83,15 +83,21 @@ tile that the automation is paused.
 
 ## Settings
 
-The gear at the bottom left opens the settings. The side bar lists the **Setup assistant** and eight sections:
+The gear at the bottom left opens the settings. The side bar lists the **Setup assistant**, below it its five steps as
+sections, then what the assistant does not ask for. A ✓ or ! next to a section says whether it is done or something is missing;
+the reason stands below the title of the section.
 
 | Section | What you do there | Chapter |
 |---|---|---|
-| Projects | add, edit, sync the rule folder, remove a project | [5](05-projects.md) |
-| Model sources and key | model source, endpoint, store or clear the key, sign in to GitHub Copilot | [11](11-models.md) |
-| Models and prices | the gym models and the default model of the project; all models of your sources with their price per million tokens | [11](11-models.md) |
+| Model source | GitHub Copilot, endpoint with key, or both; key variable, clear the key | [11](11-models.md) |
+| Models | check the models, sign in to GitHub Copilot; prices per million tokens | [11](11-models.md) |
+| Project | the form of the current project; add, refresh or remove projects; rule repository settings | [5](05-projects.md) |
+| Gym models | the gym models and the default model; minimum cases | [7](07-gym.md#choose-the-models) |
+| OpenCode | whether OpenCode and the YADE skills are found; **Download OpenCode Desktop** when not; own path | [3](03-installation.md) |
 | Automation and posting | scheduled runs, budget, parallel model calls, posting per author | [9](09-automation.md) |
 | Notifications | tray notifications after automatic runs | [9](09-automation.md) |
 | Repository cache | size per repository, prune old ones | [12](12-troubleshooting.md) |
-| Assistant | whether OpenCode and the YADE skills are found; **Download OpenCode Desktop** when not | [3](03-installation.md) |
 | About and updates | version, check and install updates, prereleases, **Open log folder** | [12](12-troubleshooting.md) |
+
+The first five show the same form as the step of the assistant; below the line stands what only the settings have. **Open in the
+setup assistant** at the top right goes to the step. What you typed stays on the way.

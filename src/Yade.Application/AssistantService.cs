@@ -34,7 +34,7 @@ public sealed class AssistantService(Func<IEnumerable<string>> installedPrograms
     public static AssistantService ForCurrentUser() =>
         new(InstalledProgramNames, Environment.GetEnvironmentVariable, SetupService.DefaultSkillsFolder);
 
-    /// <summary>The program the user named in Settings › Assistant when the search finds nothing (owner test 19.12.2026);
+    /// <summary>The program the user named in Settings › OpenCode when the search finds nothing (owner test 19.12.2026);
     /// it is started in the rule folder like <c>opencode</c> from the PATH.</summary>
     public string? OwnPath { get; set; }
 

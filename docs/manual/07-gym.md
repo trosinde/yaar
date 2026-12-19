@@ -16,7 +16,7 @@ The cases live in the rule repository next to the rules (format: [gym.md](../gym
 
 ## Choose the models
 
-The card at the top of the page **Gym** – the same one is in Settings › **Models and prices** – shows the **gym models** with their number and the **default model**. **Choose
+The card at the top of the page **Gym** – the same one is in Settings › **Gym models** – shows the **gym models** with their number and the **default model**. **Choose
 models** lists the models of your model sources, cheapest first:
 
 - Tick the models the gym compares. The number of ticks is the number of models per rule; two or three of different price
@@ -25,6 +25,9 @@ models** lists the models of your model sources, cheapest first:
 
 **Save models** writes both into `yade.json` of the rule repository and commits it; **Push** on the page Rules shares it
 with the team.
+
+Settings › **Gym models** also has the **minimum cases**: how many synthetic bad and good cases a rule needs before the gym
+measures it.
 
 ## Measure
 

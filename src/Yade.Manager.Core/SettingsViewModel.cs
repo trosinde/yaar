@@ -7,44 +7,117 @@ using Yade.Manager.Core.Mvvm;
 
 namespace Yade.Manager.Core;
 
-/// <summary>"Settings" (requirement "Settings"): eight sections on the files shared with the command line. The API key is
-/// never shown, only where it comes from.</summary>
+/// <summary>"Settings" (requirements "Settings", "Settings follow the setup assistant"): first the steps of the setup
+/// assistant as sections of the same name, order and form, each with more below it, then what the assistant does not ask
+/// for (decision 71). The assistant works on the same forms, so typed values stay when the user changes between the two.</summary>
 public sealed class SettingsViewModel : ObservableObject
 {
-    public static readonly IReadOnlyList<string> Sections =
-        ["Projects", "Model sources and key", "Models and prices", "Automation and posting", "Notifications", "Repository cache", "Assistant", "About and updates"];
+    public const string ModelSourceSection = "Model source";
+    public const string ModelsSection = "Models";
+    public const string ProjectSection = "Project";
+    public const string GymModelsSection = "Gym models";
+    public const string OpenCodeSection = "OpenCode";
 
+    /// <summary>The steps of the setup assistant, in this order.</summary>
+    public static readonly IReadOnlyList<string> StepSections = [ModelSourceSection, ModelsSection, ProjectSection, GymModelsSection, OpenCodeSection];
+
+    public static readonly IReadOnlyList<string> Sections =
+        [.. StepSections, "Automation and posting", "Notifications", "Repository cache", "About and updates"];
+
+    private readonly ManagerContext _context;
+    private readonly ProjectPickerViewModel _picker;
     private string _section = Sections[0];
 
     public SettingsViewModel(ManagerContext context, ProjectPickerViewModel picker, UpdateViewModel updates, AutomationController automation)
     {
+        ArgumentNullException.ThrowIfNull(picker);
+        _context = context;
+        _picker = picker;
         Automation = new AutomationSettingsViewModel(context, automation);
         Notifications = new NotificationSettingsViewModel(automation);
         Projects = new ProjectsSettingsViewModel(context, picker);
-        ModelSource = new ModelSourceSettingsViewModel(context);
+        ModelSource = new ModelSourceFormViewModel(context);
+        ModelCheck = new ModelCheckViewModel(context);
         Prices = new PricesSettingsViewModel(context);
         GymModels = new GymModelSettingsViewModel(context, () => picker.Current);
-        picker.CurrentChanged += (_, _) => GymModels.ShowCurrent();
-        GymModels.ShowCurrent();
         Cache = new CacheSettingsViewModel(context);
-        Assistant = new AssistantViewModel(context);
+        OpenCode = new OpenCodeViewModel(context);
         Updates = updates;
+        Steps =
+        [
+            new SetupStepViewModel(ModelSourceSection, "key variable, clear key", required: true),
+            new SetupStepViewModel(ModelsSection, "prices"),
+            new SetupStepViewModel(ProjectSection, "all projects, wiki, thresholds, levels", required: true),
+            new SetupStepViewModel(GymModelsSection, "minimum cases"),
+            new SetupStepViewModel(OpenCodeSection, "own path"),
+        ];
+        OpenAssistantCommand = new RelayCommand(() => AssistantRequested?.Invoke(this, StepIndex), () => StepIndex >= 0);
+
+        GymModels.ShowCurrent();
+        picker.CurrentChanged += (_, _) =>
+        {
+            GymModels.ShowCurrent();
+            Projects.Follow();
+            RefreshSteps();
+        };
+        ModelSource.Saved += (_, _) =>
+        {
+            ModelCheck.SourceChanged();
+            RefreshSteps();
+        };
+        ModelCheck.Changed += (_, _) => RefreshSteps();
+        GymModels.Saved += (_, _) => RefreshSteps();
+        OpenCode.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(OpenCodeViewModel.State))
+            {
+                RefreshSteps();
+            }
+        };
+        RefreshSteps();
     }
 
     public string Section
     {
         get => _section;
-        set => Set(ref _section, Sections.Contains(value) ? value : Sections[0]);
+        private set
+        {
+            if (Set(ref _section, value))
+            {
+                OnPropertyChanged(nameof(Step));
+                OpenAssistantCommand.Refresh();
+            }
+        }
     }
 
-    public ProjectsSettingsViewModel Projects { get; }
+    /// <summary>The five steps with their state, for the sections, the side bar and the assistant.</summary>
+    public IReadOnlyList<SetupStepViewModel> Steps { get; }
 
-    public ModelSourceSettingsViewModel ModelSource { get; }
+    /// <summary>The step of the section shown, or null for a section the assistant does not have.</summary>
+    public SetupStepViewModel? Step => StepIndex >= 0 ? Steps[StepIndex] : null;
+
+    private int StepIndex => StepSections.ToList().IndexOf(_section);
+
+    /// <summary>"Open this step in the setup assistant".</summary>
+    public RelayCommand OpenAssistantCommand { get; }
+
+    public event EventHandler<int>? AssistantRequested;
+
+    /// <summary>The state of a step may have changed (tray icon, status bar).</summary>
+    public event EventHandler? StepsRefreshed;
+
+    public ModelSourceFormViewModel ModelSource { get; }
+
+    public ModelCheckViewModel ModelCheck { get; }
 
     public PricesSettingsViewModel Prices { get; }
 
+    public ProjectsSettingsViewModel Projects { get; }
+
     /// <summary>Gym models and default model of the current project, the same card as on the gym page (decision 69).</summary>
     public GymModelSettingsViewModel GymModels { get; }
+
+    public OpenCodeViewModel OpenCode { get; }
 
     public CacheSettingsViewModel Cache { get; }
 
@@ -52,12 +125,69 @@ public sealed class SettingsViewModel : ObservableObject
 
     public NotificationSettingsViewModel Notifications { get; }
 
-    public AssistantViewModel Assistant { get; }
-
     public UpdateViewModel Updates { get; }
+
+    /// <summary>Opens a section (or the step of the same name) with what the files say now; typed values stay. Unknown
+    /// names open the first one.</summary>
+    public void Show(string section)
+    {
+        var name = Sections.Contains(section) ? section : Sections[0];
+        switch (name)
+        {
+            case ModelSourceSection:
+                ModelSource.Refresh();
+                break;
+            case ModelsSection:
+                ModelCheck.Refresh();
+                break;
+            case ProjectSection:
+                Projects.ShowCurrent();
+                break;
+            case GymModelsSection:
+                GymModels.ShowCurrent();
+                break;
+        }
+
+        Section = name;
+        RefreshSteps();
+    }
+
+    /// <summary>Reads what is done and what is missing (small local files).</summary>
+    public void RefreshSteps()
+    {
+        var source = SetupService.CurrentModelSource(_context.ModelsFile);
+        var hasKey = _context.Setup.KeyState(SetupService.KeyVariable(_context.ModelsFile)) is { Stored: true } or { FromEnvironment: true };
+        var (sourceState, sourceText) = source switch
+        {
+            { SettingsExist: false } => (StepState.Missing, "No model source yet"),
+            { Choice: ModelSourceFormViewModel.CopilotSource } => (StepState.Done, "GitHub Copilot"),
+            { Endpoint: null } => (StepState.Missing, "No endpoint yet"),
+            _ when !hasKey => (StepState.Missing, "No API key yet"),
+            { Choice: ModelSourceFormViewModel.BothSources } => (StepState.Done, "Endpoint and GitHub Copilot"),
+            _ => (StepState.Done, "Endpoint with API key"),
+        };
+        Steps[0].Show(sourceState, sourceText);
+        Steps[1].Show(ModelCheck.State, ModelCheck.StateText);
+
+        var project = _picker.Current;
+        var found = project is not null && Directory.Exists(project.Rules);
+        Steps[2].Show(found ? StepState.Done : StepState.Missing,
+            project is null ? "No project yet" : found ? project.Name : $"{project.Name}: rule folder not found");
+        Steps[3].Show(GymModels.Count > 0 ? StepState.Done : StepState.Missing,
+            GymModels.Count switch
+            {
+                0 when !found => "Needs a project",
+                0 => "None chosen yet",
+                1 => "1 gym model",
+                var count => string.Create(CultureInfo.InvariantCulture, $"{count} gym models"),
+            });
+        Steps[4].Show(OpenCode.State, OpenCode.StateText);
+        StepsRefreshed?.Invoke(this, EventArgs.Empty);
+    }
 }
 
-/// <summary>Settings › Projects: list, add, edit, sync, remove.</summary>
+/// <summary>The step and settings section "Project": the form of the current project, or an empty one. The settings add the
+/// list of all projects (add, edit, refresh, remove) and the rule repository settings.</summary>
 public sealed class ProjectsSettingsViewModel : ObservableObject
 {
     private readonly ManagerContext _context;
@@ -71,17 +201,17 @@ public sealed class ProjectsSettingsViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(picker);
         _context = context;
         _picker = picker;
-        AddCommand = new RelayCommand(() => Open(null));
-        EditCommand = new RelayCommand(p => Open(p as Project), p => p is Project);
+        AddCommand = new RelayCommand(() => OpenUnlessChanged(null));
+        EditCommand = new RelayCommand(p => OpenUnlessChanged((Project)p!), p => p is Project);
         RemoveCommand = new RelayCommand(p => Remove((Project)p!), p => p is Project);
         SyncCommand = new AsyncCommand(p => SyncAsync((Project)p!), p => p is Project);
-        CloseFormCommand = new RelayCommand(() => Form = null);
+        CancelCommand = new RelayCommand(() => Open(_picker.Current));
         SyncCommand.Failed += (_, ex) => Message = ex.Message;
     }
 
     public ObservableCollection<Project> Projects => _picker.Projects;
 
-    /// <summary>The open form, or null.</summary>
+    /// <summary>The open form; null until the section or the step was shown.</summary>
     public ProjectFormViewModel? Form
     {
         get => _form;
@@ -104,21 +234,55 @@ public sealed class ProjectsSettingsViewModel : ObservableObject
     /// validate (polish-manager-first-use 2.6).</summary>
     public AsyncCommand SyncCommand { get; }
 
-    public RelayCommand CloseFormCommand { get; }
+    /// <summary>Forgets what was typed and shows the current project again.</summary>
+    public RelayCommand CancelCommand { get; }
 
     /// <summary>The question before removing: only the entry in <c>projects.json</c> goes.</summary>
     public static string RemoveQuestion(string name) => $"Forget project '{name}'? Nothing in the repositories is deleted.";
+
+    /// <summary>The question before another form replaces one with typed values.</summary>
+    public const string DiscardQuestion = "Discard the changes of this project form?";
+
+    /// <summary>Shows the form of the current project, or an empty one without a project; a form with typed values stays.</summary>
+    public void ShowCurrent()
+    {
+        if (_form is null || (!_form.HasChanges && !Equals(_form.Existing, _picker.Current)))
+        {
+            Open(_picker.Current);
+        }
+        else
+        {
+            _form.RepositorySettings?.Refresh();
+        }
+    }
+
+    /// <summary>Another project was chosen: an open form follows it.</summary>
+    public void Follow()
+    {
+        if (_form is not null)
+        {
+            ShowCurrent();
+        }
+    }
+
+    private void OpenUnlessChanged(Project? project)
+    {
+        if (_form is not { HasChanges: true } || _context.Shell.Confirm(DiscardQuestion))
+        {
+            Open(project);
+        }
+    }
 
     private void Open(Project? project)
     {
         var form = new ProjectFormViewModel(_context, project);
         form.Saved += (_, saved) =>
         {
-            // After a save the form closes and the project is selected (owner test 19.12.2026: "Close form" was unclear).
+            // The saved project is selected and its form shows what was stored.
             _picker.Reload();
             _picker.Current = _picker.Projects.FirstOrDefault(p => p.Name == saved.Name) ?? _picker.Current;
             Message = $"Project '{saved.Name}' saved and selected. {form.Result}".TrimEnd();
-            Form = null;
+            Open(_picker.Current);
         };
         Form = form;
     }
@@ -132,7 +296,13 @@ public sealed class ProjectsSettingsViewModel : ObservableObject
 
         ProjectService.Remove(_context.ProjectsFile, project.Name);
         _context.Log.Info("projects", $"project '{project.Name}' forgotten");
+        var shown = _form?.Existing?.Name == project.Name;
         _picker.Reload();
+        if (shown)
+        {
+            Open(_picker.Current);
+        }
+
         Message = $"Project '{project.Name}' forgotten.";
     }
 
@@ -164,189 +334,10 @@ public sealed class ProjectsSettingsViewModel : ObservableObject
     }
 }
 
-/// <summary>Settings › Model sources and key: source, endpoint, key set or cleared, GitHub Copilot and its sign-in.</summary>
-public sealed class ModelSourceSettingsViewModel : ObservableObject
-{
-    private string? _signInStatus;
-
-    private readonly ManagerContext _context;
-    private int _source;
-    private string _endpoint = "";
-    private string _keyVariable = "";
-    private string _key = "";
-    private string _keyState = "";
-    private string? _message;
-    private string? _signInCode;
-
-    public ModelSourceSettingsViewModel(ManagerContext context)
-    {
-        ArgumentNullException.ThrowIfNull(context);
-        _context = context;
-        SaveCommand = new RelayCommand(Save);
-        SetKeyCommand = new RelayCommand(SetKey, () => _key.Length > 0);
-        ClearKeyCommand = new RelayCommand(ClearKey);
-        SignInCommand = new AsyncCommand(SignInAsync, () => _source != SetupAssistantViewModel.EndpointSource);
-        SignInCommand.Failed += (_, ex) => Message = ex.Message;
-        Reload();
-    }
-
-    /// <summary>1 endpoint with API key, 2 GitHub Copilot only, 3 both.</summary>
-    public int Source
-    {
-        get => _source;
-        set
-        {
-            Set(ref _source, value);
-            SignInCommand.Refresh();
-        }
-    }
-
-    public string Endpoint
-    {
-        get => _endpoint;
-        set => Set(ref _endpoint, value?.Trim() ?? "");
-    }
-
-    /// <summary>Name of the environment variable that may hold the key (<c>apiKeyEnv</c>); saved with "Save".</summary>
-    public string KeyVariable
-    {
-        get => _keyVariable;
-        set => Set(ref _keyVariable, value?.Trim() ?? "");
-    }
-
-    public string Key
-    {
-        get => _key;
-        set
-        {
-            Set(ref _key, value ?? "");
-            SetKeyCommand.Refresh();
-        }
-    }
-
-    public string KeyState
-    {
-        get => _keyState;
-        private set => Set(ref _keyState, value);
-    }
-
-    public string? Message
-    {
-        get => _message;
-        private set => Set(ref _message, value);
-    }
-
-    public string? SignInCode
-    {
-        get => _signInCode;
-        private set => Set(ref _signInCode, value);
-    }
-
-    public RelayCommand SaveCommand { get; }
-
-    public RelayCommand SetKeyCommand { get; }
-
-    public RelayCommand ClearKeyCommand { get; }
-
-    public AsyncCommand SignInCommand { get; }
-
-    private string File => _context.ModelsFile;
-
-    private string Variable => SetupService.KeyVariable(File);
-
-    private void Reload()
-    {
-        Source = SetupService.CurrentModelSource(File).Choice;
-        Endpoint = SetupService.CurrentEndpoint(File) ?? "";
-        KeyVariable = Variable;
-        RefreshKeyState();
-    }
-
-    private void RefreshKeyState()
-    {
-        var state = _context.Setup.KeyState(Variable);
-        KeyState = state.Stored ? "Key stored (encrypted)"
-            : state.FromEnvironment ? "Key from variable " + Variable
-            : "No key";
-    }
-
-    private void Save()
-    {
-        try
-        {
-            if (_source != SetupAssistantViewModel.CopilotSource)
-            {
-                Endpoint = SetupService.SetEndpoint(File, _endpoint);
-            }
-
-            SetupService.SetModelSource(File, _source);
-            var before = Variable;
-            KeyVariable = SetupService.SetKeyVariable(File, _keyVariable);
-            RefreshKeyState();
-            _context.Log.Info("settings", string.Create(CultureInfo.InvariantCulture, $"model source {_source}, endpoint {(_endpoint.Length > 0 ? _endpoint : "none")}"));
-            Message = before == KeyVariable ? "Saved." : $"Saved. The key is now looked up as {KeyVariable}; a key stored for {before} is not moved – set it again.";
-        }
-        catch (ArgumentException ex)
-        {
-            _context.Log.Warning("settings", "model source not saved", ex);
-            Message = ex.Message;
-        }
-    }
-
-    private void SetKey()
-    {
-        try
-        {
-            _context.Setup.StoreKey(Variable, _key);
-            Message = "Key stored.";
-        }
-        catch (PlatformNotSupportedException ex)
-        {
-            _context.Log.Warning("settings", "key not stored", ex);
-            Message = ex.Message;
-        }
-
-        Key = "";
-        RefreshKeyState();
-    }
-
-    private void ClearKey()
-    {
-        Message = _context.Models.HasKeyStore && _context.Models.ClearKey(Variable) ? "Key removed." : "No stored key.";
-        RefreshKeyState();
-    }
-
-    private async Task SignInAsync()
-    {
-        var file = File;
-        var dispatcher = _context.Dispatcher;
-        var outcome = await _context.Jobs.Run("GitHub Copilot sign-in", (step, _) => _context.Setup.RunModelCheck(
-            file, (page, code) =>
-            {
-                step.Report("waiting for the sign-in …");
-                dispatcher.Post(() => SignInCode = $"Open {page} and enter {code}");
-            }));
-        SignInCode = null;
-        Message = outcome.Check is { } check
-            ? string.Create(CultureInfo.InvariantCulture, $"Signed in. GitHub Copilot: {check.CopilotModels} models.")
-            : $"{outcome.Problem} {outcome.Hint}".Trim() is { Length: > 0 } problem ? problem
-            : "Sign-in finished, but no models were listed. Check Settings › Models and prices.";
-        // Stays next to the button (owner test 19.12.2026: after "Verifying" nothing was visible).
-        SignInStatus = (outcome.Check is { CopilotModels: > 0 } ? "✓ " : "✗ ") + Message;
-    }
-
-    /// <summary>"✓ Signed in. GitHub Copilot: 12 models." or "✗ &lt;problem&gt;", right below the sign-in button.</summary>
-    public string? SignInStatus
-    {
-        get => _signInStatus;
-        private set => Set(ref _signInStatus, value);
-    }
-}
-
 /// <summary>A model with its price per million tokens, or "no price".</summary>
 public sealed record PriceRow(string Model, string Input, string Output);
 
-/// <summary>Settings › Models and prices: the models of all sources with their prices from <c>models.json</c>.</summary>
+/// <summary>Settings › Models › "Prices": the models of all sources with their prices from <c>models.json</c>.</summary>
 public sealed class PricesSettingsViewModel : ObservableObject
 {
     private readonly ManagerContext _context;
@@ -481,7 +472,7 @@ public sealed class PricesSettingsViewModel : ObservableObject
     }
 }
 
-/// <summary>A row of Settings › Models and prices; editing a price stores it as own price.</summary>
+/// <summary>A row of Settings › Models › "Prices"; editing a price stores it as own price.</summary>
 public sealed class PriceRowViewModel : ObservableObject
 {
     private readonly Func<PriceRowViewModel, string?> _save;
