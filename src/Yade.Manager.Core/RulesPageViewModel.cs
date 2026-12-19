@@ -1,0 +1,364 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
+using Yade.Application;
+using Yade.Core;
+using Yade.Manager.Core.Mvvm;
+
+namespace Yade.Manager.Core;
+
+/// <summary>Moves between the training pages: the rule detail, the gym, a measurement.</summary>
+public interface ITrainNavigator
+{
+    void OpenRule(string ruleId, bool release = false);
+
+    void OpenRules();
+
+    /// <summary>Opens the gym and measures the rules one after the other.</summary>
+    void Measure(IReadOnlyList<string> ruleIds);
+}
+
+/// <summary>A row of the rules page: the overview row, its number and its one next-step button.</summary>
+public sealed class RuleRowViewModel(RuleRow row, int number)
+{
+    public RuleRow Row { get; } = row;
+
+    public int Number { get; } = number;
+
+    /// <summary>"2026-12-17 ✓ model-b", "2026-12-18 ✗ bad 2/5, good 1/1" or "-", as on the command line.</summary>
+    public string Measured => Row.Measured is null ? "-"
+        : Row.Model is not null ? $"{Row.Measured} ✓ {Row.Model}"
+        : $"{Row.Measured} ✗ {Row.Quality ?? "no model"}";
+
+    public string Cases => string.Create(CultureInfo.InvariantCulture, $"{Row.Bad} / {Row.Good}");
+
+    /// <summary>Text of the next-step button; empty when there is none.</summary>
+    public string ActionLabel => Label(Row.Action);
+
+    public bool HasAction => Row.Action != RuleAction.None;
+
+    public static string Label(RuleAction action) => action switch
+    {
+        RuleAction.AddCases => "Add cases",
+        RuleAction.Measure => "Measure",
+        RuleAction.Improve => "Improve",
+        RuleAction.ReleaseObserve or RuleAction.ReleaseReleased => "Release",
+        _ => "",
+    };
+}
+
+/// <summary>"Train › Rules" (requirements "Rules page" and "Rule folder state and actions").</summary>
+public sealed class RulesPageViewModel : BusyViewModel
+{
+    public const string All = "All";
+    public static readonly IReadOnlyList<string> Views = ["All", "In review", "Next step open"];
+
+    private readonly ManagerContext _context;
+    private readonly Project _project;
+    private readonly ITrainNavigator _navigator;
+    private List<RuleRowViewModel> _all = [];
+    private string _view = Views[0];
+    private string _category = All;
+    private string _status = All;
+    private string _level = All;
+    private string _state = "";
+    private string? _message;
+    private int _errors;
+
+    public RulesPageViewModel(ManagerContext context, Project project, ITrainNavigator navigator)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(project);
+        _context = context;
+        _project = project;
+        _navigator = navigator;
+        OpenCommand = new RelayCommand(r => _navigator.OpenRule(((RuleRowViewModel)r!).Row.Id), r => r is RuleRowViewModel);
+        ActionCommand = new AsyncCommand(r => ActAsync((RuleRowViewModel)r!), r => r is RuleRowViewModel { HasAction: true });
+        SyncCommand = new AsyncCommand(SyncAsync, () => _project.RulesBranch is not null);
+        ValidateCommand = new AsyncCommand(ValidateAsync);
+        DocsCommand = new AsyncCommand(DocsAsync);
+        MeasureUntestedCommand = new RelayCommand(MeasureUntested, () => Untested.Count > 0);
+        RefreshCommand = new AsyncCommand(() => RefreshStateAsync(fetch: true));
+        foreach (var command in new[] { SyncCommand, ValidateCommand, DocsCommand, RefreshCommand })
+        {
+            command.Failed += (_, ex) => Message = ex.Message;
+        }
+
+        Reload();
+    }
+
+    public string ProjectName => _project.Name;
+
+    public ObservableCollection<RuleRowViewModel> Rows { get; } = [];
+
+    public ObservableCollection<string> Categories { get; } = [All];
+
+    public ObservableCollection<string> Statuses { get; } = [All];
+
+    public ObservableCollection<string> Levels { get; } = [All];
+
+    /// <summary>Rules whose next step is "measure".</summary>
+    public IReadOnlyList<UntestedRule> Untested { get; private set; } = [];
+
+    public string MeasureUntestedLabel => string.Create(CultureInfo.InvariantCulture, $"Measure untested ({Untested.Count})");
+
+    /// <summary>"All · 6", "In review · 4", "Next step open · 5".</summary>
+    public IReadOnlyList<string> ViewLabels => [.. Views.Select(v => string.Create(CultureInfo.InvariantCulture, $"{v} · {Count(v)}"))];
+
+    /// <summary>"All · 6   In review · 4   Next step open · 5".</summary>
+    public string Counts => string.Join("   ", ViewLabels);
+
+    public string View
+    {
+        get => _view;
+        set
+        {
+            if (Set(ref _view, Views.Contains(value) ? value : Views[0]))
+            {
+                Filter();
+            }
+        }
+    }
+
+    public string Category
+    {
+        get => _category;
+        set
+        {
+            if (Set(ref _category, value ?? All))
+            {
+                Filter();
+            }
+        }
+    }
+
+    public string Status
+    {
+        get => _status;
+        set
+        {
+            if (Set(ref _status, value ?? All))
+            {
+                Filter();
+            }
+        }
+    }
+
+    public string Level
+    {
+        get => _level;
+        set
+        {
+            if (Set(ref _level, value ?? All))
+            {
+                Filter();
+            }
+        }
+    }
+
+    /// <summary>"rules on main · abc1234 · 2 new commits on the server · 1 local commit not pushed · 0 errors".</summary>
+    public string State
+    {
+        get => _state;
+        private set => Set(ref _state, value);
+    }
+
+    public string? Message
+    {
+        get => _message;
+        private set => Set(ref _message, value);
+    }
+
+    public RelayCommand OpenCommand { get; }
+
+    public AsyncCommand ActionCommand { get; }
+
+    public AsyncCommand SyncCommand { get; }
+
+    public AsyncCommand ValidateCommand { get; }
+
+    public AsyncCommand DocsCommand { get; }
+
+    public RelayCommand MeasureUntestedCommand { get; }
+
+    public AsyncCommand RefreshCommand { get; }
+
+    /// <summary>Reads the rules again in the background (after a release, a measurement, a sync).</summary>
+    public void Reload() => Loading = ReloadAsync();
+
+    private Task ReloadAsync() => LoadLatest("Reading rules …", () =>
+    {
+        var overview = Directory.Exists(_project.Rules)
+            ? ProjectService.Overview(_project.Rules, activeOnly: false)
+            : new RulesOverview([], [$"rule folder not found: {_project.Rules}"], false);
+        var untested = overview.Rows.Count > 0 ? SafeUntested() : [];
+        return (overview, untested, state: _context.Train.State(_project, fetch: false));
+    }, loaded =>
+    {
+        _errors = loaded.overview.Errors.Count;
+        _all = [.. loaded.overview.Rows.Select((r, i) => new RuleRowViewModel(r, i + 1))];
+        Untested = loaded.untested;
+        Fill(Categories, _all.Select(r => r.Row.Category));
+        Fill(Statuses, _all.Select(r => r.Row.Status));
+        Fill(Levels, _all.Select(r => r.Row.Level));
+        Filter();
+        RefreshStateText(loaded.state);
+        OnPropertyChanged(nameof(Untested));
+        OnPropertyChanged(nameof(MeasureUntestedLabel));
+        OnPropertyChanged(nameof(ViewLabels));
+        OnPropertyChanged(nameof(Counts));
+        MeasureUntestedCommand.Refresh();
+    });
+
+    /// <summary>Fetches the rule branch and shows new commits on the server.</summary>
+    public async Task RefreshStateAsync(bool fetch)
+    {
+        var project = _project;
+        var state = await _context.Jobs.Run("Check rule folder of " + project.Name, (_, _) => _context.Train.State(project, fetch));
+        RefreshStateText(state);
+    }
+
+    private int Count(string view) => _all.Count(r => Matches(view, r));
+
+    private static bool Matches(string view, RuleRowViewModel row) => view switch
+    {
+        "In review" => row.Row.InReview,
+        "Next step open" => row.HasAction,
+        _ => true,
+    };
+
+    private void Filter()
+    {
+        Rows.Clear();
+        foreach (var row in _all.Where(Shows))
+        {
+            Rows.Add(row);
+        }
+    }
+
+    /// <summary>The row matches the view and the category, status and level filters.</summary>
+    private bool Shows(RuleRowViewModel row)
+    {
+        if (!Matches(_view, row))
+        {
+            return false;
+        }
+
+        var r = row.Row;
+        return Is(_category, r.Category) && Is(_status, r.Status) && Is(_level, r.Level);
+    }
+
+    private static bool Is(string filter, string value) => filter == All || value == filter;
+
+    private static void Fill(ObservableCollection<string> target, IEnumerable<string> values)
+    {
+        target.Clear();
+        target.Add(All);
+        foreach (var value in values.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))
+        {
+            target.Add(value);
+        }
+    }
+
+    private IReadOnlyList<UntestedRule> SafeUntested()
+    {
+        try
+        {
+            return Directory.Exists(_project.Rules) ? TrainService.Untested(_project.Rules) : [];
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException)
+        {
+            _context.Log.Warning("rules", "untested rules not readable", ex);
+            return [];
+        }
+    }
+
+    private void RefreshStateText(RuleFolderState? state)
+    {
+        var parts = new List<string>();
+        if (state is null)
+        {
+            parts.Add("rule folder " + _project.Rules + " (no git)");
+        }
+        else
+        {
+            parts.Add($"rules on {state.Branch ?? "(detached)"} · {state.Head ?? "no commit"}");
+            if (state.Behind is > 0 and var behind)
+            {
+                parts.Add(behind == 1 ? "1 new commit on the server" : string.Create(CultureInfo.InvariantCulture, $"{behind} new commits on the server"));
+            }
+
+            if (state.Ahead is > 0 and var ahead)
+            {
+                parts.Add(ahead == 1 ? "1 local commit not pushed" : string.Create(CultureInfo.InvariantCulture, $"{ahead} local commits not pushed"));
+            }
+
+            if (state.Dirty)
+            {
+                parts.Add("uncommitted changes");
+            }
+
+            if (state.FetchProblem is { } problem)
+            {
+                parts.Add("server not reachable: " + problem);
+            }
+        }
+
+        parts.Add(_errors == 1 ? "1 error" : string.Create(CultureInfo.InvariantCulture, $"{_errors} errors"));
+        State = string.Join(" · ", parts);
+    }
+
+    private async Task ActAsync(RuleRowViewModel row)
+    {
+        switch (row.Row.Action)
+        {
+            case RuleAction.AddCases:
+                Message = await OpenCodeLauncher.OpenAsync(_context, _project, AssistantService.AddCasesPrompt(row.Row.Id, _project.Name)).ConfigureAwait(true);
+                break;
+            case RuleAction.Improve:
+                Message = await OpenCodeLauncher.OpenAsync(_context, _project, AssistantService.ImprovePrompt(row.Row.Id, _project.Name)).ConfigureAwait(true);
+                break;
+            case RuleAction.Measure:
+                _navigator.Measure([row.Row.Id]);
+                break;
+            case RuleAction.ReleaseObserve:
+            case RuleAction.ReleaseReleased:
+                _navigator.OpenRule(row.Row.Id, release: true);
+                break;
+        }
+    }
+
+    private async Task SyncAsync()
+    {
+        var file = _context.ProjectsFile;
+        var name = _project.Name;
+        var sync = await _context.Jobs.Run("Sync rules of " + name, (_, _) => _context.Projects.Sync(file, name));
+        Message = $"Rules {sync.Result} ({sync.Branch}).";
+        await ReloadAsync();
+    }
+
+    private async Task ValidateAsync()
+    {
+        var root = _project.Rules;
+        var check = await InBackground("Validating rules …", () => ProjectService.CheckRules(root));
+        Message = check.Errors == 0
+            ? string.Create(CultureInfo.InvariantCulture, $"{check.Rules} rules, no errors.")
+            : string.Create(CultureInfo.InvariantCulture, $"{check.Errors} errors: ") + string.Join(" · ", check.FirstErrors);
+        _context.Log.Info("rules", $"{_project.Name}: validate · {Message}");
+        await ReloadAsync();
+    }
+
+    private async Task DocsAsync()
+    {
+        var root = _project.Rules;
+        var (examples, wiki) = await _context.Jobs.Run("Generate examples and wiki", (_, _) =>
+            (RuleDocsService.WriteExamples(root, null), RuleDocsService.WriteWiki(root)));
+        var written = examples.Count(e => e.Outcome == ExamplesOutcome.Written);
+        var missing = examples.Where(e => e.Outcome is ExamplesOutcome.MissingBad or ExamplesOutcome.MissingGood or ExamplesOutcome.MissingBoth)
+            .Select(e => e.RuleId).ToList();
+        Message = string.Create(CultureInfo.InvariantCulture,
+            $"Examples written for {written} rules{(missing.Count > 0 ? "; without synthetic cases: " + string.Join(", ", missing) : "")}. Wiki: {wiki.Written.Count} pages written, {wiki.Unchanged} unchanged, {wiki.Removed.Count} removed in {wiki.Folder}. Commit and push them with the rule repository.");
+        await ReloadAsync();
+    }
+
+    private void MeasureUntested() => _navigator.Measure([.. Untested.Select(u => u.RuleId)]);
+}

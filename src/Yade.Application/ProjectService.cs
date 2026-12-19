@@ -1,6 +1,7 @@
 using System.Globalization;
 using Yade.Core;
 using Yade.Core.Gym;
+using Yade.Core.Review;
 
 namespace Yade.Application;
 
@@ -13,17 +14,46 @@ public sealed record ProjectRequest(
     string Name, string Repository, string? Branch, string? Rules, string? RulesRepository, string? RulesBranch, string RulesRoot,
     string? ApiVersion = null);
 
+/// <summary>What the code repository check found: default branch, branches, open pull requests (or why they are not
+/// readable) and how YADE signed in.</summary>
+public sealed record CodeRepositoryCheck(
+    string? DefaultBranch, IReadOnlyList<string> Branches, int? OpenPullRequests, string? PullRequestProblem, string SignIn);
+
+/// <summary>Default branch and branches of a remote rule repository.</summary>
+public sealed record RulesRepositoryCheck(string? DefaultBranch, IReadOnlyList<string> Branches);
+
+/// <summary>Result of cloning or reusing a rule folder: what was done and the head commit.</summary>
+public sealed record RulesFolderPrepared(string Result, string? Head);
+
+/// <summary>A local rule folder: a git work tree or not, its branches and the branch checked out.</summary>
+public sealed record LocalRulesFolderInfo(bool IsGitWorkTree, IReadOnlyList<string> Branches, string? CurrentBranch);
+
 /// <summary>Result of synchronising a project's rule folder.</summary>
 public sealed record ProjectSync(Project Project, string Branch, string Result);
 
 /// <summary>What <c>projects add|edit</c> checks in a rule folder before saving.</summary>
 public sealed record RuleFolderCheck(int Rules, int Released, int Observe, int Draft, int Errors, int WithCases, IReadOnlyList<string> FirstErrors);
 
+/// <summary>What the manager offers as the one next step of a rule (change add-manager-train, design D1).</summary>
+public enum RuleAction
+{
+    None,
+    AddCases,
+    Measure,
+    Improve,
+    ReleaseObserve,
+    ReleaseReleased,
+}
+
 /// <summary>One rule in the rule overview. Quality: of the proposed model (or the best one), how many bad cases were hit
 /// in enough runs and how many good cases stayed without finding.</summary>
 public sealed record RuleRow(
     string Id, string Title, string Category, string Status, bool InReview, string Level, string Severity, int Bad, int Good,
-    string? Measured, string? Model, string? Quality, string Next);
+    string? Measured, string? Model, string? Quality, string Next)
+{
+    /// <summary>The next step for the manager's button; the text <see cref="Next"/> stays for the command line.</summary>
+    public RuleAction Action { get; init; }
+}
 
 /// <summary>The rule overview: rows and the problems found while reading rules and cases.</summary>
 public sealed record RulesOverview(IReadOnlyList<RuleRow> Rows, IReadOnlyList<string> Errors, bool IsValid);
@@ -53,6 +83,62 @@ public sealed class ProjectService(YadeEnvironment environment)
         var project = ProjectSettings.Find(file, name);
         var config = RuleConfigFile.Load(project.Rules);
         return new ProjectDetails(project, config.Gym.Models, config.DefaultModel);
+    }
+
+    /// <summary>Checks access to a code repository: branches and, when readable, the number of open pull requests
+    /// (change add-manager-shell, design D4). Errors of the branch query propagate.</summary>
+    public CodeRepositoryCheck CheckCodeRepository(string url, string? apiVersion = null)
+    {
+        using var azure = _environment.ConnectAzure(apiVersion);
+        return CheckCodeRepository(azure.Host(url), azure.SignIn);
+    }
+
+    /// <summary>The same check on a host the caller already has.</summary>
+    public static CodeRepositoryCheck CheckCodeRepository(AzureDevOpsHost host, string signIn)
+    {
+        ArgumentNullException.ThrowIfNull(host);
+        var (defaultBranch, branches) = host.BranchesAsync().GetAwaiter().GetResult();
+        try
+        {
+            var open = host.ListActiveAsync().GetAwaiter().GetResult().Count;
+            return new CodeRepositoryCheck(defaultBranch, branches, open, null, signIn);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or TaskCanceledException)
+        {
+            return new CodeRepositoryCheck(defaultBranch, branches, null, ex.Message, signIn);
+        }
+    }
+
+    /// <summary>Default branch and branches of a remote rule repository.</summary>
+    public RulesRepositoryCheck CheckRulesRepository(string url) => CheckRulesRepository(Rules, url);
+
+    public static RulesRepositoryCheck CheckRulesRepository(RuleRepository rules, string url)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        var (defaultBranch, branches) = rules.RemoteBranches(url);
+        return new RulesRepositoryCheck(defaultBranch, branches);
+    }
+
+    /// <summary>Clones the rule repository into <paramref name="folder"/> or reuses a clone there.</summary>
+    public RulesFolderPrepared PrepareRulesFolder(string url, string branch, string folder) =>
+        PrepareRulesFolder(Rules, url, branch, folder);
+
+    public static RulesFolderPrepared PrepareRulesFolder(RuleRepository rules, string url, string branch, string folder)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        var result = rules.CloneOrReuse(url, branch, folder);
+        return new RulesFolderPrepared(result, rules.Head(folder));
+    }
+
+    /// <summary>A local rule folder: git work tree or not, its branches and the branch checked out.</summary>
+    public LocalRulesFolderInfo LocalRulesFolder(string folder) => LocalRulesFolder(Rules, folder);
+
+    public static LocalRulesFolderInfo LocalRulesFolder(RuleRepository rules, string folder)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        return rules.IsWorkTree(folder)
+            ? new LocalRulesFolderInfo(true, rules.LocalBranches(folder), rules.CurrentBranch(folder))
+            : new LocalRulesFolderInfo(false, [], null);
     }
 
     /// <summary>Checks the target branch, clones or checks the rule folder and saves the project.</summary>
@@ -102,6 +188,20 @@ public sealed class ProjectService(YadeEnvironment environment)
 
         var project = new Project(request.Name, request.Repository, folder, request.Branch, request.RulesRepository, rulesBranch);
         ProjectSettings.Save(file, project);
+        return project;
+    }
+
+    /// <summary>Same checks as <see cref="Add"/> for a changed project; removes the old entry when the name changed
+    /// (manager, Settings › Projects).</summary>
+    public Project Replace(string file, ProjectRequest request, Project existing)
+    {
+        ArgumentNullException.ThrowIfNull(existing);
+        var project = Add(file, request);
+        if (!existing.Name.Equals(project.Name, StringComparison.OrdinalIgnoreCase))
+        {
+            ProjectSettings.Remove(file, existing.Name);
+        }
+
         return project;
     }
 
@@ -216,8 +316,23 @@ public sealed class ProjectService(YadeEnvironment environment)
         };
         var inReview = rule.Enabled && rule.Status is RuleStatus.Observe or RuleStatus.Released;
         return new RuleRow(rule.Id, rule.Title, rule.Category, StatusName(rule.Status), inReview, string.Create(CultureInfo.InvariantCulture, $"{rule.Level}"),
-            GymClassify.Name(rule.Severity), bad, good, measured, model, quality, next);
+            GymClassify.Name(rule.Severity), bad, good, measured, model, quality, next)
+        {
+            Action = ActionOf(rule, bad, good, measured is not null, model is not null),
+        };
     }
+
+    /// <summary>Design D1 of change add-manager-train.</summary>
+    internal static RuleAction ActionOf(Rule rule, int bad, int good, bool measured, bool passed) => rule.Status switch
+    {
+        RuleStatus.Draft when !rule.Enabled => RuleAction.None,
+        RuleStatus.Draft when bad == 0 || good == 0 => RuleAction.AddCases,
+        RuleStatus.Draft when !measured => RuleAction.Measure,
+        RuleStatus.Draft when !passed => RuleAction.Improve,
+        RuleStatus.Draft => RuleAction.ReleaseObserve,
+        RuleStatus.Observe => RuleAction.ReleaseReleased,
+        _ => RuleAction.None,
+    };
 
     private static int Passed(StoredModel model, int requiredHits) =>
         model.Cases.Count(c => c.Expect == Expectation.Finding ? c.Hits >= requiredHits : c.Hits == 0);

@@ -1,0 +1,30 @@
+<UserControl x:Class="Yade.Manager.Views.ReleaseView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Yade.Manager.Core;assembly=Yade.Manager.Core"
+             xmlns:views="clr-namespace:Yade.Manager.Views">
+  <Border Style="{StaticResource Card}" Margin="0,0,0,14">
+    <StackPanel>
+      <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding Title}" />
+      <TextBlock Text="{Binding Summary}" Margin="0,4,0,10" />
+      <StackPanel Orientation="Horizontal">
+        <StackPanel Margin="0,0,16,0">
+          <TextBlock Style="{StaticResource Label}" Text="Level" Margin="0,0,0,4" />
+          <ComboBox ItemsSource="{Binding Levels}" SelectedItem="{Binding Level, Mode=TwoWay}" DisplayMemberPath="Text" Width="200" AutomationProperties.Name="Level" />
+        </StackPanel>
+        <StackPanel>
+          <TextBlock Style="{StaticResource Label}" Text="Severity" Margin="0,0,0,4" />
+          <ComboBox ItemsSource="{x:Static vm:ReleaseViewModel.SeverityNames}" SelectedItem="{Binding Severity, Mode=TwoWay}" Width="140" AutomationProperties.Name="Severity" />
+        </StackPanel>
+        <Button Content="Propose level and severity" Command="{Binding ProposeCommand}" Margin="16,0,0,0" VerticalAlignment="Bottom" />
+      </StackPanel>
+      <TextBlock Text="{Binding Reason}" Style="{StaticResource Subtle}" Margin="0,8,0,0" Visibility="{Binding Reason, Converter={StaticResource Visible}}" />
+      <CheckBox Content="Push the rule repository afterwards" IsChecked="{Binding PushAfterwards}" Margin="0,10,0,0" />
+      <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+        <Button Style="{StaticResource Primary}" Content="Release and commit" Command="{Binding ReleaseCommand}" />
+        <Button Content="Cancel" Command="{Binding CancelCommand}" Margin="8,0,0,0" />
+      </StackPanel>
+      <TextBlock Text="{Binding Problem}" Foreground="{DynamicResource RedFgBrush}" Margin="0,8,0,0" Visibility="{Binding Problem, Converter={StaticResource Visible}}" />
+    </StackPanel>
+  </Border>
+</UserControl>

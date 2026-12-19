@@ -1,0 +1,79 @@
+using System.IO;
+using Velopack;
+using Yade.Application;
+using Yade.Manager.Platform;
+
+namespace Yade.Manager;
+
+public static class Program
+{
+    /// <summary>Velopack runs first: during install, update and uninstall it starts the exe with special arguments,
+    /// runs the hook and exits before any window appears (requirement "One installer"). The hooks put <c>yade</c> on
+    /// the PATH, install the skills and the autostart entry, and remove them again on uninstall; the data folder
+    /// stays. Every step goes to the diagnostic log.</summary>
+    [STAThread]
+    public static void Main(string[] args)
+    {
+        VelopackApp.Build()
+            .OnAfterInstallFastCallback(version => InstallHooks.AfterInstall(version.ToString(), firstInstall: true))
+            .OnAfterUpdateFastCallback(version => InstallHooks.AfterInstall(version.ToString(), firstInstall: false))
+            .OnBeforeUninstallFastCallback(version => InstallHooks.BeforeUninstall(version.ToString()))
+            .SetArgs(args)
+            .Run();
+
+        var app = new App();
+        app.InitializeComponent();
+        app.Run();
+    }
+}
+
+/// <summary>What the installer does besides copying files. The folder is the one Velopack keeps for the current
+/// version (<c>%LOCALAPPDATA%\Yade\current</c>), so the PATH entry survives updates.</summary>
+internal static class InstallHooks
+{
+    private static string AppFolder => AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar);
+
+    private static string ManagerExe => Environment.ProcessPath ?? Path.Join(AppFolder, "YadeManager.exe");
+
+    public static void AfterInstall(string version, bool firstInstall)
+    {
+        var log = DiagnosticLog.ForCurrentUser("install");
+        Step(log, $"{(firstInstall ? "install" : "update")} {version}: PATH", () =>
+        {
+            var install = InstallService.ForCurrentUser();
+            if (!install.PathContains(AppFolder))
+            {
+                install.AddToPath(AppFolder);
+            }
+        });
+        Step(log, $"{(firstInstall ? "install" : "update")} {version}: skills to {SetupService.DefaultSkillsFolder}",
+            () => InstallService.InstallSkills(Path.Join(AppFolder, "skills"), SetupService.DefaultSkillsFolder));
+        if (firstInstall)
+        {
+            Step(log, $"install {version}: start with Windows", () => new RegistryAutostart(ManagerExe).SetEnabled(true));
+        }
+    }
+
+    public static void BeforeUninstall(string version)
+    {
+        var log = DiagnosticLog.ForCurrentUser("install");
+        Step(log, $"uninstall {version}: PATH", () => InstallService.ForCurrentUser().RemoveFromPath(AppFolder));
+        Step(log, $"uninstall {version}: start with Windows", () => new RegistryAutostart(ManagerExe).SetEnabled(false));
+        Step(log, $"uninstall {version}: skills", () => InstallService.RemoveSkills(SetupService.DefaultSkillsFolder));
+        log.Info("install", "data folder kept: " + Path.GetDirectoryName(log.Folder));
+    }
+
+    /// <summary>A failed step is logged and does not stop the others or the installer.</summary>
+    private static void Step(DiagnosticLog log, string what, Action step)
+    {
+        try
+        {
+            step();
+            log.Info("install", what + ": done");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or System.Security.SecurityException)
+        {
+            log.Error("install", what + ": failed", ex);
+        }
+    }
+}

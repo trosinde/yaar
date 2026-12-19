@@ -92,8 +92,9 @@ public sealed class ReviewService : IDisposable
         return new ReviewPlan(root, loaded, rules, pr, selection);
     }
 
-    /// <summary>Runs the selected rules on the changes of the pull request. Nothing is saved or posted.</summary>
-    public ReviewResult Run(ReviewPlan plan, ReviewRunOptions options)
+    /// <summary>Runs the selected rules on the changes of the pull request. Nothing is saved or posted. <paramref name="progress"/>
+    /// gets the steps; <paramref name="cancel"/> stops the model calls.</summary>
+    public ReviewResult Run(ReviewPlan plan, ReviewRunOptions options, IProgress<ReviewProgress>? progress = null, CancellationToken cancel = default)
     {
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(options);
@@ -103,7 +104,7 @@ public sealed class ReviewService : IDisposable
         var cache = _environment.OpenCache(options.Cache);
         var rulesCommit = git.Run(plan.Root, "rev-parse", "HEAD") is { Succeeded: true } head ? head.Output : null;
         var result = new Reviewer(access.Gateway(), cache, git)
-            .ReviewAsync(_repository, plan.PullRequest, plan.Rules, catalog.Require, rulesCommit, options.Parallel).GetAwaiter().GetResult();
+            .ReviewAsync(_repository, plan.PullRequest, plan.Rules, catalog.Require, rulesCommit, options.Parallel, progress, cancel).GetAwaiter().GetResult();
         // Each finding links the wiki page of its rule when yade.json has wiki.pageUrl (decision 46).
         var wiki = plan.Loaded.Config.Wiki;
         var findings = result.Findings

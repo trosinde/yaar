@@ -1,0 +1,148 @@
+using Yade.Manager.Core;
+
+namespace Yade.Manager.Tests;
+
+/// <summary>To do, open pull requests, run review, last run and the finding queue (change add-manager-review), end to end
+/// with a local git repository, a fake Azure DevOps and fake models.</summary>
+public sealed class ReviewPagesTests : IDisposable
+{
+    private readonly TestManager _manager = new();
+
+    public void Dispose() => _manager.Dispose();
+
+    private async Task<(MainViewModel Main, FakeAzure Azure)> Reviewed()
+    {
+        var azure = _manager.WithReview();
+        var main = new MainViewModel(_manager.Context(), new UpdateViewModel(new FakeUpdates("0.6.0", installed: false), _manager.Shell, () => 0));
+        await main.Picker.Loading;
+        main.OpenRunReview(null, start: true);
+        await main.Reviewing;
+        return (main, azure);
+    }
+
+    [Fact]
+    public async Task Run_review_now_reviews_with_the_last_filters_and_skips_unchanged_the_second_time()
+    {
+        var (main, _) = await Reviewed();
+        var run = Assert.IsType<RunReviewViewModel>(main.Page);
+        var line = Assert.Single(run.Lines);
+        Assert.False(line.Failed, line.Result);
+        Assert.False(line.Skipped);
+        Assert.EndsWith("Nothing was posted.", run.Result, StringComparison.Ordinal);
+        var job = main.Jobs.Jobs.First(j => j.Name == "Review #42");
+        Assert.Matches(@"^#42 · \d+ of \d+ rules$", job.Step);
+        Assert.True(job.CanStop);
+        Assert.Null(run.Step);
+
+        main.OpenRunReview(null, start: true);
+        await main.Reviewing;
+        var again = (RunReviewViewModel)main.Page;
+        Assert.True(Assert.Single(again.Lines).Skipped);
+        Assert.Contains("observe + released", main.Session().LastFilter.Status, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task To_do_counts_the_findings_and_the_queue_posts_skips_and_ends()
+    {
+        var (main, azure) = await Reviewed();
+        main.OpenToDo();
+        var todo = Assert.IsType<ToDoPageViewModel>(main.Page);
+        await todo.Loading;
+        Assert.Equal(42, Assert.Single(todo.PullRequests).Id);
+        var findings = todo.PullRequests[0].Row.Undecided;
+        Assert.True(findings > 0);
+        Assert.StartsWith("Go through " + findings, todo.GoThroughLabel, StringComparison.Ordinal);
+
+        todo.GoThroughCommand.Execute(null);
+        var queue = Assert.IsType<FindingQueueViewModel>(main.Page);
+        await queue.Loading;
+        Assert.Equal("1 of " + findings, queue.Position);
+        Assert.Contains(queue.Current!.Finding.RuleId, queue.Comment, StringComparison.Ordinal);
+        Assert.StartsWith("#42 Add order worker", queue.PullRequest, StringComparison.Ordinal);
+
+        await queue.PostCommand.ExecuteAsync(null);
+        Assert.Contains(azure.Requests, r => r.Method == HttpMethod.Post && r.Path.EndsWith("/threads", StringComparison.Ordinal));
+        while (!queue.IsDone)
+        {
+            await queue.SkipCommand.ExecuteAsync(null);
+        }
+
+        Assert.EndsWith("All findings decided.", queue.Message, StringComparison.Ordinal);
+        Assert.True(queue.BackCommand.CanExecute(null) || findings == 1);
+
+        main.OpenToDo();
+        var after = (ToDoPageViewModel)main.Page;
+        await after.Loading;
+        Assert.Equal("Nothing waits for a decision.", after.Summary);
+    }
+
+    [Fact]
+    public async Task Wrong_finding_becomes_a_good_case_and_offers_to_measure_again()
+    {
+        var (main, _) = await Reviewed();
+        main.OpenQueue([42]);
+        var queue = (FindingQueueViewModel)main.Page;
+        await queue.Loading;
+        var rule = queue.Current!.Finding.RuleId;
+        queue.Reason = "Wrong: context not seen";
+
+        await queue.WrongCommand.ExecuteAsync(null);
+
+        Assert.Equal($"Measure {rule} again now", queue.MeasureAgainLabel);
+        var cases = File.ReadAllText(Path.Join(main.Picker.Current!.Rules, "evaluation", "expected-findings.md"));
+        Assert.Contains("good: false positive in pull request 42", cases, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Missed_problem_adds_a_bad_case()
+    {
+        var (main, _) = await Reviewed();
+        main.OpenQueue([42]);
+        var queue = (FindingQueueViewModel)main.Page;
+        await queue.Loading;
+
+        queue.MissedRule = "DEMO-001";
+        queue.MissedFile = "src/Demo/OrderWorker.cs";
+        queue.MissedLine = "5";
+        await queue.MissedCommand.ExecuteAsync(null);
+
+        Assert.StartsWith("DEMO-001: test case 'bad: missed in pull request 42 src/Demo/OrderWorker.cs:5'", queue.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Pull_requests_page_shows_changes_since_the_review_and_last_run_the_overview()
+    {
+        var (main, azure) = await Reviewed();
+        main.OpenPullRequests();
+        var prs = Assert.IsType<PullRequestsPageViewModel>(main.Page);
+        await prs.Loading;
+        var row = Assert.Single(prs.Rows);
+        Assert.Equal("up to date", row.State);
+
+        azure.SourceCommit = new string('a', 40);
+        prs.Reload();
+        await prs.Loading;
+        prs.View = "Changed since review";
+        Assert.Equal("changed since review", Assert.Single(prs.Rows).State);
+
+        main.OpenLastRun();
+        var last = Assert.IsType<LastRunPageViewModel>(main.Page);
+        await last.Loading;
+        Assert.Contains("42", last.Text, StringComparison.Ordinal);
+        Assert.True(last.OpenPageCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task Pages_without_azure_devops_show_the_problem_and_stay_usable()
+    {
+        _manager.WithModels().WithProject("app");
+        var main = new MainViewModel(_manager.Context(), new UpdateViewModel(new FakeUpdates("0.6.0", installed: false), _manager.Shell, () => 0));
+
+        main.OpenToDo();
+        var todo = Assert.IsType<ToDoPageViewModel>(main.Page);
+        await todo.Loading;
+
+        Assert.StartsWith("Pull requests not readable", todo.Problem, StringComparison.Ordinal);
+        Assert.Equal("Nothing waits for a decision.", todo.Summary);
+    }
+}

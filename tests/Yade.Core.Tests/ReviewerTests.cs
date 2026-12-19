@@ -136,6 +136,48 @@ public sealed class ReviewerTests : IDisposable
     }
 
     [Fact]
+    public async Task Progress_reports_fetching_then_each_applicable_rule()
+    {
+        var demo = RuleLoader.Load(Repo.Demo()).Rules.Single(r => r.Id == "DEMO-001");
+        Rule[] rules = [demo, demo with { Id = "DEMO-007" }, demo with { Id = "DEMO-009", AppliesTo = ["docs/**"] }];
+        var steps = new Steps();
+
+        await CreateReviewer().ReviewAsync("https://devops.example.local/tfs/C/Demo/_git/app", Pr, rules, AnyModel, null,
+            cancellationToken: TestContext.Current.CancellationToken, progress: steps);
+
+        Assert.Equal(ReviewPhase.Fetching, steps.All[0].Phase);
+        var done = steps.All.Skip(1).ToList();
+        Assert.Equal(2, done.Count);
+        Assert.All(done, s => Assert.Equal((ReviewPhase.Rules, 2), (s.Phase, s.Total)));
+        Assert.Equal(new[] { 1, 2 }, done.Select(s => s.Done).Order());
+        Assert.Equal(new[] { "DEMO-001", "DEMO-007" }, done.Select(s => s.RuleId).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task Cancelled_review_stops_before_the_model_calls()
+    {
+        var rules = Core.Review.Reviewer.Select(RuleLoader.Load(Repo.Demo()).Rules, "DEMO-001", null);
+        using var cancel = new CancellationTokenSource();
+        await cancel.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => CreateReviewer().ReviewAsync(
+            "https://devops.example.local/tfs/C/Demo/_git/app", Pr, rules, AnyModel, null, cancellationToken: cancel.Token));
+    }
+
+    private sealed class Steps : IProgress<ReviewProgress>
+    {
+        public List<ReviewProgress> All { get; } = [];
+
+        public void Report(ReviewProgress value)
+        {
+            lock (All)
+            {
+                All.Add(value);
+            }
+        }
+    }
+
+    [Fact]
     public void Review_saved_before_this_change_still_loads()
     {
         var folder = Path.Join(_temp.Root, "reviews");

@@ -27,6 +27,16 @@ public sealed record ReviewResult(
     string? Selection = null);
 
 /// <summary>Reviews a pull request against rules: one call per rule with the gym's prompt (change add-local-review).</summary>
+/// <summary>Step of a review: <see cref="ReviewPhase.Fetching"/> before the repository is fetched, then
+/// <see cref="ReviewPhase.Rules"/> after each rule with matching files (<paramref name="Done"/> of <paramref name="Total"/>).</summary>
+public sealed record ReviewProgress(ReviewPhase Phase, int Done, int Total, string? RuleId);
+
+public enum ReviewPhase
+{
+    Fetching,
+    Rules,
+}
+
 public sealed class Reviewer(ModelGateway gateway, RepoCache cache, GitRunner git)
 {
     /// <summary>Rules to run: <paramref name="ruleId"/> (any status), else the enabled rules with status observe or
@@ -89,6 +99,7 @@ public sealed class Reviewer(ModelGateway gateway, RepoCache cache, GitRunner gi
         Func<string, ModelInfo> model,
         string? rulesCommit,
         int parallel = 4,
+        IProgress<ReviewProgress>? progress = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(pr);
@@ -102,6 +113,7 @@ public sealed class Reviewer(ModelGateway gateway, RepoCache cache, GitRunner gi
                 $"pull request {pr.Id} has no merge commits from Azure DevOps yet (merge not computed or in conflict); open it in the web UI and try again"));
         }
 
+        progress?.Report(new ReviewProgress(ReviewPhase.Fetching, 0, 0, null));
         cache.EnsureCommit(pr.CloneUrl, pr.TargetRef, pr.TargetCommit);
         cache.EnsureCommit(pr.CloneUrl, pr.SourceRef, pr.SourceCommit);
         var repository = cache.ClonePath(pr.CloneUrl);
@@ -115,6 +127,8 @@ public sealed class Reviewer(ModelGateway gateway, RepoCache cache, GitRunner gi
         var raw = new List<(Rule Rule, Finding Finding)>();
         var runs = new List<RuleRun>();
         decimal? cost = 0m;
+        var applicable = rules.Count(r => changed.Any(f => Glob.Matches(r.AppliesTo, f)));
+        var finished = 0;
         using var gate = new SemaphoreSlim(parallel);
         var calls = new List<Task>();
         foreach (var rule in rules)
@@ -131,6 +145,7 @@ public sealed class Reviewer(ModelGateway gateway, RepoCache cache, GitRunner gi
                 continue;
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
             var diff = git.Check(repository, ["diff", "--no-color", "--no-renames", "--unified=3", baseCommit, pr.SourceCommit, "--", .. files]);
             calls.Add(RunAsync(rule, diff));
         }
@@ -177,6 +192,11 @@ public sealed class Reviewer(ModelGateway gateway, RepoCache cache, GitRunner gi
             finally
             {
                 gate.Release();
+            }
+
+            if (!cancellationToken.IsCancellationRequested)
+            {
+                progress?.Report(new ReviewProgress(ReviewPhase.Rules, Interlocked.Increment(ref finished), applicable, rule.Id));
             }
         }
     }

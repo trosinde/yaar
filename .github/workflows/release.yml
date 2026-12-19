@@ -1,8 +1,11 @@
 name: Release
 
-# Tag v<major>.<minor>.<patch>[-pre] -> yade.exe (win-x64, self-contained, single file), signed when the signing
-# certificate secret exists (regular releases must be signed), zip with skills, docs, demo and the manual (PDF), the
-# manual also as a release asset, SBOM, checksums.
+# Tag v<major>.<minor>.<patch>[-pre] -> yade.exe (win-x64, self-contained, single file) and the YADE Manager, signed
+# when the signing certificate secret exists (regular releases must be signed). Assets: the zip with yade.exe, skills,
+# docs, demo and the manual (for pipelines); one Velopack setup Yade-win-Setup.exe with manager, yade.exe and skills
+# plus its update feed (full package, RELEASES, releases.win.json, assets.win.json); the manual; SBOM; checksums.
+# Every release must carry the manager files: the manager's update check reads the newest release
+# (change add-manager-shell, requirement "One installer").
 
 on:
   push:
@@ -60,6 +63,12 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (-not (Test-Path artifacts/publish/yade.exe)) { throw 'yade.exe missing' }
           if (-not (Test-Path artifacts/publish/skills/yade-gym/SKILL.md)) { throw 'skills missing' }
+          # The manager, self-contained; yade.exe (single file) and the skills join it in the package step
+          # (design D8: single-file yade.exe next to the manager, no shared runtime).
+          dotnet publish src/Yade.Manager/Yade.Manager.csproj -c Release -r win-x64 --self-contained -p:Version=$version `
+            -o artifacts/package
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path artifacts/package/YadeManager.exe)) { throw 'YadeManager.exe missing' }
 
       - name: Sign
         shell: pwsh
@@ -72,14 +81,20 @@ jobs:
             Write-Warning 'No signing certificate: prerelease is unsigned.'
             exit 0
           }
+          # The certificate goes into the user store, so vpk can sign Setup.exe and Update.exe by thumbprint later.
           $pfx = Join-Path $env:RUNNER_TEMP 'signing.pfx'
           try {
             [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:PFX_BASE64))
+            $password = ConvertTo-SecureString $env:PFX_PASSWORD -AsPlainText -Force
+            $cert = Import-PfxCertificate -FilePath $pfx -CertStoreLocation Cert:\CurrentUser\My -Password $password
             $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" |
               Sort-Object FullName -Descending | Select-Object -First 1
             if (-not $signtool) { throw 'signtool.exe not found (Windows SDK).' }
-            & $signtool.FullName sign /f $pfx /p $env:PFX_PASSWORD /fd sha256 /tr http://timestamp.digicert.com /td sha256 artifacts/publish/yade.exe
+            $files = @('artifacts/publish/yade.exe', 'artifacts/package/YadeManager.exe') +
+              @(Get-ChildItem artifacts/package -Filter 'Yade.*.dll' | ForEach-Object FullName)
+            & $signtool.FullName sign /sha1 $cert.Thumbprint /s My /fd sha256 /tr http://timestamp.digicert.com /td sha256 @files
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            "SIGN_THUMBPRINT=$($cert.Thumbprint)" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
           }
           finally {
             Remove-Item $pfx -Force -ErrorAction SilentlyContinue
@@ -107,6 +122,28 @@ jobs:
           Copy-Item "artifacts/manual/Yade-Manual-$version.pdf" artifacts/release
           Compress-Archive -Path "$stage/*" -DestinationPath "artifacts/release/yade-$version-win-x64.zip"
 
+      - name: Setup (Velopack)
+        shell: pwsh
+        run: |
+          $version = $env:TAG.TrimStart('v')
+          $package = 'artifacts/package'
+          Copy-Item artifacts/publish/yade.exe $package
+          Copy-Item artifacts/publish/skills $package/skills -Recurse
+          Copy-Item "artifacts/manual/Yade-Manual-$version.pdf" $package
+          if (-not (Test-Path $package/skills/yade-gym/SKILL.md)) { throw 'skills missing in the setup' }
+          dotnet tool restore
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $signArgs = @()
+          if ($env:SIGN_THUMBPRINT) {
+            $signArgs = @('--signParams', "/sha1 $env:SIGN_THUMBPRINT /s My /fd sha256 /tr http://timestamp.digicert.com /td sha256")
+          }
+          dotnet vpk pack --packId Yade --packVersion $version --packDir $package --mainExe YadeManager.exe `
+            --packTitle 'YADE' --packAuthors 'YADE' --runtime win-x64 --shortcuts StartMenuRoot `
+            --outputDir artifacts/release --yes @signArgs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Velopack's portable zip contains Update.exe; the zip above is the portable form.
+          Remove-Item artifacts/release/Yade-win-Portable.zip -ErrorAction SilentlyContinue
+
       - name: SBOM (CycloneDX)
         shell: pwsh
         run: |
@@ -132,6 +169,20 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $files = @(Get-ChildItem artifacts/release -File | Sort-Object Name)
+          $names = @($files | ForEach-Object Name)
+          $required = [ordered]@{
+            'zip yade-<v>-win-x64.zip'        = '^yade-.+-win-x64\.zip$'
+            'setup Yade-win-Setup.exe'        = '^Yade-win-Setup\.exe$'
+            'full package Yade-<v>-full.nupkg' = '^Yade-.+-full\.nupkg$'
+            'RELEASES'                        = '^RELEASES$'
+            'releases.win.json'               = '^releases\.win\.json$'
+            'assets.win.json'                 = '^assets\.win\.json$'
+            'manual Yade-Manual-<v>.pdf'      = '^Yade-Manual-.+\.pdf$'
+            'SBOM yade-<v>-sbom.cdx.json'     = '^yade-.+-sbom\.cdx\.json$'
+          }
+          foreach ($entry in $required.GetEnumerator()) {
+            if (-not ($names -cmatch $entry.Value)) { throw "Mandatory asset missing in artifacts/release: $($entry.Key)" }
+          }
           $files | ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)" } |
             Set-Content artifacts/release/SHA256SUMS.txt -Encoding ascii
           $assets = @(Get-ChildItem artifacts/release -File | ForEach-Object FullName)

@@ -1,0 +1,199 @@
+using Yade.Application;
+using Yade.Manager.Core;
+
+namespace Yade.Manager.Tests;
+
+/// <summary>Rules page, rule detail, release, gym and OpenCode from the manager (change add-manager-train).</summary>
+public sealed class TrainPagesTests : IDisposable
+{
+    private readonly TestManager _manager = new();
+
+    public void Dispose() => _manager.Dispose();
+
+    private async Task<MainViewModel> MainOn(string rules)
+    {
+        _manager.WithProject("demo", rules, rulesBranch: "main");
+        var main = new MainViewModel(_manager.Context(), new UpdateViewModel(new FakeUpdates("0.5.0", installed: false), _manager.Shell, () => 0));
+        await main.Picker.Loading;
+        return main;
+    }
+
+    [Fact]
+    public async Task Rules_page_lists_the_demo_rules_with_one_next_step_each()
+    {
+        _manager.WithModels();
+        var main = await MainOn(_manager.DemoCopy());
+        main.Navigate("rules");
+        var page = Assert.IsType<RulesPageViewModel>(main.Page);
+        await page.Loading;
+
+        Assert.Equal(5, page.Rows.Count);
+        Assert.Equal("Measure", page.Rows.Single(r => r.Row.Id == "DEMO-001").ActionLabel);
+        Assert.Equal("Add cases", page.Rows.Single(r => r.Row.Id == "DEMO-002").ActionLabel);
+        Assert.Equal("Release", page.Rows.Single(r => r.Row.Id == "DEMO-003").ActionLabel);
+        Assert.False(page.Rows.Single(r => r.Row.Id == "DEMO-004").HasAction);
+        Assert.StartsWith("rules on main · ", page.State, StringComparison.Ordinal);
+        Assert.EndsWith("0 errors", page.State, StringComparison.Ordinal);
+        Assert.Equal("Measure untested (1)", page.MeasureUntestedLabel);
+
+        page.View = "Next step open";
+        Assert.Equal(new[] { "DEMO-001", "DEMO-002", "DEMO-003" }, page.Rows.Select(r => r.Row.Id).Order(StringComparer.Ordinal));
+        page.View = "All";
+        page.Status = "released";
+        Assert.Equal("DEMO-004", Assert.Single(page.Rows).Row.Id);
+    }
+
+    [Fact]
+    public async Task Add_cases_opens_opencode_in_the_rule_folder_with_the_prompt_on_the_clipboard()
+    {
+        _manager.WithModels();
+        var rules = _manager.DemoCopy();
+        var main = await MainOn(rules);
+        main.Navigate("rules");
+        var page = (RulesPageViewModel)main.Page;
+        await page.Loading;
+        var demo002 = page.Rows.Single(r => r.Row.Id == "DEMO-002");
+
+        await page.ActionCommand.ExecuteAsync(demo002);
+        Assert.Equal("OpenCode not found – Settings › Assistant has the download link.", page.Message);
+        Assert.Empty(_manager.Shell.Copied);
+
+        _manager.InstalledPrograms.Add("OpenCode 1.2.3");
+        await page.ActionCommand.ExecuteAsync(demo002);
+        Assert.Equal(new[] { "opencode://open-project?directory=" + Uri.EscapeDataString(rules) }, _manager.Shell.Opened);
+        Assert.Equal(AssistantService.AddCasesPrompt("DEMO-002", "demo"), Assert.Single(_manager.Shell.Copied));
+    }
+
+    [Fact]
+    public async Task Rule_detail_shows_ladder_cases_history_and_offers_the_next_release()
+    {
+        _manager.WithModels();
+        var main = await MainOn(_manager.DemoCopy());
+
+        main.OpenRule("DEMO-001");
+        var detail = Assert.IsType<RuleDetailViewModel>(main.Page);
+        await detail.Loading;
+
+        Assert.Equal("No silent catch", detail.Title);
+        Assert.Equal(new[] { "draft" }, detail.Ladder.Where(s => s.Reached).Select(s => s.Name));
+        Assert.Equal("Release as observe", detail.ReleaseLabel);
+        Assert.Equal(3, detail.Cases.Count);
+        Assert.Equal("demo rules", Assert.Single(detail.History).Subject);
+        Assert.Empty(detail.Measurements);
+        Assert.Contains(detail.Sections, s => s.Heading.Length > 0);
+
+        detail.OpenRelease();
+        Assert.NotNull(detail.Release);
+        Assert.Null(detail.Release!.Model);
+        Assert.False(detail.Release.ReleaseCommand.CanExecute(null));
+        Assert.StartsWith("No model passed gate 1", detail.Release.Summary, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Demote_asks_and_commits_observe_without_a_measurement()
+    {
+        _manager.WithModels();
+        var rules = _manager.DemoCopy();
+        var main = await MainOn(rules);
+        main.OpenRule("DEMO-004");
+        var detail = (RuleDetailViewModel)main.Page;
+        await detail.Loading;
+        Assert.True(detail.DemoteCommand.CanExecute(null));
+
+        await detail.DemoteCommand.ExecuteAsync(null);
+        await detail.Loading;
+
+        Assert.StartsWith("Demote DEMO-004 to observe?", _manager.Shell.Questions[^1], StringComparison.Ordinal);
+        Assert.Equal("observe", detail.Status + (detail.Status == "observe" ? "" : " · " + detail.Message));
+        Assert.Equal(2, detail.History.Count);
+    }
+
+    [Fact]
+    public async Task Measurement_with_live_boxes_ends_passed_and_releases_as_observe()
+    {
+        _manager.WithEndpoint(FakeEndpoint.Correct());
+        var rules = _manager.DemoCopy();
+        var main = await MainOn(rules);
+
+        main.Measure(["DEMO-001"]);
+        await main.Measuring;
+
+        var gym = Assert.IsType<GymPageViewModel>(main.Page);
+        var measurement = Assert.Single(gym.Measurements);
+        Assert.Equal(MeasurementState.Passed, measurement.State);
+        Assert.NotNull(measurement.Proposal);
+        Assert.Contains(measurement.Models, m => m.Cells.All(c => c.Boxes == "■■■■■"));
+        Assert.True(measurement.ReleaseCommand.CanExecute(null));
+        Assert.False(measurement.ImproveCommand.CanExecute(null));
+        Assert.NotEmpty(Directory.GetFiles(Path.Join(rules, "evaluation", "results"), "*.json", SearchOption.AllDirectories));
+
+        measurement.ReleaseCommand.Execute(null);
+        var detail = Assert.IsType<RuleDetailViewModel>(main.Page);
+        await detail.Loading;
+        for (var i = 0; i < 50 && detail.Release is null; i++)
+        {
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+        }
+
+        var release = detail.Release!;
+        Assert.Equal(measurement.Proposal, release.Model);
+        await release.ReleaseCommand.ExecuteAsync(null);
+        await detail.Loading;
+
+        Assert.Null(release.Problem);
+        Assert.Equal("observe", detail.Status);
+    }
+
+    [Fact]
+    public async Task Measurement_without_a_passing_model_offers_improve()
+    {
+        _manager.WithEndpoint(FakeEndpoint.Blind());
+        var main = await MainOn(_manager.DemoCopy());
+
+        main.Measure(["DEMO-001"]);
+        await main.Measuring;
+
+        var measurement = Assert.Single(((GymPageViewModel)main.Page).Measurements);
+        Assert.Equal(MeasurementState.NoModelPassed, measurement.State);
+        Assert.Equal("No model passed gate 1", measurement.Ending);
+        Assert.True(measurement.ImproveCommand.CanExecute(null));
+        Assert.False(measurement.ReleaseCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task Stopped_measurement_saves_nothing()
+    {
+        var endpoint = FakeEndpoint.Correct();
+        _manager.WithEndpoint(endpoint);
+        var rules = _manager.DemoCopy();
+        var main = await MainOn(rules);
+        var gym = main.GymPage();
+        using var measurement = new MeasurementViewModel(_manager.Context(), main.Picker.Current!, "DEMO-001", main);
+
+        measurement.Stop();
+        await measurement.RunAsync();
+
+        Assert.Equal(MeasurementState.Stopped, measurement.State);
+        Assert.Equal(0, endpoint.Calls);
+        Assert.False(Directory.Exists(Path.Join(rules, "evaluation", "results")));
+        Assert.True(measurement.AgainCommand.CanExecute(null));
+        Assert.NotNull(gym);
+    }
+
+    [Fact]
+    public void Measure_untested_asks_once_with_rules_and_calls()
+    {
+        Assert.Equal("Measure 3 rules (DEMO-001, DEMO-005, DEMO-006) with up to 60 model calls?",
+            GymPageViewModel.UntestedQuestion([new("DEMO-001", "a", 30), new("DEMO-005", "b", 20), new("DEMO-006", "c", 10)]));
+    }
+
+    [Fact]
+    public async Task Exit_asks_only_while_jobs_run()
+    {
+        _manager.WithModels();
+        var main = await MainOn(_manager.DemoCopy());
+
+        Assert.True(main.ConfirmExit());
+        Assert.Empty(_manager.Shell.Questions);
+    }
+}

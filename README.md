@@ -160,22 +160,21 @@ marked `new`. `--all` (or "full matrix") shows every pull request and every rule
 
 ## Get started
 
-1. **Download and unpack** – `yade-<version>-win-x64.zip` from the
-   [newest release](https://github.com/trosinde/yade/releases/latest) into a folder of its own, for example
-   `%LOCALAPPDATA%\Programs\yade`.
-2. **Run the setup** – open a terminal in that folder and run `.\yade setup`. It asks five questions: where the models
-   come from (API key or GitHub Copilot), your first project, and whether to add YADE to your PATH. Enter keeps what is
-   already set.
-3. **Restart your assistant** – close OpenCode or Copilot CLI completely and start it again.
-4. **Test** – ask your assistant: "show the rules of demo" (with your project name).
+1. **Install OpenCode Desktop** – from <https://opencode.ai/download>; YADE does not bring it along.
+2. **Run the setup** – `Yade-win-Setup.exe` from the [newest release](https://github.com/trosinde/yade/releases/latest).
+   It installs the YADE Manager, the command line `yade` and the skills, and updates itself.
+3. **Follow the setup assistant** – model source, key, model check, first project.
+4. **Restart OpenCode** and ask: "show the rules of demo" (with your project name).
 
+For pipelines and without the manager there is still the zip `yade-<version>-win-x64.zip` with `yade setup`.
 Step by step with every question explained: [Installation and setup](docs/manual/03-installation.md).
 
 ## Learn more
 
 - **Manual** – as PDF `Yade-Manual-<version>.pdf` in the [newest release](https://github.com/trosinde/yade/releases/latest)
   and in the zip; source in [docs/manual](docs/manual/index.md)
-- **Something does not work** – [Messages and troubleshooting](docs/manual/10-troubleshooting.md)
+- **Something does not work** – [Messages and troubleshooting](docs/manual/10-troubleshooting.md); the log of the day is in
+  `%LOCALAPPDATA%\yade\logs`
 - **Write rules** – [rule format](docs/rules.md) · **test cases and gates** – [gym](docs/gym.md)
 - **All documents** – [docs/README.md](docs/README.md)
 - **Development** – build, tests and release: [docs/development.md](docs/development.md)
@@ -197,7 +196,7 @@ Done:
 - **Release package and manual** – zip with setup and skills for OpenCode and Copilot CLI, manual as PDF
 
 Next: scheduled review of open pull requests with a quality report, new rules from review comments and architecture documents, a
-pipeline step for released rules, a tray app. Details: [roadmap](docs/plan/roadmap.md).
+pipeline step for released rules, the YADE Manager (window and tray). Details: [roadmap](docs/plan/roadmap.md).
 
 Every change is first described in [`openspec/changes/`](openspec/changes) and then implemented – see
 [Development](docs/development.md).

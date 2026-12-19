@@ -4,11 +4,14 @@
     <Project Path="src/Yade.Cli/Yade.Cli.csproj" />
     <Project Path="src/Yade.Copilot/Yade.Copilot.csproj" />
     <Project Path="src/Yade.Core/Yade.Core.csproj" />
+    <Project Path="src/Yade.Manager/Yade.Manager.csproj" />
+    <Project Path="src/Yade.Manager.Core/Yade.Manager.Core.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Yade.Application.Tests/Yade.Application.Tests.csproj" />
     <Project Path="tests/Yade.Cli.Tests/Yade.Cli.Tests.csproj" />
     <Project Path="tests/Yade.Core.Tests/Yade.Core.Tests.csproj" />
+    <Project Path="tests/Yade.Manager.Tests/Yade.Manager.Tests.csproj" />
   </Folder>
   <Folder Name="/Solution Items/">
     <File Path="Directory.Build.props" />

@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <!-- The tray icon uses the WinForms NotifyIcon, as in the owner's MCP managers. -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <AssemblyName>YadeManager</AssemblyName>
+    <RootNamespace>Yade.Manager</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Own Main (Program.cs) so Velopack runs its hooks before WPF starts. -->
+    <StartupObject>Yade.Manager.Program</StartupObject>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- WPF and WinForms both define Application, MessageBox, ...; keep WPF's. -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Velopack" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Yade.Application\Yade.Application.csproj" />
+    <ProjectReference Include="..\Yade.Manager.Core\Yade.Manager.Core.csproj" />
+  </ItemGroup>
+</Project>

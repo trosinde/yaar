@@ -1,0 +1,394 @@
+using System.Globalization;
+using Yade.Application;
+using Yade.Manager.Core.Mvvm;
+
+namespace Yade.Manager.Core;
+
+/// <summary>The window: area switch, navigation, project picker, search, jobs, footer and the page shown (design D2,
+/// D7). Each area remembers its last page, also across starts (<c>manager.json</c>).</summary>
+public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNavigator
+{
+    private readonly ManagerContext _context;
+    private readonly Dictionary<Area, IReadOnlyList<NavGroupViewModel>> _groups;
+    private Area _area;
+    private string _pageKey = NavigationMap.ToDo;
+    private object? _page;
+    private SettingsViewModel? _settings;
+    private GymPageViewModel? _gym;
+    private RulesPageViewModel? _rules;
+    private ReviewSession? _session;
+    private bool _searchOpen;
+    private bool _jobsOpen;
+    private ManagerStatus _status = new(ManagerState.Running, "");
+
+    public MainViewModel(ManagerContext context, UpdateViewModel updates)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        _context = context;
+        Updates = updates;
+        Picker = new ProjectPickerViewModel(context);
+        Search = new SearchViewModel(Picker, OpenHit);
+        _groups = Enum.GetValues<Area>().ToDictionary(a => a, a => (IReadOnlyList<NavGroupViewModel>)BuildGroups(a));
+        ShowAreaCommand = new RelayCommand(a => ShowArea(a is Area area ? area : Enum.Parse<Area>((string)a!)));
+        NavigateCommand = new RelayCommand(k => Navigate((string)k!));
+        OpenSearchCommand = new RelayCommand(() => SearchOpen = true);
+        CloseSearchCommand = new RelayCommand(() => SearchOpen = false);
+        SetupCommand = new RelayCommand(ShowSetup);
+        ToggleJobsCommand = new RelayCommand(() => JobsOpen = !JobsOpen);
+        ClearDoneJobsCommand = new RelayCommand(() => _context.Jobs.ClearDone());
+        Picker.CurrentChanged += (_, _) =>
+        {
+            RefreshStatus();
+            _rules = null;
+            _session?.Dispose();
+            _session = null;
+            _gym?.Refresh();
+            if (_pageKey is NavigationMap.Rules or NavigationMap.Gym or NavigationMap.ToDo or NavigationMap.PullRequests or NavigationMap.LastRun)
+            {
+                Navigate(_pageKey);
+            }
+        };
+        context.Jobs.Changed += (_, _) =>
+        {
+            OnPropertyChanged(nameof(RunningJobs));
+            OnPropertyChanged(nameof(JobsText));
+            OnPropertyChanged(nameof(HasJobs));
+        };
+
+        if (NeedsSetup)
+        {
+            ShowSetup();
+        }
+        else
+        {
+            Navigate(context.Settings.LastWorkPage ?? NavigationMap.ToDo);
+        }
+
+        RefreshStatus();
+    }
+
+    public ProjectPickerViewModel Picker { get; }
+
+    public SearchViewModel Search { get; }
+
+    public UpdateViewModel Updates { get; }
+
+    public JobRegistry Jobs => _context.Jobs;
+
+    public int RunningJobs => _context.Jobs.Running;
+
+    /// <summary>"2 running · 1 failed" in the sidebar (requirement "Jobs list"); empty without running or failed jobs.</summary>
+    public string JobsText => JobsSummary(_context.Jobs.Running, _context.Jobs.Failed);
+
+    /// <summary>True while the list has jobs (running or not cleared yet).</summary>
+    public bool HasJobs => _context.Jobs.Jobs.Count > 0;
+
+    /// <summary>The jobs list is open.</summary>
+    public bool JobsOpen
+    {
+        get => _jobsOpen;
+        set => Set(ref _jobsOpen, value);
+    }
+
+    public RelayCommand ToggleJobsCommand { get; }
+
+    public RelayCommand ClearDoneJobsCommand { get; }
+
+    public static string JobsSummary(int running, int failed) => string.Join(" · ", new[]
+    {
+        running > 0 ? running.ToString(CultureInfo.InvariantCulture) + " running" : null,
+        failed > 0 ? failed.ToString(CultureInfo.InvariantCulture) + " failed" : null,
+    }.OfType<string>());
+
+    public Area Area
+    {
+        get => _area;
+        private set
+        {
+            if (Set(ref _area, value))
+            {
+                OnPropertyChanged(nameof(Groups));
+                OnPropertyChanged(nameof(IsWork));
+                OnPropertyChanged(nameof(IsReporting));
+            }
+        }
+    }
+
+    public bool IsWork => _area == Area.Work;
+
+    public bool IsReporting => _area == Area.Reporting;
+
+    /// <summary>The navigation of the current area.</summary>
+    public IReadOnlyList<NavGroupViewModel> Groups => _groups[_area];
+
+    public string PageKey => _pageKey;
+
+    /// <summary>PlannedPageViewModel, SettingsViewModel or SetupAssistantViewModel.</summary>
+    public object Page
+    {
+        get => _page!;
+        private set => Set(ref _page, value);
+    }
+
+    public bool SearchOpen
+    {
+        get => _searchOpen;
+        set
+        {
+            if (Set(ref _searchOpen, value) && !value)
+            {
+                Search.Query = "";
+            }
+        }
+    }
+
+    public ManagerStatus Status
+    {
+        get => _status;
+        private set => Set(ref _status, value);
+    }
+
+    /// <summary>No model source set up yet, or no project.</summary>
+    public bool NeedsSetup => !SetupService.CurrentModelSource(_context.ModelsFile).SettingsExist || Picker.Projects.Count == 0;
+
+    public RelayCommand ShowAreaCommand { get; }
+
+    public RelayCommand NavigateCommand { get; }
+
+    public RelayCommand OpenSearchCommand { get; }
+
+    public RelayCommand CloseSearchCommand { get; }
+
+    public RelayCommand SetupCommand { get; }
+
+    /// <summary>Raised when the status changes (tray icon).</summary>
+    public event EventHandler? StatusChanged;
+
+    /// <summary>Switches the area and opens the page this area showed last.</summary>
+    public void ShowArea(Area area)
+    {
+        if (area == _area && Page is not SetupAssistantViewModel)
+        {
+            return;
+        }
+
+        var last = area == Area.Work ? _context.Settings.LastWorkPage : _context.Settings.LastReportingPage;
+        Navigate(last is not null && NavigationMap.Entries.Any(e => e.Key == last && e.Area == area) ? last : NavigationMap.Home(area));
+    }
+
+    /// <summary>Opens a page by its key; unknown keys open the first page of the work area.</summary>
+    public void Navigate(string key)
+    {
+        var entry = NavigationMap.Entries.FirstOrDefault(e => e.Key == key) ?? NavigationMap.Find(NavigationMap.ToDo);
+        Area = entry.Area;
+        _pageKey = entry.Key;
+        Page = entry.Key switch
+        {
+            NavigationMap.Settings => SettingsPage(),
+            NavigationMap.Rules when Picker.Current is not null => RulesPage(),
+            NavigationMap.Gym when Picker.Current is not null => GymPage(),
+            NavigationMap.ToDo when Picker.Current is not null => new ToDoPageViewModel(_context, Session(), this, this),
+            NavigationMap.PullRequests when Picker.Current is not null => new PullRequestsPageViewModel(_context, Session(), this),
+            NavigationMap.LastRun when Picker.Current is not null => new LastRunPageViewModel(_context, Session(), this),
+            _ => new PlannedPageViewModel(entry),
+        };
+        foreach (var item in _groups.Values.SelectMany(g => g).SelectMany(g => g.Items))
+        {
+            item.IsSelected = item.Entry.Key == entry.Key;
+        }
+
+        _context.Settings = entry.Area == Area.Work
+            ? _context.Settings with { LastWorkPage = entry.Key }
+            : _context.Settings with { LastReportingPage = entry.Key };
+        OnPropertyChanged(nameof(PageKey));
+    }
+
+    /// <summary>Opens a settings section directly (tray menu, links).</summary>
+    public void OpenSettings(string section)
+    {
+        Navigate(NavigationMap.Settings);
+        SettingsPage().Section = section;
+    }
+
+    public void ShowSetup()
+    {
+        var setup = new SetupAssistantViewModel(_context);
+        setup.Finished += (_, _) =>
+        {
+            Picker.Reload();
+            RefreshStatus();
+            Navigate(NavigationMap.ToDo);
+        };
+        Page = setup;
+        _pageKey = "setup";
+        OnPropertyChanged(nameof(PageKey));
+    }
+
+    /// <summary>Reads the shared files again (the command line may have changed them).</summary>
+    public void Reload()
+    {
+        Picker.Reload();
+        RefreshStatus();
+    }
+
+    public void RefreshStatus()
+    {
+        Status = ManagerStatus.Compute(SetupService.CurrentModelSource(_context.ModelsFile), Picker.Projects.Count);
+        StatusChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private SettingsViewModel SettingsPage() => _settings ??= new SettingsViewModel(_context, Picker, Updates);
+
+    private void OpenHit(SearchHit hit)
+    {
+        SearchOpen = false;
+        if (hit.Project is { } project)
+        {
+            Picker.Current = project;
+            return;
+        }
+
+        if (hit.Rule is { } rule)
+        {
+            OpenRule(rule.Id);
+        }
+    }
+
+    /// <summary>The gym page; one for the window, so measurements go on while other pages are shown.</summary>
+    public GymPageViewModel GymPage()
+    {
+        if (_gym is null)
+        {
+            _gym = new GymPageViewModel(_context, () => Picker.Current, this);
+        }
+        else
+        {
+            _gym.Refresh();
+        }
+
+        return _gym;
+    }
+
+    /// <summary>The rules page of the current project.</summary>
+    public RulesPageViewModel RulesPage()
+    {
+        if (_rules is null)
+        {
+            _rules = new RulesPageViewModel(_context, Picker.Current!, this);
+        }
+        else
+        {
+            _rules.Reload();
+        }
+
+        return _rules;
+    }
+
+    /// <summary>Opens the rule detail under "Rules"; with <paramref name="release"/> the release panel is open too.</summary>
+    public void OpenRule(string ruleId, bool release = false)
+    {
+        if (Picker.Current is not { } project)
+        {
+            return;
+        }
+
+        Navigate(NavigationMap.Rules);
+        var detail = new RuleDetailViewModel(_context, project, ruleId, this);
+        if (release)
+        {
+            _ = detail.Loading.ContinueWith(_ => _context.Dispatcher.Post(detail.OpenRelease), TaskScheduler.Default);
+        }
+
+        Page = detail;
+    }
+
+    public void OpenRules() => Navigate(NavigationMap.Rules);
+
+    /// <summary>The review of the current project; connects to Azure DevOps on first use.</summary>
+    public ReviewSession Session() => _session ??= new ReviewSession(_context, Picker.Current!);
+
+    public void OpenToDo() => Navigate(NavigationMap.ToDo);
+
+    public void OpenPullRequests() => Navigate(NavigationMap.PullRequests);
+
+    public void OpenLastRun() => Navigate(NavigationMap.LastRun);
+
+    /// <summary>The queue of undecided findings, under "Review".</summary>
+    public void OpenQueue(IReadOnlyList<int> pullRequests)
+    {
+        if (Picker.Current is null)
+        {
+            return;
+        }
+
+        Navigate(NavigationMap.LastRun);
+        Page = new FindingQueueViewModel(_context, Session(), pullRequests, this, this);
+    }
+
+    /// <summary>"Run review"; with <paramref name="start"/> it starts at once with the last filters.</summary>
+    public void OpenRunReview(IReadOnlyList<int>? pullRequests, bool start)
+    {
+        if (Picker.Current is null)
+        {
+            return;
+        }
+
+        Navigate(NavigationMap.PullRequests);
+        var run = new RunReviewViewModel(_context, Session(), this, pullRequests);
+        Page = run;
+        if (start)
+        {
+            Reviewing = run.StartWhenLoadedAsync();
+        }
+    }
+
+    /// <summary>The review run started from "Run review now"; tests await it.</summary>
+    public Task Reviewing { get; private set; } = Task.CompletedTask;
+
+    /// <summary>Opens the gym and measures the rules one after the other.</summary>
+    public void Measure(IReadOnlyList<string> ruleIds)
+    {
+        Navigate(NavigationMap.Gym);
+        var gym = GymPage();
+        Measuring = gym.MeasureAsync(ruleIds);
+    }
+
+    /// <summary>The newest measurement batch; tests await it.</summary>
+    public Task Measuring { get; private set; } = Task.CompletedTask;
+
+    /// <summary>The question before "Exit" while jobs run; true when the manager may end.</summary>
+    public bool ConfirmExit() =>
+        _context.Jobs.Running == 0
+        || _context.Shell.Confirm(string.Create(System.Globalization.CultureInfo.InvariantCulture,
+            $"{_context.Jobs.Running} jobs are running. Exit anyway?"));
+
+    /// <summary>Consecutive entries with the same group heading form one group, in the order of the map.</summary>
+    private static List<NavGroupViewModel> BuildGroups(Area area)
+    {
+        var groups = new List<NavGroupViewModel>();
+        string? title = null;
+        List<NavItemViewModel>? items = null;
+        foreach (var entry in NavigationMap.Entries.Where(e => e.Area == area))
+        {
+            if (items is null || entry.Group != title || entry.Group is null)
+            {
+                if (items is not null)
+                {
+                    groups.Add(new NavGroupViewModel(title, items));
+                }
+
+                title = entry.Group;
+                items = [];
+            }
+
+            items.Add(new NavItemViewModel(entry));
+        }
+
+        if (items is not null)
+        {
+            groups.Add(new NavGroupViewModel(title, items));
+        }
+
+        return groups;
+    }
+}
