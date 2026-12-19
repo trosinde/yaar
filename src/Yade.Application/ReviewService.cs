@@ -338,7 +338,7 @@ public sealed class ReviewService : IDisposable
             foreach (var finding in result.Findings)
             {
                 var text = Reviewer.Comment(finding, result.RulesCommit);
-                if (existing.Contains((FirstLine(text), finding.File?.Replace('\', '/').TrimStart('/'), finding.Line)))
+                if (existing.Contains((FirstLine(text), finding.File?.Replace('\\', '/').TrimStart('/'), finding.Line)))
                 {
                     already.Add(finding);
                     continue;
