@@ -4,8 +4,10 @@
              xmlns:vm="clr-namespace:Yade.Manager.Core;assembly=Yade.Manager.Core"
              xmlns:views="clr-namespace:Yade.Manager.Views" Focusable="True" Loaded="OnLoaded" PreviewKeyDown="OnKey">
   <!-- As the design board "PRDetail" (owner test 19.12.2026): the list of all findings left, the chosen one right with
-       Previous / Next; message, fix and comment rendered, code with colours and the finding's line. -->
-  <DockPanel>
+       Previous / Next; message, fix and comment rendered, code with colours and the finding's line.
+       The page fills the window, list and finding scroll on their own: findings differ in length, and a list that moves
+       with the page jumped under the mouse (owner test 19.12.2026). 24 is the margin below every page. -->
+  <DockPanel Height="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}, Converter={StaticResource Remaining}, ConverterParameter=24}">
     <StackPanel DockPanel.Dock="Top">
       <DockPanel>
         <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Run again" Command="{Binding RunAgainCommand}" />
@@ -25,8 +27,7 @@
 
       <!-- List of all findings -->
       <DataGrid x:Name="List" ItemsSource="{Binding Items}" SelectedItem="{Binding Selected, Mode=TwoWay}" SelectionUnit="FullRow"
-                MaxHeight="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}, Converter={StaticResource Remaining}, ConverterParameter=130}"
-                VerticalAlignment="Top" AutomationProperties.Name="Findings" RowHeight="NaN">
+                VirtualizingPanel.ScrollUnit="Pixel" SelectionChanged="OnChosen" VerticalAlignment="Top" AutomationProperties.Name="Findings" RowHeight="NaN">
         <DataGrid.Columns>
           <DataGridTemplateColumn Header="Severity" Width="92" SortMemberPath="Severity">
             <DataGridTemplateColumn.CellTemplate><DataTemplate><TextBlock views:Marks.Text="{Binding Severity}" /></DataTemplate></DataGridTemplateColumn.CellTemplate>
@@ -48,7 +49,8 @@
       <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Stretch" Background="Transparent" />
 
       <!-- The chosen finding -->
-      <StackPanel Grid.Column="2" Margin="10,0,0,0">
+      <ScrollViewer x:Name="Detail" Grid.Column="2" Margin="10,0,0,0" VerticalScrollBarVisibility="Auto" Focusable="False" AutomationProperties.Name="Finding">
+      <StackPanel Margin="0,0,12,0">
         <Border Style="{StaticResource Card}" Margin="0,0,0,10" Visibility="{Binding Current, Converter={StaticResource Visible}}">
           <StackPanel>
             <DockPanel>
@@ -128,6 +130,7 @@
           </StackPanel>
         </Expander>
       </StackPanel>
+      </ScrollViewer>
     </Grid>
   </DockPanel>
 </UserControl>

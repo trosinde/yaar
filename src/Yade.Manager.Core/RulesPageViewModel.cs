@@ -295,22 +295,7 @@ public sealed class RulesPageViewModel : BusyViewModel
     private static string Fill(ObservableCollection<string> target, IEnumerable<string> values, string chosen)
     {
         List<string> wanted = [All, .. values.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
-        for (var i = target.Count - 1; i >= 0; i--)
-        {
-            if (!wanted.Contains(target[i]))
-            {
-                target.RemoveAt(i);
-            }
-        }
-
-        for (var i = 0; i < wanted.Count; i++)
-        {
-            if (i >= target.Count || target[i] != wanted[i])
-            {
-                target.Insert(i, wanted[i]);
-            }
-        }
-
+        InPlace.Update(target, wanted);
         return wanted.Contains(chosen) ? chosen : All;
     }
 

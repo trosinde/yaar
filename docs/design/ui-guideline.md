@@ -82,6 +82,8 @@ manager uses the Windows fonts above with the same roles.
 - Buttons and inputs at least 32 px high, primary buttons on a page 36 px.
 - A table has no fixed height: it grows with the page, or – next to buttons that must stay visible – fills the window with
   `MaxHeight` through the converter `Remaining` (height of the page area minus what stands around the table).
+- A list with the chosen entry beside it fills the window: the page itself does not scroll, list and entry scroll on
+  their own. Choosing an entry never moves the list.
 
 ## 6. Components
 

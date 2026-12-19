@@ -62,6 +62,7 @@ public partial class App : System.Windows.Application
 
         // Night Ops is dark only (decision 65): no theme switch with the Windows app mode.
         WheelToPage.Register();
+        ClickSelects.Register();
 
         var context = new ManagerContext(environment, new WindowsShell(), new WpfDispatcher(Dispatcher), log: _log);
         var updates = new UpdateViewModel(updater, context.Shell, () => context.Jobs.Running + RunningYade(), log: _log, jobs: context.Jobs);
