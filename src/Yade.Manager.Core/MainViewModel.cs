@@ -5,7 +5,7 @@ namespace Yade.Manager.Core;
 
 /// <summary>The window: area switch, navigation, project picker, search, jobs, footer and the page shown (design D2,
 /// D7). Each area remembers its last page, also across starts (<c>manager.json</c>).</summary>
-public sealed class MainViewModel : ObservableObject
+public sealed class MainViewModel : ObservableObject, ITrainNavigator
 {
     private readonly ManagerContext _context;
     private readonly Dictionary<Area, IReadOnlyList<NavGroupViewModel>> _groups;
@@ -13,6 +13,8 @@ public sealed class MainViewModel : ObservableObject
     private string _pageKey = NavigationMap.ToDo;
     private object? _page;
     private SettingsViewModel? _settings;
+    private GymPageViewModel? _gym;
+    private RulesPageViewModel? _rules;
     private bool _searchOpen;
     private ManagerStatus _status = new(ManagerState.Running, "");
 
@@ -29,7 +31,16 @@ public sealed class MainViewModel : ObservableObject
         OpenSearchCommand = new RelayCommand(() => SearchOpen = true);
         CloseSearchCommand = new RelayCommand(() => SearchOpen = false);
         SetupCommand = new RelayCommand(ShowSetup);
-        Picker.CurrentChanged += (_, _) => RefreshStatus();
+        Picker.CurrentChanged += (_, _) =>
+        {
+            RefreshStatus();
+            _rules = null;
+            _gym?.Refresh();
+            if (_pageKey is NavigationMap.Rules or NavigationMap.Gym)
+            {
+                Navigate(_pageKey);
+            }
+        };
         context.Jobs.Changed += (_, _) => OnPropertyChanged(nameof(RunningJobs));
 
         if (NeedsSetup)
@@ -136,7 +147,13 @@ public sealed class MainViewModel : ObservableObject
         var entry = NavigationMap.Entries.FirstOrDefault(e => e.Key == key) ?? NavigationMap.Find(NavigationMap.ToDo);
         Area = entry.Area;
         _pageKey = entry.Key;
-        Page = entry.Key == NavigationMap.Settings ? SettingsPage() : new PlannedPageViewModel(entry);
+        Page = entry.Key switch
+        {
+            NavigationMap.Settings => SettingsPage(),
+            NavigationMap.Rules when Picker.Current is not null => RulesPage(),
+            NavigationMap.Gym when Picker.Current is not null => GymPage(),
+            _ => new PlannedPageViewModel(entry),
+        };
         foreach (var item in _groups.Values.SelectMany(g => g).SelectMany(g => g.Items))
         {
             item.IsSelected = item.Entry.Key == entry.Key;
@@ -193,10 +210,78 @@ public sealed class MainViewModel : ObservableObject
             return;
         }
 
-        var rules = NavigationMap.Find(NavigationMap.Rules);
-        Navigate(rules.Key);
-        Page = new PlannedPageViewModel(rules, hit.Rule);
+        if (hit.Rule is { } rule)
+        {
+            OpenRule(rule.Id);
+        }
     }
+
+    /// <summary>The gym page; one for the window, so measurements go on while other pages are shown.</summary>
+    public GymPageViewModel GymPage()
+    {
+        if (_gym is null)
+        {
+            _gym = new GymPageViewModel(_context, () => Picker.Current, this);
+        }
+        else
+        {
+            _gym.Refresh();
+        }
+
+        return _gym;
+    }
+
+    /// <summary>The rules page of the current project.</summary>
+    public RulesPageViewModel RulesPage()
+    {
+        if (_rules is null)
+        {
+            _rules = new RulesPageViewModel(_context, Picker.Current!, this);
+        }
+        else
+        {
+            _rules.Reload();
+        }
+
+        return _rules;
+    }
+
+    /// <summary>Opens the rule detail under "Rules"; with <paramref name="release"/> the release panel is open too.</summary>
+    public void OpenRule(string ruleId, bool release = false)
+    {
+        if (Picker.Current is not { } project)
+        {
+            return;
+        }
+
+        Navigate(NavigationMap.Rules);
+        var detail = new RuleDetailViewModel(_context, project, ruleId, this);
+        if (release)
+        {
+            _ = detail.Loading.ContinueWith(_ => _context.Dispatcher.Post(detail.OpenRelease), TaskScheduler.Default);
+        }
+
+        Page = detail;
+    }
+
+    public void OpenRules() => Navigate(NavigationMap.Rules);
+
+    /// <summary>Opens the gym and measures the rules one after the other.</summary>
+    public void Measure(IReadOnlyList<string> ruleIds)
+    {
+        Navigate(NavigationMap.Gym);
+        var gym = GymPage();
+        Measuring = gym.MeasureAsync(ruleIds);
+    }
+
+    /// <summary>The newest measurement batch; tests await it.</summary>
+    public Task Measuring { get; private set; } = Task.CompletedTask;
+
+    /// <summary>The question before "Exit" while jobs run; true when the manager may end.</summary>
+    public bool ConfirmExit() =>
+        _context.Jobs.Running == 0
+        || _context.Shell.Confirm(string.Create(System.Globalization.CultureInfo.InvariantCulture,
+            $"{_context.Jobs.Running} jobs are running. Exit anyway?"));
 
     /// <summary>Consecutive entries with the same group heading form one group, in the order of the map.</summary>
     private static List<NavGroupViewModel> BuildGroups(Area area)

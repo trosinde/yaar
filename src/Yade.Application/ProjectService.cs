@@ -34,11 +34,26 @@ public sealed record ProjectSync(Project Project, string Branch, string Result);
 /// <summary>What <c>projects add|edit</c> checks in a rule folder before saving.</summary>
 public sealed record RuleFolderCheck(int Rules, int Released, int Observe, int Draft, int Errors, int WithCases, IReadOnlyList<string> FirstErrors);
 
+/// <summary>What the manager offers as the one next step of a rule (change add-manager-train, design D1).</summary>
+public enum RuleAction
+{
+    None,
+    AddCases,
+    Measure,
+    Improve,
+    ReleaseObserve,
+    ReleaseReleased,
+}
+
 /// <summary>One rule in the rule overview. Quality: of the proposed model (or the best one), how many bad cases were hit
 /// in enough runs and how many good cases stayed without finding.</summary>
 public sealed record RuleRow(
     string Id, string Title, string Category, string Status, bool InReview, string Level, string Severity, int Bad, int Good,
-    string? Measured, string? Model, string? Quality, string Next);
+    string? Measured, string? Model, string? Quality, string Next)
+{
+    /// <summary>The next step for the manager's button; the text <see cref="Next"/> stays for the command line.</summary>
+    public RuleAction Action { get; init; }
+}
 
 /// <summary>The rule overview: rows and the problems found while reading rules and cases.</summary>
 public sealed record RulesOverview(IReadOnlyList<RuleRow> Rows, IReadOnlyList<string> Errors, bool IsValid);
@@ -301,8 +316,23 @@ public sealed class ProjectService(YadeEnvironment environment)
         };
         var inReview = rule.Enabled && rule.Status is RuleStatus.Observe or RuleStatus.Released;
         return new RuleRow(rule.Id, rule.Title, rule.Category, StatusName(rule.Status), inReview, string.Create(CultureInfo.InvariantCulture, $"{rule.Level}"),
-            GymClassify.Name(rule.Severity), bad, good, measured, model, quality, next);
+            GymClassify.Name(rule.Severity), bad, good, measured, model, quality, next)
+        {
+            Action = ActionOf(rule, bad, good, measured is not null, model is not null),
+        };
     }
+
+    /// <summary>Design D1 of change add-manager-train.</summary>
+    internal static RuleAction ActionOf(Rule rule, int bad, int good, bool measured, bool passed) => rule.Status switch
+    {
+        RuleStatus.Draft when !rule.Enabled => RuleAction.None,
+        RuleStatus.Draft when bad == 0 || good == 0 => RuleAction.AddCases,
+        RuleStatus.Draft when !measured => RuleAction.Measure,
+        RuleStatus.Draft when !passed => RuleAction.Improve,
+        RuleStatus.Draft => RuleAction.ReleaseObserve,
+        RuleStatus.Observe => RuleAction.ReleaseReleased,
+        _ => RuleAction.None,
+    };
 
     private static int Passed(StoredModel model, int requiredHits) =>
         model.Cases.Count(c => c.Expect == Expectation.Finding ? c.Hits >= requiredHits : c.Hits == 0);

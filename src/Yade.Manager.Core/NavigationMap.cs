@@ -19,16 +19,17 @@ public static class NavigationMap
 {
     public const string ToDo = "todo";
     public const string Rules = "rules";
+    public const string Gym = "gym";
     public const string Settings = "settings";
     public const string QualityReport = "report";
 
     public static IReadOnlyList<NavEntry> Entries { get; } =
     [
-        new(ToDo, "To do", null, Area.Work, "Findings to decide and rules waiting for you, each with one next step.", "Review (phase 2)"),
-        new("prs", "Open pull requests", "Review", Area.Work, "Open pull requests into the target branch, with their last review.", "Review (phase 2)"),
-        new("lastrun", "Last run", "Review", Area.Work, "Pull requests × rules of the last review run; go through all findings.", "Review (phase 2)"),
-        new(Rules, "Rules", "Train", Area.Work, "The rules of the project with one next step each.", "Train (phase 3)"),
-        new("gym", "Gym", "Train", Area.Work, "Measurements of rules: boxes per case and model, release from the result.", "Train (phase 3)"),
+        new(ToDo, "To do", null, Area.Work, "Findings to decide and rules waiting for you, each with one next step.", "Review (phase 3)"),
+        new("prs", "Open pull requests", "Review", Area.Work, "Open pull requests into the target branch, with their last review.", "Review (phase 3)"),
+        new("lastrun", "Last run", "Review", Area.Work, "Pull requests × rules of the last review run; go through all findings.", "Review (phase 3)"),
+        new(Rules, "Rules", "Train", Area.Work, "The rules of the project with one next step each.", "Train (phase 2)"),
+        new(Gym, "Gym", "Train", Area.Work, "Measurements of rules: boxes per case and model, release from the result.", "Train (phase 2)"),
         new("newrules", "New rules", "Train", Area.Work, "New rules from review comments, free text and architecture documents.", "rule development (later)"),
         new(Settings, "Settings", null, Area.Work),
         new(QualityReport, "Quality report", null, Area.Reporting, "Pull request quality against the released rules over a period.", "Reporting (phase 5)"),

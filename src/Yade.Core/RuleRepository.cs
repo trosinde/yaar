@@ -2,6 +2,12 @@ using Yade.Core.Cache;
 
 namespace Yade.Core;
 
+/// <summary>State of a rule folder against its branch on the server.</summary>
+public sealed record RuleFolderState(string? Branch, string? Head, int? Ahead, int? Behind, bool Dirty, string? FetchProblem);
+
+/// <summary>A commit that changed a rule file.</summary>
+public sealed record RuleCommit(string Commit, string Date, string Author, string Subject);
+
 /// <summary>Git work on a rule repository folder: branches, clone, branch check, sync (change add-guided-project-setup).</summary>
 public sealed class RuleRepository(GitRunner git)
 {
@@ -120,6 +126,69 @@ public sealed class RuleRepository(GitRunner git)
 
         var after = Head(folder);
         return before == after ? $"up to date ({after})" : $"updated {before} -> {after}";
+    }
+
+    /// <summary>Branch, head, commits not pushed (<c>Ahead</c>) and not pulled (<c>Behind</c>) against
+    /// <c>origin/&lt;branch&gt;</c>, and uncommitted changes; with <paramref name="fetch"/> after a fetch (change
+    /// add-manager-train, design D6). Null when the folder is no git work tree.</summary>
+    public RuleFolderState? State(string folder, string? branch, bool fetch)
+    {
+        if (!IsWorkTree(folder))
+        {
+            return null;
+        }
+
+        var current = CurrentBranch(folder);
+        var target = branch ?? current;
+        string? fetchProblem = null;
+        if (fetch && git.Run(folder, "fetch", "--quiet", "origin") is { Succeeded: false } failed)
+        {
+            fetchProblem = FirstLine(failed.Error);
+        }
+
+        int? Count(string range) =>
+            git.Run(folder, "rev-list", "--count", range) is { Succeeded: true } counted
+            && int.TryParse(counted.Output, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var n)
+                ? n
+                : null;
+
+        var tracked = target is not null && git.Run(folder, "rev-parse", "--verify", "--quiet", "origin/" + target).Succeeded;
+        // Reads only: no index refresh, so a commit running at the same time never meets a held index.lock.
+        var dirty = git.Run(folder, "--no-optional-locks", "status", "--porcelain") is { Succeeded: true } status && status.Output.Length > 0;
+        return new RuleFolderState(current, Head(folder),
+            tracked ? Count("origin/" + target + "..HEAD") : null,
+            tracked ? Count("HEAD..origin/" + target) : null,
+            dirty, fetchProblem);
+    }
+
+    /// <summary>Pushes the rule branch to <c>origin</c> as a fast-forward only; never forces. Returns git's summary.</summary>
+    public string Push(string folder, string branch)
+    {
+        EnsureBranch(folder, branch);
+        var push = git.Run(folder, "push", "--porcelain", "origin", "HEAD:refs/heads/" + branch);
+        if (!push.Succeeded)
+        {
+            throw new InvalidOperationException($"push of '{branch}' refused (pull first with Sync rules): " + FirstLine(push.Error.Length > 0 ? push.Error : push.Output));
+        }
+
+        return $"pushed {Head(folder)} to origin/{branch}";
+    }
+
+    /// <summary>The last <paramref name="max"/> commits that changed <paramref name="relativePath"/>, newest first.</summary>
+    public IReadOnlyList<RuleCommit> History(string folder, string relativePath, int max)
+    {
+        if (!IsWorkTree(folder))
+        {
+            return [];
+        }
+
+        var log = git.Run(folder, "log", "-n", max.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            "--date=short", "--format=%h%x09%ad%x09%an%x09%s", "--", relativePath);
+        return !log.Succeeded ? [] : [.. log.Output
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Select(line => line.Split('\t', 4))
+            .Where(parts => parts.Length == 4)
+            .Select(parts => new RuleCommit(parts[0], parts[1], parts[2], parts[3].Trim()))];
     }
 
     private static bool SameUrl(string a, string b) =>

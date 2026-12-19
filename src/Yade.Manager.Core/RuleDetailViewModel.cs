@@ -1,0 +1,301 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
+using System.Text;
+using Yade.Application;
+using Yade.Core;
+using Yade.Core.Gym;
+using Yade.Manager.Core.Mvvm;
+
+namespace Yade.Manager.Core;
+
+/// <summary>A step of the status ladder: draft → observe → released → deprecated.</summary>
+public sealed record LadderStep(string Name, bool Reached, bool Current);
+
+/// <summary>A section of the rule text by heading.</summary>
+public sealed record RuleSection(string Heading, string Text);
+
+/// <summary>A test case as the detail lists it.</summary>
+public sealed record CaseRow(string Kind, string Name, string Source);
+
+/// <summary>A stored measurement as the detail lists it.</summary>
+public sealed record MeasurementRow(string When, string Proposal, string Models, string File);
+
+/// <summary>The rule detail (requirement "Rule detail").</summary>
+public sealed class RuleDetailViewModel : BusyViewModel
+{
+    public static readonly IReadOnlyList<string> Tabs = ["Overview", "Rule text", "Test cases", "Measurements", "Examples and wiki", "History"];
+
+    private readonly ManagerContext _context;
+    private readonly Project _project;
+    private readonly ITrainNavigator _navigator;
+    private RuleDetail? _detail;
+    private readonly string _ruleId;
+    private string _tab = Tabs[0];
+    private string? _message;
+    private string _lastTable = "";
+    private ReleaseViewModel? _release;
+
+    public RuleDetailViewModel(ManagerContext context, Project project, string ruleId, ITrainNavigator navigator)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(project);
+        _context = context;
+        _project = project;
+        _navigator = navigator;
+        _ruleId = ruleId;
+        BackCommand = new RelayCommand(() => _navigator.OpenRules());
+        MeasureCommand = new RelayCommand(() => _navigator.Measure([RuleId]), () => _detail is { Cases.Count: > 0, Rule.Enabled: true });
+        ReleaseCommand = new RelayCommand(() => OpenRelease(), () => NextStatus is not null);
+        DemoteCommand = new AsyncCommand(DemoteAsync, () => _detail?.Rule.Status == RuleStatus.Released);
+        ImproveCommand = new RelayCommand(() => Message = OpenCodeLauncher.Open(_context, _project, AssistantService.ImprovePrompt(RuleId, _project.Name)));
+        ExamplesCommand = new AsyncCommand(WriteExamplesAsync);
+        WikiCommand = new AsyncCommand(WriteWikiAsync);
+        foreach (var command in new[] { DemoteCommand, ExamplesCommand, WikiCommand })
+        {
+            command.Failed += (_, ex) => Message = ex.Message;
+        }
+
+        Load();
+    }
+
+    public string RuleId => _ruleId;
+
+    /// <summary>The rule could not be read (not found, invalid); the page shows this instead.</summary>
+    public string? LoadProblem { get; private set; }
+
+    public string Title => _detail?.Rule.Title ?? "";
+
+    /// <summary>"resources · L3 · critical · model-b · applies to **/*.cs".</summary>
+    public string Facts => _detail is null ? "" : string.Join(" · ", new[]
+    {
+        _detail.Rule.Category, _detail.Rule.Level, GymClassify.Name(_detail.Rule.Severity), _detail.Rule.Model,
+        _detail.Rule.AppliesTo.Count == 0 ? "all files" : "applies to " + string.Join(", ", _detail.Rule.AppliesTo),
+        _detail.Rule.Enabled ? null : "disabled",
+    }.Where(s => s is not null));
+
+    public string Status => _detail is null ? "" : ProjectService.StatusName(_detail.Rule.Status);
+
+    public IReadOnlyList<LadderStep> Ladder
+    {
+        get
+        {
+            var order = new[] { RuleStatus.Draft, RuleStatus.Observe, RuleStatus.Released, RuleStatus.Deprecated };
+            var index = _detail is null ? -1 : Array.IndexOf(order, _detail.Rule.Status);
+            return [.. order.Select((s, i) => new LadderStep(ProjectService.StatusName(s), i <= index, i == index))];
+        }
+    }
+
+    /// <summary>The status a release would set: observe for a draft, released for observe; null otherwise.</summary>
+    public RuleStatus? NextStatus => _detail is null ? null : _detail.Rule.Status switch
+    {
+        RuleStatus.Draft when _detail.Rule.Enabled => RuleStatus.Observe,
+        RuleStatus.Observe => RuleStatus.Released,
+        _ => null,
+    };
+
+    /// <summary>"Release as observe" or "Release as released".</summary>
+    public string ReleaseLabel => NextStatus is { } next ? "Release as " + ProjectService.StatusName(next) : "Release";
+
+    /// <summary>The release of the review phase; shown in the header.</summary>
+    public static string TryOnPullRequest => "Try on a pull request – comes with Review (phase 3)";
+
+    public string Tab
+    {
+        get => _tab;
+        set => Set(ref _tab, Tabs.Contains(value) ? value : Tabs[0]);
+    }
+
+    public IReadOnlyList<RuleSection> Sections => _detail is null ? [] : [.. _detail.Rule.Sections.Select(s => new RuleSection(s.Key, s.Value.Trim()))];
+
+    public string Text => _detail?.Text ?? "";
+
+    public ObservableCollection<CaseRow> Cases { get; } = [];
+
+    public ObservableCollection<MeasurementRow> Measurements { get; } = [];
+
+    /// <summary>The newest measurement as a text table (boxes per case and model).</summary>
+    public string LastMeasurement
+    {
+        get => _lastTable;
+        private set => Set(ref _lastTable, value);
+    }
+
+    public ObservableCollection<RuleCommit> History { get; } = [];
+
+    /// <summary>The release panel when open.</summary>
+    public ReleaseViewModel? Release
+    {
+        get => _release;
+        private set => Set(ref _release, value);
+    }
+
+    public string? Message
+    {
+        get => _message;
+        private set => Set(ref _message, value);
+    }
+
+    public RelayCommand BackCommand { get; }
+
+    public RelayCommand MeasureCommand { get; }
+
+    public RelayCommand ReleaseCommand { get; }
+
+    public AsyncCommand DemoteCommand { get; }
+
+    public RelayCommand ImproveCommand { get; }
+
+    public AsyncCommand ExamplesCommand { get; }
+
+    public AsyncCommand WikiCommand { get; }
+
+    /// <summary>Opens the release panel for the next status.</summary>
+    public void OpenRelease()
+    {
+        if (NextStatus is { } next && _detail is not null)
+        {
+            var release = new ReleaseViewModel(_context, _project, _detail, next);
+            release.Released += (_, _) =>
+            {
+                Release = null;
+                Message = release.Result;
+                Load();
+            };
+            release.Cancelled += (_, _) => Release = null;
+            Release = release;
+        }
+    }
+
+    /// <summary>Reads rule, cases, measurements and history again, in the background.</summary>
+    public void Load() => Loading = LoadAsync();
+
+    private sealed record Loaded(RuleDetail? Detail, string? Problem, GymShowResult? List, string Table, IReadOnlyList<RuleCommit> History);
+
+    private Task LoadAsync()
+    {
+        var root = _project.Rules;
+        var id = _ruleId;
+        return LoadLatest("Reading " + id + " …", () =>
+        {
+            RuleDetail detail;
+            try
+            {
+                detail = TrainService.Detail(root, id);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or IOException)
+            {
+                _context.Log.Warning("rules", id + " not readable", ex);
+                return new Loaded(null, ex.Message, null, "", []);
+            }
+
+            var list = _context.Gym.Show(root, id, list: true, modelsFile: null);
+            var table = list.Files.Count > 0 && _context.Gym.Show(root, id, list: false, modelsFile: null).Table is { } t ? Render(t) : "";
+            return new Loaded(detail, null, list, table, _context.Train.History(root, detail.Rule));
+        }, Apply);
+    }
+
+    private void Apply(Loaded loaded)
+    {
+        _detail = loaded.Detail;
+        LoadProblem = loaded.Problem;
+        Cases.Clear();
+        foreach (var testCase in loaded.Detail?.Cases ?? [])
+        {
+            Cases.Add(new CaseRow(testCase.Expect == Expectation.Finding ? "bad" : "good", testCase.Name,
+                testCase.PullRequest is { } pr ? $"pull request {pr.Ref} ({pr.Base}..{pr.Head})" : "dry run" + (testCase.File is null ? "" : " · " + testCase.File)));
+        }
+
+        Measurements.Clear();
+        if (loaded.List is { } list)
+        {
+            foreach (var (stored, file) in list.History.Zip(list.Files))
+            {
+                Measurements.Add(new MeasurementRow(
+                    stored.Started.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
+                    stored.Proposal is null ? "no model passed" : "✓ " + stored.Proposal,
+                    string.Join(", ", stored.Models.Select(m => m.Id)), file));
+            }
+        }
+
+        LastMeasurement = loaded.Table;
+        History.Clear();
+        foreach (var commit in loaded.History)
+        {
+            History.Add(commit);
+        }
+
+        foreach (var name in new[] { nameof(LoadProblem), nameof(Title), nameof(Facts), nameof(Status), nameof(Ladder), nameof(NextStatus), nameof(ReleaseLabel), nameof(Sections), nameof(Text) })
+        {
+            OnPropertyChanged(name);
+        }
+
+        MeasureCommand.Refresh();
+        ReleaseCommand.Refresh();
+        DemoteCommand.Refresh();
+    }
+
+    /// <summary>A result table as aligned text: lines above, header, rows, lines below.</summary>
+    public static string Render(GymReport.ResultTable table)
+    {
+        ArgumentNullException.ThrowIfNull(table);
+        var widths = table.Columns.Select((c, i) => Math.Max(c.Length, table.Rows.Select(r => i < r.Length ? r[i].Length : 0).DefaultIfEmpty(0).Max())).ToArray();
+        var text = new StringBuilder();
+        foreach (var line in table.Above)
+        {
+            text.AppendLine(line);
+        }
+
+        text.AppendLine(string.Join("  ", table.Columns.Select((c, i) => c.PadRight(widths[i]))).TrimEnd());
+        foreach (var row in table.Rows)
+        {
+            text.AppendLine(string.Join("  ", row.Select((c, i) => i < widths.Length ? c.PadRight(widths[i]) : c)).TrimEnd());
+        }
+
+        foreach (var line in table.Below)
+        {
+            text.AppendLine(line);
+        }
+
+        return text.ToString().TrimEnd();
+    }
+
+    private async Task DemoteAsync()
+    {
+        if (!_context.Shell.Confirm($"Demote {RuleId} to observe? Findings are shown, never posted by themselves. No measurement is needed."))
+        {
+            return;
+        }
+
+        var root = _project.Rules;
+        var id = RuleId;
+        var outcome = await _context.Jobs.Run("Demote " + id, (_, _) => _context.Gym.Release(root, id, RuleStatus.Observe, null, null, null, commit: true));
+        _context.Log.Info("release", $"{id} demoted to observe: {outcome.Message}");
+        Message = outcome.Message;
+        await LoadAsync();
+    }
+
+    private async Task WriteExamplesAsync()
+    {
+        var (root, id) = (_project.Rules, RuleId);
+        var result = (await InBackground("Writing examples …", () => RuleDocsService.WriteExamples(root, id)))[0];
+        Message = result.Outcome switch
+        {
+            ExamplesOutcome.Written => $"Examples written from '{result.Bad}' and '{result.Good}'.",
+            ExamplesOutcome.Unchanged => "Examples are up to date.",
+            ExamplesOutcome.MissingBad => "No synthetic bad case with code: add one first.",
+            ExamplesOutcome.MissingGood => "No synthetic good case with code: add one first.",
+            _ => "No synthetic cases with code: add a bad and a good one first.",
+        };
+        _context.Log.Info("docs", $"{RuleId}: examples {result.Outcome}");
+        await LoadAsync();
+    }
+
+    private async Task WriteWikiAsync()
+    {
+        var root = _project.Rules;
+        var wiki = await InBackground("Writing wiki pages …", () => RuleDocsService.WriteWiki(root));
+        Message = string.Create(CultureInfo.InvariantCulture,
+            $"Wiki: {wiki.Written.Count} pages written, {wiki.Unchanged} unchanged, {wiki.Removed.Count} removed in {wiki.Folder}.");
+        _context.Log.Info("docs", $"{_project.Name}: {Message}");
+    }
+}

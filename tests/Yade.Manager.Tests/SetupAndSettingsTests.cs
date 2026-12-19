@@ -88,6 +88,7 @@ public sealed class SetupAndSettingsTests : IDisposable
 
         Assert.Null(setup.Project.Problem);
         Assert.StartsWith("Saved. ", setup.Project.Result, StringComparison.Ordinal);
+        await setup.Assistant!.Loading;
         Assert.Equal("OpenCode not found – rules are improved in OpenCode.", setup.Assistant?.OpenCodeText);
         Assert.Single(ProjectService.List(_manager.Variables[ProjectSettings.EnvironmentVariable]!));
         setup.FinishCommand.Execute(null);
@@ -95,9 +96,10 @@ public sealed class SetupAndSettingsTests : IDisposable
     }
 
     [Fact]
-    public void Opencode_missing_offers_the_download_page_only()
+    public async Task Opencode_missing_offers_the_download_page_only()
     {
         var assistant = new AssistantViewModel(_manager.Context());
+        await assistant.Loading;
 
         Assert.True(assistant.OpenCodeMissing);
         assistant.DownloadCommand.Execute(null);
@@ -107,7 +109,7 @@ public sealed class SetupAndSettingsTests : IDisposable
     }
 
     [Fact]
-    public void Opencode_desktop_and_skills_are_found()
+    public async Task Opencode_desktop_and_skills_are_found()
     {
         _manager.InstalledPrograms.Add("OpenCode 1.2.3");
         foreach (var name in new[] { "yade-review", "yade-gym", "other" })
@@ -117,6 +119,7 @@ public sealed class SetupAndSettingsTests : IDisposable
         }
 
         var assistant = new AssistantViewModel(_manager.Context());
+        await assistant.Loading;
 
         Assert.Equal("OpenCode Desktop found", assistant.OpenCodeText);
         Assert.Equal("YADE skills installed (2)", assistant.SkillsText);

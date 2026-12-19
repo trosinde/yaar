@@ -141,8 +141,9 @@ public sealed class GymService(YadeEnvironment environment)
     }
 
     /// <summary>Runs the measurement: cheapest model first unless <see cref="GymMeasureRequest.All"/>, the status file
-    /// for <c>gym status</c> kept up to date. <paramref name="progress"/> gets one event at a time.</summary>
-    public MeasureResult Run(GymMeasurement measurement, IProgress<GymEvent>? progress = null)
+    /// for <c>gym status</c> kept up to date. <paramref name="progress"/> gets one event at a time; <paramref name="cancel"/>
+    /// stops it (status "failed", nothing saved).</summary>
+    public MeasureResult Run(GymMeasurement measurement, IProgress<GymEvent>? progress = null, CancellationToken cancel = default)
     {
         ArgumentNullException.ThrowIfNull(measurement);
         var request = measurement.Request;
@@ -199,7 +200,7 @@ public sealed class GymService(YadeEnvironment environment)
             });
             var measure = new GymMeasure(measurement.Access.Gateway(), cache, _environment.Git);
             result = measure.MeasureAsync(measurement.Rule, measurement.Cases, measurement.Models, request.Runs, request.Parallel,
-                progress: Finished, preparing: Preparing, ladder: !request.All, stopEarly: !request.All).GetAwaiter().GetResult();
+                progress: Finished, preparing: Preparing, ladder: !request.All, stopEarly: !request.All, cancellationToken: cancel).GetAwaiter().GetResult();
         }
         catch
         {
