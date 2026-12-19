@@ -102,6 +102,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -109,3 +111,10 @@ jobs:
         env:
           OPENSPEC_TELEMETRY: '0'
         run: npx --yes @fission-ai/openspec@1.17.0 validate --all --strict --no-interactive
+      # A pull request that changes the manager, the command line, the skills or the pipeline template also updates
+      # README.md or docs/manual, or its OpenSpec change says "Docs: not affected - <reason>" (change-docs-automation).
+      - name: Docs follow the change
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: python3 build/check-docs.py "$BASE"
