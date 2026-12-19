@@ -67,6 +67,9 @@ public static class TriageStore
 public sealed record PullRequestRow(PullRequestInfo PullRequest, ReviewResult? Review, bool Changed, int Findings, int Undecided)
 {
     public bool Reviewed => Review is not null;
+
+    /// <summary>Findings wait for a decision; after new commits the pull request is reviewed again first.</summary>
+    public bool Waits => Undecided > 0 && !Changed;
 }
 
 /// <summary>A finding waiting for a decision, with its review.</summary>

@@ -14,16 +14,66 @@ public sealed class ShellTests : IDisposable
         new(_manager.Context(), new UpdateViewModel(new FakeUpdates("0.4.0", installed: false), _manager.Shell, () => 0));
 
     [Fact]
-    public void Work_area_shows_the_entries_of_the_design_in_order()
+    public void Activity_bar_shows_the_areas_of_the_design_in_order()
     {
         _manager.WithModels().WithProject("app");
         var main = Main();
 
-        Assert.Equal(Area.Work, main.Area);
-        Assert.Equal(
-            new[] { "(none): To do", "Review: Open pull requests, Last run", "Train: Rules, Gym, New rules" },
-            main.Groups.Select(g => $"{g.Title ?? "(none)"}: {string.Join(", ", g.Items.Select(i => i.Label))}"));
+        Assert.Equal(new[] { "To do", "Review", "Train", "Reporting" }, main.MainAreas.Select(a => a.Label));
+        Assert.Equal("Settings", main.SettingsArea.Label);
+        // To do | Review, Train | Reporting: a line parts the blocks.
+        Assert.Equal(new[] { "Review", "Reporting" }, main.MainAreas.Where(a => a.LineAbove).Select(a => a.Label));
+        Assert.Equal(Area.ToDo, main.Area);
+        Assert.Equal("To do", Assert.Single(main.Areas, a => a.IsSelected).Label);
     }
+
+    [Theory]
+    [InlineData(Area.ToDo, false, "To do")]
+    [InlineData(Area.Review, true, "Open pull requests, Last run")]
+    [InlineData(Area.Train, true, "Rules, Gym, New rules")]
+    [InlineData(Area.Reporting, true, "Quality report, Rule effectiveness, Review coverage, Costs")]
+    public void Side_bar_shows_only_the_pages_of_the_area(Area area, bool sideBar, string pages)
+    {
+        _manager.WithModels().WithProject("app");
+        var main = Main();
+
+        main.ShowArea(area);
+
+        Assert.Equal(sideBar, main.HasSideBar);
+        Assert.Equal(pages, string.Join(", ", main.Groups.SelectMany(g => g.Items).Select(i => i.Label)));
+        Assert.Equal(area, Assert.Single(main.Areas, a => a.IsSelected).Area);
+        Assert.Equal(main.Groups[0].Items[0].Entry.Key, main.PageKey);
+    }
+
+    [Fact]
+    public async Task Numbers_of_the_navigation_come_from_what_the_pages_read()
+    {
+        _manager.WithModels().WithProject("app").WithProject("web");
+        var context = _manager.Context();
+        var main = new MainViewModel(context, new UpdateViewModel(new FakeUpdates("0.4.0", installed: false), _manager.Shell, () => 0));
+        main.Picker.Current = main.Picker.Projects.Single(p => p.Name == "app");
+        AreaItemViewModel Item(Area area) => main.Areas.Single(a => a.Area == area);
+        string Note(string key) => main.Groups.SelectMany(g => g.Items).Single(i => i.Entry.Key == key).Note;
+        await ((BusyViewModel)main.Page).Loading;
+        main.ShowArea(Area.Train);
+        await ((BusyViewModel)main.Page).Loading;
+
+        context.Waiting.Take("app", [Rule("A-1", RuleAction.Measure), Rule("A-2", RuleAction.None), Rule("A-3", RuleAction.AddCases), Rule("A-4", RuleAction.Improve)]);
+        Assert.Equal((2, "2", "Train, 2 waiting"), (Item(Area.Train).Count, Item(Area.Train).CountText, Item(Area.Train).AutomationName));
+        Assert.Equal("4", Note("rules"));
+        Assert.Equal("", Note("gym"));
+
+        // A page of another project that answers late changes nothing.
+        context.Waiting.Take("web", [Rule("W-1", RuleAction.Measure)]);
+        Assert.Equal("4", Note("rules"));
+
+        context.Waiting.Reset("web");
+        Assert.Equal((0, "", "Train"), (Item(Area.Train).Count, Item(Area.Train).CountText, Item(Area.Train).AutomationName));
+        Assert.Equal((0, 0), (Item(Area.Reporting).Count, Item(Area.Settings).Count));
+    }
+
+    private static RuleRow Rule(string id, RuleAction action) =>
+        new(id, "Synthetic rule", "code", "draft", false, "L2", "major", 1, 1, null, null, null, "") { Action = action };
 
     [Fact]
     public void Settings_are_an_area_with_the_setup_assistant_on_top()
@@ -54,7 +104,7 @@ public sealed class ShellTests : IDisposable
         main.Navigate("setup");
         Assert.IsType<SetupAssistantViewModel>(main.Page);
         Assert.True(main.IsSettings);
-        main.ShowArea(Area.Work);
+        main.ShowArea(Area.ToDo);
         Assert.Equal("todo", main.PageKey);
         Assert.Equal("todo", Main().PageKey);
     }
@@ -95,14 +145,35 @@ public sealed class ShellTests : IDisposable
         main.Navigate("gym");
         main.ShowArea(Area.Reporting);
         main.Navigate("coverage");
+        main.Navigate("lastrun");
 
-        main.ShowArea(Area.Work);
+        main.ShowArea(Area.Train);
         Assert.Equal("gym", main.PageKey);
 
+        // The manager starts on the last page of To do, Review or Train; reports are never the start.
         var again = Main();
         Assert.Equal("gym", again.PageKey);
+        again.ShowArea(Area.Review);
+        Assert.Equal("lastrun", again.PageKey);
         again.ShowArea(Area.Reporting);
         Assert.Equal("coverage", again.PageKey);
+        Assert.Equal("lastrun", Main().PageKey);
+    }
+
+    [Fact]
+    public void Last_page_of_an_older_manager_json_still_counts()
+    {
+        _manager.WithModels().WithProject("app");
+        var context = _manager.Context();
+        File.WriteAllText(context.SettingsFile, """{ "LastProject": "app", "LastWorkPage": "gym" }""");
+
+        var main = Main();
+
+        Assert.Equal("gym", main.PageKey);
+        main.ShowArea(Area.Review);
+        Assert.Equal("prs", main.PageKey);
+        main.ShowArea(Area.Train);
+        Assert.Equal("gym", main.PageKey);
     }
 
     [Fact]

@@ -70,7 +70,7 @@ You can open the assistant again at any time: the gear at the bottom left, then 
 
 ## 4. Check that it works
 
-Open **Rules** in the navigation. You should see the rules of your rule repository with one next step each
+Open **Train** › **Rules**. You should see the rules of your rule repository with one next step each
 ([chapter 6](06-rules.md)). Then **To do** › **Run review now** › **Start** checks the open pull requests
 ([chapter 8](08-review.md)) – nothing is posted.
 

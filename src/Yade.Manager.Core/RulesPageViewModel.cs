@@ -228,6 +228,7 @@ public sealed class RulesPageViewModel : BusyViewModel
     }, loaded =>
     {
         _errors = loaded.overview.Errors.Count;
+        _context.Waiting.Take(_project.Name, loaded.overview.Rows);
         _all = [.. loaded.overview.Rows.Select((r, i) => new RuleRowViewModel(r, i + 1))];
         Untested = loaded.untested;
         var (category, status, level) = (_category, _status, _level);

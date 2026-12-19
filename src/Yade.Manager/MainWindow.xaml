@@ -25,38 +25,112 @@
     <DataTemplate DataType="{x:Type vm:CoverageViewModel}"><views:CoverageView /></DataTemplate>
     <DataTemplate DataType="{x:Type vm:CostsPageViewModel}"><views:CostsPageView /></DataTemplate>
     <DataTemplate DataType="{x:Type vm:FindingQueueViewModel}"><views:FindingQueueView /></DataTemplate>
-    <!-- Activity bar (Night Ops, decision 65): icon buttons with an accent bar on the active one. -->
-    <Style x:Key="ActivityButton" TargetType="Button">
+    <!-- Activity bar (decisions 65 and 79): icon with its name below, the number of things waiting, an accent bar on the active one. -->
+    <Style x:Key="AreaButton" TargetType="Button">
       <Setter Property="Cursor" Value="Hand" />
-      <Setter Property="Width" Value="44" />
-      <Setter Property="Height" Value="44" />
+      <Setter Property="Width" Value="72" />
+      <Setter Property="Height" Value="58" />
       <Setter Property="Margin" Value="0,0,0,4" />
+      <Setter Property="FontSize" Value="12" />
       <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
-      <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
-      <Setter Property="FontSize" Value="20" />
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
             <Grid>
               <Border x:Name="b" CornerRadius="8" Background="Transparent" />
-              <Border x:Name="bar" Width="3" Height="22" CornerRadius="2" Background="{DynamicResource AccentBrush}"
+              <Border x:Name="bar" Width="3" Height="30" CornerRadius="2" Background="{DynamicResource AccentBrush}"
                       HorizontalAlignment="Left" Margin="-4,0,0,0" Visibility="Collapsed" />
-              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+              <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
             </Grid>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
                 <Setter TargetName="b" Property="Background" Value="{DynamicResource NavHoverBrush}" />
                 <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
               </Trigger>
-              <Trigger Property="Tag" Value="Active">
+              <DataTrigger Binding="{Binding IsSelected}" Value="True">
                 <Setter TargetName="b" Property="Background" Value="{DynamicResource NavSelectedBrush}" />
                 <Setter TargetName="bar" Property="Visibility" Value="Visible" />
                 <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
-              </Trigger>
+                <Setter Property="FontWeight" Value="SemiBold" />
+              </DataTrigger>
               <Trigger Property="IsKeyboardFocused" Value="True">
                 <Setter TargetName="b" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
                 <Setter TargetName="b" Property="BorderThickness" Value="1" />
               </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <!-- The icons of the areas are line drawings on a 24 px grid in the colour of the button text (ui-guideline section 4). -->
+    <DataTemplate x:Key="AreaTemplate" DataType="{x:Type vm:AreaItemViewModel}">
+      <StackPanel>
+        <Border Height="1" Width="36" Margin="0,4,0,8" Background="{DynamicResource ButtonBorderBrush}"
+                Visibility="{Binding LineAbove, Converter={StaticResource Visible}}" />
+        <Button Style="{StaticResource AreaButton}" ToolTip="{Binding ToolTip}" AutomationProperties.Name="{Binding AutomationName}"
+                AutomationProperties.AutomationId="{Binding AutomationId}"
+                Command="{Binding DataContext.ShowAreaCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding Area}">
+          <Grid>
+            <StackPanel VerticalAlignment="Center">
+              <Viewbox Width="22" Height="22" HorizontalAlignment="Center">
+                <Canvas Width="24" Height="24">
+                  <Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.7"
+                        StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round">
+                    <Path.Style>
+                      <Style TargetType="Path">
+                        <Style.Triggers>
+                          <!-- List with check marks. -->
+                          <DataTrigger Binding="{Binding Area}" Value="ToDo">
+                            <Setter Property="Data" Value="M3,6 L4.5,7.5 7,4.5 M3,12.5 L4.5,14 7,11 M3,19 L4.5,20.5 7,17.5 M11,6 H21 M11,12.5 H21 M11,19 H21" />
+                          </DataTrigger>
+                          <!-- Branch of a pull request. -->
+                          <DataTrigger Binding="{Binding Area}" Value="Review">
+                            <Setter Property="Data" Value="M3.5,6 A2.5,2.5 0 1 0 8.5,6 A2.5,2.5 0 1 0 3.5,6 M3.5,18 A2.5,2.5 0 1 0 8.5,18 A2.5,2.5 0 1 0 3.5,18 M15.5,18 A2.5,2.5 0 1 0 20.5,18 A2.5,2.5 0 1 0 15.5,18 M6,8.5 V15.5 M18,15.5 V9 A3,3 0 0 0 15,6 H11 M13,3.5 L10.5,6 13,8.5" />
+                          </DataTrigger>
+                          <!-- Dumbbell. -->
+                          <DataTrigger Binding="{Binding Area}" Value="Train">
+                            <Setter Property="Data" Value="M6.5,7 V17 M17.5,7 V17 M3,10 V14 M21,10 V14 M6.5,12 H17.5" />
+                          </DataTrigger>
+                          <!-- Bars. -->
+                          <DataTrigger Binding="{Binding Area}" Value="Reporting">
+                            <Setter Property="Data" Value="M5,20 V11 M11,20 V4 M17,20 V14 M2,20 H22" />
+                          </DataTrigger>
+                          <!-- Gear. -->
+                          <DataTrigger Binding="{Binding Area}" Value="Settings">
+                            <Setter Property="Data" Value="M9,12 A3,3 0 1 0 15,12 A3,3 0 1 0 9,12 M12,2 V5 M12,19 V22 M2,12 H5 M19,12 H22 M4.9,4.9 L7,7 M17,17 L19.1,19.1 M4.9,19.1 L7,17 M17,7 L19.1,4.9" />
+                          </DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </Path.Style>
+                  </Path>
+                </Canvas>
+              </Viewbox>
+              <TextBlock Text="{Binding Label}" Margin="0,4,0,0" HorizontalAlignment="Center" TextWrapping="NoWrap"
+                         Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+            </StackPanel>
+            <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,3,4,0" MinWidth="17" CornerRadius="8" Padding="4,0"
+                    Background="{DynamicResource AccentBrush}" Visibility="{Binding Count, Converter={StaticResource Visible}}">
+              <TextBlock Text="{Binding CountText}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" TextWrapping="NoWrap"
+                         Foreground="{DynamicResource OnAccentBrush}" />
+            </Border>
+          </Grid>
+        </Button>
+      </StackPanel>
+    </DataTemplate>
+    <!-- Search as a field-like button that gives way in a narrow window. -->
+    <Style x:Key="SearchButton" TargetType="Button">
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="MinHeight" Value="32" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="b" Background="{DynamicResource InputBgBrush}" BorderBrush="{DynamicResource InputBorderBrush}" BorderThickness="1"
+                    CornerRadius="8" Padding="12,0">
+              <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center" />
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="{DynamicResource FaintTextBrush}" /></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="{DynamicResource AccentBrush}" /></Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
@@ -81,7 +155,7 @@
           <ControlTemplate TargetType="Button">
             <Grid>
               <Border x:Name="b" CornerRadius="6" Padding="12,0" Background="Transparent">
-                <ContentPresenter VerticalAlignment="Center" />
+                <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center" />
               </Border>
               <Border x:Name="bar" Width="3" Height="16" CornerRadius="2" Background="{DynamicResource AccentBrush}"
                       HorizontalAlignment="Left" Visibility="Collapsed" />
@@ -100,19 +174,19 @@
     </Style>
   </Window.Resources>
 
-  <!-- Night Ops shell (decision 65, docs/design/ui-guideline.md): activity bar, side bar, page, status bar. -->
+  <!-- Night Ops shell (decisions 65 and 79, docs/design/ui-guideline.md): activity bar, side bar of the area, header, page, status bar. -->
   <Grid>
     <Grid.RowDefinitions>
       <RowDefinition Height="*" />
       <RowDefinition Height="Auto" />
     </Grid.RowDefinitions>
     <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="52" />
-      <ColumnDefinition Width="248" />
+      <ColumnDefinition Width="80" />
+      <ColumnDefinition Width="Auto" />
       <ColumnDefinition Width="*" />
     </Grid.ColumnDefinitions>
 
-    <!-- Activity bar: the areas Work, Reporting and, at the bottom, Settings – the only way there (decision 70). -->
+    <!-- Activity bar: To do, Review, Train, Reporting and, at the bottom, Settings – the only way there (decisions 70 and 79). -->
     <Border Background="{DynamicResource WindowBgBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="0,0,1,0">
       <DockPanel Margin="4,10,4,10">
         <!-- Product icon check-Y (decision 63) in the Night Ops colours (decision 65). -->
@@ -123,86 +197,15 @@
                   StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
           </Canvas>
         </Viewbox>
-        <Button DockPanel.Dock="Bottom" Content="&#xE713;" Command="{Binding ShowAreaCommand}" CommandParameter="Settings"
-                ToolTip="Settings and setup assistant" AutomationProperties.Name="Settings">
-          <Button.Style>
-            <Style TargetType="Button" BasedOn="{StaticResource ActivityButton}">
-              <Style.Triggers>
-                <DataTrigger Binding="{Binding IsSettings}" Value="True"><Setter Property="Tag" Value="Active" /></DataTrigger>
-              </Style.Triggers>
-            </Style>
-          </Button.Style>
-        </Button>
-        <StackPanel AutomationProperties.Name="Area">
-          <Button Content="&#xE9D5;" Command="{Binding ShowAreaCommand}" CommandParameter="Work" ToolTip="Work: to do, review, train"
-                  AutomationProperties.Name="Work">
-            <Button.Style>
-              <Style TargetType="Button" BasedOn="{StaticResource ActivityButton}">
-                <Style.Triggers>
-                  <DataTrigger Binding="{Binding IsWork}" Value="True"><Setter Property="Tag" Value="Active" /></DataTrigger>
-                </Style.Triggers>
-              </Style>
-            </Button.Style>
-          </Button>
-          <Button Content="&#xE9D2;" Command="{Binding ShowAreaCommand}" CommandParameter="Reporting" ToolTip="Reporting"
-                  AutomationProperties.Name="Reporting">
-            <Button.Style>
-              <Style TargetType="Button" BasedOn="{StaticResource ActivityButton}">
-                <Style.Triggers>
-                  <DataTrigger Binding="{Binding IsReporting}" Value="True"><Setter Property="Tag" Value="Active" /></DataTrigger>
-                </Style.Triggers>
-              </Style>
-            </Button.Style>
-          </Button>
-        </StackPanel>
+        <ContentControl DockPanel.Dock="Bottom" Content="{Binding SettingsArea}" ContentTemplate="{StaticResource AreaTemplate}" Focusable="False" />
+        <ItemsControl ItemsSource="{Binding MainAreas}" ItemTemplate="{StaticResource AreaTemplate}" Focusable="False" AutomationProperties.Name="Areas" />
       </DockPanel>
     </Border>
 
-    <DockPanel Grid.Column="1" Background="{DynamicResource WindowBgBrush}" Margin="0">
-     <DockPanel Margin="10,12,10,12">
-      <StackPanel DockPanel.Dock="Top">
-        <!-- Side bar heading: the area the activity bar selected. -->
-        <TextBlock Margin="4,0,0,10">
-          <TextBlock.Style>
-            <Style TargetType="TextBlock" BasedOn="{StaticResource Label}">
-              <Setter Property="Text" Value="WORK" />
-              <Style.Triggers>
-                <DataTrigger Binding="{Binding IsReporting}" Value="True"><Setter Property="Text" Value="REPORTING" /></DataTrigger>
-                <DataTrigger Binding="{Binding IsSettings}" Value="True"><Setter Property="Text" Value="SETTINGS" /></DataTrigger>
-              </Style.Triggers>
-            </Style>
-          </TextBlock.Style>
-        </TextBlock>
-        <TextBlock Style="{StaticResource Label}" Text="Project" Margin="4,0,0,4" />
-        <ComboBox ItemsSource="{Binding Picker.Projects}" SelectedItem="{Binding Picker.Current, Mode=TwoWay}" DisplayMemberPath="Name"
-                  AutomationProperties.Name="Project" />
-        <TextBlock Style="{StaticResource Subtle}" Text="{Binding Picker.Details}" Margin="4,4,0,0" FontSize="12" />
-        <TextBlock Style="{StaticResource Subtle}" Text="{Binding Picker.BusyText}" Margin="4,2,0,0" FontSize="12"
-                   Visibility="{Binding Picker.IsBusy, Converter={StaticResource Visible}}" />
-        <Border Background="{DynamicResource YellowBgBrush}" CornerRadius="6" Padding="8,6" Margin="0,6,0,0"
-                Visibility="{Binding Picker.BranchProblem, Converter={StaticResource Visible}}">
-          <StackPanel>
-            <TextBlock Text="{Binding Picker.BranchProblem}" Foreground="{DynamicResource YellowFgBrush}" FontSize="12" />
-            <Button Style="{StaticResource Link}" Content="Copy command" Command="{Binding Picker.CopyCommand}" HorizontalAlignment="Left" />
-          </StackPanel>
-        </Border>
-        <TextBlock Text="{Binding Picker.LoadProblem}" Foreground="{DynamicResource RedFgBrush}" FontSize="12" Margin="4,4,0,0"
-                   Visibility="{Binding Picker.LoadProblem, Converter={StaticResource Visible}}" />
-
-        <Button Margin="0,12,0,8" Command="{Binding OpenSearchCommand}" HorizontalContentAlignment="Stretch" AutomationProperties.Name="Search">
-          <!-- Ctrl+K as a key badge on the right; it was glued to the text (owner test 19.12.2026). -->
-          <Grid Width="200">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="*" />
-              <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <TextBlock Text="Search rules and projects" Style="{StaticResource Subtle}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-            <Border Grid.Column="1" Style="{StaticResource KeyHint}" Margin="8,0,0,0">
-              <TextBlock Text="Ctrl+K" Foreground="{DynamicResource SubtleTextBrush}" FontSize="11" />
-            </Border>
-          </Grid>
-        </Button>
-      </StackPanel>
+    <!-- Side bar: only the pages of the chosen area; "To do" is one page and has none (decision 79). -->
+    <DockPanel Grid.Column="1" Width="220" Background="{DynamicResource WindowBgBrush}" Visibility="{Binding HasSideBar, Converter={StaticResource Visible}}">
+     <DockPanel Margin="10,16,10,12">
+      <TextBlock DockPanel.Dock="Top" Style="{StaticResource SectionTitle}" Text="{Binding AreaLabel}" Margin="12,0,0,10" />
 
       <ScrollViewer VerticalScrollBarVisibility="Auto">
       <ItemsControl ItemsSource="{Binding Groups}" AutomationProperties.Name="Navigation">
@@ -226,10 +229,13 @@
                 <ItemsControl.ItemTemplate>
                   <DataTemplate DataType="{x:Type vm:NavItemViewModel}">
                     <!-- Settings sections that are steps of the setup assistant show ✓ or ! (decision 71). -->
-                    <Button Style="{StaticResource NavButton}" AutomationProperties.Name="{Binding Label}" ToolTip="{Binding Step.Text}"
+                    <Button Style="{StaticResource NavButton}" AutomationProperties.Name="{Binding Label}" AutomationProperties.AutomationId="{Binding AutomationId}"
+                            ToolTip="{Binding Step.Text}"
                             Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                             CommandParameter="{Binding Entry.Key}">
                       <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Style="{StaticResource Subtle}" Text="{Binding Note}" VerticalAlignment="Center" TextWrapping="NoWrap"
+                                   FontWeight="Normal" Margin="8,0,0,0" Visibility="{Binding Note, Converter={StaticResource Visible}}" />
                         <views:StepMark DockPanel.Dock="Right" State="{Binding Step.State, FallbackValue={x:Static vm:StepState.Unknown}}" />
                         <TextBlock Text="{Binding Label}" />
                       </DockPanel>
@@ -246,102 +252,140 @@
     </DockPanel>
 
     <Border Grid.Column="2" Background="{DynamicResource ContentBgBrush}" BorderBrush="{DynamicResource CardBorderBrush}"
-            BorderThickness="1,0,0,0" Padding="28,20,28,0">
+            BorderThickness="1,0,0,0">
       <DockPanel>
-        <!-- Running jobs (change add-manager-progress-ring): one ring for all of them in the header, filled by the part
-             done or spinning, with "2 running · 45 %"; fades in after one second, keeps its place, a click opens the
-             jobs list. -->
-        <!-- No fixed height: a button is at least 32 px high and was cut off in a 30 px row (owner test 19.12.2026). -->
-        <Grid DockPanel.Dock="Top" MinHeight="30" Margin="0,-12,0,6">
-          <Button x:Name="JobsButton" HorizontalAlignment="Right" Command="{Binding ToggleJobsCommand}" Padding="8,2"
-                  AutomationProperties.Name="Jobs" ToolTip="Jobs: open the list"
-                  Visibility="{Binding JobsText, Converter={StaticResource Visible}}">
-            <Button.Style>
-              <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                <Setter Property="Opacity" Value="0" />
-                <Style.Triggers>
-                  <Trigger Property="IsVisible" Value="True">
-                    <Trigger.EnterActions>
-                      <BeginStoryboard x:Name="FadeIn">
-                        <Storyboard>
-                          <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0" To="1" BeginTime="0:0:1" Duration="0:0:0.2" />
-                        </Storyboard>
-                      </BeginStoryboard>
-                    </Trigger.EnterActions>
-                    <Trigger.ExitActions>
-                      <RemoveStoryboard BeginStoryboardName="FadeIn" />
-                    </Trigger.ExitActions>
-                  </Trigger>
-                </Style.Triggers>
-              </Style>
-            </Button.Style>
+        <!-- Header, the same on every page (decision 79): project, search, jobs. -->
+        <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="0,0,0,1" Padding="28,10">
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" MinWidth="130" />
+            </Grid.ColumnDefinitions>
             <StackPanel Orientation="Horizontal">
-              <views:JobRing Value="{Binding RingValue}" Spinning="{Binding RingSpins}" Margin="0,0,8,0"
-                             Visibility="{Binding RunningJobs, Converter={StaticResource Visible}}" />
-              <TextBlock Text="{Binding RingText}" VerticalAlignment="Center" FontSize="13" />
-              <TextBlock Foreground="{DynamicResource RedFgBrush}" VerticalAlignment="Center" FontSize="13" Margin="8,0,0,0"
-                         Text="{Binding FailedText}" Visibility="{Binding FailedText, Converter={StaticResource Visible}}" />
+              <TextBlock Style="{StaticResource Subtle}" Text="Project" VerticalAlignment="Center" Margin="0,0,8,0" />
+              <ComboBox ItemsSource="{Binding Picker.Projects}" SelectedItem="{Binding Picker.Current, Mode=TwoWay}" DisplayMemberPath="Name" Width="180"
+                        ToolTip="{Binding Picker.Details}" AutomationProperties.Name="Project" AutomationProperties.AutomationId="Header.Project" />
             </StackPanel>
-          </Button>
-        <Popup IsOpen="{Binding JobsOpen, Mode=OneWay}" StaysOpen="True" PlacementTarget="{Binding ElementName=JobsButton}" HorizontalOffset="-300"
-               Placement="Bottom" AllowsTransparency="True">
-          <Border Width="440" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource CardBorderBrush}"
-                  BorderThickness="1" CornerRadius="12" Padding="12">
-            <StackPanel>
-              <DockPanel Margin="0,0,0,6">
-                <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Close" Command="{Binding ToggleJobsCommand}" />
-                <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Clear done" Command="{Binding ClearDoneJobsCommand}" Margin="0,0,8,0" />
-                <TextBlock Style="{StaticResource Label}" Text="Jobs" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Style="{StaticResource SearchButton}" Margin="12,0" MaxWidth="400" Command="{Binding OpenSearchCommand}"
+                    ToolTip="Search rules and projects" AutomationProperties.Name="Search" AutomationProperties.AutomationId="Header.Search">
+              <!-- Ctrl+K as a key badge on the right; it was glued to the text (owner test 19.12.2026). -->
+              <DockPanel>
+                <Border DockPanel.Dock="Right" Style="{StaticResource KeyHint}" Margin="8,0,0,0">
+                  <TextBlock Text="Ctrl+K" Foreground="{DynamicResource SubtleTextBrush}" FontSize="11" TextWrapping="NoWrap" />
+                </Border>
+                <TextBlock Text="Search rules and projects" Style="{StaticResource Subtle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
               </DockPanel>
-              <!-- Running jobs first, newest first; the list scrolls, so running jobs never drop out at the bottom. -->
-              <ScrollViewer MaxHeight="360" VerticalScrollBarVisibility="Auto">
-              <ItemsControl ItemsSource="{Binding Jobs.Display}" AutomationProperties.Name="Jobs list">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate DataType="{x:Type vm:Job}">
-                    <DockPanel Margin="0,4,0,4">
-                      <Button DockPanel.Dock="Right" Content="Stop" Command="{Binding StopCommand}" Margin="8,0,0,0" VerticalAlignment="Top"
-                              Visibility="{Binding CanStop, Converter={StaticResource Visible}}" />
-                      <StackPanel>
-                        <WrapPanel>
-                          <Button Style="{StaticResource Link}" Content="{Binding Name}" Command="{Binding OpenCommand}" FontWeight="SemiBold"
-                                  Margin="-4,0,0,0" ToolTip="Open the page of this job"
-                                  Visibility="{Binding CanOpen, Converter={StaticResource Visible}}" />
-                          <TextBlock Text="{Binding Name}" FontWeight="SemiBold"
-                                     Visibility="{Binding CanOpen, Converter={StaticResource Visible}, ConverterParameter=invert}" />
-                          <TextBlock VerticalAlignment="Center">
-                            <Run Text=" · " /><Run Text="{Binding StartedText, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Status, Mode=OneWay}" />
-                          </TextBlock>
-                        </WrapPanel>
-                        <ProgressBar Minimum="0" Maximum="1" Value="{Binding Value, Mode=OneWay}" Height="4" Margin="0,3,0,2" BorderThickness="0"
-                                     Visibility="{Binding IsDone, Converter={StaticResource Visible}, ConverterParameter=invert}">
-                          <ProgressBar.Style>
-                            <Style TargetType="ProgressBar" BasedOn="{StaticResource {x:Type ProgressBar}}">
-                              <Setter Property="IsIndeterminate" Value="False" />
-                              <Style.Triggers>
-                                <DataTrigger Binding="{Binding HasFraction}" Value="False">
-                                  <Setter Property="IsIndeterminate" Value="True" />
-                                </DataTrigger>
-                              </Style.Triggers>
-                            </Style>
-                          </ProgressBar.Style>
-                        </ProgressBar>
-                        <!-- The step only while the job runs: a finished job showed "writing pages, committing, pushing …". -->
-                        <TextBlock Style="{StaticResource Subtle}" FontSize="12" TextWrapping="Wrap"
-                                   Visibility="{Binding IsDone, Converter={StaticResource Visible}, ConverterParameter=invert}">
-                          <Run Text="{Binding Step, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding Percent, Mode=OneWay}" />
-                        </TextBlock>
-                        <TextBlock Foreground="{DynamicResource RedFgBrush}" FontSize="12" Text="{Binding Error}" TextWrapping="Wrap"
-                                   Visibility="{Binding Error, Converter={StaticResource Visible}}" />
-                      </StackPanel>
-                    </DockPanel>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-              </ScrollViewer>
-            </StackPanel>
-          </Border>
-        </Popup>
-        </Grid>
+            </Button>
+            <!-- Running jobs (change add-manager-progress-ring): one ring for all of them in the header, filled by the part
+                 done or spinning, with "2 running · 45 %"; fades in after one second, keeps its place, a click opens the
+                 jobs list. -->
+            <!-- No fixed height: a button is at least 32 px high and was cut off in a 30 px row (owner test 19.12.2026). -->
+            <Grid Grid.Column="2" MinHeight="32">
+              <Button x:Name="JobsButton" HorizontalAlignment="Right" Command="{Binding ToggleJobsCommand}" Padding="8,2" Margin="0"
+                      AutomationProperties.Name="Jobs" ToolTip="Jobs: open the list"
+                      Visibility="{Binding JobsText, Converter={StaticResource Visible}}">
+                <Button.Style>
+                  <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                    <Setter Property="Opacity" Value="0" />
+                    <Style.Triggers>
+                      <Trigger Property="IsVisible" Value="True">
+                        <Trigger.EnterActions>
+                          <BeginStoryboard x:Name="FadeIn">
+                            <Storyboard>
+                              <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0" To="1" BeginTime="0:0:1" Duration="0:0:0.2" />
+                            </Storyboard>
+                          </BeginStoryboard>
+                        </Trigger.EnterActions>
+                        <Trigger.ExitActions>
+                          <RemoveStoryboard BeginStoryboardName="FadeIn" />
+                        </Trigger.ExitActions>
+                      </Trigger>
+                    </Style.Triggers>
+                  </Style>
+                </Button.Style>
+                <StackPanel Orientation="Horizontal">
+                  <views:JobRing Value="{Binding RingValue}" Spinning="{Binding RingSpins}" Margin="0,0,8,0"
+                                 Visibility="{Binding RunningJobs, Converter={StaticResource Visible}}" />
+                  <TextBlock Text="{Binding RingText}" VerticalAlignment="Center" FontSize="13" />
+                  <TextBlock Foreground="{DynamicResource RedFgBrush}" VerticalAlignment="Center" FontSize="13" Margin="8,0,0,0"
+                             Text="{Binding FailedText}" Visibility="{Binding FailedText, Converter={StaticResource Visible}}" />
+                </StackPanel>
+              </Button>
+            <Popup IsOpen="{Binding JobsOpen, Mode=OneWay}" StaysOpen="True" PlacementTarget="{Binding ElementName=JobsButton}" HorizontalOffset="-300"
+                   Placement="Bottom" AllowsTransparency="True">
+              <Border Width="440" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource CardBorderBrush}"
+                      BorderThickness="1" CornerRadius="12" Padding="12">
+                <StackPanel>
+                  <DockPanel Margin="0,0,0,6">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Close" Command="{Binding ToggleJobsCommand}" />
+                    <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Clear done" Command="{Binding ClearDoneJobsCommand}" Margin="0,0,8,0" />
+                    <TextBlock Style="{StaticResource Label}" Text="Jobs" VerticalAlignment="Center" />
+                  </DockPanel>
+                  <!-- Running jobs first, newest first; the list scrolls, so running jobs never drop out at the bottom. -->
+                  <ScrollViewer MaxHeight="360" VerticalScrollBarVisibility="Auto">
+                  <ItemsControl ItemsSource="{Binding Jobs.Display}" AutomationProperties.Name="Jobs list">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate DataType="{x:Type vm:Job}">
+                        <DockPanel Margin="0,4,0,4">
+                          <Button DockPanel.Dock="Right" Content="Stop" Command="{Binding StopCommand}" Margin="8,0,0,0" VerticalAlignment="Top"
+                                  Visibility="{Binding CanStop, Converter={StaticResource Visible}}" />
+                          <StackPanel>
+                            <WrapPanel>
+                              <Button Style="{StaticResource Link}" Content="{Binding Name}" Command="{Binding OpenCommand}" FontWeight="SemiBold"
+                                      Margin="-4,0,0,0" ToolTip="Open the page of this job"
+                                      Visibility="{Binding CanOpen, Converter={StaticResource Visible}}" />
+                              <TextBlock Text="{Binding Name}" FontWeight="SemiBold"
+                                         Visibility="{Binding CanOpen, Converter={StaticResource Visible}, ConverterParameter=invert}" />
+                              <TextBlock VerticalAlignment="Center">
+                                <Run Text=" · " /><Run Text="{Binding StartedText, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Status, Mode=OneWay}" />
+                              </TextBlock>
+                            </WrapPanel>
+                            <ProgressBar Minimum="0" Maximum="1" Value="{Binding Value, Mode=OneWay}" Height="4" Margin="0,3,0,2" BorderThickness="0"
+                                         Visibility="{Binding IsDone, Converter={StaticResource Visible}, ConverterParameter=invert}">
+                              <ProgressBar.Style>
+                                <Style TargetType="ProgressBar" BasedOn="{StaticResource {x:Type ProgressBar}}">
+                                  <Setter Property="IsIndeterminate" Value="False" />
+                                  <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasFraction}" Value="False">
+                                      <Setter Property="IsIndeterminate" Value="True" />
+                                    </DataTrigger>
+                                  </Style.Triggers>
+                                </Style>
+                              </ProgressBar.Style>
+                            </ProgressBar>
+                            <!-- The step only while the job runs: a finished job showed "writing pages, committing, pushing …". -->
+                            <TextBlock Style="{StaticResource Subtle}" FontSize="12" TextWrapping="Wrap"
+                                       Visibility="{Binding IsDone, Converter={StaticResource Visible}, ConverterParameter=invert}">
+                              <Run Text="{Binding Step, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding Percent, Mode=OneWay}" />
+                            </TextBlock>
+                            <TextBlock Foreground="{DynamicResource RedFgBrush}" FontSize="12" Text="{Binding Error}" TextWrapping="Wrap"
+                                       Visibility="{Binding Error, Converter={StaticResource Visible}}" />
+                          </StackPanel>
+                        </DockPanel>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  </ScrollViewer>
+                </StackPanel>
+              </Border>
+            </Popup>
+            </Grid>
+          </Grid>
+        </Border>
+        <!-- What is wrong with the project, on every page: wrong rule branch, unreadable project file. -->
+        <Border DockPanel.Dock="Top" Background="{DynamicResource YellowBgBrush}" Padding="28,6"
+                Visibility="{Binding Picker.BranchProblem, Converter={StaticResource Visible}}">
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Copy command" Command="{Binding Picker.CopyCommand}" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding Picker.BranchProblem}" Foreground="{DynamicResource YellowFgBrush}" FontSize="12" VerticalAlignment="Center" />
+          </DockPanel>
+        </Border>
+        <Border DockPanel.Dock="Top" Background="{DynamicResource RedBgBrush}" Padding="28,6"
+                Visibility="{Binding Picker.LoadProblem, Converter={StaticResource Visible}}">
+          <TextBlock Text="{Binding Picker.LoadProblem}" Foreground="{DynamicResource RedFgBrush}" FontSize="12" />
+        </Border>
+       <DockPanel Margin="28,18,28,0">
         <!-- A review runs and another page is shown: one click leads back to it (owner test 19.12.2026). -->
         <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Padding="12,6" Margin="0,0,0,10"
                 Visibility="{Binding ShowRunBar, Converter={StaticResource Visible}}">
@@ -353,10 +397,11 @@
         <ScrollViewer VerticalScrollBarVisibility="Auto">
           <ContentControl Content="{Binding Page}" Margin="0,0,0,24" />
         </ScrollViewer>
+       </DockPanel>
       </DockPanel>
     </Border>
 
-    <!-- Status bar: project state in the accent segment, manager status, jobs, version and updates. -->
+    <!-- Status bar: project in the accent segment, its branches, manager status, jobs, version and updates. -->
     <Border Grid.Row="1" Grid.ColumnSpan="3" Background="{DynamicResource WindowBgBrush}" BorderBrush="{DynamicResource CardBorderBrush}"
             BorderThickness="0,1,0,0" MinHeight="26" AutomationProperties.Name="Status bar">
       <DockPanel>
@@ -365,6 +410,10 @@
           <TextBlock Style="{StaticResource StatusText}" Foreground="{DynamicResource OnAccentBrush}" FontWeight="SemiBold"
                      Text="{Binding Picker.Current.Name}" AutomationProperties.Name="Project" />
         </Border>
+        <TextBlock DockPanel.Dock="Left" Style="{StaticResource StatusText}" Text="{Binding Picker.Details}" MaxWidth="420" ToolTip="{Binding Picker.Details}"
+                   AutomationProperties.Name="Branches" Visibility="{Binding Picker.Current, Converter={StaticResource Visible}}" />
+        <TextBlock DockPanel.Dock="Left" Style="{StaticResource StatusText}" Text="{Binding Picker.BusyText}"
+                   Visibility="{Binding Picker.IsBusy, Converter={StaticResource Visible}}" />
         <TextBlock DockPanel.Dock="Right" Style="{StaticResource StatusText}" AutomationProperties.Name="Version and updates">
           <Hyperlink Command="{Binding Updates.UpdateCommand}" Foreground="{DynamicResource SubtleTextBrush}"><Run Text="{Binding Updates.Footer, Mode=OneWay}" /></Hyperlink>
         </TextBlock>

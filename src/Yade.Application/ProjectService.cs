@@ -53,6 +53,9 @@ public sealed record RuleRow(
 {
     /// <summary>The next step for the manager's button; the text <see cref="Next"/> stays for the command line.</summary>
     public RuleAction Action { get; init; }
+
+    /// <summary>The rule waits in training for its next step: measure, improve or release.</summary>
+    public bool Waits => Action is RuleAction.Measure or RuleAction.Improve or RuleAction.ReleaseObserve or RuleAction.ReleaseReleased;
 }
 
 /// <summary>The rule overview: rows and the problems found while reading rules and cases.</summary>

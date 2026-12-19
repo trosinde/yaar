@@ -2,7 +2,7 @@
 
 ## The page Rules
 
-**Rules** (under Train) lists the rules of the current project, sorted by category, with one button for the next step.
+**Train** › **Rules** lists the rules of the current project, sorted by category, with one button for the next step.
 
 ![The page Rules: five demo rules with category, title, status, level, severity, test cases and the next step; Measure for DEMO-001 and Add cases for DEMO-002](images/rules.png)
 
