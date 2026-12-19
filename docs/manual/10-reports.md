@@ -78,6 +78,9 @@ rule branch. It fetches them when it opens, at most every five minutes; **Refres
 title says when the data was read and how many notes of this computer are not pushed yet (they count all the same).
 When the rule repository cannot be reached, the page shows the last data with a warning instead of only your own.
 
+Reading the rule repository runs as a job: the jobs list shows the step and **Stop**, and you can use other pages
+meanwhile. For five minutes the page then opens at once; **Refresh** reads again.
+
 - **Cards**: cost of the running year so far, its expected total, the projection of the next year, and the execution
   cost per reviewed pull request of the last full month.
 - **Years**: past years with their actual cost; the running year as actual → expected; the next year as projection.

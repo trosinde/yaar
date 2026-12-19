@@ -394,7 +394,6 @@ public sealed class GymPageViewModel : BusyViewModel
     private readonly ITrainNavigator _navigator;
     private MeasurementViewModel? _current;
     private string? _message;
-    private string _models = "";
     private string _measuredText = "";
     private string _openPullRequests = "";
 
@@ -409,6 +408,7 @@ public sealed class GymPageViewModel : BusyViewModel
         CloseCurrentCommand = new RelayCommand(() => Current = null);
         MeasureUntestedCommand = new AsyncCommand(MeasureUntestedAsync, () => _project() is not null);
         MeasureUntestedCommand.Failed += (_, ex) => Message = ex.Message;
+        ModelSettings = new GymModelSettingsViewModel(context, project, Refresh);
         Refresh();
     }
 
@@ -442,12 +442,8 @@ public sealed class GymPageViewModel : BusyViewModel
     /// <summary>Back to the overview after a measurement has ended.</summary>
     public RelayCommand CloseCurrentCommand { get; }
 
-    /// <summary>"Gym models: model-a, model-b".</summary>
-    public string GymModels
-    {
-        get => _models;
-        private set => Set(ref _models, value);
-    }
+    /// <summary>The gym models and the default model, shown and chosen on the page (decision 69).</summary>
+    public GymModelSettingsViewModel ModelSettings { get; }
 
     public MeasurementViewModel? Current
     {
@@ -481,13 +477,13 @@ public sealed class GymPageViewModel : BusyViewModel
             Recent.Clear();
             Measured.Clear();
             MeasuredText = "";
-            GymModels = "";
+            ModelSettings.Clear();
             return;
         }
 
         var publish = _context.Publish;
         Loading = LoadLatest("Reading measurements …", () =>
-            (status: _context.Gym.Status(project.Rules, null), models: YadeConfig.Load(project.Rules, []).Gym.Models,
+            (status: _context.Gym.Status(project.Rules, null), config: YadeConfig.Load(project.Rules, []),
                 rows: ProjectService.Overview(project.Rules, activeOnly: false).Rows, open: publish.Open()), loaded =>
         {
             OpenPullRequests = loaded.open.Count == 0 ? "" : "Waiting to complete: " + string.Join(" · ", loaded.open.Select(p =>
@@ -508,7 +504,7 @@ public sealed class GymPageViewModel : BusyViewModel
                     : run.Updated.ToLocalTime().ToString("HH:mm", CultureInfo.InvariantCulture) + (run.Proposal is { } p ? " · proposal " + p : "")));
             }
 
-            GymModels = loaded.models.Count == 0 ? "Gym models: none in yade.json" : "Gym models: " + string.Join(", ", loaded.models);
+            ModelSettings.Show(project.Rules, loaded.config.Gym.Models, loaded.config.DefaultModel);
         });
     }
 

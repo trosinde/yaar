@@ -47,6 +47,7 @@ public sealed class NewRulesPageViewModel : BusyViewModel
     private readonly ManagerContext _context;
     private readonly Project _project;
     private readonly Func<DateTimeOffset> _now;
+    private readonly Action? _open;
     private List<ReviewerRow> _all = [];
     private int _months = DiscoveryService.DefaultMonths;
     private string _filter = "";
@@ -54,12 +55,13 @@ public sealed class NewRulesPageViewModel : BusyViewModel
     private string? _message;
     private bool _saving;
 
-    public NewRulesPageViewModel(ManagerContext context, Project project, Func<DateTimeOffset>? now = null)
+    public NewRulesPageViewModel(ManagerContext context, Project project, Func<DateTimeOffset>? now = null, Action? open = null)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(project);
         _context = context;
         _project = project;
+        _open = open;
         _now = now ?? (() => DateTimeOffset.Now);
         SelectAllCommand = new RelayCommand(() => SetAll(true), () => Rows.Count > 0);
         ClearCommand = new RelayCommand(() => SetAll(false), () => _all.Exists(r => r.IsChosen));
@@ -126,25 +128,17 @@ public sealed class NewRulesPageViewModel : BusyViewModel
     /// <summary>Collects the chosen people's comments locally (no model) and opens OpenCode with the discovery skill.</summary>
     public AsyncCommand FindCommand { get; }
 
-    /// <summary>Reads who opened review threads in the completed pull requests of the period, in the background.</summary>
+    /// <summary>Reads who opened review threads in the completed pull requests of the period, as a job
+    /// (decision 68).</summary>
     public void Scan()
     {
         var project = _project;
         var to = _now();
         var from = DiscoveryService.Start(to, _months);
         var discovery = _context.Discovery;
-        Loading = LoadLatest("Reading who wrote review comments …", (ReviewerScan? scan, string? problem) () =>
-        {
-            try
-            {
-                return (discovery.Reviewers(project, from, to), null);
-            }
-            catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or IOException or ArgumentException or TaskCanceledException)
-            {
-                _context.Log.Warning("discovery", "reviewers not read", ex);
-                return (null, ex.Message);
-            }
-        }, loaded => Apply(loaded.scan, loaded.problem));
+        Loading = LoadAsJob(_context.Jobs, "Read who wrote review comments in " + project.Name,
+            (step, cancel) => discovery.Reviewers(project, from, to, step, cancel),
+            scan => Apply(scan, null), problem => Apply(null, problem), canStop: true, _open);
     }
 
     private void Apply(ReviewerScan? scan, string? problem)

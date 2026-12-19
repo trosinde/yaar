@@ -46,6 +46,46 @@ public sealed class TrainPagesTests : IDisposable
     }
 
     [Fact]
+    public async Task Gym_page_chooses_gym_models_and_default_model()
+    {
+        _manager.WithEndpoint(FakeEndpoint.Correct());
+        var rules = _manager.DemoCopy();
+        RuleConfigFile.WriteGymModels(rules, ["model-a", "gone-model"]);
+        var main = await MainOn(rules);
+        main.Navigate("gym");
+        var page = Assert.IsType<GymPageViewModel>(main.Page);
+        await page.Loading;
+        var models = page.ModelSettings;
+        Assert.Equal("Gym models (2): model-a · gone-model", models.GymText);
+        Assert.StartsWith("Default model: ", models.DefaultText, StringComparison.Ordinal);
+
+        await models.OpenCommand.ExecuteAsync(null);
+
+        Assert.True(models.IsOpen);
+        Assert.Equal(new[] { "gone-model", "model-a" }, models.Choices.Where(c => c.IsSelected).Select(c => c.Model).Order(StringComparer.Ordinal));
+        Assert.StartsWith("2 of 5 models chosen", models.ChosenText, StringComparison.Ordinal);
+
+        foreach (var choice in models.Choices)
+        {
+            choice.IsSelected = false;
+        }
+
+        Assert.False(models.SaveCommand.CanExecute(null));
+        models.Choices.Single(c => c.Model == "model-b").IsSelected = true;
+        models.DefaultModel = "model-b";
+        await models.SaveCommand.ExecuteAsync(null);
+        await page.Loading;
+
+        Assert.False(models.IsOpen);
+        Assert.StartsWith("Saved in yade.json and committed (", models.Message, StringComparison.Ordinal);
+        Assert.Equal("Gym models (1): model-b", models.GymText);
+        Assert.Equal("Default model: model-b", models.DefaultText);
+        var saved = RuleConfigFile.Settings(rules);
+        Assert.Equal("model-b", Assert.Single(saved.GymModels));
+        Assert.Equal("model-b", saved.DefaultModel);
+    }
+
+    [Fact]
     public async Task Rules_page_lists_the_demo_rules_with_one_next_step_each()
     {
         _manager.WithModels();

@@ -65,6 +65,14 @@ jobs:
             docs/assets/*.png
           if-no-files-found: error
 
+      # Open drop-down, calendar, title bar and the gym models: only to look at in a pull request, never committed.
+      - name: Upload pictures of the controls
+        uses: actions/upload-artifact@v7
+        with:
+          name: controls
+          path: artifacts/controls/*.png
+          if-no-files-found: warn
+
   commit:
     name: Commit screenshots to the branch
     needs: render

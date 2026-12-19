@@ -26,7 +26,8 @@
 
       <!-- List of all findings -->
       <DataGrid x:Name="List" ItemsSource="{Binding Items}" SelectedItem="{Binding Selected, Mode=TwoWay}" SelectionUnit="FullRow"
-                MaxHeight="680" VerticalAlignment="Top" AutomationProperties.Name="Findings" RowHeight="NaN">
+                MaxHeight="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}, Converter={StaticResource Remaining}, ConverterParameter=130}"
+                VerticalAlignment="Top" AutomationProperties.Name="Findings" RowHeight="NaN">
         <DataGrid.Columns>
           <DataGridTextColumn Header="Severity" Binding="{Binding Severity, Mode=OneWay}" Width="90" />
           <DataGridTemplateColumn Header="Rule · place" Width="*" SortMemberPath="Rule">

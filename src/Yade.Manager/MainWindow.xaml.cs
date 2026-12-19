@@ -6,6 +6,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Yade.Manager.Core;
+using Yade.Manager.Platform;
 
 namespace Yade.Manager;
 
@@ -19,6 +20,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        SourceInitialized += (_, _) => TitleBar.Apply(this);
         DataContextChanged += (_, e) =>
         {
             if (e.OldValue is MainViewModel old)

@@ -34,6 +34,44 @@ public sealed class ReportingPagesTests : IDisposable
     }
 
     [Fact]
+    public async Task Reading_costs_is_a_job_with_its_error_in_the_jobs_list()
+    {
+        var main = await Main();
+        await ((QualityReportViewModel)main.Page).Loading;
+        main.Navigate("costs");
+        var page = Assert.IsType<CostsPageViewModel>(main.Page);
+        await page.Loading;
+
+        var job = Assert.Single(main.Jobs.Jobs, j => j.Name == "Read costs of demo");
+        Assert.Equal("failed", job.Status);
+        Assert.Equal(page.Problem, job.Error);
+        Assert.True(job.CanStop);
+        Assert.False(page.IsBusy);
+
+        main.Navigate("todo");
+        job.OpenCommand.Execute(null);
+        Assert.IsType<CostsPageViewModel>(main.Page);
+    }
+
+    [Fact]
+    public async Task Reports_that_ask_azure_devops_are_jobs()
+    {
+        var main = await Main();
+        await ((QualityReportViewModel)main.Page).Loading;
+        main.Navigate("coverage");
+        await ((CoverageViewModel)main.Page).Loading;
+        main.Navigate("impact");
+        var impact = (EffectivenessViewModel)main.Page;
+        await impact.Loading;
+        impact.ThreadsCommand.Execute(null);
+        await impact.Loading;
+
+        Assert.Equal(new[] { "Read comment threads of demo", "Read quality report of demo", "Read review coverage of demo" },
+            main.Jobs.Jobs.Select(j => j.Name).Order(StringComparer.Ordinal));
+        Assert.All(main.Jobs.Jobs, j => Assert.Equal("done", j.Status));
+    }
+
+    [Fact]
     public async Task Quality_report_reviews_new_pull_requests_after_a_question_and_exports_markdown()
     {
         var main = await Main();

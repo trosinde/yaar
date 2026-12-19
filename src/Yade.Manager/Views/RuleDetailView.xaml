@@ -85,7 +85,7 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
           </StackPanel>
-          <DataGrid ItemsSource="{Binding Measurements}" MaxHeight="260">
+          <DataGrid ItemsSource="{Binding Measurements}">
             <DataGrid.Columns>
               <DataGridTextColumn Header="When" Binding="{Binding When}" Width="130" />
               <DataGridTextColumn Header="Result" Binding="{Binding Proposal}" Width="150" />

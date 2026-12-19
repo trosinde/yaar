@@ -7,7 +7,8 @@ the command line: what you set up in one is there in the other.
 
 The manager has one dark look, "Night Ops", whatever Windows uses for apps: dark surfaces, one light green accent for
 the next step, monospace for ids, paths, commits and numbers. Severity is always a coloured square and a word or a
-number: red critical, orange major, grey minor.
+number: red critical, orange major, grey minor. On Windows 11 the title bar has the same colours; Windows 10 shows its own
+dark title bar.
 
 ## Areas and navigation
 
@@ -40,12 +41,12 @@ project. Escape closes the search.
 ## Jobs
 
 Everything that can take longer than a moment runs as a **job** in the background: measurements, review runs,
-releases, syncs, updates. The window stays usable, you can leave the page, and closing the window keeps jobs running.
+releases, syncs, updates, and reports that fetch data. The window stays usable, you can leave the page, and closing the window keeps jobs running.
 
 When a job runs longer than a second, a ring appears at the top right of every page: filled by the part done (for
 example "1 running · 75 %"), or spinning while the amount is not known. A click on the ring opens the list of jobs – running ones first, newest
 first; the list scrolls – with name, start time, a bar, the current step and the error of a failed job. The name of a
-review run, a refresh, a push or a wiki update is a link back to its page. **Stop** ends a job that can stop; **Clear
+review run, a report, a refresh, a push or a wiki update is a link back to its page. **Stop** ends a job that can stop; **Clear
 done** empties the list. A job that failed after you moved on stays in the list with its error ("1 failed" next to the
 ring). While a review runs, a bar above every other page shows its step; **Show** opens the run again.
 
@@ -55,6 +56,9 @@ ring). While a review runs, a bar above every other page shows its step; **Show*
 | Measurement (gym) | `12 / 40 calls · about 2 min left` | yes – nothing is saved |
 | Release | `committing …`, `pushing …` | no |
 | Update wiki | `writing examples and pages, committing, pushing …` | no |
+| Read costs | `fetching the usage records …`, `reading gym result 12 of 40 …` | yes – after the running git command |
+| Read quality report, comment threads, who wrote review comments | `reading the pull requests of the period …` | yes |
+| Read review coverage | `reading the completed pull requests and their votes …` | no |
 | Model check, GitHub Copilot sign-in | `checking the models …`, `waiting for the sign-in …` | no |
 | Update | `downloading 45 %`, `installing …` | no |
 

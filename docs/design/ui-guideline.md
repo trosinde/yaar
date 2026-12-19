@@ -30,6 +30,8 @@ much as with the mouse.
 | Page | rest | page title (`PageTitle`), lead (`Lead`), cards, tables; the jobs ring at the top right |
 | Status bar | bottom, 26 px | accent segment with the project state, manager status, jobs, version and updates |
 
+The title bar is the one of Windows in the window's colours (`WindowBgBrush`, text `SubtleTextBrush`).
+
 Dialogs and the setup assistant sit on `ScrimBrush` over the window. The tray menu follows the owner's MCP tray
 standard, in these colours.
 
@@ -69,7 +71,9 @@ manager uses the Windows fonts above with the same roles.
 
 - Radii only 0 · 2 · 4 · 6 · 8 · 12: cards and popups 12, buttons and inputs 8, nav items 6, pills 4.
 - Spacing on a 4 px grid; page padding 28, card padding 16–20, gap between cards 12–16.
-- Buttons at least 32 px high, primary buttons on a page 36 px.
+- Buttons and inputs at least 32 px high, primary buttons on a page 36 px.
+- A table has no fixed height: it grows with the page, or – next to buttons that must stay visible – fills the window with
+  `MaxHeight` through the converter `Remaining` (height of the page area minus what stands around the table).
 
 ## 6. Components
 
@@ -77,12 +81,21 @@ manager uses the Windows fonts above with the same roles.
 |---|---|
 | Button | `ButtonBgBrush`, border `ButtonBorderBrush`, radius 8; `Primary` in the accent; `Link` text only |
 | Key hint | monospace, small border, e.g. `P` `F` `S` `K`, `Enter`, `Ctrl+K` |
+| Input | text box, password box, drop-down, date picker: `InputBgBrush`, border `InputBorderBrush`, radius 8; border `AccentBrush` with the focus |
+| List of an input | drop-down list and calendar: `CardBgBrush`, border `ButtonBorderBrush`, radius 12; entry under the mouse `ButtonHoverBrush`, chosen one in the accent |
+| Check box, radio button | 18 px, border `FaintTextBrush`; on: accent with a dark mark |
+| Tabs | text on the page with a line below; the chosen one in `TextBrush` with an accent underline |
+| Scroll bar | slim thumb in `FaintTextBrush`, no track, no arrows |
+| Tooltip | `ButtonBgBrush`, border `ButtonBorderBrush`, radius 6 |
 | Pill | `Pill` with `Tag` Green / Yellow / Red / Grey; status of a rule: released green, observe info, draft grey |
 | Table | `DataGrid` style: monospace upper-case headers in `SubtleTextBrush`, rows 34 px, horizontal lines only, sorted column with ▲ ▼ |
 | Gym boxes | filled accent square = did what it should, red outline = did not, dashed = not run, grey outline = waiting |
 | Code | `CodeView` (AvalonEdit): `CodeBgBrush`, `MonoFont`, line numbers, hit line in `RedBgBrush`, added lines in `GreenBgBrush`; syntax colours that are too dark for the ground are lightened |
 | Progress | jobs ring in the header, bars in the accent; never a modal wait |
 | Allow / Ask / Block | segmented switch: Allow accent, Ask `MajorBrush`, Block `CriticalBrush`, text `OnAccentBrush` |
+
+The templates of the standard controls are in `Themes/Controls.xaml`. The Windows templates paint light surfaces whatever
+`Background` says, so a view never uses a standard control without a template there.
 
 ## 7. Screens
 
@@ -133,6 +146,8 @@ parts and components are shown inside a page.
 6. The tray icon and the tray menu dot use the tray colours of `tokens.json`.
 7. No colour literal in C# of the manager (controls such as `CodeView` and `MarkdownView` take token brushes); only
    the tray code draws with the tray colours.
+
+8. Every standard control used in a view has a template in `Themes/`, and no table has a fixed height.
 
 ## 9. Designs and screenshots
 

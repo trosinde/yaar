@@ -32,7 +32,9 @@
       </StackPanel>
       <TextBlock Text="{Binding SignInCode}" FontWeight="SemiBold" Margin="0,10,0,0" Visibility="{Binding SignInCode, Converter={StaticResource Visible}}" />
       <TextBlock Text="{Binding CheckSummary}" FontWeight="SemiBold" Margin="0,10,0,0" Visibility="{Binding CheckSummary, Converter={StaticResource Visible}}" />
-      <DataGrid ItemsSource="{Binding Models}" Margin="0,8,0,0" MaxHeight="320" Visibility="{Binding Models.Count, Converter={StaticResource Visible}}">
+      <DataGrid ItemsSource="{Binding Models}" Margin="0,8,0,0"
+                MaxHeight="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}, Converter={StaticResource Remaining}, ConverterParameter=310}"
+                Visibility="{Binding Models.Count, Converter={StaticResource Visible}}">
         <DataGrid.Columns>
           <DataGridTextColumn Header="Model" Binding="{Binding Model}" Width="*" />
           <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="2*" />
@@ -50,17 +52,16 @@
           <TextBlock Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,4,0,8"
                      Text="The gym measures each rule with these models, cheapest first. Two or three of different price are enough." />
           <Button Content="List models" Command="{Binding LoadCommand}" HorizontalAlignment="Left" />
-          <ScrollViewer MaxHeight="220" VerticalScrollBarVisibility="Auto" Margin="0,8,0,0">
-            <ItemsControl ItemsSource="{Binding Choices}" AutomationProperties.Name="Gym models">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate DataType="{x:Type vm:GymModelChoice}">
-                  <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" Margin="0,2">
-                    <TextBlock><Run Text="{Binding Model, Mode=OneWay}" /><Run Text="   " /><Run Text="{Binding Price, Mode=OneWay}" Foreground="{DynamicResource SubtleTextBrush}" /></TextBlock>
-                  </CheckBox>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </ScrollViewer>
+          <ItemsControl ItemsSource="{Binding Choices}" AutomationProperties.Name="Gym models" Margin="0,8,0,0">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="{x:Type vm:GymModelChoice}">
+                <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" Margin="0,2">
+                  <TextBlock TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"><Run Text="{Binding Model, Mode=OneWay}" /><Run Text="   " /><Run Text="{Binding Price, Mode=OneWay}" Foreground="{DynamicResource SubtleTextBrush}" /></TextBlock>
+                </CheckBox>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
           <Button Style="{StaticResource Primary}" Content="Save gym models" Command="{Binding SaveCommand}" HorizontalAlignment="Left" Margin="0,8,0,0" />
           <TextBlock Text="{Binding Message}" Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,6,0,0" />
         </StackPanel>

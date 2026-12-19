@@ -19,11 +19,13 @@ public abstract class ReportPageViewModel : BusyViewModel
     private string _to;
     private string? _problem;
 
-    protected ReportPageViewModel(ManagerContext context, Project project, int days)
+    /// <param name="open">Shows this page again; the link of its jobs (decision 68).</param>
+    protected ReportPageViewModel(ManagerContext context, Project project, int days, Action? open)
     {
         ArgumentNullException.ThrowIfNull(context);
         Context = context;
         Project = project;
+        OpenPage = open;
         var today = Today;
         _from = today.AddDays(-days).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         _to = today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
@@ -33,6 +35,8 @@ public abstract class ReportPageViewModel : BusyViewModel
     protected ManagerContext Context { get; }
 
     protected Project Project { get; }
+
+    protected Action? OpenPage { get; }
 
     protected static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
 
@@ -130,7 +134,7 @@ public sealed class QualityReportViewModel : ReportPageViewModel
     private QualityReport? _report;
     private string? _message;
 
-    public QualityReportViewModel(ManagerContext context, Project project, ITrainNavigator navigator) : base(context, project, 90)
+    public QualityReportViewModel(ManagerContext context, Project project, ITrainNavigator navigator, Action? open = null) : base(context, project, 90, open)
     {
         _navigator = navigator;
         ReviewNewCommand = new AsyncCommand(ReviewNewAsync, () => _plan is { New.Count: > 0 } && !IsBusy);
@@ -223,27 +227,24 @@ public sealed class QualityReportViewModel : ReportPageViewModel
 
         var reporting = Context.Reporting;
         var (project, includeOpen) = (Project, _includeOpen);
-        Loading = LoadLatest("Reading pull requests and saved reviews …", (QualityPlan? plan, QualityReport? report, string? problem) () =>
+        Loading = LoadAsJob(Context.Jobs, "Read quality report of " + project.Name, (step, cancel) =>
         {
-            try
-            {
-                var plan = reporting.PlanQuality(project, period, includeOpen);
-                return (plan, reporting.Quality(project, plan, Today), null);
-            }
-            catch (Exception ex) when (Expected(ex))
-            {
-                Context.Log.Warning("report", "quality report not built", ex);
-                return (null, null, ex.Message);
-            }
-        }, loaded =>
-        {
-            _plan = loaded.plan;
-            Report = loaded.report;
-            Problem = loaded.problem;
-            OnPropertyChanged(nameof(PlanText));
-            OnPropertyChanged(nameof(ReviewNewLabel));
-            ReviewNewCommand.Refresh();
-        });
+            step.Report("reading the pull requests of the period …");
+            var plan = reporting.PlanQuality(project, period, includeOpen);
+            cancel.ThrowIfCancellationRequested();
+            step.Report("evaluating the saved reviews …");
+            return (plan, report: reporting.Quality(project, plan, Today));
+        }, loaded => Apply(loaded.plan, loaded.report, null), problem => Apply(null, null, problem), canStop: true, OpenPage);
+    }
+
+    private void Apply(QualityPlan? plan, QualityReport? report, string? problem)
+    {
+        _plan = plan;
+        Report = report;
+        Problem = problem;
+        OnPropertyChanged(nameof(PlanText));
+        OnPropertyChanged(nameof(ReviewNewLabel));
+        ReviewNewCommand.Refresh();
     }
 
     private static string Estimate(QualityPlan plan) => plan.EstimatedUsd is { } usd
@@ -330,7 +331,7 @@ public sealed class EffectivenessViewModel : ReportPageViewModel
     private EffectivenessRowViewModel? _selected;
     private string _summary = "";
 
-    public EffectivenessViewModel(ManagerContext context, Project project, ITrainNavigator navigator) : base(context, project, 60)
+    public EffectivenessViewModel(ManagerContext context, Project project, ITrainNavigator navigator, Action? open = null) : base(context, project, 60, open)
     {
         _navigator = navigator;
         ThreadsCommand = new RelayCommand(() => Load(threads: true));
@@ -376,31 +377,44 @@ public sealed class EffectivenessViewModel : ReportPageViewModel
 
         var reporting = Context.Reporting;
         var project = Project;
-        Loading = LoadLatest(threads ? "Reading comment threads from Azure DevOps …" : "Reading saved reviews and decisions …", (EffectivenessReport? report, string? problem) () =>
+        if (threads)
+        {
+            // One request per pull request: a job (decision 68); the saved reviews alone are read from this computer.
+            Loading = LoadAsJob(Context.Jobs, "Read comment threads of " + project.Name, (step, cancel) =>
+            {
+                step.Report("reading the comment threads from Azure DevOps …");
+                return reporting.Effectiveness(project, period.Start, threads: true, cancel);
+            }, report => Apply(report, null), problem => Problem = problem, canStop: true, OpenPage);
+            return;
+        }
+
+        Loading = LoadLatest("Reading saved reviews and decisions …", (EffectivenessReport? report, string? problem) () =>
         {
             try
             {
-                return (reporting.Effectiveness(project, period.Start, threads), null);
+                return (reporting.Effectiveness(project, period.Start), null);
             }
             catch (Exception ex) when (Expected(ex))
             {
                 Context.Log.Warning("report", "rule effectiveness not built", ex);
                 return (null, ex.Message);
             }
-        }, loaded =>
-        {
-            var keep = _selected?.Row.RuleId;
-            Rows.Clear();
-            foreach (var row in loaded.report?.Rules ?? [])
-            {
-                Rows.Add(new EffectivenessRowViewModel(row));
-            }
+        }, loaded => Apply(loaded.report, loaded.problem));
+    }
 
-            Problem = loaded.problem;
-            Summary = loaded.report is { } r ? string.Create(CultureInfo.InvariantCulture,
-                $"From {r.Reviews} reviews and your decisions on this computer since {From} · marks from {r.MinReviews} reviews on") : "";
-            Selected = Rows.FirstOrDefault(x => x.Row.RuleId == keep) ?? Rows.FirstOrDefault(x => x.IsReady) ?? Rows.FirstOrDefault(x => x.Row.Status == RuleStatus.Observe) ?? Rows.FirstOrDefault();
-        });
+    private void Apply(EffectivenessReport? report, string? problem)
+    {
+        var keep = _selected?.Row.RuleId;
+        Rows.Clear();
+        foreach (var row in report?.Rules ?? [])
+        {
+            Rows.Add(new EffectivenessRowViewModel(row));
+        }
+
+        Problem = problem;
+        Summary = report is { } r ? string.Create(CultureInfo.InvariantCulture,
+            $"From {r.Reviews} reviews and your decisions on this computer since {From} · marks from {r.MinReviews} reviews on") : "";
+        Selected = Rows.FirstOrDefault(x => x.Row.RuleId == keep) ?? Rows.FirstOrDefault(x => x.IsReady) ?? Rows.FirstOrDefault(x => x.Row.Status == RuleStatus.Observe) ?? Rows.FirstOrDefault();
     }
 }
 
@@ -411,7 +425,7 @@ public sealed class CoverageViewModel : ReportPageViewModel
     private string _group;
     private CoverageReport? _report;
 
-    public CoverageViewModel(ManagerContext context, Project project) : base(context, project, 90)
+    public CoverageViewModel(ManagerContext context, Project project, Action? open = null) : base(context, project, 90, open)
     {
         _group = context.Settings.CoverageGroups is { } groups && groups.TryGetValue(project.Name, out var g) ? g : "";
         Reload();
@@ -478,32 +492,27 @@ public sealed class CoverageViewModel : ReportPageViewModel
         Context.Settings = Context.Settings with { CoverageGroups = groups };
         var reporting = Context.Reporting;
         var project = Project;
-        Loading = LoadLatest("Reading completed pull requests …", (CoverageReport? report, string? problem) () =>
+        Loading = LoadAsJob(Context.Jobs, "Read review coverage of " + project.Name, (step, _) =>
         {
-            try
-            {
-                return (reporting.Coverage(project, period, group, Today), null);
-            }
-            catch (Exception ex) when (Expected(ex))
-            {
-                Context.Log.Warning("report", "review coverage not built", ex);
-                return (null, ex.Message);
-            }
-        }, loaded =>
-        {
-            Report = loaded.report;
-            Problem = loaded.problem;
-            if (loaded.report is { } report)
-            {
-                Groups.Clear();
-                foreach (var name in report.Groups)
-                {
-                    Groups.Add(name);
-                }
-            }
+            step.Report("reading the completed pull requests and their votes …");
+            return reporting.Coverage(project, period, group, Today);
+        }, report => Apply(report, null), problem => Apply(null, problem), open: OpenPage);
+    }
 
-            OnPropertyChanged(nameof(ShareTitle));
-            OnPropertyChanged(nameof(ShareNote));
-        });
+    private void Apply(CoverageReport? report, string? problem)
+    {
+        Report = report;
+        Problem = problem;
+        if (report is not null)
+        {
+            Groups.Clear();
+            foreach (var name in report.Groups)
+            {
+                Groups.Add(name);
+            }
+        }
+
+        OnPropertyChanged(nameof(ShareTitle));
+        OnPropertyChanged(nameof(ShareNote));
     }
 }

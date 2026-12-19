@@ -1,5 +1,6 @@
 using System.Globalization;
 using Yade.Application;
+using Yade.Core;
 using Yade.Manager.Core.Mvvm;
 
 namespace Yade.Manager.Core;
@@ -17,6 +18,7 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
     private GymPageViewModel? _gym;
     private RulesPageViewModel? _rules;
     private ReviewSession? _session;
+    private readonly Dictionary<string, BusyViewModel> _loading = new(StringComparer.Ordinal);
     private RunReviewViewModel? _run;
     private bool _searchOpen;
     private bool _jobsOpen;
@@ -58,12 +60,13 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
         {
             RefreshStatus();
             _rules = null;
+            _loading.Clear();
             _session?.Dispose();
             _session = null;
             SetRun(null);
             _gym?.Refresh();
             if (_pageKey is NavigationMap.Rules or NavigationMap.Gym or NavigationMap.NewRules or NavigationMap.ToDo or NavigationMap.PullRequests or NavigationMap.LastRun
-                or NavigationMap.QualityReport or NavigationMap.Effectiveness or NavigationMap.Coverage)
+                or NavigationMap.QualityReport or NavigationMap.Effectiveness or NavigationMap.Coverage or NavigationMap.Costs)
             {
                 Navigate(_pageKey);
             }
@@ -291,14 +294,14 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
             NavigationMap.Settings => SettingsPage(),
             NavigationMap.Rules when Picker.Current is not null => RulesPage(),
             NavigationMap.Gym when Picker.Current is not null => GymPage(),
-            NavigationMap.NewRules when Picker.Current is not null => new NewRulesPageViewModel(_context, Picker.Current),
+            NavigationMap.NewRules when Picker.Current is not null => Loaded(entry.Key, (p, open) => new NewRulesPageViewModel(_context, p, open: open)),
             NavigationMap.ToDo when Picker.Current is not null => new ToDoPageViewModel(_context, Session(), this, this),
             NavigationMap.PullRequests when Picker.Current is not null => new PullRequestsPageViewModel(_context, Session(), this),
             NavigationMap.LastRun when Picker.Current is not null => new LastRunPageViewModel(_context, Session(), this),
-            NavigationMap.QualityReport when Picker.Current is not null => new QualityReportViewModel(_context, Picker.Current, this),
-            NavigationMap.Effectiveness when Picker.Current is not null => new EffectivenessViewModel(_context, Picker.Current, this),
-            NavigationMap.Coverage when Picker.Current is not null => new CoverageViewModel(_context, Picker.Current),
-            NavigationMap.Costs when Picker.Current is not null => new CostsPageViewModel(_context, Picker.Current),
+            NavigationMap.QualityReport when Picker.Current is not null => Loaded(entry.Key, (p, open) => new QualityReportViewModel(_context, p, this, open)),
+            NavigationMap.Effectiveness when Picker.Current is not null => Loaded(entry.Key, (p, open) => new EffectivenessViewModel(_context, p, this, open)),
+            NavigationMap.Coverage when Picker.Current is not null => Loaded(entry.Key, (p, open) => new CoverageViewModel(_context, p, open)),
+            NavigationMap.Costs when Picker.Current is not null => Loaded(entry.Key, (p, open) => new CostsPageViewModel(_context, p, open)),
             _ when Picker.Current is null => new PlannedPageViewModel(entry, setup: ShowSetup),
             _ => new PlannedPageViewModel(entry),
         };
@@ -314,6 +317,19 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
         OnPropertyChanged(nameof(PageKey));
         _context.Log.Info("perf", string.Create(CultureInfo.InvariantCulture,
             $"navigate {entry.Key} · {_page?.GetType().Name} · page created {created.TotalMilliseconds:0} ms · settings saved {(watch.Elapsed - created).TotalMilliseconds:0} ms"));
+    }
+
+    /// <summary>A page that reads its data as a job (decision 68). While the job runs the same page is shown again, so
+    /// leaving and coming back never starts the job a second time.</summary>
+    private BusyViewModel Loaded(string key, Func<Project, Action, BusyViewModel> create)
+    {
+        if (!_loading.TryGetValue(key, out var page) || !page.IsBusy)
+        {
+            page = create(Picker.Current!, () => Navigate(key));
+            _loading[key] = page;
+        }
+
+        return page;
     }
 
     /// <summary>The window reports how long the page took until it was drawn (layout and rendering on the UI thread).</summary>

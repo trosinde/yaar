@@ -14,6 +14,7 @@
       <local:TrayDotConverter x:Key="TrayDot" />
       <local:EqualsConverter x:Key="EqualsTo" />
       <local:ScaleConverter x:Key="Scale" />
+      <local:RemainingConverter x:Key="Remaining" />
     </ResourceDictionary>
   </Application.Resources>
 </Application>

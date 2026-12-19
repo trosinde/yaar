@@ -130,6 +130,50 @@ public sealed partial class DesignGuidelineTests
         Assert.True(problems.Count == 0, $"{file} breaks the UI guideline:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");
     }
 
+    /// <summary>Controls whose Windows template paints light surfaces whatever Background says (owner test 19.12.2026:
+    /// white drop-downs, tabs and date pickers with light text).</summary>
+    private static readonly string[] _windowsControls =
+    [
+        "Calendar", "CheckBox", "ComboBox", "ContextMenu", "DatePicker", "Expander", "GroupBox", "ListBox", "ListView", "Menu", "PasswordBox",
+        "ProgressBar", "RadioButton", "RichTextBox", "ScrollBar", "Slider", "StatusBar", "TabControl", "TextBox", "ToggleButton", "ToolBar", "ToolTip", "TreeView",
+    ];
+
+    [Fact]
+    public void Every_standard_control_has_a_night_ops_template()
+    {
+        var styled = new[] { "Themes/Styles.xaml", "Themes/Controls.xaml" }
+            .SelectMany(f => Load(f).Root!.Elements())
+            .Where(e => e.Name.LocalName == "Style" && Key(e) is null
+                && e.Elements().Any(s => s.Name.LocalName == "Setter" && (string?)s.Attribute("Property") == "Template"))
+            .Select(e => ((string?)e.Attribute("TargetType") ?? "").Replace("{x:Type ", "", StringComparison.Ordinal).TrimEnd('}'))
+            .ToHashSet(StringComparer.Ordinal);
+
+        // Scroll bars and tooltips come with other controls and with ToolTip="…", so they are always needed.
+        var used = XamlFiles().Where(f => !f.StartsWith("Themes/", StringComparison.Ordinal))
+            .SelectMany(f => Load(f).Descendants().Select(e => (File: f, Control: e.Name.LocalName)))
+            .Where(u => _windowsControls.Contains(u.Control, StringComparer.Ordinal))
+            .Concat([(File: "every page", Control: "ScrollBar"), (File: "every page", Control: "ToolTip")]);
+
+        var missing = used.Where(u => !styled.Contains(u.Control)).Select(u => $"{u.Control} ({u.File})").Distinct(StringComparer.Ordinal).ToList();
+        Assert.True(missing.Count == 0, "Standard controls in the light Windows look; give them a template in Themes/Controls.xaml: " + string.Join(", ", missing));
+    }
+
+    [Fact]
+    public void Tables_have_no_fixed_height()
+    {
+        var problems = XamlFiles()
+            .SelectMany(f => Load(f).Descendants().Where(e => e.Name.LocalName is "DataGrid" or "GridTable")
+                .Where(e => new[] { "Height", "MaxHeight" }.Any(a => (string?)e.Attribute(a) is { } value && !value.StartsWith('{')))
+                .Select(e => string.Create(CultureInfo.InvariantCulture, $"{f} line {((IXmlLineInfo)e).LineNumber}")))
+            .ToList();
+
+        Assert.True(problems.Count == 0, "A table grows with the page or fills the window (converter Remaining), never a fixed height: " + string.Join(", ", problems));
+    }
+
+    [Fact]
+    public void Title_bar_takes_the_colours_of_the_window() =>
+        Assert.Contains("TitleBar.Apply(this)", File.ReadAllText(Path.Join(_manager, "MainWindow.xaml.cs")), StringComparison.Ordinal);
+
     [Fact]
     public void Code_behind_and_controls_take_colours_from_the_tokens()
     {
