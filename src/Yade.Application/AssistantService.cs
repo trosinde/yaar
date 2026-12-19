@@ -1,3 +1,4 @@
+using System.Runtime.Versioning;
 using Microsoft.Win32;
 
 namespace Yade.Application;
@@ -41,49 +42,38 @@ public sealed class AssistantService(Func<IEnumerable<string>> installedPrograms
     private string? FindOnPath()
     {
         var path = variables("PATH") ?? "";
-        foreach (var dir in path.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-        {
-            foreach (var name in OpenCodeFiles)
-            {
-                var file = Path.Join(dir, name);
-                if (File.Exists(file))
-                {
-                    return file;
-                }
-            }
-        }
-
-        return null;
+        return path.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .SelectMany(dir => OpenCodeFiles.Select(name => Path.Join(dir, name)))
+            .FirstOrDefault(File.Exists);
     }
 
     /// <summary>Display names under the uninstall keys of the current user and the machine (Windows only).</summary>
-    private static List<string> InstalledProgramNames()
+    private static List<string> InstalledProgramNames() =>
+        OperatingSystem.IsWindows() ? WindowsProgramNames() : [];
+
+    [SupportedOSPlatform("windows")]
+    private static List<string> WindowsProgramNames()
     {
-        var names = new List<string>();
-        if (!OperatingSystem.IsWindows())
-        {
-            return names;
-        }
-
         const string Uninstall = @"Software\Microsoft\Windows\CurrentVersion\Uninstall";
-        foreach (var root in new[] { Registry.CurrentUser, Registry.LocalMachine })
+        var names = new List<string>();
+        foreach (var key in new[] { Registry.CurrentUser, Registry.LocalMachine }.Select(root => root.OpenSubKey(Uninstall)))
         {
-            using var key = root.OpenSubKey(Uninstall);
-            if (key is null)
+            using (key)
             {
-                continue;
-            }
-
-            foreach (var sub in key.GetSubKeyNames())
-            {
-                using var entry = key.OpenSubKey(sub);
-                if (entry?.GetValue("DisplayName") is string name)
+                if (key is not null)
                 {
-                    names.Add(name);
+                    names.AddRange(key.GetSubKeyNames().Select(sub => DisplayName(key, sub)).OfType<string>());
                 }
             }
         }
 
         return names;
+    }
+
+    [SupportedOSPlatform("windows")]
+    private static string? DisplayName(RegistryKey key, string sub)
+    {
+        using var entry = key.OpenSubKey(sub);
+        return entry?.GetValue("DisplayName") as string;
     }
 }
