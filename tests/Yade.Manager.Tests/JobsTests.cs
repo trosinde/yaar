@@ -77,29 +77,38 @@ public sealed class JobsTests : IDisposable
         using var unknown = new ManualResetEventSlim();
         using var release = new ManualResetEventSlim();
 
-        var review = context.Jobs.Run("Review #42", (step, token) =>
+        // The jobs wait for the test, not for a clock: with a timeout a busy runner could end the first job before the
+        // second one started, and the ring counted one job (release v0.1.0-rc6). "finally" lets them end on a failure.
+        Task<int> review = Task.FromResult(0), sync = Task.FromResult(0);
+        try
         {
-            step.Report("#42 · 3 of 4 rules", 0.75);
-            known.Set();
-            release.Wait(TimeSpan.FromSeconds(30), token);
-            return 0;
-        });
-        known.Wait(TestContext.Current.CancellationToken);
-        Assert.Equal(("1 running · 75 %", 0.75, false), (main.RingText, main.RingValue, main.RingSpins));
-        Assert.Equal("75 %", context.Jobs.Jobs[0].Percent);
+            review = context.Jobs.Run("Review #42", (step, token) =>
+            {
+                step.Report("#42 · 3 of 4 rules", 0.75);
+                known.Set();
+                release.Wait(token);
+                return 0;
+            });
+            known.Wait(TestContext.Current.CancellationToken);
+            Assert.Equal(("1 running · 75 %", 0.75, false), (main.RingText, main.RingValue, main.RingSpins));
+            Assert.Equal("75 %", context.Jobs.Jobs[0].Percent);
 
-        var sync = context.Jobs.Run("Sync rules of demo", (step, token) =>
+            sync = context.Jobs.Run("Sync rules of demo", (step, token) =>
+            {
+                step.Report("fetching …");
+                unknown.Set();
+                release.Wait(token);
+                return 0;
+            });
+            unknown.Wait(TestContext.Current.CancellationToken);
+            Assert.Equal(("2 running", true), (main.RingText, main.RingSpins));
+            Assert.False(context.Jobs.Jobs[1].HasFraction);
+        }
+        finally
         {
-            step.Report("fetching …");
-            unknown.Set();
-            release.Wait(TimeSpan.FromSeconds(30), token);
-            return 0;
-        });
-        unknown.Wait(TestContext.Current.CancellationToken);
-        Assert.Equal(("2 running", true), (main.RingText, main.RingSpins));
-        Assert.False(context.Jobs.Jobs[1].HasFraction);
+            release.Set();
+        }
 
-        release.Set();
         await Task.WhenAll(review, sync);
         Assert.Equal(("", false, 1d), (main.RingText, main.RingSpins, context.Jobs.Jobs[0].Fraction!.Value));
     }
