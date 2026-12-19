@@ -31,7 +31,7 @@ internal sealed class FakeAzure(string cloneUrl, string sourceCommit, string tar
         ["targetRefName"] = "refs/heads/main",
         ["lastMergeSourceCommit"] = new JsonObject { ["commitId"] = SourceCommit },
         ["lastMergeTargetCommit"] = new JsonObject { ["commitId"] = targetCommit },
-        ["creationDate"] = "2026-12-17T08:00:00Z",
+        ["creationDate"] = DateTimeOffset.UtcNow.AddDays(-2).ToString("o", System.Globalization.CultureInfo.InvariantCulture),
         ["repository"] = new JsonObject { ["remoteUrl"] = cloneUrl },
     }.ToJsonString();
 

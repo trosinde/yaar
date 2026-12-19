@@ -1,0 +1,420 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
+using Yade.Application;
+using Yade.Core;
+using Yade.Manager.Core.Mvvm;
+
+namespace Yade.Manager.Core;
+
+/// <summary>A card on top of a report.</summary>
+public sealed record ReportCard(string Title, string Value, string Note);
+
+/// <summary>A bar of a chart: label, value text and parts of the full width (0 to 1).</summary>
+public sealed record BarRow(string Label, string Value, double Part1, double Part2 = 0, double Part3 = 0, double Part4 = 0);
+
+/// <summary>Period fields shared by the reports: "from" and "to" as yyyy-MM-dd.</summary>
+public abstract class ReportPageViewModel : BusyViewModel
+{
+    private string _from;
+    private string _to;
+    private string? _problem;
+
+    protected ReportPageViewModel(ManagerContext context, Project project, int days)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        Context = context;
+        Project = project;
+        var today = Today;
+        _from = today.AddDays(-days).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        _to = today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        ApplyCommand = new RelayCommand(() => Reload());
+    }
+
+    protected ManagerContext Context { get; }
+
+    protected Project Project { get; }
+
+    protected static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
+
+    public string From { get => _from; set => Set(ref _from, value ?? ""); }
+
+    public string To { get => _to; set => Set(ref _to, value ?? ""); }
+
+    public string? Problem { get => _problem; protected set => Set(ref _problem, value); }
+
+    public RelayCommand ApplyCommand { get; }
+
+    public abstract void Reload();
+
+    /// <summary>The period of the fields; sets <see cref="Problem"/> and returns null when a date is not valid.</summary>
+    protected ReportPeriod? Period()
+    {
+        if (DateOnly.TryParseExact(_from, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var from)
+            && DateOnly.TryParseExact(_to, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var to) && from <= to)
+        {
+            return new ReportPeriod(from, to);
+        }
+
+        Problem = "Dates as yyyy-MM-dd, from before to.";
+        return null;
+    }
+
+    protected static bool Expected(Exception ex) =>
+        ex is InvalidOperationException or HttpRequestException or IOException or ArgumentException or TaskCanceledException;
+}
+
+/// <summary>Reporting › Quality report (design board "Quality report"): released rules only, no comments, no gate.</summary>
+public sealed class QualityReportViewModel : ReportPageViewModel
+{
+    private readonly ITrainNavigator _navigator;
+    private bool _includeOpen = true;
+    private QualityPlan? _plan;
+    private QualityReport? _report;
+    private string? _message;
+
+    public QualityReportViewModel(ManagerContext context, Project project, ITrainNavigator navigator) : base(context, project, 90)
+    {
+        _navigator = navigator;
+        ReviewNewCommand = new AsyncCommand(ReviewNewAsync, () => _plan is { New.Count: > 0 } && !IsBusy);
+        ExportCommand = new RelayCommand(Export, () => _report is not null);
+        OpenRuleCommand = new RelayCommand(r => _navigator.OpenRule((string)r!), r => r is string);
+        Reload();
+    }
+
+    public bool IncludeOpen { get => _includeOpen; set => Set(ref _includeOpen, value); }
+
+    public QualityReport? Report
+    {
+        get => _report;
+        private set
+        {
+            Set(ref _report, value);
+            OnPropertyChanged(nameof(HasReport));
+            OnPropertyChanged(nameof(Months));
+            OnPropertyChanged(nameof(Levels));
+            OnPropertyChanged(nameof(Cards));
+            ExportCommand.Refresh();
+        }
+    }
+
+    public bool HasReport => _report is not null;
+
+    /// <summary>"136 PRs · 124 reviewed · 12 new since last report".</summary>
+    public string PlanText => _plan is null ? "" : string.Create(CultureInfo.InvariantCulture,
+        $"{_plan.PullRequests.Count} PRs · {_plan.PullRequests.Count - _plan.New.Count} reviewed · {_plan.New.Count} new");
+
+    /// <summary>"Review 12 new PRs · ≈ 0.31 USD", or the number of model calls without prices.</summary>
+    public string ReviewNewLabel => _plan is not { New.Count: > 0 } ? "Nothing new to review"
+        : string.Create(CultureInfo.InvariantCulture, $"Review {_plan.New.Count} new PRs · ≈ ") + Estimate(_plan);
+
+    public string? Message { get => _message; private set => Set(ref _message, value); }
+
+    /// <summary>The four cards: share with critical or major, findings per PR, cost, not done.</summary>
+    public IReadOnlyList<ReportCard> Cards => _report is not { } r ? [] :
+    [
+        new("PRs with critical or major", r.SevereShare.ToString("P0", CultureInfo.InvariantCulture), string.Create(CultureInfo.InvariantCulture, $"{r.WithSevere} of {r.Reviewed} reviewed")),
+        new("Findings per reviewed PR", r.FindingsPerPullRequest.ToString("0.0", CultureInfo.InvariantCulture), string.Create(CultureInfo.InvariantCulture, $"critical {r.Critical} · major {r.Major} · minor {r.Minor}")),
+        new("Fixed before merge", "–", "needs the review history of a pull request (later)"),
+        new("Cost of the report", r.CostUsd.ToString("0.00", CultureInfo.InvariantCulture) + " USD", r.NotDone > 0 ? string.Create(CultureInfo.InvariantCulture, $"{r.NotDone} runs not done") : "all runs done"),
+    ];
+
+    /// <summary>Pull requests per month by worst finding: critical, major, minor, clean as parts of the biggest month.</summary>
+    public IReadOnlyList<BarRow> Months
+    {
+        get
+        {
+            if (_report is not { } r || r.Months.Count == 0)
+            {
+                return [];
+            }
+
+            double max = r.Months.Max(m => m.Total);
+            return [.. r.Months.Select(m => new BarRow(m.Month + (m.Partial ? "*" : ""),
+                string.Create(CultureInfo.InvariantCulture, $"{m.Total} · {m.SevereShare:P0}"),
+                m.Critical / max, m.Major / max, m.Minor / max, m.Clean / max))];
+        }
+    }
+
+    public IReadOnlyList<BarRow> Levels
+    {
+        get
+        {
+            if (_report is not { } r)
+            {
+                return [];
+            }
+
+            double max = Math.Max(1, r.Levels.Max(l => l.Count));
+            return [.. r.Levels.Select(l => new BarRow(l.Name, l.Count.ToString(CultureInfo.InvariantCulture), l.Count / max))];
+        }
+    }
+
+    public AsyncCommand ReviewNewCommand { get; }
+
+    public RelayCommand ExportCommand { get; }
+
+    public RelayCommand OpenRuleCommand { get; }
+
+    public override void Reload()
+    {
+        Problem = null;
+        if (Period() is not { } period)
+        {
+            return;
+        }
+
+        var reporting = Context.Reporting;
+        var (project, includeOpen) = (Project, _includeOpen);
+        Loading = LoadLatest("Reading pull requests and saved reviews …", (QualityPlan? plan, QualityReport? report, string? problem) () =>
+        {
+            try
+            {
+                var plan = reporting.PlanQuality(project, period, includeOpen);
+                return (plan, reporting.Quality(project, plan, Today), null);
+            }
+            catch (Exception ex) when (Expected(ex))
+            {
+                Context.Log.Warning("report", "quality report not built", ex);
+                return (null, null, ex.Message);
+            }
+        }, loaded =>
+        {
+            _plan = loaded.plan;
+            Report = loaded.report;
+            Problem = loaded.problem;
+            OnPropertyChanged(nameof(PlanText));
+            OnPropertyChanged(nameof(ReviewNewLabel));
+            ReviewNewCommand.Refresh();
+        });
+    }
+
+    private static string Estimate(QualityPlan plan) => plan.EstimatedUsd is { } usd
+        ? usd.ToString("0.00", CultureInfo.InvariantCulture) + " USD"
+        : plan.Calls.ToString(CultureInfo.InvariantCulture) + " model calls";
+
+    private async Task ReviewNewAsync()
+    {
+        if (_plan is not { } plan || !Context.Shell.Confirm(string.Create(CultureInfo.InvariantCulture,
+            $"Review {plan.New.Count} pull requests with the released rules? About {Estimate(plan)}. Nothing is posted.")))
+        {
+            return;
+        }
+
+        var reporting = Context.Reporting;
+        var project = Project;
+        var parallel = (Context.Settings.Automation ?? new()).Parallel;
+        try
+        {
+            var lines = await Context.Jobs.Run(string.Create(CultureInfo.InvariantCulture, $"Quality report: review {plan.New.Count} PRs"), (step, token) =>
+                reporting.RunQuality(project, plan, parallel, typeof(QualityReportViewModel).Assembly.GetName().Version?.ToString() ?? "0.0.0",
+                    new StepSink(s => step.Report(s.Text, s.Fraction)), token), canStop: true);
+            Message = string.Create(CultureInfo.InvariantCulture, $"{lines.Count(l => !l.Skipped && !l.Failed)} reviewed, {lines.Count(l => l.Failed)} not done.");
+        }
+        catch (OperationCanceledException)
+        {
+            Message = "Stopped. The next run continues where it stopped.";
+        }
+        catch (Exception ex) when (Expected(ex))
+        {
+            Message = "Failed: " + ex.Message;
+        }
+
+        Reload();
+    }
+
+    private void Export()
+    {
+        var folder = Path.Join(Path.GetDirectoryName(Context.ProjectsFile) ?? ".", "reports");
+        Directory.CreateDirectory(folder);
+        var file = Path.Join(folder, $"{Project.Name}-quality-{_report!.Period.From:yyyy-MM-dd}-{_report.Period.To:yyyy-MM-dd}.md".Replace(' ', '-'));
+        File.WriteAllText(file, _report.ToMarkdown());
+        Context.Log.Info("report", "exported " + file);
+        Message = "Exported: " + file;
+        Context.Shell.OpenUrl(file);
+    }
+
+    private sealed class StepSink(Action<ReviewStep> report) : IProgress<ReviewStep>
+    {
+        public void Report(ReviewStep value) => report(value);
+    }
+}
+
+/// <summary>A row of "Rule effectiveness" for display.</summary>
+public sealed class EffectivenessRowViewModel(EffectivenessRow row)
+{
+    public EffectivenessRow Row { get; } = row;
+
+    public string Status => Row.Status == RuleStatus.Released ? "released" : "observe";
+
+    public string Applicable => Row.Reviews == 0 ? "–" : ((double)Row.Applicable / Row.Reviews).ToString("P0", CultureInfo.InvariantCulture);
+
+    public string Decisions => Row.Posted + Row.Wrong + Row.Skipped == 0 ? "–"
+        : string.Create(CultureInfo.InvariantCulture, $"{Row.Posted} posted · {Row.Wrong} wrong · {Row.Skipped} skip");
+
+    public string Precision => Row.Precision is { } p ? "precision " + p.ToString("P0", CultureInfo.InvariantCulture) : "";
+
+    public string Threads => Row.Threads?.ToString() is { Length: > 0 } t ? t : "–";
+
+    public string Cost => Row.CostUsd.ToString("0.00", CultureInfo.InvariantCulture);
+
+    public string Mark => Row.Mark ?? "";
+
+    public bool IsNoisy => Row.Mark?.StartsWith("noisy", StringComparison.Ordinal) == true;
+
+    public bool IsReady => Row.Ready;
+}
+
+/// <summary>Reporting › Rule effectiveness (design board): reviews, decisions and comment threads per rule; the
+/// readiness of an observe rule for released, with "Release as released" and "Back to gym".</summary>
+public sealed class EffectivenessViewModel : ReportPageViewModel
+{
+    private readonly ITrainNavigator _navigator;
+    private EffectivenessRowViewModel? _selected;
+    private string _summary = "";
+
+    public EffectivenessViewModel(ManagerContext context, Project project, ITrainNavigator navigator) : base(context, project, 60)
+    {
+        _navigator = navigator;
+        ThreadsCommand = new RelayCommand(() => Load(threads: true));
+        ReleaseCommand = new RelayCommand(() => _navigator.OpenRule(_selected!.Row.RuleId, release: true), () => _selected is { Row.Status: RuleStatus.Observe });
+        GymCommand = new RelayCommand(() => _navigator.Measure([_selected!.Row.RuleId]), () => _selected is not null);
+        Reload();
+    }
+
+    public ObservableCollection<EffectivenessRowViewModel> Rows { get; } = [];
+
+    public EffectivenessRowViewModel? Selected
+    {
+        get => _selected;
+        set
+        {
+            Set(ref _selected, value);
+            OnPropertyChanged(nameof(HasSelected));
+            ReleaseCommand.Refresh();
+            GymCommand.Refresh();
+        }
+    }
+
+    public bool HasSelected => _selected is not null;
+
+    /// <summary>"From 12 reviews on this computer since 2026-10-20 · marks from 20 reviews on".</summary>
+    public string Summary { get => _summary; private set => Set(ref _summary, value); }
+
+    public RelayCommand ThreadsCommand { get; }
+
+    public RelayCommand ReleaseCommand { get; }
+
+    public RelayCommand GymCommand { get; }
+
+    public override void Reload() => Load(threads: false);
+
+    private void Load(bool threads)
+    {
+        Problem = null;
+        if (Period() is not { } period)
+        {
+            return;
+        }
+
+        var reporting = Context.Reporting;
+        var project = Project;
+        Loading = LoadLatest(threads ? "Reading comment threads from Azure DevOps …" : "Reading saved reviews and decisions …", (EffectivenessReport? report, string? problem) () =>
+        {
+            try
+            {
+                return (reporting.Effectiveness(project, period.Start, threads), null);
+            }
+            catch (Exception ex) when (Expected(ex))
+            {
+                Context.Log.Warning("report", "rule effectiveness not built", ex);
+                return (null, ex.Message);
+            }
+        }, loaded =>
+        {
+            var keep = _selected?.Row.RuleId;
+            Rows.Clear();
+            foreach (var row in loaded.report?.Rules ?? [])
+            {
+                Rows.Add(new EffectivenessRowViewModel(row));
+            }
+
+            Problem = loaded.problem;
+            Summary = loaded.report is { } r ? string.Create(CultureInfo.InvariantCulture,
+                $"From {r.Reviews} reviews and your decisions on this computer since {From} · marks from {r.MinReviews} reviews on") : "";
+            Selected = Rows.FirstOrDefault(x => x.Row.RuleId == keep) ?? Rows.FirstOrDefault(x => x.IsReady) ?? Rows.FirstOrDefault(x => x.Row.Status == RuleStatus.Observe) ?? Rows.FirstOrDefault();
+        });
+    }
+}
+
+/// <summary>Reporting › Review coverage (design board): completed pull requests with and without a review of the
+/// reviewer group, grouped by path – no ranking of persons.</summary>
+public sealed class CoverageViewModel : ReportPageViewModel
+{
+    private string _group;
+    private CoverageReport? _report;
+
+    public CoverageViewModel(ManagerContext context, Project project) : base(context, project, 90)
+    {
+        _group = context.Settings.CoverageGroups is { } groups && groups.TryGetValue(project.Name, out var g) ? g : "";
+        Reload();
+    }
+
+    /// <summary>Display name of the reviewer group in Azure DevOps, for example "[Demo]\Architecture"; empty counts any
+    /// person other than the author.</summary>
+    public string Group { get => _group; set => Set(ref _group, value ?? ""); }
+
+    public CoverageReport? Report
+    {
+        get => _report;
+        private set
+        {
+            Set(ref _report, value);
+            OnPropertyChanged(nameof(Months));
+            OnPropertyChanged(nameof(HasReport));
+        }
+    }
+
+    public bool HasReport => _report is not null;
+
+    /// <summary>Per month: with a review of the group (part 1) and YADE only (part 2).</summary>
+    public IReadOnlyList<BarRow> Months => _report is not { } r || r.Months.Count == 0 ? [] :
+        [.. r.Months.Select(m =>
+        {
+            double total = Math.Max(1, m.WithReview + m.YadeOnly);
+            return new BarRow(m.Month + (m.Partial ? "*" : ""), (m.WithReview + m.YadeOnly).ToString(CultureInfo.InvariantCulture), m.WithReview / total, m.YadeOnly / total);
+        })];
+
+    public override void Reload()
+    {
+        Problem = null;
+        if (Period() is not { } period)
+        {
+            return;
+        }
+
+        var group = _group.Trim();
+        var groups = new Dictionary<string, string>(Context.Settings.CoverageGroups ?? new Dictionary<string, string>(), StringComparer.Ordinal)
+        {
+            [Project.Name] = group,
+        };
+        Context.Settings = Context.Settings with { CoverageGroups = groups };
+        var reporting = Context.Reporting;
+        var project = Project;
+        Loading = LoadLatest("Reading completed pull requests …", (CoverageReport? report, string? problem) () =>
+        {
+            try
+            {
+                return (reporting.Coverage(project, period, group, Today), null);
+            }
+            catch (Exception ex) when (Expected(ex))
+            {
+                Context.Log.Warning("report", "review coverage not built", ex);
+                return (null, ex.Message);
+            }
+        }, loaded =>
+        {
+            Report = loaded.report;
+            Problem = loaded.problem;
+        });
+    }
+}

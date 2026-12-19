@@ -82,6 +82,14 @@ public sealed class ReviewService : IDisposable
     public IReadOnlyList<PullRequestInfo> OpenPullRequests(string? targetBranch) =>
         _host.ListActiveAsync(targetBranch).GetAwaiter().GetResult();
 
+    /// <summary>Pull requests completed since <paramref name="since"/> (change add-manager-reporting).</summary>
+    public IReadOnlyList<CompletedPullRequest> CompletedPullRequests(string? targetBranch, DateTimeOffset since) =>
+        _host.ListCompletedAsync(targetBranch, since).GetAwaiter().GetResult();
+
+    /// <summary>The comment threads of a pull request.</summary>
+    public IReadOnlyList<PullRequestThread> Threads(int pullRequest) =>
+        _host.ThreadsAsync(pullRequest).GetAwaiter().GetResult();
+
     /// <summary>Loads the rules, selects them and reads the pull request.</summary>
     public ReviewPlan Plan(string root, int pullRequest, ReviewSelection selection)
     {

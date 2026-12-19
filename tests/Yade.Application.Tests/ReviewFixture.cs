@@ -113,11 +113,33 @@ internal sealed class ReviewFixture : IDisposable
         /// <summary>Also list pull request 43 (same commits, author "Other Author").</summary>
         public bool Second { get; set; }
 
+        /// <summary>Also list completed pull requests 40 (no review vote) and 41 (approved by "[Demo]\Architecture").</summary>
+        public bool Completed { get; set; }
+
+        private static string Title(int id) => id switch
+        {
+            42 => "Add order worker",
+            43 => "Add second worker",
+            41 => "Order batching",
+            _ => "Queue cleanup",
+        };
+
+        private string CompletedPullRequest(int id)
+        {
+            var pr = JsonNode.Parse(PullRequest(id))!.AsObject();
+            pr["status"] = "completed";
+            pr["closedDate"] = "2026-12-10T12:00:00Z";
+            pr["reviewers"] = id == 41
+                ? new JsonArray(new JsonObject { ["displayName"] = "[Demo]\\Architecture", ["vote"] = 10, ["isContainer"] = true })
+                : new JsonArray(new JsonObject { ["displayName"] = "Demo Author", ["vote"] = 10 });
+            return pr.ToJsonString();
+        }
+
         private string PullRequest(int id) => new JsonObject
         {
             ["pullRequestId"] = id,
-            ["title"] = id == 42 ? "Add order worker" : "Add second worker",
-            ["createdBy"] = new JsonObject { ["displayName"] = id == 42 ? "Demo Author" : "Other Author" },
+            ["title"] = Title(id),
+            ["createdBy"] = new JsonObject { ["displayName"] = id == 43 ? "Other Author" : "Demo Author" },
             ["sourceRefName"] = "refs/heads/feature",
             ["targetRefName"] = "refs/heads/main",
             ["lastMergeSourceCommit"] = new JsonObject { ["commitId"] = SourceCommit },
@@ -134,9 +156,15 @@ internal sealed class ReviewFixture : IDisposable
             }
 
             var path = request.RequestUri!.AbsolutePath;
-            var json = path.EndsWith("/threads", StringComparison.Ordinal) ? """{"id":1}"""
+            var query = request.RequestUri!.Query;
+            var id = int.TryParse(path.Split('/').Reverse().FirstOrDefault(p => p.All(char.IsDigit) && p.Length > 0), out var n) ? n : 42;
+            var json = path.EndsWith("/threads", StringComparison.Ordinal) && request.Method == HttpMethod.Get
+                    ? """{"value":[{"id":1,"status":"fixed","comments":[{"content":"🟡 **[minor | L2] DEMO-004 Public summary**"}]},{"id":2,"status":"active","comments":[{"content":"Please rename."}]}]}"""
+                : path.EndsWith("/threads", StringComparison.Ordinal) ? """{"id":1}"""
+                : path.EndsWith("/pullrequests", StringComparison.OrdinalIgnoreCase) && query.Contains("status=completed", StringComparison.Ordinal)
+                    ? "{\"value\":[" + (Completed ? CompletedPullRequest(41) + "," + CompletedPullRequest(40) : "") + "]}"
                 : path.EndsWith("/pullrequests", StringComparison.OrdinalIgnoreCase) ? "{\"value\":[" + PullRequest(42) + (Second ? "," + PullRequest(43) : "") + "]}"
-                : path.Contains("/pullrequests/", StringComparison.OrdinalIgnoreCase) ? PullRequest(path.EndsWith("/43", StringComparison.Ordinal) ? 43 : 42)
+                : path.Contains("/pullrequests/", StringComparison.OrdinalIgnoreCase) ? PullRequest(id)
                 : """{"defaultBranch":"refs/heads/main"}""";
             return Task.FromResult(Json(json));
         }

@@ -154,6 +154,54 @@ like one of yours, with the reason `automatic: Allow for <author>`.
 Settings › **Notifications**: a tray notification after a run with new critical or major findings (on), and when
 findings wait for you (off). A click opens the findings of that run.
 
+## Reporting
+
+The switch **Reporting** at the top of the navigation shows three read-only reports of the current project. They read
+the reviews and your decisions on this computer; team-wide numbers per rule stay with `yade stats show`.
+
+**Quality report** – where pull request quality stands against the **released** rules over a period (default the last
+90 days). Completed pull requests count by close date, open ones by creation ("with open pull requests").
+"Review N new PRs · ≈ …" asks once and reviews those without a saved review at their current commit: completed ones
+with the released rules at their last merge commit, open ones with observe and released, so the finding queue keeps
+its observe findings. Unchanged pull requests are skipped, so a stopped run continues next time. Nothing is posted.
+Shown: share of pull requests with critical or major, findings per pull request, cost, pull requests per month by
+worst finding (red critical, yellow major, grey minor, green clean), findings by level, hotspots by folder, a table by
+rule with the share of findings you confirmed, and the most notable pull requests. **Export Markdown** writes the
+report to `%LOCALAPPDATA%\yade\reports` and opens it. "Fixed before merge" is not measured yet (it needs the review
+history of a pull request).
+
+**Rule effectiveness** – per rule in review: reviews, how often it was applicable, findings, your decisions (posted,
+wrong, skipped) with the precision posted ÷ (posted + wrong), cost; **Read comment threads** adds the states of the
+posted comments in Azure DevOps (fixed, won't fix, active). Marks:
+
+| Mark | When |
+|---|---|
+| ready for released | observe, applicable on at least `minPullRequests` pull requests, precision at least `minPrecision` |
+| noisy · back to gym | precision below `noisyPrecision`, at least 3 decisions |
+| works | released, precision at least `minPrecision` |
+| never applicable / no finding | from `stats.minReviews` reviews on |
+
+The panel on the right shows the checklist of the selected observe rule with **Release as released** and **Back to
+gym**. The thresholds live in `yade.json` of the rule repository, so the team decides with the same numbers:
+
+```json
+"release": {
+  "minPullRequests": 10,
+  "minPrecision": 0.8,
+  "noisyPrecision": 0.7,
+  "rules": { "DEMO-003": { "minPullRequests": 5 } }
+}
+```
+
+It is a hint, no gate: releasing an observe rule as released that is not ready asks "… is not ready yet (…) – release
+anyway?".
+
+**Review coverage** – completed pull requests of a period and whether the **reviewer group** (its display name in Azure
+DevOps, for example `[Demo]\Architecture`; kept per project) voted on them; without a group, a vote of anyone but the
+author counts. Per month: with a review of the group, or YADE only. The table lists pull requests merged without such
+a review where YADE found critical or major, with their folder. Persons are not ranked. Comparing human comments with
+the rules comes with rule development from review comments (roadmap 7).
+
 ## Settings
 
 | Section | What you do there |

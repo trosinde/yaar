@@ -24,6 +24,8 @@ public static class NavigationMap
     public const string LastRun = "lastrun";
     public const string Settings = "settings";
     public const string QualityReport = "report";
+    public const string Effectiveness = "impact";
+    public const string Coverage = "coverage";
 
     public static IReadOnlyList<NavEntry> Entries { get; } =
     [
@@ -34,9 +36,9 @@ public static class NavigationMap
         new(Gym, "Gym", "Train", Area.Work, "Measurements of rules: boxes per case and model, release from the result.", "Train (phase 2)"),
         new("newrules", "New rules", "Train", Area.Work, "New rules from review comments, free text and architecture documents.", "rule development (later)"),
         new(Settings, "Settings", null, Area.Work),
-        new(QualityReport, "Quality report", null, Area.Reporting, "Pull request quality against the released rules over a period.", "Reporting (phase 5)"),
-        new("impact", "Rule effectiveness", null, Area.Reporting, "Which rules earn their tokens on real pull requests.", "Reporting (phase 5)"),
-        new("coverage", "Review coverage", null, Area.Reporting, "Human reviews and YADE side by side.", "Reporting (phase 5)"),
+        new(QualityReport, "Quality report", null, Area.Reporting, "Pull request quality against the released rules over a period.", null),
+        new(Effectiveness, "Rule effectiveness", null, Area.Reporting, "Which rules earn their tokens on real pull requests.", null),
+        new(Coverage, "Review coverage", null, Area.Reporting, "Human reviews and YADE side by side.", null),
     ];
 
     public static NavEntry Find(string key) =>

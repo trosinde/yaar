@@ -21,7 +21,8 @@ public interface IShell
 /// <summary>State of the window kept for the next start (design D7): last project and last page per area. Only the
 /// manager writes this file.</summary>
 public sealed record ManagerSettings(string? LastProject = null, string? LastWorkPage = null, string? LastReportingPage = null,
-    IReadOnlyDictionary<string, ReviewFilter>? ReviewFilters = null, AutomationSettings? Automation = null)
+    IReadOnlyDictionary<string, ReviewFilter>? ReviewFilters = null, AutomationSettings? Automation = null,
+    IReadOnlyDictionary<string, string>? CoverageGroups = null)
 {
     public const string FileName = "manager.json";
 
@@ -68,6 +69,7 @@ public sealed class ManagerContext
         Gym = new GymService(environment);
         Train = new TrainService(environment);
         Automation = new AutomationService(environment);
+        Reporting = new ReportingService(environment);
         Stats = new StatsService(environment);
         Assistant = assistant ?? AssistantService.ForCurrentUser();
         Log = log ?? new DiagnosticLog(DiagnosticLog.ResolveFolder(environment.Variables), "manager");
@@ -98,6 +100,8 @@ public sealed class ManagerContext
     public TrainService Train { get; }
 
     public AutomationService Automation { get; }
+
+    public ReportingService Reporting { get; }
 
     public StatsService Stats { get; }
 

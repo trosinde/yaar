@@ -43,11 +43,11 @@ public sealed class ShellTests : IDisposable
         _manager.WithModels().WithProject("app");
         var main = Main();
 
-        main.Navigate("impact");
+        main.Navigate("newrules");
 
         var page = Assert.IsType<PlannedPageViewModel>(main.Page);
-        Assert.Equal("Rule effectiveness", page.Title);
-        Assert.Equal("Comes with Reporting (phase 5)", page.PhaseText);
+        Assert.Equal("New rules", page.Title);
+        Assert.Equal("Comes with rule development (later)", page.PhaseText);
         Assert.Single(main.Groups.SelectMany(g => g.Items), i => i.IsSelected);
     }
 

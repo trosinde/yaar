@@ -153,6 +153,9 @@ UI-Design: Artefakt „YADE Fat Client – durchgängiges UI-Design“.
 - Automatik (Entscheidung 54): geplanter Lauf über die Windows-Aufgabenplanung an Werktagen und Polling, solange der
   Manager läuft; unveränderte PRs überspringen, Budget in USD pro Lauf, danach postet nur Allow und nur `released`.
   Pause im Tray, Benachrichtigung bei neuen critical/major-Befunden, Nutzungsstatistik täglich einsammeln.
+- Reporting (Entscheidung 56): Qualitätsbericht (nur released, abgeschlossene PRs am letzten Merge-Stand), Regelwirkung
+  aus eigenen Reviews und Triage-Entscheiden mit Marken «ready for released» und «noisy» (Schwellen in `yade.json`
+  unter `release`), Review-Abdeckung nach Reviewer-Gruppe und Pfad, ohne Rangliste nach Personen.
 
 ## 7. Umsetzungsreihenfolge
 
