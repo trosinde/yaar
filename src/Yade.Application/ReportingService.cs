@@ -144,6 +144,8 @@ public sealed record CoverageReport(
 /// manager shows the results.</summary>
 public sealed class ReportingService(YadeEnvironment environment)
 {
+    private static readonly string[] LevelIds = ["L1", "L2", "L3", "L4"];
+
     /// <summary>Pull requests of the period (open ones by creation, completed ones by close date) and which of them
     /// have no saved review at their current commit.</summary>
     public QualityPlan PlanQuality(Project project, ReportPeriod period, bool includeOpen)
@@ -207,7 +209,7 @@ public sealed class ReportingService(YadeEnvironment environment)
                 g.Key == today.ToString("yyyy-MM", CultureInfo.InvariantCulture)))
             .ToList();
         var all = reviewed.SelectMany(r => r.Findings.Select(f => (r.Pr, f))).ToList();
-        var levels = new[] { "L1", "L2", "L3", "L4" }
+        var levels = LevelIds
             .Select(l => new CountRow(LevelName(l), all.Count(x => x.f.Level == l)))
             .ToList();
         var hotspots = all.Where(x => x.f.File is not null)
@@ -361,7 +363,7 @@ public sealed class ReportingService(YadeEnvironment environment)
         return [.. list.OrderByDescending(p => p.At)];
     }
 
-    private static Severity? Worst(IReadOnlyList<ReviewFinding> findings) =>
+    private static Severity? Worst(List<ReviewFinding> findings) =>
         findings.Count == 0 ? null : findings.Min(f => f.Severity);
 
     private static string LevelName(string level) => level switch
