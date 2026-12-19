@@ -69,7 +69,7 @@ public sealed class ReviewCommentsTests
         using var http = new HttpClient(new ThreadsHandler());
         var host = new AzureDevOpsHost(http, AzureDevOpsRepo.Parse("https://devops.example.local/tfs/C/Demo/_git/app"), "token");
 
-        var threads = await host.ThreadsAsync(1);
+        var threads = await host.ThreadsAsync(1, TestContext.Current.CancellationToken);
 
         Assert.Equal(3, threads.Count);
         Assert.Equal("Zoe Reviewer", threads[0].Author);

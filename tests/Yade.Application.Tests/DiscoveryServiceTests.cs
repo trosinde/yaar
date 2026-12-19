@@ -22,7 +22,7 @@ public sealed class DiscoveryServiceTests : IDisposable
     [Fact]
     public void Scan_lists_the_reviewers_alphabetically_without_bots_yade_and_the_author()
     {
-        var scan = new DiscoveryService(_fixture.Environment()).Reviewers(_fixture.Project, DiscoveryService.Start(Now), Now);
+        var scan = new DiscoveryService(_fixture.Environment()).Reviewers(_fixture.Project, DiscoveryService.Start(Now), Now, cancel: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, scan.PullRequests);
         Assert.Equal(new[] { "Ben Reviewer", "Zoe Reviewer" }, scan.Reviewers.Select(r => r.Name));
@@ -45,10 +45,10 @@ public sealed class DiscoveryServiceTests : IDisposable
     public void Collect_keeps_only_the_chosen_people_locally_and_without_names()
     {
         var discovery = new DiscoveryService(_fixture.Environment());
-        Assert.Throws<InvalidOperationException>(() => discovery.Collect(_fixture.Project, DiscoveryService.Start(Now), Now, null, sinceLast: false));
+        Assert.Throws<InvalidOperationException>(() => discovery.Collect(_fixture.Project, DiscoveryService.Start(Now), Now, null, sinceLast: false, cancel: TestContext.Current.CancellationToken));
 
         DiscoveryService.SaveChosen(_fixture.Rules, [new DiscoveryReviewer("Ben Reviewer", "ben@example.local")]);
-        var result = discovery.Collect(_fixture.Project, DiscoveryService.Start(Now), Now, null, sinceLast: false);
+        var result = discovery.Collect(_fixture.Project, DiscoveryService.Start(Now), Now, null, sinceLast: false, cancel: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, result.PullRequests);
         Assert.Equal(2, result.Kept);
@@ -59,11 +59,11 @@ public sealed class DiscoveryServiceTests : IDisposable
         Assert.DoesNotContain("example.local", text, StringComparison.Ordinal);
         Assert.True(result.Tokens > 0);
 
-        var again = discovery.Collect(_fixture.Project, DiscoveryService.Start(Now), Now, null, sinceLast: true);
+        var again = discovery.Collect(_fixture.Project, DiscoveryService.Start(Now), Now, null, sinceLast: true, cancel: TestContext.Current.CancellationToken);
         Assert.Equal(0, again.New);
         Assert.Equal(2, again.Kept);
 
-        var zoe = discovery.Collect(_fixture.Project, DiscoveryService.Start(Now), Now, [new DiscoveryReviewer("zoe@example.local", "zoe@example.local")], sinceLast: false);
+        var zoe = discovery.Collect(_fixture.Project, DiscoveryService.Start(Now), Now, [new DiscoveryReviewer("zoe@example.local", "zoe@example.local")], sinceLast: false, cancel: TestContext.Current.CancellationToken);
         Assert.Equal(2, zoe.Kept);
         Assert.Contains("swallows the exception", File.ReadAllText(zoe.File), StringComparison.Ordinal);
     }
