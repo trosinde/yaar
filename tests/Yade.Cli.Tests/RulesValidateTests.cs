@@ -14,6 +14,33 @@ public class RulesValidateTests
     }
 
     [Fact]
+    public void Wiki_page_url_without_publish_is_a_usage_error()
+    {
+        var (exitCode, lines) = Run("rules", "wiki", Path.Join(Root, "demo"), "--page-url", "https://wiki.example.local/{id}");
+
+        Assert.Equal(1, exitCode);
+        Assert.StartsWith("usage: yade rules wiki <root> [--publish", Assert.Single(lines), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Wiki_publish_outside_a_git_work_tree_fails()
+    {
+        var folder = Path.Join(Path.GetTempPath(), "yade-tests", Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            var (exitCode, lines) = Run("rules", "wiki", folder, "--publish");
+
+            Assert.Equal(1, exitCode);
+            Assert.EndsWith("is no git work tree; the wiki is published from the rule repository", Assert.Single(lines), StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
     public void Demo_rules_are_listed_and_exit_code_is_0()
     {
         var (exitCode, lines) = Run("rules", "validate", Path.Join(Root, "demo"));

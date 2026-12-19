@@ -12,6 +12,7 @@
         <Button Content="Check server" Command="{Binding RefreshCommand}" Margin="0,0,8,4" />
         <Button Content="Validate" Command="{Binding ValidateCommand}" Margin="0,0,8,4" />
         <Button Content="Generate examples and wiki" Command="{Binding DocsCommand}" Margin="0,0,8,4" />
+        <Button Content="Publish wiki" Command="{Binding PublishWikiCommand}" Margin="0,0,8,4" ToolTip="Pages, link template in yade.json, commit and push" />
         <Button Style="{StaticResource Primary}" Content="{Binding MeasureUntestedLabel}" Command="{Binding MeasureUntestedCommand}" Margin="0,0,8,4" />
       </WrapPanel>
       <views:BusyBar />

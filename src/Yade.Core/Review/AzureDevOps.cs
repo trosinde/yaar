@@ -57,6 +57,8 @@ public sealed record AzureDevOpsRepo(Uri CollectionUrl, string Project, string R
     /// <summary>Git URL of the repository, built from collection, project and repository.</summary>
     public string GitUrl => CollectionUrl + Uri.EscapeDataString(Project) + "/_git/" + Uri.EscapeDataString(Repository);
 
+    internal Uri ProjectApi(string relative) => new(CollectionUrl, Uri.EscapeDataString(Project) + "/_apis/" + relative);
+
     internal Uri RepositoryApi(string query) => new(CollectionUrl,
         Uri.EscapeDataString(Project) + "/_apis/git/repositories/" + Uri.EscapeDataString(Repository) + "?" + query);
 }
@@ -112,6 +114,23 @@ public sealed class AzureDevOpsHost(HttpClient http, AzureDevOpsRepo repo, strin
         }
 
         return [.. list.OrderByDescending(p => p.Closed)];
+    }
+
+    /// <summary>Web address of the code wiki that publishes <paramref name="mappedPath"/> of this repository, or null when
+    /// the folder is not published (change add-wiki-publish).</summary>
+    public async Task<string?> CodeWikiAsync(string mappedPath, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(mappedPath);
+        var info = await SendAsync(HttpMethod.Get, repo.RepositoryApi("api-version=" + apiVersion), null, cancellationToken).ConfigureAwait(false);
+        var id = Value(info["id"]);
+        var wikis = await SendAsync(HttpMethod.Get, repo.ProjectApi("wiki/wikis?api-version=" + apiVersion), null, cancellationToken).ConfigureAwait(false);
+        var path = "/" + mappedPath.Replace('\\', '/').Trim('/');
+        return wikis["value"]?.AsArray().OfType<JsonNode>()
+            .Where(w => string.Equals(Value(w["type"]), "codeWiki", StringComparison.OrdinalIgnoreCase)
+                && string.Equals(Value(w["repositoryId"]), id, StringComparison.OrdinalIgnoreCase)
+                && string.Equals((Value(w["mappedPath"]) ?? "").TrimEnd('/'), path, StringComparison.OrdinalIgnoreCase))
+            .Select(w => Value(w["remoteUrl"]))
+            .FirstOrDefault(u => u is not null);
     }
 
     /// <summary>The comment threads of a pull request.</summary>
