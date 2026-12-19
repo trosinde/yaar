@@ -1,6 +1,7 @@
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
+using System.IO;
 using Yade.Manager.Core;
 using Forms = System.Windows.Forms;
 
