@@ -21,6 +21,7 @@ public sealed class GymModelSettingsViewModel : ObservableObject
     private string _defaultModel = "";
     private string? _message;
 
+    /// <summary>The card for the current project of <paramref name="project"/>.</summary>
     /// <param name="saved">Called after a save, so the page reads its data again.</param>
     public GymModelSettingsViewModel(ManagerContext context, Func<Project?> project, Action saved)
     {

@@ -34,7 +34,7 @@ public static class Marks
         {
             if (Token(rune, overview) is not { } token)
             {
-                plain.Append(rune.ToString());
+                plain.Append(rune);
                 continue;
             }
 
