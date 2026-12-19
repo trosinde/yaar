@@ -2,38 +2,38 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <!-- Night Ops (decision 65): the only colour dictionary of the manager. Values = docs/design/tokens.json;
        DesignGuidelineTests checks that both stay equal. Views use these brushes by key, never colour literals. -->
-  <SolidColorBrush x:Key="WindowBgBrush" Color="#0E1016" />
-  <SolidColorBrush x:Key="ContentBgBrush" Color="#0B0D12" />
-  <SolidColorBrush x:Key="CardBgBrush" Color="#13161D" />
-  <SolidColorBrush x:Key="CardBorderBrush" Color="#303849" />
-  <SolidColorBrush x:Key="RowBorderBrush" Color="#1C2029" />
-  <SolidColorBrush x:Key="TextBrush" Color="#E8EBF1" />
-  <SolidColorBrush x:Key="SubtleTextBrush" Color="#9AA3B5" />
-  <SolidColorBrush x:Key="FaintTextBrush" Color="#8C95A8" />
+  <SolidColorBrush x:Key="WindowBgBrush" Color="#212428" />
+  <SolidColorBrush x:Key="ContentBgBrush" Color="#282B30" />
+  <SolidColorBrush x:Key="CardBgBrush" Color="#30343A" />
+  <SolidColorBrush x:Key="CardBorderBrush" Color="#4C525C" />
+  <SolidColorBrush x:Key="RowBorderBrush" Color="#3B4047" />
+  <SolidColorBrush x:Key="TextBrush" Color="#EEF0F3" />
+  <SolidColorBrush x:Key="SubtleTextBrush" Color="#B9BFC9" />
+  <SolidColorBrush x:Key="FaintTextBrush" Color="#ABB2BD" />
   <SolidColorBrush x:Key="AccentBrush" Color="#C6F36B" />
   <SolidColorBrush x:Key="AccentHoverBrush" Color="#DDFF9A" />
   <SolidColorBrush x:Key="OnAccentBrush" Color="#0B0D12" />
-  <SolidColorBrush x:Key="ButtonBgBrush" Color="#1B1F29" />
-  <SolidColorBrush x:Key="ButtonBorderBrush" Color="#4D586F" />
-  <SolidColorBrush x:Key="ButtonHoverBrush" Color="#222734" />
-  <SolidColorBrush x:Key="NavSelectedBrush" Color="#1F2430" />
-  <SolidColorBrush x:Key="NavHoverBrush" Color="#1B1F29" />
-  <SolidColorBrush x:Key="InputBgBrush" Color="#0E1016" />
-  <SolidColorBrush x:Key="InputBorderBrush" Color="#647089" />
-  <SolidColorBrush x:Key="GreenBgBrush" Color="#26351A" />
+  <SolidColorBrush x:Key="ButtonBgBrush" Color="#3A3F46" />
+  <SolidColorBrush x:Key="ButtonBorderBrush" Color="#6B7380" />
+  <SolidColorBrush x:Key="ButtonHoverBrush" Color="#454B53" />
+  <SolidColorBrush x:Key="NavSelectedBrush" Color="#3B4047" />
+  <SolidColorBrush x:Key="NavHoverBrush" Color="#30343A" />
+  <SolidColorBrush x:Key="InputBgBrush" Color="#1F2226" />
+  <SolidColorBrush x:Key="InputBorderBrush" Color="#838C9A" />
+  <SolidColorBrush x:Key="GreenBgBrush" Color="#3A4A22" />
   <SolidColorBrush x:Key="GreenFgBrush" Color="#C6F36B" />
-  <SolidColorBrush x:Key="YellowBgBrush" Color="#402B12" />
-  <SolidColorBrush x:Key="YellowFgBrush" Color="#FFBE7A" />
-  <SolidColorBrush x:Key="RedBgBrush" Color="#451B1F" />
-  <SolidColorBrush x:Key="RedFgBrush" Color="#FF8A8A" />
-  <SolidColorBrush x:Key="GreyBgBrush" Color="#2A3140" />
-  <SolidColorBrush x:Key="GreyFgBrush" Color="#B4BBC9" />
-  <SolidColorBrush x:Key="InfoBgBrush" Color="#202C55" />
-  <SolidColorBrush x:Key="InfoFgBrush" Color="#9DB8FF" />
-  <SolidColorBrush x:Key="CodeBgBrush" Color="#0E1016" />
-  <SolidColorBrush x:Key="ScrimBrush" Color="#B3050609" />
-  <SolidColorBrush x:Key="CriticalBrush" Color="#FF5C5C" />
+  <SolidColorBrush x:Key="YellowBgBrush" Color="#553B1C" />
+  <SolidColorBrush x:Key="YellowFgBrush" Color="#FFC486" />
+  <SolidColorBrush x:Key="RedBgBrush" Color="#5A282C" />
+  <SolidColorBrush x:Key="RedFgBrush" Color="#FF9C9C" />
+  <SolidColorBrush x:Key="GreyBgBrush" Color="#444A54" />
+  <SolidColorBrush x:Key="GreyFgBrush" Color="#CBD0D9" />
+  <SolidColorBrush x:Key="InfoBgBrush" Color="#2F3F70" />
+  <SolidColorBrush x:Key="InfoFgBrush" Color="#B0C6FF" />
+  <SolidColorBrush x:Key="CodeBgBrush" Color="#1F2226" />
+  <SolidColorBrush x:Key="ScrimBrush" Color="#B3121417" />
+  <SolidColorBrush x:Key="CriticalBrush" Color="#FF6B6B" />
   <SolidColorBrush x:Key="MajorBrush" Color="#FFA94D" />
-  <SolidColorBrush x:Key="MinorBrush" Color="#6B7385" />
+  <SolidColorBrush x:Key="MinorBrush" Color="#9098A6" />
   <SolidColorBrush x:Key="CleanBrush" Color="#C6F36B" />
 </ResourceDictionary>
