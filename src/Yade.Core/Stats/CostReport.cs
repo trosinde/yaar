@@ -97,7 +97,7 @@ public sealed record CostReport(
         {
             if (!cells.TryGetValue(month, out var map))
             {
-                cells[month] = map = [];
+                cells[month] = map = new();
             }
 
             map[(rule, model)] = map.TryGetValue((rule, model), out var old) ? old.Plus(line) : line;
@@ -132,7 +132,7 @@ public sealed record CostReport(
         for (var m = new DateTime(first.Year, first.Month, 1, 0, 0, 0, DateTimeKind.Unspecified); m <= new DateTime(today.Year, today.Month, 1, 0, 0, 0, DateTimeKind.Unspecified); m = m.AddMonths(1))
         {
             var key = (m.Year, m.Month);
-            Dictionary<(string Rule, string Model), CostLine> map = cells.GetValueOrDefault(key) ?? [];
+            var map = cells.GetValueOrDefault(key) ?? new Dictionary<(string Rule, string Model), CostLine>();
             var ruleCosts = map.GroupBy(c => c.Key.Rule, StringComparer.Ordinal)
                 .Select(g =>
                 {
