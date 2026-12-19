@@ -48,6 +48,15 @@ public sealed record ModelResult(ModelInfo Model, IReadOnlyList<CaseResult> Case
     /// <summary>Why the model was stopped early or not measured (change add-gym-ladder); null when measured fully.</summary>
     public string? Note { get; init; }
 
+    /// <summary>The reason of <see cref="Note"/> in two or three words, for the cases that did not run; null when measured
+    /// fully. The same checks in the same order as <see cref="GymMeasure.Failed"/>.</summary>
+    public string? SkipReason =>
+        Note is null ? null
+        : Cases.Count == 0 ? "cheaper model passed"
+        : Cases.Any(c => c.Case.Expect == Expectation.Finding && c.Misses > c.Runs.Count - RequiredHits) ? "gate 1 failed"
+        : Cases.Any(c => c.Case.Expect == Expectation.Clean && c.Misses > 0) ? "gate 2 failed"
+        : "model not reached";
+
     public int Percent
     {
         get

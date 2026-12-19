@@ -3,6 +3,32 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Yade.Manager.Core;assembly=Yade.Manager.Core"
              xmlns:views="clr-namespace:Yade.Manager.Views" x:Name="Root">
+  <UserControl.Resources>
+    <!-- One run. The states differ in shape, not only in colour (ui-guideline, "Gym boxes"). -->
+    <DataTemplate x:Key="RunBox" DataType="{x:Type vm:RunBox}">
+      <Grid Width="12" Height="12" Margin="0,0,4,0" ToolTip="{Binding Meaning}">
+        <Rectangle x:Name="Box" RadiusX="2" RadiusY="2" Stroke="{DynamicResource FaintTextBrush}" StrokeThickness="1" />
+        <Path x:Name="Cross" Data="M 3,3 L 9,9 M 9,3 L 3,9" Stroke="{DynamicResource YellowFgBrush}" StrokeThickness="1.5" Visibility="Collapsed" />
+      </Grid>
+      <DataTemplate.Triggers>
+        <DataTrigger Binding="{Binding State}" Value="Hit">
+          <Setter TargetName="Box" Property="Fill" Value="{DynamicResource AccentBrush}" />
+          <Setter TargetName="Box" Property="Stroke" Value="{DynamicResource AccentBrush}" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding State}" Value="Miss">
+          <Setter TargetName="Box" Property="Stroke" Value="{DynamicResource CriticalBrush}" />
+          <Setter TargetName="Box" Property="StrokeThickness" Value="2" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding State}" Value="NotReached">
+          <Setter TargetName="Box" Property="Stroke" Value="{DynamicResource YellowFgBrush}" />
+          <Setter TargetName="Cross" Property="Visibility" Value="Visible" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding State}" Value="Skipped">
+          <Setter TargetName="Box" Property="StrokeDashArray" Value="2 2" />
+        </DataTrigger>
+      </DataTemplate.Triggers>
+    </DataTemplate>
+  </UserControl.Resources>
   <DockPanel>
     <StackPanel DockPanel.Dock="Top">
       <TextBlock Style="{StaticResource PageTitle}" Text="Gym" />
@@ -84,7 +110,7 @@
           <ItemsControl ItemsSource="{Binding Cases}">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
-              <DataTemplate><TextBlock Text="{Binding}" Width="130" Padding="0,0,8,0" Style="{StaticResource Label}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{Binding}" /></DataTemplate>
+              <DataTemplate><TextBlock Text="{Binding}" Width="144" Padding="0,0,8,0" Style="{StaticResource Label}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{Binding}" /></DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </StackPanel>
@@ -93,12 +119,18 @@
             <DataTemplate DataType="{x:Type vm:ModelRowViewModel}">
               <StackPanel Margin="0,4,0,4">
                 <StackPanel Orientation="Horizontal">
-                  <TextBlock Text="{Binding Model}" Width="160" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{Binding Model}" />
+                  <TextBlock Text="{Binding Model}" Width="160" Padding="0,0,8,0" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{Binding Model}" />
                   <ItemsControl ItemsSource="{Binding Cells}">
                     <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                       <DataTemplate DataType="{x:Type vm:CaseCell}">
-                        <TextBlock Text="{Binding Boxes}" Width="130" FontFamily="{StaticResource MonoFont}" />
+                        <StackPanel Width="144" AutomationProperties.Name="{Binding Summary}">
+                          <ItemsControl ItemsSource="{Binding Runs}" ItemTemplate="{StaticResource RunBox}" Margin="0,4,0,0" Focusable="False">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                          </ItemsControl>
+                          <TextBlock Text="{Binding Summary}" Style="{StaticResource Subtle}" FontSize="12" Margin="0,2,8,0" TextTrimming="CharacterEllipsis"
+                                     TextWrapping="NoWrap" ToolTip="{Binding Summary}" />
+                        </StackPanel>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
@@ -109,8 +141,18 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <TextBlock Style="{StaticResource Subtle}" FontSize="12" Margin="0,8,0,0"
-                   Text="■ did what it should   □ did not, or not yet   × not run (network, time-out) – counts neither way · Gate 1: every bad case found in at least 4 of 5 runs" />
+        <ItemsControl ItemsSource="{x:Static vm:RunBox.Legend}" Margin="0,10,0,0" Focusable="False" AutomationProperties.Name="Meaning of the boxes">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="{x:Type vm:RunBox}">
+              <StackPanel Orientation="Horizontal" Margin="0,0,14,4">
+                <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource RunBox}" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding Meaning}" Style="{StaticResource Subtle}" FontSize="12" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Style="{StaticResource Subtle}" FontSize="12" Text="Gate 1: every bad case found in at least 4 of 5 runs" />
 
         <ItemsControl ItemsSource="{Binding Log}" Margin="0,10,0,0">
           <ItemsControl.ItemTemplate>

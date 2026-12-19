@@ -104,7 +104,7 @@ manager uses the Windows fonts above with the same roles.
 | Settings section | a step of the setup assistant shows the same part as the assistant; what only the settings have stands below a line in `CardBorderBrush` (decision 71) |
 | Link | `AccentBrush`, also in code and Markdown; in a table `CellLink` |
 | Table | `DataGrid` style: monospace upper-case headers in `SubtleTextBrush`, rows 34 px, horizontal lines only, sorted column with ▲ ▼; a header may hold a filter or a check box; the main text column is wide (`*`) with a `MinWidth`, cut text (`CellText`) has a tooltip |
-| Gym boxes | filled accent square = did what it should, red outline = did not, dashed = not run, grey outline = waiting |
+| Gym boxes | filled accent square = did what it should, red outline = ran but did not, grey dashed = skipped, yellow with × = model not reached, thin grey outline = waiting; below the boxes of a case the result in words ("0 of 5", "skipped, gate 1 failed") |
 | Code | `CodeView` (AvalonEdit): `CodeBgBrush`, `MonoFont`, line numbers, hit line in `RedBgBrush`, added lines in `GreenBgBrush`; syntax colours are lightened to 4.5 : 1 on the marked line |
 | Progress | jobs ring in the header, bars in the accent; never a modal wait |
 | Allow / Ask / Block | segmented switch: Allow accent, Ask `MajorBrush`, Block `CriticalBrush`, text `OnAccentBrush` |

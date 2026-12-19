@@ -19,25 +19,6 @@ public enum MeasurementState
     Failed,
 }
 
-/// <summary>The boxes of one case for one model: ■ did what it should, □ not or not yet, × not run.</summary>
-public sealed class CaseCell(string caseName, int runs) : ObservableObject
-{
-    private readonly char[] _boxes = [.. Enumerable.Repeat('□', runs)];
-
-    public string Case { get; } = caseName;
-
-    public string Boxes => new(_boxes);
-
-    internal void Set(int run, char box)
-    {
-        if (run >= 1 && run <= _boxes.Length)
-        {
-            _boxes[run - 1] = box;
-            OnPropertyChanged(nameof(Boxes));
-        }
-    }
-}
-
 /// <summary>A model row of the live table: one cell per case, then the result columns.</summary>
 public sealed class ModelRowViewModel(string model, IEnumerable<CaseCell> cells) : ObservableObject
 {
@@ -60,6 +41,15 @@ public sealed class ModelRowViewModel(string model, IEnumerable<CaseCell> cells)
     {
         get => _result;
         internal set => Set(ref _result, value);
+    }
+
+    /// <summary>The model is done: runs still waiting were skipped.</summary>
+    internal void Skip(string? reason)
+    {
+        foreach (var cell in Cells)
+        {
+            cell.Skip(reason);
+        }
     }
 }
 
@@ -242,12 +232,14 @@ public sealed class MeasurementViewModel : ObservableObject, IDisposable
         }
         catch (OperationCanceledException)
         {
+            SkipAll("stopped");
             State = MeasurementState.Stopped;
             Ending = "Stopped · nothing saved";
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             // Any other failure of the run: the job registry logged it with the stack; the page shows the reason.
+            SkipAll(null);
             State = MeasurementState.Failed;
             Ending = "Not measured · " + ex.Message;
         }
@@ -299,8 +291,16 @@ public sealed class MeasurementViewModel : ObservableObject, IDisposable
                 var run = finished.Run;
                 if (Models.FirstOrDefault(m => m.Model == run.Model) is { } row)
                 {
+                    // The models run one after the other: an earlier one with open boxes was stopped early.
+                    foreach (var done in Models.TakeWhile(m => m != row).Where(m => m.Status == "running"))
+                    {
+                        done.Status = done.Cells.Any(c => c.IsOpen) ? "stopped early" : "measured";
+                        done.Skip(null);
+                    }
+
                     row.Status = "running";
-                    row.Cells.FirstOrDefault(c => c.Case == run.Case)?.Set(run.Run, run.Unavailable ? GymReport.NotRun : run.Hit ? '■' : '□');
+                    row.Cells.FirstOrDefault(c => c.Case == run.Case)?.Set(run.Run,
+                        run.Unavailable ? RunState.NotReached : run.Hit ? RunState.Hit : RunState.Miss);
                 }
 
                 Fraction = finished.Total > 0 ? (double)finished.Done / finished.Total : 0;
@@ -327,6 +327,7 @@ public sealed class MeasurementViewModel : ObservableObject, IDisposable
                 continue;
             }
 
+            row.Skip(model.SkipReason);
             row.Status = model.Cases.Count == 0 ? model.Note ?? "not measured"
                 : model.Incomplete ? "incomplete"
                 : "gate 1 " + (model.PassesGate1 ? "passed" : "failed") + (model.Note is null ? "" : " · " + model.Note);
@@ -353,6 +354,14 @@ public sealed class MeasurementViewModel : ObservableObject, IDisposable
         }
 
         Progress = "done";
+    }
+
+    private void SkipAll(string? reason)
+    {
+        foreach (var row in Models)
+        {
+            row.Skip(reason);
+        }
     }
 
     private void AddLog(string line)
