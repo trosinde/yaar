@@ -13,6 +13,9 @@ shows the default one.
   taskbar entry.
 - Window header: the check-Y as a vector instead of the "Y" text on a border.
 - Setup: `vpk pack --icon` with the same file, so `Yade-win-Setup.exe` carries it.
+- Owner feedback "use it consistently everywhere": every window sets the icon, `yade.exe` gets it too,
+  notifications show it, and install and update make Explorer reload its icon cache, so start menu and taskbar no
+  longer keep the default icon.
 - Docs: decision 62, manual chapter "The window" (tray paragraph).
 
 ## Capabilities

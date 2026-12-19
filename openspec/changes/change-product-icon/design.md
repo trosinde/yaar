@@ -14,6 +14,13 @@ The glyph lives in a 24 × 24 frame on the tile `x 1, y 1, 22 × 22, radius 5`, 
 Dot top right (yellow attention, red error, white ring) and grey tile for stopped stay as in the tray standard. The
 dot sits over the end of the long arm; the glyph stays readable because the stem and the left arm are free.
 
-## D3 Exe and setup icon
-`ApplicationIcon` gives the exe its icon; WPF windows take the exe icon when they set none, so the taskbar entry
-follows. Velopack takes the same file with `--icon` for `Setup.exe` and `Update.exe`.
+## D3 Everywhere, set explicitly
+Owner feedback: taskbar and start menu kept showing the default icon. So the icon is set at every place instead of
+relying on defaults:
+- `ApplicationIcon` on `YadeManager.exe` and `yade.exe`: Explorer, start menu shortcut (Velopack points it to the
+  exe), task manager, terminal.
+- `Icon="/Assets/yade.ico"` (WPF resource) on every window: title bar, taskbar button, Alt+Tab.
+- Notifications without a stock icon (`ToolTipIcon.None`), so Windows shows the tray icon in them.
+- Velopack `--icon` for `Setup.exe`, `Update.exe` and the entry under "Installed apps".
+- Explorer caches icons per path, and the start menu shortcut keeps its path across updates. After install and
+  update the hook runs `ie4uinit.exe -show` so Explorer reloads them (best effort, logged).

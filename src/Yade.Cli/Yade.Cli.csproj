@@ -3,6 +3,8 @@
     <OutputType>Exe</OutputType>
     <AssemblyName>yade</AssemblyName>
     <RootNamespace>Yade.Cli</RootNamespace>
+    <!-- Same check-Y as the manager (decision 62): Explorer, terminal tabs and the task manager show it. -->
+    <ApplicationIcon>..\Yade.Manager\Assets\yade.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <!-- Only the application layer (decision 43): it brings the core and the Copilot backend along. -->

@@ -23,6 +23,10 @@
     <PackageReference Include="Velopack" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Also as a WPF resource: every window sets it explicitly, so title bar, taskbar and Alt+Tab never fall back. -->
+    <Resource Include="Assets\yade.ico" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\Yade.Application\Yade.Application.csproj" />
     <ProjectReference Include="..\Yade.Manager.Core\Yade.Manager.Core.csproj" />
   </ItemGroup>

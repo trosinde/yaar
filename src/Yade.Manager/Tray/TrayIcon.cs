@@ -55,7 +55,8 @@ public sealed class TrayIcon : IDisposable
     public void ShowBalloon(string title, string text, Action? open = null)
     {
         _balloonAction = open;
-        _icon.ShowBalloonTip(8000, title, text, Forms.ToolTipIcon.Info);
+        // No stock icon: Windows then shows the tray icon, so notifications carry the check-Y too.
+        _icon.ShowBalloonTip(8000, title, text, Forms.ToolTipIcon.None);
     }
 
     public static Icon CreateIcon(ManagerState state, int size)
