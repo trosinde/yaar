@@ -28,7 +28,7 @@ is merged, from the newest `main`.
 - [ ] 3.1 Manual chapter 16: section "Reporting", roles table, "What comes next" without reporting; README "In the browser".
   Verify: `ManualTests`, docs check in CI.
 - [ ] 3.2 Decision row (next free number): reports computed from saved reviews, paid run only by admins after confirmation;
-  roadmap row `13r add-web-reporting`. Verify: docs check in CI.
+  roadmap row `13s add-web-reporting`. Verify: docs check in CI.
 - [ ] 3.3 PR description lists "Visible UI changes"; screenshots come from the workflow "Screenshots". Verify: present in the
   pull request.
 
