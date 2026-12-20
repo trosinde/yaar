@@ -155,6 +155,23 @@ app.MapGet("/reporting/quality/export", async (HttpContext context, ProjectStore
         html ? "text/html; charset=utf-8" : "text/markdown; charset=utf-8", name);
 }).RequireAuthorization();
 
+// Downloads of the cost overview (change add-web-costs): admins of the chosen project and server admins only.
+app.MapGet("/reporting/costs/export", async (HttpContext context, ProjectStore store, WorkspaceFactory workspaces, string? format, string? planned) =>
+{
+    var rights = await store.PermissionsOfAsync(context.User);
+    if (CurrentProject.Pick(context, rights.Visible(await store.AllAsync())) is not { } project || !rights.CanSeeCosts(project.Id))
+    {
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    }
+
+    int? rules = int.TryParse(planned, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n) && n <= 10_000 ? n : null;
+    var overview = await Task.Run(() => workspaces.Open(project).Costs(false, rules, DateTimeOffset.Now));
+    var csv = format == "csv";
+    var name = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"yaar-costs-{project.Name}.{(csv ? "csv" : "md")}");
+    return Results.File(System.Text.Encoding.UTF8.GetBytes(csv ? overview.Report.ToCsv() : overview.Report.ToMarkdown(project.Name)),
+        csv ? "text/csv; charset=utf-8" : "text/markdown; charset=utf-8", name);
+}).RequireAuthorization();
+
 // Service hook of Azure DevOps Server per project (change add-web-webhook): checks the project's secret, reads only the
 // pull request id and repository, fetches the pull request with the project's token and queues a review when its
 // current commit has none.

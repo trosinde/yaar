@@ -169,7 +169,7 @@ Benutzerverwaltung".
 
 | File | Board |
 |---|---|
-| `Components/Layout/ReportingSide.razor` | side bar of Reporting: Quality, Rule effectiveness, Coverage |
+| `Components/Layout/ReportingSide.razor` | side bar of Reporting: Quality, Rule effectiveness, Coverage, Costs (admins only) |
 | `Components/Layout/Shell.razor` | web shell: activity bar To do, Review, Train, Reporting, Admin, Account; side bar of the area; header with project, search, jobs and the signed-in person with role; status bar, for server admins with "Update: <version>" as text in the accent colour when a newer release exists (change add-web-update-notice) |
 | `Components/Layout/CommandBlock.razor` | a command to copy: title, the command in a code block, button "Copy" |
 | `Components/Pages/Setup.razor` | Zugang · erster Start, erster Server-Admin, Zertifikat erzeugt |
@@ -183,6 +183,7 @@ Benutzerverwaltung".
 | `Components/Pages/RuleGym.razor` | Train · gym of one rule: result table, measure with estimate card, release as observe or released |
 | `Components/Pages/Reporting/Quality.razor` | Reporting · Quality (board NO-Report in the web frame): options in the address, cards, months and levels as bars, by rule, notable pull requests, downloads, "Review new pull requests" with estimate for admins |
 | `Components/Pages/Reporting/Effectiveness.razor` | Reporting · Rule effectiveness (as in the manager): readiness of observe rules, table per rule, threads and statistics for admins |
+| `Components/Pages/Reporting/Costs.razor` | Reporting · Costs and "Rule development" (boards of the manager in the web frame): chart per month, years, months, rules of a month, planned rules; admins only |
 | `Components/Pages/Reporting/Coverage.razor` | Reporting · Coverage (board NO-Coverage): reviewer group, cards, months, merged without a review of the group |
 | `Components/Pages/Account/MyAccount.razor` | Arbeiten · Mein Konto |
 | `Components/Pages/Account/ChangePassword.razor` | Arbeiten · Mein Konto, change password |
@@ -192,6 +193,7 @@ Benutzerverwaltung".
 | `Components/Pages/Admin/UserEdit.razor` | Server-Admin · Alle Benutzer, one user |
 | `Components/Pages/Admin/ProjectsList.razor` | Server-Admin · Projects |
 | `Components/Pages/Admin/ProjectSettings.razor` | Projekt-Admin · Projekt-Settings (Azure DevOps, API-Key, Webhook) |
+| `Components/Pages/Admin/ServerCosts.razor` | Server-Admin · costs of all projects, sum with every rule repository once |
 | `Components/Pages/Admin/Certificate.razor` | Server-Admin · Zertifikat (Signing-Request, Import) |
 | `Components/Pages/Admin/Members.razor` | Projekt-Admin · Mitglieder des eigenen Projekts |
 | `Components/Pages/Denied.razor` | no access |

@@ -1,0 +1,79 @@
+@page "/admin/costs"
+@attribute [Authorize(Roles = WebDb.ServerAdminRole)]
+@inherits WebPage
+@using System.Globalization
+@using Yaar.Application
+@inject WorkspaceFactory Workspaces
+@* Server-Admin · costs of all projects (change add-web-costs): this month, this year and the expected year per project, and
+   the sum; projects of the same rule repository share one cost and count once. *@
+
+<Shell Area="admin" Title="Costs of all projects">
+    <Side><AdminSide Permissions="Rights" Project="Project" Active="costs" /></Side>
+    <ChildContent>
+        <div style="display:flex;flex-direction:column;gap:20px">
+            <div class="title-row"><div><h1>Costs of all projects</h1><span class="subtle">Execution and training, from the statistics of each rule repository</span></div></div>
+            @foreach (var problem in _problems)
+            {
+                <div class="notice error">@problem</div>
+            }
+            @if (_sum is { } sum)
+            {
+                <section class="card flush" aria-label="Projects">
+                    <table class="list" data-testid="server-costs">
+                        <thead><tr><th scope="col">Project</th><th scope="col">This month USD</th><th scope="col">This year USD</th><th scope="col">Expected year USD</th><th scope="col">Calls without price</th><th scope="col"><span class="hint">Note</span></th></tr></thead>
+                        <tbody>
+                            @foreach (var row in sum.Rows)
+                            {
+                                <tr>
+                                    <th scope="row">@row.Project</th>
+                                    <td class="mono">@Usd(row.MonthUsd)</td>
+                                    <td class="mono">@Usd(row.YearUsd)</td>
+                                    <td class="mono">@(row.ExpectedYearUsd is { } e ? Usd(e) : "–")</td>
+                                    <td>@row.CallsWithoutPrice</td>
+                                    <td class="hint">@(row.SharedWith.Count == 0 ? "" : "shared rule repository with " + string.Join(", ", row.SharedWith))</td>
+                                </tr>
+                            }
+                            <tr data-testid="server-costs-sum">
+                                <th scope="row">Sum</th>
+                                <td class="mono">@Usd(sum.MonthUsd)</td>
+                                <td class="mono">@Usd(sum.YearUsd)</td>
+                                <td class="mono">@(sum.ExpectedYearUsd is { } total ? Usd(total) : "–")</td>
+                                <td>@sum.CallsWithoutPrice</td>
+                                <td class="hint">every rule repository counted once</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </section>
+            }
+            <p class="hint">The details of a project are under Reporting › Costs of that project.</p>
+        </div>
+    </ChildContent>
+</Shell>
+
+@code {
+    private CostSum? _sum;
+    private List<string> _problems = [];
+
+    protected override async Task OnPageAsync()
+    {
+        var list = new List<(string Project, string RulesRepository, Yaar.Core.Stats.CostReport Report)>();
+        foreach (var project in Visible)
+        {
+            var current = project;
+            try
+            {
+                var workspace = Workspaces.Open(current);
+                var overview = await Task.Run(() => workspace.Costs(false, null, DateTimeOffset.Now));
+                list.Add((current.Name, workspace.RulesRepository, overview.Report));
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or IOException or ArgumentException)
+            {
+                _problems.Add($"{current.Name}: {ex.Message}");
+            }
+        }
+
+        _sum = CostSum.Of(list);
+    }
+
+    private static string Usd(decimal value) => value.ToString("0.00", CultureInfo.InvariantCulture);
+}

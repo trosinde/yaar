@@ -1,6 +1,6 @@
 # Proposal: add-web-update-notice
 
-**Status: implemented** on this branch (decision 114); the owner check on his computer is open. Independent of wave 2;
+**Status: implemented** on this branch (decision 115); the owner check on his computer is open. Independent of wave 2;
 needs `publish-web-image` (merged, decision 108).
 
 ## Why
