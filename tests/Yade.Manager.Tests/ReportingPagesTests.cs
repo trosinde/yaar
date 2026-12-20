@@ -84,6 +84,33 @@ public sealed class ReportingPagesTests : IDisposable
     }
 
     [Fact]
+    public async Task Quality_report_shows_observe_findings_when_no_rule_is_released()
+    {
+        // Change fix-quality-report-rule-scope: no fake zero when every rule is in observe.
+        var main = await Main();
+        var page = (QualityReportViewModel)main.Page;
+        await page.Loading;
+        Assert.Equal("released", page.ScopeChoice);
+        Assert.Null(page.ScopeNotice);
+        var file = Path.Join(_manager.Root, "rules-demo", "rules", "naming", "naming-guideline.md");
+        File.WriteAllText(file, File.ReadAllText(file).Replace("status: released", "status: observe", StringComparison.Ordinal));
+
+        page.Reload();
+        await page.Loading;
+
+        Assert.Equal("released and observe", page.ScopeChoice);
+        Assert.Equal("No released rule yet – showing observe rules. Observe findings are not posted.", page.ScopeNotice);
+
+        page.ScopeChoice = "released";
+        await page.Loading;
+
+        Assert.StartsWith("No released rule in this project.", page.ScopeNotice, StringComparison.Ordinal);
+        Assert.Equal("–", page.Cards[0].Value);
+        Assert.Equal("No rule in scope", page.EmptyText);
+        Assert.True(page.GroupsEmpty);
+    }
+
+    [Fact]
     public async Task Reports_that_ask_azure_devops_are_jobs()
     {
         var main = await Main();

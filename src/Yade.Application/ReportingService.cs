@@ -26,9 +26,36 @@ public sealed record ReportPeriod(DateOnly From, DateOnly To)
 /// <summary>A pull request of a report: open, or completed with its close date and reviewers.</summary>
 public sealed record ReportPullRequest(PullRequestInfo PullRequest, bool Completed, DateTimeOffset At, IReadOnlyList<PullRequestVote> Reviewers);
 
-/// <summary>What a quality report would review: pull requests of the period, those without a saved review at their
-/// current commit, and the model calls for them.</summary>
-public sealed record QualityPlan(ReportPeriod Period, IReadOnlyList<ReportPullRequest> PullRequests, IReadOnlyList<ReportPullRequest> New, int Calls, decimal? EstimatedUsd);
+/// <summary>Which rules the quality report counts (change fix-quality-report-rule-scope).</summary>
+public enum QualityScope
+{
+    /// <summary>Only released rules: what the pipeline gate would say.</summary>
+    Released,
+
+    /// <summary>Released and observe rules: where the project stands before rules are released.</summary>
+    ReleasedAndObserve,
+}
+
+/// <summary>What a quality report would review: pull requests of the period, those not covered by the rules in scope
+/// at their current commit, and the model calls for them.</summary>
+/// <param name="Scope">The rules the report counts.</param>
+/// <param name="HasReleased">The project has an enabled released rule; without one the default scope takes observe too.</param>
+/// <param name="RulesInScope">Enabled rules of the scope; empty means nothing is reviewed and no number is shown.</param>
+/// <param name="Older">Pull requests with a saved review at an older commit only.</param>
+public sealed record QualityPlan(ReportPeriod Period, IReadOnlyList<ReportPullRequest> PullRequests, IReadOnlyList<ReportPullRequest> New, int Calls, decimal? EstimatedUsd,
+    QualityScope Scope = QualityScope.Released, bool HasReleased = true, IReadOnlyList<string>? RulesInScope = null, IReadOnlyList<int>? Older = null)
+{
+    /// <summary>No enabled rule in the scope: nothing to review, nothing to count.</summary>
+    public bool NoRuleInScope => RulesInScope is { Count: 0 };
+
+    /// <summary>Pull requests covered by the rules in scope at their current commit.</summary>
+    public int Covered => PullRequests.Count - New.Count;
+
+    public int OlderCount => Older?.Count ?? 0;
+
+    /// <summary>"released" or "released and observe".</summary>
+    public string ScopeText => Scope == QualityScope.Released ? "released" : "released and observe";
+}
 
 public sealed record MonthRow(string Month, int Critical, int Major, int Minor, int Clean, bool Partial)
 {
@@ -46,6 +73,12 @@ public sealed record QualityRuleRow(string RuleId, string Title, string Level, S
 
     /// <summary>Findings of the rule in earlier commits and how many were gone at the merge; null without history.</summary>
     public FixedCount? Fixed { get; init; }
+
+    /// <summary>The rule is in observe: its findings are never posted (change fix-quality-report-rule-scope).</summary>
+    public bool Observe { get; init; }
+
+    /// <summary>"DEMO-003 · observe" for an observe rule.</summary>
+    public string Label => Observe ? RuleId + " · observe" : RuleId;
 }
 
 /// <summary>Findings seen in an earlier commit of a pull request and how many of them were gone at the merge.</summary>
@@ -65,15 +98,41 @@ public sealed record FixedBeforeMerge(int PullRequests, FixedCount Total, IReadO
     public static FixedBeforeMerge None { get; } = new(0, new FixedCount(0, 0), new Dictionary<string, FixedCount>(StringComparer.Ordinal));
 }
 
-public sealed record NotablePullRequest(int PullRequest, string Title, bool Completed, int Critical, int Major);
+public sealed record NotablePullRequest(int PullRequest, string Title, bool Completed, int Critical, int Major)
+{
+    /// <summary>Some of its critical or major findings come from observe rules.</summary>
+    public bool Observe { get; init; }
 
-/// <summary>The quality report (design board "Quality report"): released rules only, no comments, no gate.</summary>
+    /// <summary>"observe" when some of its critical or major findings come from observe rules.</summary>
+    public string Mark => Observe ? "observe" : "";
+}
+
+/// <summary>The quality report (design board "Quality report"): findings of the rules in scope (released, or released and
+/// observe), no comments, no gate.</summary>
 public sealed record QualityReport(
     string Project, ReportPeriod Period, int PullRequests, int Reviewed, int Critical, int Major, int Minor, int WithSevere,
     decimal CostUsd, int NotDone, IReadOnlyList<MonthRow> Months, IReadOnlyList<CountRow> Levels, IReadOnlyList<CountRow> Hotspots,
     IReadOnlyList<QualityRuleRow> Rules, IReadOnlyList<NotablePullRequest> Notable)
 {
     public double SevereShare => Reviewed == 0 ? 0 : (double)WithSevere / Reviewed;
+
+    /// <summary>The rules counted (change fix-quality-report-rule-scope).</summary>
+    public QualityScope Scope { get; init; } = QualityScope.Released;
+
+    /// <summary>No enabled rule in the scope: no number is shown.</summary>
+    public bool NoRuleInScope { get; init; }
+
+    /// <summary>Findings of observe rules among <see cref="Critical"/>, <see cref="Major"/> and <see cref="Minor"/>.</summary>
+    public int ObserveFindings { get; init; }
+
+    /// <summary>Pull requests with a saved review at an older commit only, left out of the numbers.</summary>
+    public int OlderCommit { get; init; }
+
+    /// <summary>"released" or "released and observe".</summary>
+    public string ScopeText => Scope == QualityScope.Released ? "released" : "released and observe";
+
+    /// <summary>Why an empty section is empty.</summary>
+    public string EmptyText => NoRuleInScope ? "No rule in scope" : "No finding of the rules in scope in this period";
 
     /// <summary>Calls of the reviewed pull requests without a price; <see cref="CostUsd"/> is the priced part.</summary>
     public int CostUnpriced { get; init; }
@@ -100,7 +159,7 @@ public sealed record QualityReport(
     {
         var c = CultureInfo.InvariantCulture;
         var md = new StringBuilder();
-        md.Append(c, $"# Quality report · {Project}\n\n{Period} · {PullRequests} pull requests · {Reviewed} reviewed · released rules only\n\n");
+        md.Append(c, $"# Quality report · {Project}\n\n{Period} · {PullRequests} pull requests · {Reviewed} reviewed · {ScopeText} rules{(ObserveFindings > 0 ? $" · {ObserveFindings} findings from observe rules" : "")}{(NoRuleInScope ? " · no rule in scope" : "")}\n\n");
         md.Append(c, $"| PRs with critical or major | Findings per reviewed PR | Fixed before merge | Cost |\n|---|---|---|---|\n| {SevereShare:P0} | {FindingsPerPullRequest:0.0} (critical {Critical} · major {Major} · minor {Minor}) | {FixedText} | {CostText}{(NotDone > 0 ? $" · {NotDone} runs not done" : "")} |\n\n");
         md.Append("## Pull requests per month by worst finding\n\n| Month | critical | major | minor | clean | critical or major |\n|---|---|---|---|---|---|\n");
         foreach (var m in Months)
@@ -132,13 +191,13 @@ public sealed record QualityReport(
         md.Append("\n## By rule\n\n| Rule | Title | Level | PRs with finding | Confirmed | Fixed before merge | USD |\n|---|---|---|---|---|---|---|\n");
         foreach (var r in Rules)
         {
-            md.Append(c, $"| {r.RuleId} | {r.Title} | {r.Level} · {GymClassifyName(r.Severity)} | {r.PrsWithFinding} / {r.PrsApplicable} | {(r.Confirmed is { } p ? p.ToString("P0", c) : "–")} | {r.Fixed?.ToString() ?? "–"} | {r.CostUsd:0.00} |\n");
+            md.Append(c, $"| {r.Label} | {r.Title} | {r.Level} · {GymClassifyName(r.Severity)} | {r.PrsWithFinding} / {r.PrsApplicable} | {(r.Confirmed is { } p ? p.ToString("P0", c) : "–")} | {r.Fixed?.ToString() ?? "–"} | {r.CostUsd:0.00} |\n");
         }
 
         md.Append("\n## Most notable pull requests\n\n| PR | Title | State | critical | major |\n|---|---|---|---|---|\n");
         foreach (var n in Notable)
         {
-            md.Append(c, $"| #{n.PullRequest} | {n.Title} | {(n.Completed ? "merged" : "open")} | {n.Critical} | {n.Major} |\n");
+            md.Append(c, $"| #{n.PullRequest} | {n.Title}{(n.Observe ? " (observe)" : "")} | {(n.Completed ? "merged" : "open")} | {n.Critical} | {n.Major} |\n");
         }
 
         return md.ToString();
@@ -156,7 +215,7 @@ public sealed record QualityReport(
             .Append("<style>body{font-family:Inter,Segoe UI,sans-serif;margin:32px;color:#1d2024}h1{font-size:22px}h2{font-size:16px;margin-top:24px}")
             .Append("table{border-collapse:collapse;margin:8px 0}th,td{border:1px solid #c9ccd1;padding:4px 8px;text-align:left;font-size:13px}")
             .Append("th{background:#eef0f2}.note{color:#5b6068;font-size:13px}code{font-family:JetBrains Mono,Consolas,monospace}</style></head><body>\n");
-        html.Append(c, $"<h1>{E("Quality report · " + Project)}</h1>\n<p class=\"note\">{E(Period.ToString())} · {PullRequests} pull requests · {Reviewed} reviewed · released rules only</p>\n");
+        html.Append(c, $"<h1>{E("Quality report · " + Project)}</h1>\n<p class=\"note\">{E(Period.ToString())} · {PullRequests} pull requests · {Reviewed} reviewed · {ScopeText} rules{(NoRuleInScope ? " · no rule in scope" : "")}</p>\n");
         html.Append("<table><tr><th>PRs with critical or major</th><th>Findings per reviewed PR</th><th>Fixed before merge</th><th>Cost</th></tr>")
             .Append(c, $"<tr><td>{SevereShare:P0}</td><td>{FindingsPerPullRequest:0.0} (critical {Critical} · major {Major} · minor {Minor})</td><td>{E(FixedText)}</td><td>{E(CostText)}</td></tr></table>\n");
         html.Append("<h2>Pull requests per month by worst finding</h2><table><tr><th>Month</th><th>critical</th><th>major</th><th>minor</th><th>clean</th><th>critical or major</th></tr>");
@@ -441,20 +500,53 @@ public sealed class ReportingService(YadeEnvironment environment)
 {
     private static readonly string[] LevelIds = ["L1", "L2", "L3", "L4"];
 
-    /// <summary>Pull requests of the period (open ones by creation, completed ones by close date) and which of them
-    /// have no saved review at their current commit.</summary>
-    public QualityPlan PlanQuality(Project project, ReportPeriod period, bool includeOpen)
+    /// <summary>Pull requests of the period (open ones by creation, completed ones by close date) and which of them are not
+    /// covered by the rules of <paramref name="scope"/> at their current commit (change fix-quality-report-rule-scope).
+    /// Without a scope: released, or released and observe when the project has no released rule.</summary>
+    public QualityPlan PlanQuality(Project project, ReportPeriod period, bool includeOpen, QualityScope? scope = null)
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(period);
         using var workflow = new ReviewWorkflow(environment, project);
         var list = PullRequests(workflow, period, includeOpen);
+        var enabled = RuleLoader.Load(project.Rules).Rules.Where(r => r.Enabled).ToList();
+        var hasReleased = enabled.Any(r => r.Status == RuleStatus.Released);
+        var chosen = scope ?? (hasReleased ? QualityScope.Released : QualityScope.ReleasedAndObserve);
+        List<string> inScope = [.. enabled.Where(r => InScope(r.Status, chosen)).Select(r => r.Id).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
         var saved = workflow.SavedReviews().ToDictionary(s => s.Review.PullRequest, s => s.Review);
-        var fresh = list.Where(p => !saved.TryGetValue(p.PullRequest.Id, out var r) || r.SourceCommit != p.PullRequest.SourceCommit).ToList();
-        var estimate = workflow.Estimate(new ReviewSelection(Status: RuleStatus.Released), fresh.Count);
+        List<int> older = [.. list.Where(p => saved.TryGetValue(p.PullRequest.Id, out var r) && !SameCommit(r, p)).Select(p => p.PullRequest.Id)];
+        if (inScope.Count == 0)
+        {
+            return new QualityPlan(period, list, [], 0, null, chosen, hasReleased, inScope, older);
+        }
+
+        var fresh = list.Where(p => !saved.TryGetValue(p.PullRequest.Id, out var r) || !Covers(r, p, inScope)).ToList();
+        var estimate = workflow.Estimate(Selection(chosen), fresh.Count);
         var costs = saved.Values.SelectMany(r => r.Runs ?? []).Where(r => r.CostUsd is not null && r.Outcome != RuleOutcome.NotApplicable).Select(r => r.CostUsd!.Value).ToList();
         decimal? usd = costs.Count == 0 || estimate.Calls == 0 ? null : costs.Average() * estimate.Calls;
-        return new QualityPlan(period, list, fresh, estimate.Calls, usd);
+        return new QualityPlan(period, list, fresh, estimate.Calls, usd, chosen, hasReleased, inScope, older);
+    }
+
+    /// <summary>True when the status counts in <paramref name="scope"/>.</summary>
+    public static bool InScope(RuleStatus status, QualityScope scope) =>
+        status == RuleStatus.Released || (scope == QualityScope.ReleasedAndObserve && status == RuleStatus.Observe);
+
+    /// <summary>The review selection of a scope: released only, or observe and released.</summary>
+    private static ReviewSelection Selection(QualityScope scope) => new(Status: scope == QualityScope.Released ? RuleStatus.Released : null);
+
+    private static bool SameCommit(ReviewResult review, ReportPullRequest pr) =>
+        review.SourceCommit.Equals(pr.PullRequest.SourceCommit, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The saved review is at the current commit and ran every rule of the scope (or found it not applicable).</summary>
+    private static bool Covers(ReviewResult review, ReportPullRequest pr, IReadOnlyList<string> rules)
+    {
+        if (!SameCommit(review, pr))
+        {
+            return false;
+        }
+
+        var ran = review.Rules.Concat(review.Runs?.Select(r => r.RuleId) ?? []).ToHashSet(StringComparer.Ordinal);
+        return rules.All(ran.Contains);
     }
 
     /// <summary>The person signed in to Azure DevOps (the Windows user when the server names none), whose pull requests
@@ -477,12 +569,13 @@ public sealed class ReportingService(YadeEnvironment environment)
         var fresh = plan.New.Where(Own).ToList();
         var calls = plan.New.Count == 0 ? 0 : plan.Calls * fresh.Count / plan.New.Count;
         decimal? usd = plan.EstimatedUsd is { } all && plan.New.Count > 0 ? all * fresh.Count / plan.New.Count : null;
-        return new QualityPlan(plan.Period, own, fresh, calls, usd);
+        var ids = own.Select(p => p.PullRequest.Id).ToHashSet();
+        return plan with { PullRequests = own, New = fresh, Calls = calls, EstimatedUsd = usd, Older = [.. (plan.Older ?? []).Where(ids.Contains)] };
     }
 
-    /// <summary>Reviews the new pull requests of <paramref name="plan"/>: completed ones with the released rules, open
-    /// ones with observe and released (so the finding queue keeps its observe findings). Unchanged ones are skipped,
-    /// so an interrupted run continues where it stopped.</summary>
+    /// <summary>Reviews the pull requests of <paramref name="plan"/> not covered by its scope: completed ones with the rules
+    /// of the scope, open ones with observe and released (so the finding queue keeps its observe findings). Covered ones
+    /// are not in the plan, so an interrupted run continues where it stopped. A scope without rules reviews nothing.</summary>
     public IReadOnlyList<ReviewRunLine> RunQuality(Project project, QualityPlan plan, int parallel, string version,
         IProgress<ReviewStep>? steps = null, CancellationToken cancel = default)
     {
@@ -490,19 +583,26 @@ public sealed class ReportingService(YadeEnvironment environment)
         ArgumentNullException.ThrowIfNull(plan);
         using var workflow = new ReviewWorkflow(environment, project) { Parallel = parallel };
         var lines = new List<ReviewRunLine>();
+        if (plan.NoRuleInScope)
+        {
+            return lines;
+        }
+
         var count = plan.New.Count;
         foreach (var (pr, index) in plan.New.Select((p, i) => (p, i)))
         {
             cancel.ThrowIfCancellationRequested();
-            var selection = new ReviewSelection(Status: pr.Completed ? RuleStatus.Released : null);
+            var selection = pr.Completed ? Selection(plan.Scope) : new ReviewSelection();
             var placed = steps is null ? null : new Placed(s => steps.Report(s with { Index = index, Count = count }));
-            lines.AddRange(workflow.Run([pr.PullRequest], selection, skipUnchanged: true, version, null, placed, cancel));
+            // A review at the same commit that lacks rules of the scope is run again, so no unchanged-skip here.
+            lines.AddRange(workflow.Run([pr.PullRequest], selection, skipUnchanged: false, version, null, placed, cancel));
         }
 
         return lines;
     }
 
-    /// <summary>The quality report over the saved reviews of the plan's pull requests (released findings only).</summary>
+    /// <summary>The quality report over the saved reviews of the plan's pull requests that the rules of its scope cover at
+    /// the current commit; findings of the scope only (change fix-quality-report-rule-scope).</summary>
     public QualityReport Quality(Project project, QualityPlan plan, DateOnly today)
     {
         ArgumentNullException.ThrowIfNull(project);
@@ -511,11 +611,14 @@ public sealed class ReportingService(YadeEnvironment environment)
         workflow.Sync();
         var saved = workflow.SavedReviews().ToDictionary(s => s.Review.PullRequest, s => s.Review);
         var rules = RuleLoader.Load(project.Rules).Rules.ToDictionary(r => r.Id, StringComparer.Ordinal);
-        var released = rules.Values.Where(r => r.Enabled && r.Status == RuleStatus.Released).Select(r => r.Id).ToHashSet(StringComparer.Ordinal);
-        var reviewed = plan.PullRequests
-            .Where(p => saved.ContainsKey(p.PullRequest.Id))
-            .Select(p => (Pr: p, Review: saved[p.PullRequest.Id], Findings: saved[p.PullRequest.Id].Findings.Where(f => f.Status == RuleStatus.Released).ToList()))
-            .ToList();
+        var scope = plan.Scope;
+        var released = rules.Values.Where(r => r.Enabled && InScope(r.Status, scope)).Select(r => r.Id).ToHashSet(StringComparer.Ordinal);
+        var newIds = plan.New.Select(p => p.PullRequest.Id).ToHashSet();
+        var reviewed = plan.NoRuleInScope ? []
+            : plan.PullRequests
+                .Where(p => saved.ContainsKey(p.PullRequest.Id) && !newIds.Contains(p.PullRequest.Id))
+                .Select(p => (Pr: p, Review: saved[p.PullRequest.Id], Findings: saved[p.PullRequest.Id].Findings.Where(f => InScope(f.Status, scope)).ToList()))
+                .ToList();
 
         var months = reviewed
             .GroupBy(r => r.Pr.At.UtcDateTime.ToString("yyyy-MM", CultureInfo.InvariantCulture))
@@ -550,11 +653,14 @@ public sealed class ReportingService(YadeEnvironment environment)
                 reviewed.Count(r => r.Findings.Any(f => f.RuleId == id)),
                 runs.Count(r => r.Outcome != RuleOutcome.NotApplicable),
                 posted + wrong == 0 ? null : (double)posted / (posted + wrong),
-                runs.Sum(r => r.CostUsd ?? 0m));
+                runs.Sum(r => r.CostUsd ?? 0m)) { Observe = rule.Status == RuleStatus.Observe };
         }).ToList();
         var notable = reviewed
             .Select(r => new NotablePullRequest(r.Pr.PullRequest.Id, r.Pr.PullRequest.Title, r.Pr.Completed,
-                r.Findings.Count(f => f.Severity == Severity.Critical), r.Findings.Count(f => f.Severity == Severity.Major)))
+                r.Findings.Count(f => f.Severity == Severity.Critical), r.Findings.Count(f => f.Severity == Severity.Major))
+            {
+                Observe = r.Findings.Any(f => f.Status == RuleStatus.Observe && f.Severity is Severity.Critical or Severity.Major),
+            })
             .Where(n => n.Critical + n.Major > 0)
             .OrderByDescending(n => n.Critical).ThenByDescending(n => n.Major).ThenByDescending(n => n.PullRequest)
             .Take(5)
@@ -570,6 +676,10 @@ public sealed class ReportingService(YadeEnvironment environment)
             months, levels, hotspots, byRule, notable)
         {
             CostUnpriced = reviewed.Sum(r => ReviewCost.Unpriced(r.Review)),
+            Scope = scope,
+            NoRuleInScope = plan.NoRuleInScope,
+            ObserveFindings = all.Count(x => x.f.Status == RuleStatus.Observe),
+            OlderCommit = plan.OlderCount,
             Teams = byTeam,
             Fixed = fixedBefore,
         };
@@ -622,7 +732,7 @@ public sealed class ReportingService(YadeEnvironment environment)
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(now);
-        var plan = PlanQuality(project, Before(now.Period), includeOpen);
+        var plan = PlanQuality(project, Before(now.Period), includeOpen, now.Scope);
         var before = Quality(project, author is null ? plan : Mine(plan, author), today);
         return new QualityComparison(before, Trends(now, before), RuleChanges(project, now.Period));
     }

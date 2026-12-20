@@ -51,7 +51,7 @@ buttons `#3A3F46`. The design canvas still shows the first, darker values; `toke
 | `TextBrush`, `SubtleTextBrush`, `FaintTextBrush` | text, secondary text, captions (all ≥ 4.5:1 on cards) |
 | `AccentBrush` on `OnAccentBrush` | primary button, selection bar, links, focus, progress |
 | `GreenBg/Fg`, `YellowBg/Fg`, `RedBg/Fg`, `GreyBg/Fg`, `InfoBg/Fg` | pills and hints: ready / attention / problem / neutral / observe |
-| `CriticalBrush`, `MajorBrush`, `MinorBrush`, `CleanBrush` | severity squares and cells |
+| `CriticalBrush`, `MajorBrush`, `MinorBrush`, `CleanBrush` | severity squares and cells: real red, yellow, grey and green; green is never the accent, so "clean" is not mistaken for a button (change fix-quality-report-rule-scope) |
 | `CodeBgBrush` | code and logs |
 | `ScrimBrush` | behind dialogs and search |
 

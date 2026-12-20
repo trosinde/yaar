@@ -6,12 +6,15 @@
   <!-- Reporting › Quality report (change add-manager-reporting), as the design board "Quality report". -->
   <StackPanel>
     <TextBlock Style="{StaticResource PageTitle}" Text="Quality report" />
-    <TextBlock Style="{StaticResource Subtle}" Text="Where does pull request quality stand against the released rules? A report only: no comments, no gate." Margin="0,2,0,10" />
+    <TextBlock Style="{StaticResource Subtle}" Text="Where does pull request quality stand against the rules in scope? A report only: no comments, no gate." Margin="0,2,0,10" />
     <Border Style="{StaticResource Card}" Margin="0,0,0,12">
       <WrapPanel>
       <DatePicker SelectedDate="{Binding FromDate, Mode=TwoWay}" SelectedDateFormat="Short" Width="140" AutomationProperties.Name="From" ToolTip="First day of the period" />
       <TextBlock Text=" – " VerticalAlignment="Center" />
       <DatePicker SelectedDate="{Binding ToDate, Mode=TwoWay}" SelectedDateFormat="Short" Width="140" AutomationProperties.Name="To" ToolTip="Last day of the period" />
+        <TextBlock Text="Rules" Style="{StaticResource Subtle}" VerticalAlignment="Center" Margin="12,0,6,0" />
+        <ComboBox ItemsSource="{Binding ScopeOptions}" SelectedItem="{Binding ScopeChoice}" Width="170" AutomationProperties.Name="Rules"
+                  ToolTip="Released only, or released and observe; observe findings are never posted" />
         <CheckBox IsChecked="{Binding IncludeOpen}" Content="with open pull requests" VerticalAlignment="Center" Margin="12,0,0,0" />
         <CheckBox IsChecked="{Binding Compare}" Content="Compare periods" VerticalAlignment="Center" Margin="12,0,0,0"
                   ToolTip="Also read the period of the same length before, from the saved reviews only" />
@@ -28,6 +31,9 @@
     <views:BusyBar />
     <TextBlock Text="{Binding Problem}" Foreground="{DynamicResource RedFgBrush}" Margin="0,0,0,10" TextWrapping="Wrap" Visibility="{Binding Problem, Converter={StaticResource Visible}}" />
     <TextBlock Text="{Binding Message}" Margin="0,0,0,10" TextWrapping="Wrap" Visibility="{Binding Message, Converter={StaticResource Visible}}" />
+    <Border Style="{StaticResource Card}" Margin="0,0,0,12" Visibility="{Binding ScopeNotice, Converter={StaticResource Visible}}">
+      <TextBlock Text="{Binding ScopeNotice}" Foreground="{DynamicResource YellowFgBrush}" TextWrapping="Wrap" />
+    </Border>
     <StackPanel Visibility="{Binding HasReport, Converter={StaticResource Visible}}">
       <TextBlock Text="{Binding ComparisonText}" Style="{StaticResource Subtle}" Margin="0,0,0,8" Visibility="{Binding ComparisonText, Converter={StaticResource Visible}}" />
       <TextBlock Text="{Binding MineText}" Style="{StaticResource Subtle}" Margin="0,0,0,8" Visibility="{Binding MineText, Converter={StaticResource Visible}}" />
@@ -98,6 +104,7 @@
               </StackPanel>
               <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding GroupTitle}" VerticalAlignment="Center" />
             </DockPanel>
+            <TextBlock Text="{Binding EmptyText}" Style="{StaticResource Subtle}" Margin="0,6,0,0" Visibility="{Binding GroupsEmpty, Converter={StaticResource Visible}}" />
             <ItemsControl ItemsSource="{Binding Groups}" Margin="0,6,0,0">
               <ItemsControl.ItemTemplate>
                 <DataTemplate>
@@ -117,7 +124,7 @@
           <DataGridTemplateColumn Header="Rule" MinWidth="100">
             <DataGridTemplateColumn.CellTemplate>
               <DataTemplate>
-                <Button Style="{StaticResource CellLink}" Content="{Binding RuleId}" CommandParameter="{Binding RuleId}"
+                <Button Style="{StaticResource CellLink}" Content="{Binding Label}" CommandParameter="{Binding RuleId}"
                         Command="{Binding DataContext.OpenRuleCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
               </DataTemplate>
             </DataGridTemplateColumn.CellTemplate>
@@ -136,17 +143,19 @@
         </DataGrid.Columns>
       </DataGrid>
       <TextBlock Style="{StaticResource SectionTitle}" Text="Most notable pull requests" Margin="0,4,0,6" />
+      <TextBlock Text="{Binding EmptyText}" Style="{StaticResource Subtle}" Margin="0,0,0,6" Visibility="{Binding NotableEmpty, Converter={StaticResource Visible}}" />
       <DataGrid ItemsSource="{Binding Report.Notable}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column">
         <DataGrid.Columns>
           <DataGridTextColumn Header="PR" Binding="{Binding PullRequest, StringFormat=#{0}}" />
           <DataGridTextColumn Header="Title" Binding="{Binding Title}" Width="*" />
+          <DataGridTextColumn Header="Rules" Binding="{Binding Mark}" />
           <DataGridCheckBoxColumn Header="Merged" Binding="{Binding Completed}" />
           <DataGridTextColumn Header="Critical" Binding="{Binding Critical}" />
           <DataGridTextColumn Header="Major" Binding="{Binding Major}" />
         </DataGrid.Columns>
       </DataGrid>
       <TextBlock Style="{StaticResource Subtle}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"
-                 Text="Completed pull requests are reviewed with the released rules at their last merge commit, open ones with observe and released rules. An interrupted run continues where it stopped." />
+                 Text="Completed pull requests are reviewed with the rules in scope at their last merge commit, open ones with observe and released rules. A pull request counts once its review at the current commit covers every rule in scope; reviews of the review run are reused. An interrupted run continues where it stopped." />
     </StackPanel>
   </StackPanel>
 </UserControl>

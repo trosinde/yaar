@@ -200,6 +200,7 @@ Markdown for a mail or a wiki page, or as JSON for your own evaluation:
 
 ```text
 yade report quality --project demo --from 2026-10-01 --to 2026-12-31    quality report over the saved reviews
+yade report quality --project demo --with-observe                       also count the observe rules
 yade report effectiveness --project demo --threads                       rule effectiveness, with the comment threads
 yade report coverage --project demo --group "[Demo]\Architecture"        review coverage of a reviewer group
 yade report costs --project demo --format csv --out costs.csv            costs of the whole team

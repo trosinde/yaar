@@ -24,8 +24,10 @@ Causes found in the code:
 - With observe in scope, observe findings count in every number, chart and table; they are marked `observe` in "By
   rule" and "Most notable pull requests", and a tile line names how many of the findings come from observe rules.
 - **Reviewed means covered**: a pull request counts as reviewed only when its saved review at the current commit ran
-  every enabled rule of the scope (or the rule did not apply). Missing rules are reviewed – only those, after the usual
-  question with estimate – so saved reviews of the review run are reused and never paid twice.
+  every enabled rule of the scope (or the rule did not apply). Saved reviews of the review run are reused and never paid
+  twice; a pull request that is not covered is reviewed with the rules of the scope after the usual question with
+  estimate. Its saved review is replaced whole rather than merged, so finding numbers and triage decisions stay
+  consistent (in practice the missing rules are nearly all of them: completed pull requests ran with released only).
 - **No rule, no review**: when the scope holds no enabled rule, nothing is reviewed and no number is shown; the report
   says `No released rule in this project. Choose "released and observe" or release a rule.`
 - Header and tiles use the same count (covered at the current commit); pull requests reviewed only at an older commit

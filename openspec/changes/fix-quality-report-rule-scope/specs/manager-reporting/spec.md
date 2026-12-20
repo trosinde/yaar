@@ -23,17 +23,17 @@ and the most notable pull requests; it SHALL export as Markdown.
 
 ### Requirement: Quality report coverage
 A pull request SHALL count as reviewed only when its saved review at the current commit ran every enabled rule of the
-scope. Missing rules SHALL be reviewed alone, saved reviews of the review run SHALL be reused, and header and tiles
-SHALL use this one count.
+scope. Saved reviews of the review run SHALL be reused; a pull request not covered SHALL be reviewed with the rules of
+the scope, its saved review replaced whole. Header and tiles SHALL use this one count.
 
 #### Scenario: Saved review of the review run is reused
 - **WHEN** the review run checked open pull request 41 at its current commit with all observe and released rules and
   the report is opened with "released and observe"
 - **THEN** pull request 41 counts as reviewed and no model is called for it
 
-#### Scenario: Only missing rules are reviewed
+#### Scenario: Pull request without the observe rules is reviewed again
 - **WHEN** completed pull request 40 was reviewed with the released rules only and the scope is "released and observe"
-- **THEN** the question names pull request 40 with the observe rules missing for it, and after Yes only those rules run
+- **THEN** pull request 40 is new in the question, and after Yes it is reviewed with the observe and released rules
 
 #### Scenario: Same count in header and tile
 - **WHEN** 52 pull requests have a covering review at their current commit and 1 has a review at an older commit only

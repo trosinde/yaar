@@ -15,21 +15,22 @@ namespace Yade.Cli;
 internal static class ReportCommand
 {
     public const string Usage = """
-        Usage:  yade report quality <root> --repo <url> [--from <date>] [--to <date>] [--open-prs] [--mine] [--review-new [--yes]]
+        Usage:  yade report quality <root> --repo <url> [--from <date>] [--to <date>] [--open-prs] [--mine] [--with-observe] [--review-new [--yes]]
                 yade report effectiveness <root> --repo <url> [--from <date>] [--threads]
                 yade report coverage <root> --repo <url> [--from <date>] [--to <date>] [--group <reviewer group>] [--mine]
                 yade report costs <root> --repo <url> [--planned-rules <n>] [--refresh]
                 common: [--format md|json] (costs: md|csv) [--out <file>] [--name <project>] [--target-branch <b>]
                         [--reviews <dir>] [--cache <dir>] [--models-file <file>]
         --project <name> replaces <root> and --repo. The period is the last 90 days unless --from and --to say otherwise.
-        quality reads the saved reviews; --review-new reviews the pull requests without a saved review at their current
-        commit first (it costs money: without --yes it only shows the estimate).
+        quality reads the saved reviews; --review-new reviews the pull requests not covered by the rules in scope at their
+        current commit first (it costs money: without --yes it only shows the estimate). --with-observe counts observe rules
+        too; without a released rule they are counted anyway.
         """;
 
     private static readonly string[] ValueOptions =
         ["--repo", "--from", "--to", "--group", "--format", "--out", "--name", "--target-branch", "--reviews", "--cache", "--models-file", "--planned-rules"];
 
-    private static readonly string[] Switches = ["--open-prs", "--review-new", "--yes", "--threads", "--refresh", "--mine"];
+    private static readonly string[] Switches = ["--open-prs", "--review-new", "--yes", "--threads", "--refresh", "--mine", "--with-observe"];
 
     private static readonly JsonSerializerOptions Json = new()
     {
@@ -128,14 +129,20 @@ internal static class ReportCommand
         DateOnly today, TextWriter output)
     {
         var mine = switches.Contains("--mine") ? reporting.Me(project) : null;
-        var plan = Plan(reporting, project, period, switches.Contains("--open-prs"), mine);
+        QualityScope? scope = switches.Contains("--with-observe") ? QualityScope.ReleasedAndObserve : null;
+        var plan = Plan(reporting, project, period, switches.Contains("--open-prs"), mine, scope);
+        if (plan.NoRuleInScope)
+        {
+            output.WriteLine("No released rule in this project. Add --with-observe or release a rule.");
+        }
+
         if (plan.New.Count > 0)
         {
             var estimate = plan.EstimatedUsd is { } usd ? string.Create(CultureInfo.InvariantCulture, $"≈ {usd:0.00} USD") : string.Create(CultureInfo.InvariantCulture, $"{plan.Calls} model calls");
             if (!switches.Contains("--review-new"))
             {
                 output.WriteLine(string.Create(CultureInfo.InvariantCulture,
-                    $"{plan.New.Count} pull requests have no saved review at their current commit and are left out; --review-new --yes reviews them ({estimate})."));
+                    $"{plan.New.Count} pull requests are not covered by the {plan.ScopeText} rules at their current commit and are left out; --review-new --yes reviews them ({estimate})."));
             }
             else if (!switches.Contains("--yes"))
             {
@@ -149,16 +156,16 @@ internal static class ReportCommand
                 var lines = reporting.RunQuality(project, plan, 4, SetupCommand.FullVersion);
                 output.WriteLine(string.Create(CultureInfo.InvariantCulture,
                     $"{lines.Count(l => !l.Skipped && !l.Failed)} reviewed, {lines.Count(l => l.Skipped)} unchanged, {lines.Count(l => l.Failed)} failed."));
-                plan = Plan(reporting, project, period, switches.Contains("--open-prs"), mine);
+                plan = Plan(reporting, project, period, switches.Contains("--open-prs"), mine, plan.Scope);
             }
         }
 
         return Format(reporting.Quality(project, plan, today), format, r => r.ToMarkdown());
     }
 
-    private static QualityPlan Plan(ReportingService reporting, Project project, ReportPeriod period, bool open, string? mine)
+    private static QualityPlan Plan(ReportingService reporting, Project project, ReportPeriod period, bool open, string? mine, QualityScope? scope)
     {
-        var plan = reporting.PlanQuality(project, period, open);
+        var plan = reporting.PlanQuality(project, period, open, scope);
         return mine is null ? plan : ReportingService.Mine(plan, mine);
     }
 
