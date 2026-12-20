@@ -1,14 +1,14 @@
 ## ADDED Requirements
 
 ### Requirement: Decisions are shared through the rule repository
-Every decision on a finding (post, wrong, skip) SHALL be stored as one file on the branch `yade-stats` of the rule repository,
+Every decision on a finding (post, wrong, skip) SHALL be stored as one file on the branch `yaar-stats` of the rule repository,
 below `triage/<repository key>/pr<N>/`. The file SHALL hold repository, pull request, source commit, rule, file, line,
-decision, reason, the deciding person's display name and id, the time and the YADE version, and SHALL hold no code and no
+decision, reason, the deciding person's display name and id, the time and the YAAR version, and SHALL hold no code and no
 finding text. A file SHALL never be changed or deleted.
 
 #### Scenario: Decision pushed
 - **WHEN** a person posts a finding and the rule folder has a remote `origin`
-- **THEN** a new file under `triage/` is pushed to `yade-stats` and the local decision is marked shared
+- **THEN** a new file under `triage/` is pushed to `yaar-stats` and the local decision is marked shared
 
 #### Scenario: Offline
 - **WHEN** the push fails
@@ -16,7 +16,7 @@ finding text. A file SHALL never be changed or deleted.
   reading of pull requests or findings pushes it again
 
 #### Scenario: Switched off
-- **WHEN** `yade.json` has `"triage": { "shared": false }`
+- **WHEN** `yaar.json` has `"triage": { "shared": false }`
 - **THEN** decisions stay on the computer only, as before
 
 ### Requirement: Everyone sees the team's decisions
@@ -38,11 +38,11 @@ at most `triage.lineTolerance` lines away (default 3).
 - **THEN** the newer decision counts and the list marks it "⚠ different decisions"
 
 ### Requirement: Never post twice
-A finding SHALL count as posted when a YADE comment naming its rule stands at its file and line (± tolerance) on the pull
+A finding SHALL count as posted when a YAAR comment naming its rule stands at its file and line (± tolerance) on the pull
 request. Post SHALL then post nothing and record the decision.
 
 #### Scenario: Already commented
-- **WHEN** a YADE comment for the finding is already on the pull request and the person presses P
+- **WHEN** a YAAR comment for the finding is already on the pull request and the person presses P
 - **THEN** the manager says "Already on pull request 42." and nothing is posted
 
 ### Requirement: Settings
@@ -51,16 +51,16 @@ repository") and `triage.lineTolerance` ("Lines a shared decision may be off").
 
 #### Scenario: Saved
 - **WHEN** the person unticks "Share decisions" and saves
-- **THEN** `yade.json` has `"triage": { "shared": false, "lineTolerance": 3 }`
+- **THEN** `yaar.json` has `"triage": { "shared": false, "lineTolerance": 3 }`
 
 ### Requirement: Changing a decision
 A decided finding SHALL get a new decision with "Change decision" (key C). Changing a decision of someone else SHALL ask
-first and SHALL need a reason. Leaving "posted" SHALL answer the YADE comment "Withdrawn: <reason>" and close its thread;
+first and SHALL need a reason. Leaving "posted" SHALL answer the YAAR comment "Withdrawn: <reason>" and close its thread;
 leaving "wrong" SHALL delete the test case that "wrong" added and publish the deletion with the next review feedback. The
 new decision SHALL be a new record; the newest SHALL count, also for precision.
 
 #### Scenario: Withdraw a comment
-- **WHEN** Carla Reviewer's YADE comment stands on a finding and another person changes it to skip with the reason "Generated code"
+- **WHEN** Carla Reviewer's YAAR comment stands on a finding and another person changes it to skip with the reason "Generated code"
 - **THEN** the thread is answered "Withdrawn: Generated code" and closed, and the finding shows "skipped"
 
 #### Scenario: Reason missing
@@ -71,8 +71,8 @@ new decision SHALL be a new record; the newest SHALL count, also for precision.
 - **WHEN** a finding marked wrong is changed to skip
 - **THEN** its test case under `feedback/` is deleted and the next review feedback removes it from the rule branch
 
-### Requirement: Changing a decision in YADE Web
-YADE Web SHALL offer "Change decision" under a decided finding to every member of the project. Changing someone else's
+### Requirement: Changing a decision in YAAR Web
+YAAR Web SHALL offer "Change decision" under a decided finding to every member of the project. Changing someone else's
 decision SHALL need a reason. The comment and the test case SHALL be taken back as in the manager; the test case SHALL
 leave the rule repository with the next "Commit and push". The decision row SHALL be replaced and the audit log SHALL keep
 the old decision.

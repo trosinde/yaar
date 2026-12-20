@@ -7,12 +7,12 @@ Every setting of a project and of the manager is edited in the manager, nothing 
 ## Requirements
 
 ### Requirement: Every project setting in the project settings
-The project settings SHALL show and save every key of `yade.json` that YADE reads, SHALL keep keys they do not show,
+The project settings SHALL show and save every key of `yaar.json` that YAAR reads, SHALL keep keys they do not show,
 and SHALL refuse a value the reader rejects without changing the file.
 
 #### Scenario: Gym models
 - **WHEN** the user ticks two models under "Gym models" and saves
-- **THEN** `yade.json` lists them under `gym.models`, is committed, and the gym uses them
+- **THEN** `yaar.json` lists them under `gym.models`, is committed, and the gym uses them
 
 #### Scenario: Wrong page address
 - **WHEN** the wiki page address has no `{id}`

@@ -7,7 +7,7 @@ The Train area of the manager: rules, rule detail, gym, release and improving a 
 ## Requirements
 
 ### Requirement: Rules page
-"Rules" SHALL list the rules of the current project with the columns of `yade rules list` (number, id, category,
+"Rules" SHALL list the rules of the current project with the columns of `yaar rules list` (number, id, category,
 title, status, level, severity, cases bad / good, measured, next) and filters "All", "In review", "Next step open",
 category, status and level. Each row SHALL have at most one next-step button: "Add cases", "Measure", "Improve",
 "Release" or none. A click on the row SHALL open the rule detail.
@@ -40,13 +40,13 @@ released → deprecated, and the tabs "Overview", "Rule text", "Test cases", "Me
 
 ### Requirement: Release from the manager
 "Release" SHALL show a level and severity proposal with its reason and similar rules, let the user change both, and
-release with the same checks as `yade gym release` (gate 1, gate 2, examples for `released`) as a local commit. With
+release with the same checks as `yaar gym release` (gate 1, gate 2, examples for `released`) as a local commit. With
 "Push the rule repository afterwards" the rule branch SHALL be pushed; a push that is no fast-forward SHALL fail with
 its reason and push nothing.
 
 #### Scenario: Release refused
 - **WHEN** a rule without a synthetic good case is released as `released`
-- **THEN** the release is refused with the message of `yade gym release` and the rule file is unchanged
+- **THEN** the release is refused with the message of `yaar gym release` and the rule file is unchanged
 
 #### Scenario: Demote
 - **WHEN** the user demotes a released rule
@@ -81,7 +81,7 @@ both. Without OpenCode they SHALL show the download hint of "Settings › Assist
 
 #### Scenario: Improve with OpenCode Desktop
 - **WHEN** OpenCode Desktop is installed and the user clicks "Improve in OpenCode" for DEMO-005
-- **THEN** OpenCode opens the rule folder and the clipboard holds "Use the skill yade-gym-improve for rule DEMO-005 in
+- **THEN** OpenCode opens the rule folder and the clipboard holds "Use the skill yaar-gym-improve for rule DEMO-005 in
   project demo."
 
 ### Requirement: Training work is logged and survives the window
@@ -109,7 +109,7 @@ throughout.
 
 ### Requirement: Models on the gym page
 The gym page and Settings › Models and prices SHALL show the gym models with their number and the default model, and SHALL let the user choose both there
-from the models of the model sources, cheapest first. Saving SHALL write `gym.models` and `defaultModel` to `yade.json` and
+from the models of the model sources, cheapest first. Saving SHALL write `gym.models` and `defaultModel` to `yaar.json` and
 commit it.
 
 #### Scenario: Choose three models
@@ -121,12 +121,12 @@ commit it.
 - **THEN** the same card stands on top, without opening a project form
 
 #### Scenario: Saved model not offered
-- **WHEN** `yade.json` names a model that no model source offers
+- **WHEN** `yaar.json` names a model that no model source offers
 - **THEN** it stays in the list, ticked, with "not offered by your model sources"
 
 ### Requirement: Gym models section
 Settings › Gym models SHALL show the card of the gym page with the gym models and the default model, and below it the minimum
-number of synthetic bad and good cases of a rule. Saving SHALL write `yade.json` and commit it. This replaces the place Settings ›
+number of synthetic bad and good cases of a rule. Saving SHALL write `yaar.json` and commit it. This replaces the place Settings ›
 Models and prices of the requirement "Models on the gym page".
 
 #### Scenario: Minimum cases
@@ -173,7 +173,7 @@ usable. A next step that is not shown SHALL NOT count as waiting.
 - **THEN** "Train" shows 1
 
 ### Requirement: Readiness for released where rules are released
-To do, Rules, Gym and the rule detail SHALL show which observe rules are "ready for released", with the thresholds of `yade.json` and the
+To do, Rules, Gym and the rule detail SHALL show which observe rules are "ready for released", with the thresholds of `yaar.json` and the
 same numbers as the release question. To do and the rule detail SHALL also say what is missing. Pages SHALL be usable before the readiness
 is read; when it cannot be read, only the hint is missing. It SHALL stay a hint: releasing a rule that is not ready stays possible.
 

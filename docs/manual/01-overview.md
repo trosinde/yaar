@@ -1,24 +1,24 @@
 # Overview
 
-## What YADE does
+## What YAAR does
 
 A team agrees on rules for its code: "catch blocks do not swallow exceptions", "disposable fields are disposed",
 "names follow the guideline". Reviewers check them by hand, again and again, and miss some when they are short of time.
 
-YADE checks every pull request against these rules for you. Each rule is a short Markdown file in a rule repository
+YAAR checks every pull request against these rules for you. Each rule is a short Markdown file in a rule repository
 of your team. For each rule a language model reads the change of the pull request and reports where the rule is
 broken – with file, line and a suggested fix. You decide which finding is posted as a comment.
 
-Before a rule checks real pull requests, it goes to the **gym**: YADE runs it several times against examples where it
+Before a rule checks real pull requests, it goes to the **gym**: YAAR runs it several times against examples where it
 must find something and examples where it must stay quiet, with several models, and proposes the cheapest model that
 is reliable. Only then do you release the rule.
 
-You work with YADE in the **YADE Manager**, a window and a tray icon on your Windows computer. The start page "To do"
+You work with YAAR in the **YAAR Manager**, a window and a tray icon on your Windows computer. The start page "To do"
 shows what waits for you: findings to decide, a review to start, rules waiting in training.
 
-![The page "To do" of the YADE Manager: findings in two pull requests waiting for a decision, "Run review now", a rule waiting for its release](images/todo.png)
+![The page "To do" of the YAAR Manager: findings in two pull requests waiting for a decision, "Run review now", a rule waiting for its release](images/todo.png)
 
-What YADE does not do:
+What YAAR does not do:
 
 - It never changes your code and never pushes code. Releasing a rule makes a commit in the rule repository; pushing
   it is your choice ("Publish to the rule branch through a pull request").
@@ -26,7 +26,7 @@ What YADE does not do:
   authors you allow ([chapter 9](09-automation.md)).
 - It does not decide for you whether a rule is good. It measures and shows the result; you release.
 
-## The way through YADE
+## The way through YAAR
 
 1. **Install** the setup and go through the five steps of the setup assistant: where the models come from, a
    model check, your first project, the gym models, OpenCode ([chapter 3](03-installation.md)).

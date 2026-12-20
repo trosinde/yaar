@@ -22,5 +22,5 @@ colour, but they show colour emojis (owner request).
 _None._ The comment format of `change-finding-comment` keeps its parts; only the mark is put in front.
 
 ## Impact
-- Code: `src/Yade.Core/Review/Reviewer.cs` (`Comment`).
+- Code: `src/Yaar.Core/Review/Reviewer.cs` (`Comment`).
 - Tests: `ReviewerTests`, `RuleDocsTests` (expected comment texts).

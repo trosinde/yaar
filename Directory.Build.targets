@@ -6,7 +6,7 @@
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
 
-  <Target Name="YadeCommitInVersion"
+  <Target Name="YaarCommitInVersion"
           DependsOnTargets="GetAssemblyVersion"
           BeforeTargets="GetAssemblyAttributes"
           Condition="'$(GenerateAssemblyInfo)' != 'false' and !$(InformationalVersion.Contains('+'))">
@@ -20,16 +20,16 @@
           StandardErrorImportance="low"
           EchoOff="true"
           ContinueOnError="true">
-      <Output TaskParameter="ConsoleOutput" PropertyName="_YadeGitCommit" />
-      <Output TaskParameter="ExitCode" PropertyName="_YadeGitExitCode" />
+      <Output TaskParameter="ConsoleOutput" PropertyName="_YaarGitCommit" />
+      <Output TaskParameter="ExitCode" PropertyName="_YaarGitExitCode" />
     </Exec>
 
-    <PropertyGroup Condition="'$(_YadeGitExitCode)' == '0' and '$(_YadeGitCommit)' != ''">
-      <_YadeGitCommit>$(_YadeGitCommit.Trim())</_YadeGitCommit>
-      <InformationalVersion Condition="!$(InformationalVersion.Contains('+'))">$(InformationalVersion)+$(_YadeGitCommit)</InformationalVersion>
+    <PropertyGroup Condition="'$(_YaarGitExitCode)' == '0' and '$(_YaarGitCommit)' != ''">
+      <_YaarGitCommit>$(_YaarGitCommit.Trim())</_YaarGitCommit>
+      <InformationalVersion Condition="!$(InformationalVersion.Contains('+'))">$(InformationalVersion)+$(_YaarGitCommit)</InformationalVersion>
     </PropertyGroup>
 
-    <Warning Condition="'$(_YadeGitExitCode)' != '0' and '$(GITHUB_ACTIONS)' == 'true'"
+    <Warning Condition="'$(_YaarGitExitCode)' != '0' and '$(GITHUB_ACTIONS)' == 'true'"
              Text="git rev-parse HEAD failed; the version has no commit." />
   </Target>
 </Project>

@@ -7,7 +7,7 @@ recorded here (`<base>` = the internal gateway host, key from the environment).
 
 | Question | Answer |
 |----------|--------|
-| Does the endpoint list models? | Yes. `GET <base>/v1/models` returns 10 models (OpenAI list format) with extra fields `mode`, `max_input_tokens`, `max_output_tokens`. **No prices.** The price list stays in YADE config. |
+| Does the endpoint list models? | Yes. `GET <base>/v1/models` returns 10 models (OpenAI list format) with extra fields `mode`, `max_input_tokens`, `max_output_tokens`. **No prices.** The price list stays in YAAR config. |
 | Do all vendors answer in the OpenAI format? | Yes. `POST <base>/v1/chat/completions` worked for all 10 models, Anthropic ones included. The separate Anthropic endpoints (`<base>/anthropic`, `<base>/v1/messages`) are not needed. |
 | Token usage in the response? | Yes, `usage.prompt_tokens`, `completion_tokens`, `total_tokens` for every model. Extra fields differ per vendor. |
 

@@ -1,10 +1,10 @@
 # Proposal: change-docs-manager-first
 
 ## Why
-With the YADE Manager merged (phases 1–5, automation, reporting, pipeline check), the README and the user manual still
+With the YAAR Manager merged (phases 1–5, automation, reporting, pipeline check), the README and the user manual still
 start from the command line and the AI assistant; the manager is one chapter near the end, and there is not a single
 picture. The owner wants the manager in front to lower the entry barrier, the command line kept but moved back, and
-screenshots throughout the manual as in his MCP servers. The manual is for users; how YADE is built belongs one level
+screenshots throughout the manual as in his MCP servers. The manual is for users; how YAAR is built belongs one level
 down in the technical documents.
 
 ## What Changes
@@ -21,6 +21,6 @@ down in the technical documents.
 - `docs/README.md`, `docs/development.md` (section Screenshots, workflow, layout).
 
 ## Impact
-`README.md`, `docs/`, `tools/Screenshots/` (dev tool, not in `Yade.slnx`, not shipped),
+`README.md`, `docs/`, `tools/Screenshots/` (dev tool, not in `Yaar.slnx`, not shipped),
 `.github/workflows/screenshots.yml`. The release PDF is built from the same chapters, so it gets the pictures. No
 product code changes.

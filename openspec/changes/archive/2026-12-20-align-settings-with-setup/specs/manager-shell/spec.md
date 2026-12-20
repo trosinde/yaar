@@ -33,7 +33,7 @@ or change the PATH. This replaces the four steps of the requirement "Setup assis
 
 #### Scenario: Gym models
 - **WHEN** the project is saved
-- **THEN** "Gym models" lists the models cheapest first with those of `yade.json` ticked, and "Next" saves a changed choice
+- **THEN** "Gym models" lists the models cheapest first with those of `yaar.json` ticked, and "Next" saves a changed choice
 
 #### Scenario: Order of the steps
 - **WHEN** no project exists
@@ -46,8 +46,8 @@ or change the PATH. This replaces the four steps of the requirement "Setup assis
 ### Requirement: Project section
 Settings › Project SHALL show all projects and the form of the current one without a further click, and below it the rule
 repository settings. Another form SHALL replace typed values only after a question. Saving the rule repository settings SHALL keep
-the gym models, the default model and the minimum cases that are in `yade.json` at that moment.
+the gym models, the default model and the minimum cases that are in `yaar.json` at that moment.
 
 #### Scenario: Models changed meanwhile
 - **WHEN** the project form is open, the gym models are changed elsewhere and the rule repository settings are saved
-- **THEN** `yade.json` keeps the new gym models
+- **THEN** `yaar.json` keeps the new gym models

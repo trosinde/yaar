@@ -13,12 +13,12 @@ users without experience: installation and setup step by step, daily use, and tr
 - **THEN** the file or folder exists
 
 #### Scenario: Commands exist
-- **WHEN** the manual names a command `yade <command> <sub-command>`
+- **WHEN** the manual names a command `yaar <command> <sub-command>`
 - **THEN** the usage of the command line has it
 
 ### Requirement: Manual as PDF
 The manual SHALL be built as one HTML in CI for every pull request, and a release SHALL attach it as
-`Yade-Manual-<version>.pdf` and include it in the zip.
+`Yaar-Manual-<version>.pdf` and include it in the zip.
 
 #### Scenario: Pull request
 - **WHEN** CI runs on a pull request
@@ -26,4 +26,4 @@ The manual SHALL be built as one HTML in CI for every pull request, and a releas
 
 #### Scenario: Release
 - **WHEN** a version tag is released
-- **THEN** the release assets and the zip contain `Yade-Manual-<version>.pdf`
+- **THEN** the release assets and the zip contain `Yaar-Manual-<version>.pdf`

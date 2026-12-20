@@ -2,12 +2,12 @@
 
 ## Why
 
-The owner tested the YADE Manager end to end for the first time on 19.12.2026 (rule repository with many rules, Azure
+The owner tested the YAAR Manager end to end for the first time on 19.12.2026 (rule repository with many rules, Azure
 DevOps project, GitHub Copilot). He found errors (OpenCode Desktop not found, run review gone after another page,
 check box not clickable, examples missing in the wiki, cut-off buttons, running jobs dropping out of the jobs list) and
 places where the window is hard to understand (six buttons on the rules page, unlabelled filters, sorting not visible,
 navigation groups, settings without explanation). He also asked for timing lines in the log to find what makes
-navigation slow with many rules. Source: concept document "YADE Manager – Feedback aus dem ersten Test" (project
+navigation slow with many rules. Source: concept document "YAAR Manager – Feedback aus dem ersten Test" (project
 documents), points A1–I2.
 
 ## What Changes
@@ -16,7 +16,7 @@ documents), points A1–I2.
   (per user, per machine, 32- and 64-bit view) and by the program folder under `%LOCALAPPDATA%\Programs`; when it is
   missing the manager says where it looked and what to do.
 - **Update wiki** (was "Publish wiki") writes the examples of every rule first and commits the rule files whose examples
-  changed together with the wiki folder and `yade.json` (decision 59, extends decision 58). The result names every rule
+  changed together with the wiki folder and `yaar.json` (decision 59, extends decision 58). The result names every rule
   without examples and the reason.
 - **Rules page**: three buttons instead of six – Refresh (fetch, fast-forward when possible, validate, read again),
   Update wiki, Measure untested (only when there is something to measure); Push only while local commits are not pushed.

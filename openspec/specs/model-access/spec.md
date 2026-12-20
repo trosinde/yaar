@@ -64,24 +64,24 @@ The result SHALL contain the tokens of all rounds and the estimated cost in USD.
 - **THEN** the cost is unknown (not 0)
 
 ### Requirement: API key from the environment or the credential store
-The key SHALL come from the environment variable named in `models.json`, else from the YADE key store (DPAPI-protected file)
-(target `yade/<variable>`), and SHALL NOT appear in any message, result, file or output.
+The key SHALL come from the environment variable named in `models.json`, else from the YAAR key store (DPAPI-protected file)
+(target `yaar/<variable>`), and SHALL NOT appear in any message, result, file or output.
 
 #### Scenario: Missing key
 - **WHEN** the variable is not set and no credential store is available
-- **THEN** the call fails with `environment variable YADE_API_KEY is not set`
+- **THEN** the call fails with `environment variable YAAR_API_KEY is not set`
 
 #### Scenario: Stored key
 - **WHEN** the variable is not set and the credential store holds a key
 - **THEN** the stored key is used; with neither, the call fails with
-  `environment variable YADE_API_KEY is not set and no key is stored; run 'yade models key set'`
+  `environment variable YAAR_API_KEY is not set and no key is stored; run 'yaar models key set'`
 
 #### Scenario: Endpoint error
 - **WHEN** the endpoint answers 401
 - **THEN** the call fails with `model endpoint answered 401` and the key is in no message
 
 ### Requirement: Models command
-`yade models list` SHALL print one line per model: `id  max input  max output  price`.
+`yaar models list` SHALL print one line per model: `id  max input  max output  price`.
 
 #### Scenario: List
 - **WHEN** the endpoint lists `model-a` (1,000,000 in, 128,000 out) with price 1.0 and 4.0, and `model-b` without price
@@ -93,11 +93,11 @@ The key SHALL come from the environment variable named in `models.json`, else fr
 - **THEN** the output is `error: settings file not found: <file>` and the exit code is 1
 
 ### Requirement: Key commands
-`yade models key set` SHALL read the key from standard input and store it in the YADE key store (DPAPI-protected file);
-`yade models key clear` SHALL remove it. Neither SHALL print the key.
+`yaar models key set` SHALL read the key from standard input and store it in the YAAR key store (DPAPI-protected file);
+`yaar models key clear` SHALL remove it. Neither SHALL print the key.
 
 #### Scenario: Set and clear
-- **WHEN** `yade models key set` reads `secret-key`, then `yade models key clear` runs twice
+- **WHEN** `yaar models key set` reads `secret-key`, then `yaar models key clear` runs twice
 - **THEN** the outputs are `Key stored.`, `Key removed.` and `No key was stored.`, exit code 0 each
 
 #### Scenario: Nothing to store
@@ -106,7 +106,7 @@ The key SHALL come from the environment variable named in `models.json`, else fr
   `error: the credential store is only available on Windows`, exit code 1
 
 ### Requirement: GitHub Copilot models
-When switched on, YADE SHALL offer the models of the user's GitHub Copilot license as `copilot/<id>` and SHALL send
+When switched on, YAAR SHALL offer the models of the user's GitHub Copilot license as `copilot/<id>` and SHALL send
 calls of these models to GitHub Copilot, all others to the endpoint.
 
 #### Scenario: Routing
@@ -118,21 +118,21 @@ calls of these models to GitHub Copilot, all others to the endpoint.
 - **THEN** the catalog has both and `model-a` keeps its price
 
 ### Requirement: Switch
-`yade models copilot on|off` SHALL set only the `copilot` key of the model settings file.
+`yaar models copilot on|off` SHALL set only the `copilot` key of the model settings file.
 
 #### Scenario: On and off
-- **WHEN** `yade models copilot on` and then `off` run on a settings file with prices
+- **WHEN** `yaar models copilot on` and then `off` run on a settings file with prices
 - **THEN** the setting is true, then false, and the prices are unchanged
 
 ### Requirement: Restricted sessions
-A Copilot call SHALL offer only YADE's read tools and SHALL refuse every other permission.
+A Copilot call SHALL offer only YAAR's read tools and SHALL refuse every other permission.
 
 #### Scenario: Shell request
 - **WHEN** the Copilot runtime asks for a shell, write or URL permission during a call
 - **THEN** it is rejected
 
 ### Requirement: Model names across providers
-YADE SHALL resolve a model id of one provider to the same model of another provider by its name, and SHALL prefer
+YAAR SHALL resolve a model id of one provider to the same model of another provider by its name, and SHALL prefer
 GitHub Copilot when both offer it.
 
 #### Scenario: Trained with Copilot, run on the endpoint
@@ -144,7 +144,7 @@ GitHub Copilot when both offer it.
 - **THEN** the call goes to `copilot/claude-sonnet-5.5`
 
 ### Requirement: Model source in setup
-`yade setup` SHALL ask whether the models come from the endpoint, from GitHub Copilot or from both.
+`yaar setup` SHALL ask whether the models come from the endpoint, from GitHub Copilot or from both.
 
 #### Scenario: Copilot only
 - **WHEN** the user answers 2
@@ -155,23 +155,23 @@ Errors of the GitHub Copilot runtime SHALL be reported like other model errors, 
 explained with how to sign in.
 
 #### Scenario: Not signed in
-- **WHEN** `yade setup` checks the models with GitHub Copilot as source and no user is signed in
+- **WHEN** `yaar setup` checks the models with GitHub Copilot as source and no user is signed in
 - **THEN** it prints that the user is not signed in to GitHub Copilot and how to sign in, without a stack trace
 
 ### Requirement: GitHub Copilot sign-in
-YADE SHALL sign the user in to GitHub Copilot itself with a one-time code in the browser, in `yade setup` when Copilot
-is a model source and nobody is signed in, and with `yade models copilot login` at any time.
+YAAR SHALL sign the user in to GitHub Copilot itself with a one-time code in the browser, in `yaar setup` when Copilot
+is a model source and nobody is signed in, and with `yaar models copilot login` at any time.
 
 #### Scenario: Setup without sign-in
-- **WHEN** `yade setup` checks the models with GitHub Copilot as source and nobody is signed in
+- **WHEN** `yaar setup` checks the models with GitHub Copilot as source and nobody is signed in
 - **THEN** it offers the sign-in, shows the page and the code, and lists the Copilot models after the confirmation
 
 #### Scenario: Login without settings
-- **WHEN** `yade models copilot login` runs before `yade setup`
-- **THEN** it says to run `yade setup` first and exits with 1
+- **WHEN** `yaar models copilot login` runs before `yaar setup`
+- **THEN** it says to run `yaar setup` first and exits with 1
 
 ### Requirement: Endpoint first, Copilot as the fallback
-With both model sources on, YADE SHALL run a rule's model on the endpoint when the endpoint offers a model of the same
+With both model sources on, YAAR SHALL run a rule's model on the endpoint when the endpoint offers a model of the same
 name, and SHALL ask the same model through GitHub Copilot only when the endpoint call fails. A wrong or invalid answer
 SHALL NOT be retried through Copilot.
 
@@ -193,13 +193,13 @@ SHALL NOT be retried through Copilot.
 - **THEN** the rule runs on GitHub Copilot
 
 ### Requirement: Model access is optional
-YADE SHALL work without model access. Model access SHALL exist when the endpoint is switched on and has an API key, or when GitHub
+YAAR SHALL work without model access. Model access SHALL exist when the endpoint is switched on and has an API key, or when GitHub
 Copilot is switched on and a sign-in is known. All clients SHALL use the same answer from the application layer, computed without a
 network call. Nothing that needs a model SHALL start without it.
 
 #### Scenario: Neither key nor Copilot
 - **WHEN** no API key is stored or set in the environment and GitHub Copilot is switched off
-- **THEN** YADE says there is no model access and starts no review, measurement or classification
+- **THEN** YAAR says there is no model access and starts no review, measurement or classification
 
 #### Scenario: One source is enough
 - **WHEN** both sources are switched on, the API key is missing and GitHub Copilot is signed in
@@ -210,5 +210,5 @@ network call. Nothing that needs a model SHALL start without it.
 - **THEN** model access exists and the call reports the error
 
 #### Scenario: Model command without access
-- **WHEN** `yade gym measure`, `yade review run` or `yade review pipeline` runs without model access
+- **WHEN** `yaar gym measure`, `yaar review run` or `yaar review pipeline` runs without model access
 - **THEN** it fails before any model call and before the code is fetched, and says how to set up access

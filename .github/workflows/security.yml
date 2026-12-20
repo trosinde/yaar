@@ -1,7 +1,7 @@
 name: Security
 
 # SAST and SCA (capability security-scanning, OpenSpec change add-security-scanning). Same jobs and check names in
-# every MCP server of the owner and in YADE.
+# every MCP server of the owner and in YAAR.
 # - CodeQL (C#): static analysis without a build (build-mode none), results under Security > Code scanning.
 # - SCA (dependencies): CycloneDX SBOM of the shipped projects (build/sbom.slnf), Grype scan, fails on vulnerabilities
 #   of severity high or critical; the SBOM is uploaded as artifact "sbom".
@@ -92,14 +92,14 @@ jobs:
 
       # EnableWindowsTargeting lets the WPF projects restore on Linux (no build needed for the SBOM).
       - name: Restore
-        run: dotnet restore Yade.slnx -p:EnableWindowsTargeting=true
+        run: dotnet restore Yaar.slnx -p:EnableWindowsTargeting=true
 
       - name: SBOM (CycloneDX)
         run: |
           dotnet tool install --global CycloneDX --version "$CYCLONEDX_VERSION"
           dotnet-CycloneDX build/sbom.slnf --disable-package-restore \
             --output artifacts/sbom --filename sbom.cdx.json --output-format Json --spec-version 1.6 \
-            --set-name Yade --set-version "0.0.0-${GITHUB_SHA::7}"
+            --set-name Yaar --set-version "0.0.0-${GITHUB_SHA::7}"
           test -s artifacts/sbom/sbom.cdx.json
           echo "Components in the SBOM:"
           jq -r '.components[] | "  \(.name) \(.version)"' artifacts/sbom/sbom.cdx.json | sort

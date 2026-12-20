@@ -1,18 +1,18 @@
 # Repository cache
 
-Review, gym and reports need the files of a commit. YADE keeps one clone per repository and machine and
+Review, gym and reports need the files of a commit. YAAR keeps one clone per repository and machine and
 fetches only what is missing.
 
 ```text
-yade cache checkout <url> <ref> <commit> [--cache <dir>]   prints the folder with the files of <commit>
-yade cache list [--cache <dir>]                             one line per repository
-yade cache prune [--older-than <days>] [--max-size <GB>] [--cache <dir>]
+yaar cache checkout <url> <ref> <commit> [--cache <dir>]   prints the folder with the files of <commit>
+yaar cache list [--cache <dir>]                             one line per repository
+yaar cache prune [--older-than <days>] [--max-size <GB>] [--cache <dir>]
 ```
 
 ## Where
 
-`--cache <dir>`, else the environment variable `YADE_CACHE`, else `%LOCALAPPDATA%\yade\cache` (Windows) or
-`~/.local/share/yade/cache` (Linux).
+`--cache <dir>`, else the environment variable `YAAR_CACHE`, else `%LOCALAPPDATA%\yaar\cache` (Windows) or
+`~/.local/share/yaar/cache` (Linux).
 
 ```text
 <cache>/
@@ -39,11 +39,11 @@ changed files, and read further files one by one with `git cat-file blob <commit
 them. The first measurement on a large repository therefore loads the changed files, not the whole tree.
 
 Only one process changes a clone at a time; another waits up to 5 minutes, then fails with `cache busy: <key>`.
-The working copy is read only by convention: YADE never writes into it.
+The working copy is read only by convention: YAAR never writes into it.
 
 ## Cleanup
 
-`yade cache prune`:
+`yaar cache prune`:
 
 1. removes worktrees not used for `--older-than` days (default 7),
 2. then, above `--max-size` GB (default 10), the least recently used worktrees,
@@ -51,7 +51,7 @@ The working copy is read only by convention: YADE never writes into it.
 
 A worktree in use is never removed. An in-use marker of a process that no longer runs is ignored.
 
-`yade cache list` prints `<key>  <size MB>  <worktrees>  <last used yyyy-MM-dd>`.
+`yaar cache list` prints `<key>  <size MB>  <worktrees>  <last used yyyy-MM-dd>`.
 
 ## Credentials
 
@@ -61,7 +61,7 @@ Only `https://`, `ssh://` and `file://` URLs. A URL with a token or password is 
 error: repository URL must not contain credentials; use the git credential helper (Parameter 'url')
 ```
 
-Git asks its credential helper (Git Credential Manager on Windows); YADE never stores credentials and git never
+Git asks its credential helper (Git Credential Manager on Windows); YAAR never stores credentials and git never
 prompts on the terminal (`GIT_TERMINAL_PROMPT=0`).
 
 Requires git 2.44 or newer.

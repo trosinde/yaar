@@ -3,7 +3,7 @@
 ## D1 Latest result
 
 `evaluation/results/<rule-id>/` holds the result files of `add-gym-measure`; the newest file name wins. Release and
-classify read it; without one: `no measurement for <rule-id>; run yade gym measure first`. A result is stale when the
+classify read it; without one: `no measurement for <rule-id>; run yaar gym measure first`. A result is stale when the
 rule file or `expected-findings.md` changed after it (file times, or the git log when the file has no local changes):
 `measurement is older than <file>; measure again`.
 
@@ -18,7 +18,7 @@ rule file or `expected-findings.md` changed after it (file times, or the git log
 
 ## D3 Classification
 
-`yade.json`:
+`yaar.json`:
 
 ```json
 {
@@ -58,10 +58,10 @@ is staged; existing staged changes stop the release (`other changes are staged`)
 
 Appends a `###` case below the rule's `##` section (creates the section if missing) with the file content as a code
 block. The name must be new for the rule. The file is read from the local disk and stays synthetic or anonymized by
-the person; YADE does not check content.
+the person; YAAR does not check content.
 
 ## D7 Skill
 
-`skills/yade-gym/SKILL.md` (OpenCode and Copilot CLI): steps measure → show the view → if gate 1 fails, propose rule
+`skills/yaar-gym/SKILL.md` (OpenCode and Copilot CLI): steps measure → show the view → if gate 1 fails, propose rule
 text changes and measure again → classify → ask the person to confirm level, severity, status → release. A false
 positive in the review becomes a good case with `add-case`.

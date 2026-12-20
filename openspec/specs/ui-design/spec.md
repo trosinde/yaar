@@ -1,14 +1,14 @@
 # ui-design Specification
 
 ## Purpose
-The look of every YADE user interface: the "Night Ops" guideline (`docs/design/ui-guideline.md`, decision 65) with the
+The look of every YAAR user interface: the "Night Ops" guideline (`docs/design/ui-guideline.md`, decision 65) with the
 tokens of `docs/design/tokens.json`, binding for every change, and the fixed test that checks every screen of the
 manager in every pull request. Introduced by `restyle-manager-night-ops`.
 
 ## Requirements
 
 ### Requirement: Night Ops guideline for every screen
-Every user interface of YADE SHALL follow `docs/design/ui-guideline.md` ("Night Ops", decision 65) with the tokens of
+Every user interface of YAAR SHALL follow `docs/design/ui-guideline.md` ("Night Ops", decision 65) with the tokens of
 `docs/design/tokens.json`. A change that adds or changes a screen SHALL name the board of the design canvas it follows
 and SHALL change guideline and tokens in the same pull request when it needs something they do not have.
 

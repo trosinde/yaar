@@ -10,11 +10,11 @@ ready or not, and Rules, Gym and the rule itself say nothing. The owner could no
   on top of the block Train. Observe rules that are not ready stay in the list and in the numbers, as before.
 - Rules and Gym: "ready for released" in green below the status, the numbers in the tooltip.
 - Rule detail: the same line as on To do.
-- The numbers are those of the release question: all saved reviews, thresholds of `yade.json`, with the decisions of the team when they
+- The numbers are those of the release question: all saved reviews, thresholds of `yaar.json`, with the decisions of the team when they
   are shared. The report keeps its period, so its numbers can differ.
 - Still a hint, no gate: decisions 16 and 49 stay as they are. No new decision.
 
-Not part of it: YADE Web (it has no rule effectiveness yet) and `yade rules list`.
+Not part of it: YAAR Web (it has no rule effectiveness yet) and `yaar rules list`.
 
 ## Capabilities
 

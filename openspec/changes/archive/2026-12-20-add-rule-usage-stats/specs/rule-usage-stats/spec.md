@@ -5,7 +5,7 @@ something, and what it cost, so rules that only spend tokens can be narrowed, ma
 ## ADDED Requirements
 
 ### Requirement: Every review records its rule outcomes locally
-A review over several rules (`yade review run` without `--rule`) SHALL write one record with one entry per rule it
+A review over several rules (`yaar review run` without `--rule`) SHALL write one record with one entry per rule it
 ran, without network access. Each entry SHALL carry the rule id, the outcome (`not-applicable`, `checked`, `finding`,
 `error`), the number of findings, the model, input and output tokens and the cost when known.
 
@@ -45,22 +45,22 @@ SHALL NOT change the review result.
   `Usage statistics: not recorded, the rule folder has no remote 'origin' to collect them into.`
 
 #### Scenario: Switched off in the rule repository
-- **WHEN** the rule repository's `yade.json` has `"stats": { "enabled": false }`
+- **WHEN** the rule repository's `yaar.json` has `"stats": { "enabled": false }`
 - **THEN** reviews write no records
 
 ### Requirement: Collecting is a separate command that can run unattended
-`yade stats collect [--project <name>]` SHALL move every record of the local outbox into the rule repository, on the
-branch `yade-stats`, one file per record, and remove a record from the outbox only after it was pushed. It SHALL NOT
+`yaar stats collect [--project <name>]` SHALL move every record of the local outbox into the rule repository, on the
+branch `yaar-stats`, one file per record, and remove a record from the outbox only after it was pushed. It SHALL NOT
 change the rule branch or the user's working copy, SHALL need no input and SHALL return exit code 0 when everything
 was collected, so a task scheduler or a pipeline step can run it.
 
 #### Scenario: Records are pushed and the outbox is emptied
-- **WHEN** the outbox holds three records of a project and `yade stats collect --project demo` runs
-- **THEN** the branch `yade-stats` of the project's rule repository has three new record files, the outbox is empty
-  and the command prints `3 records collected into <rule repository> (yade-stats)`
+- **WHEN** the outbox holds three records of a project and `yaar stats collect --project demo` runs
+- **THEN** the branch `yaar-stats` of the project's rule repository has three new record files, the outbox is empty
+  and the command prints `3 records collected into <rule repository> (yaar-stats)`
 
 #### Scenario: Branch does not exist yet
-- **WHEN** the rule repository has no branch `yade-stats`
+- **WHEN** the rule repository has no branch `yaar-stats`
 - **THEN** collect creates it without the rule files and pushes the records there
 
 #### Scenario: Running twice stores nothing twice
@@ -68,7 +68,7 @@ was collected, so a task scheduler or a pipeline step can run it.
 - **THEN** the record is not stored a second time and is removed from the outbox
 
 #### Scenario: Several computers collect at the same time
-- **WHEN** another collect pushed to `yade-stats` in between
+- **WHEN** another collect pushed to `yaar-stats` in between
 - **THEN** collect fetches, adds its records on top and pushes again; no record is lost
 
 #### Scenario: No access to the rule repository
@@ -76,7 +76,7 @@ was collected, so a task scheduler or a pipeline step can run it.
 - **THEN** the records stay in the outbox, the command names the reason and returns a non-zero exit code
 
 ### Requirement: Usage per rule
-`yade stats show [--project <name>] [--since <yyyy-MM-dd>] [--json]` SHALL read the branch `yade-stats` and print one
+`yaar stats show [--project <name>] [--since <yyyy-MM-dd>] [--json]` SHALL read the branch `yaar-stats` and print one
 row per rule that is in review (enabled, `observe` or `released`): reviews, applicable, checked without finding, with
 finding, findings, tokens, cost in USD and the date it last applied. Rules in review without any record SHALL appear
 with 0.
@@ -94,7 +94,7 @@ with 0.
 - **THEN** the same rows are printed as JSON, one object per rule
 
 ### Requirement: Rules without use are marked
-Once a rule has at least `stats.minReviews` reviews (default 20), `yade stats show` SHALL mark it `never applicable`
+Once a rule has at least `stats.minReviews` reviews (default 20), `yaar stats show` SHALL mark it `never applicable`
 when it never applied, and `no finding` when it applied but never found anything.
 
 #### Scenario: Rule that never applies

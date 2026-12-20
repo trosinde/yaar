@@ -5,17 +5,17 @@ confirmation and see the result as one matrix of pull requests and rules.
 ## ADDED Requirements
 
 ### Requirement: Rule selection by category and status
-`yade review run` SHALL accept `--category <name>` and `--status <observe|released>` and run only enabled rules that
+`yaar review run` SHALL accept `--category <name>` and `--status <observe|released>` and run only enabled rules that
 match both; without `--status` observe and released rules run. Both SHALL combine with `--set` and SHALL be refused
 together with `--rule`. An unknown category or status SHALL be refused with the allowed values.
 
 #### Scenario: Category and released
 - **WHEN** category `code` has DEMO-001 `released`, DEMO-003 `observe` and DEMO-004 `released`
-- **AND** the user runs `yade review run --project demo --pr 42 --category code --status released`
+- **AND** the user runs `yaar review run --project demo --pr 42 --category code --status released`
 - **THEN** the line `Rules:` names DEMO-001 and DEMO-004 only
 
 #### Scenario: Category only
-- **WHEN** the user runs `yade review run --project demo --pr 42 --category code`
+- **WHEN** the user runs `yaar review run --project demo --pr 42 --category code`
 - **THEN** DEMO-001, DEMO-003 and DEMO-004 run
 
 #### Scenario: Usage statistics
@@ -27,7 +27,7 @@ together with `--rule`. An unknown category or status SHALL be refused with the 
 - **THEN** the command names the filters, says that no rule matches and makes no model call
 
 ### Requirement: Result matrix
-`yade review overview --pr <id>[,<id>…]` SHALL read the saved reviews of these pull requests without a model call and
+`yaar review overview --pr <id>[,<id>…]` SHALL read the saved reviews of these pull requests without a model call and
 print a matrix with one row per pull request and one column per rule, the columns `Findings` and `USD`, and a last row
 with the hits per rule.
 
@@ -46,7 +46,7 @@ with the hits per rule.
 - **THEN** it is named as "not reviewed"
 
 #### Scenario: Default shows only what needs attention
-- **WHEN** the user runs `yade review overview` without `--all`
+- **WHEN** the user runs `yaar review overview` without `--all`
 - **THEN** it prints a status line (pull requests with findings, clean, no rule applies, errors), a table with only the
   pull requests that have findings and only the rules with a hit, a first column with the most severe finding per pull
   request, and below it one line each for clean pull requests, pull requests no rule applies to, errors and rules
@@ -69,7 +69,7 @@ with the hits per rule.
 - **THEN** the rows are ordered critical first, then major, minor, clean, error
 
 ### Requirement: Batch of pull requests with one confirmation
-The skill `yade-review-batch` SHALL ask for the category (or all), then the status (observe and released by default,
+The skill `yaar-review-batch` SHALL ask for the category (or all), then the status (observe and released by default,
 or one of them), take the open pull requests into the project's target branch or the ones the user names, ask once
 for the whole batch with the most model calls it can take (pull requests × matching rules), and then work through the
 pull requests without asking.
@@ -79,8 +79,8 @@ pull requests without asking.
 - **THEN** the skill shows the matching rules, the pull request list and the number of calls, and asks once
 
 ### Requirement: Short result, nothing posted
-The skill SHALL NOT run `yade review apply` in the batch. Per pull request it SHALL show only one progress line; at the
-end it SHALL show the matrix of `yade review overview` unchanged and offer the details per pull request or cell.
+The skill SHALL NOT run `yaar review apply` in the batch. Per pull request it SHALL show only one progress line; at the
+end it SHALL show the matrix of `yaar review overview` unchanged and offer the details per pull request or cell.
 
 #### Scenario: Progress
 - **WHEN** a pull request of the batch was reviewed

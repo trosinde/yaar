@@ -20,7 +20,7 @@ works, never applicable and no finding.
 - **THEN** it is marked "ready for released" and the panel offers "Release as released"
 
 ### Requirement: Release thresholds
-`yade.json` SHALL accept under `release` the values `minPullRequests`, `minPrecision`, `noisyPrecision` and per-rule
+`yaar.json` SHALL accept under `release` the values `minPullRequests`, `minPrecision`, `noisyPrecision` and per-rule
 values under `rules`. Releasing an observe rule as released that is not ready SHALL ask whether to release anyway.
 
 #### Scenario: Per rule
@@ -29,7 +29,7 @@ values under `rules`. Releasing an observe rule as released that is not ready SH
 
 ### Requirement: Review coverage
 Review coverage SHALL count the completed pull requests of a period, those with a vote of the reviewer group (or of
-anyone but the author without a group), per month, and list those merged without such a review where YADE found
+anyone but the author without a group), per month, and list those merged without such a review where YAAR found
 critical or major, with their path; persons SHALL not be ranked.
 
 #### Scenario: Group vote

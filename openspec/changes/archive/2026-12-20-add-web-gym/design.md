@@ -9,14 +9,14 @@ that a branch policy refuses shows git's message.
 
 ## D2 Measure
 
-`ProjectWorkspace.Measure` prepares with `GymService.Prepare` (gym models and runs of `yade.json`), runs and saves the
-result with `GymService.SaveResult`, like `yade gym measure`. The measurement is a job of the queue; the job shows
+`ProjectWorkspace.Measure` prepares with `GymService.Prepare` (gym models and runs of `yaar.json`), runs and saves the
+result with `GymService.SaveResult`, like `yaar gym measure`. The measurement is a job of the queue; the job shows
 "run n of m".
 
 ## D3 Release
 
 `GymService.Release(…, commit: true)` with the proposed model; examples are required for released (decision 44). The
-commit author is "YADE Web"; the person is in the audit log.
+commit author is "YAAR Web"; the person is in the audit log.
 
 ## D4 Rights
 

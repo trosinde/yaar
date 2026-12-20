@@ -39,7 +39,7 @@ A class that owns a disposable field must release it, otherwise handles leak.
 
 ## Context
 
-The extra front matter field `owner` is unknown to YADE and is kept and ignored.
+The extra front matter field `owner` is unknown to YAAR and is kept and ignored.
 
 ## Finding
 

@@ -5,9 +5,9 @@ The build SHALL append the commit of the checkout to the informational version, 
 Link support, and SHALL still succeed without git.
 
 #### Scenario: Local build
-- **WHEN** the owner builds from a git checkout and runs `yade --version`
-- **THEN** it prints `yade 0.0.0-dev+<7 hex>` with the commit of `git log -1`
+- **WHEN** the owner builds from a git checkout and runs `yaar --version`
+- **THEN** it prints `yaar 0.0.0-dev+<7 hex>` with the commit of `git log -1`
 
 #### Scenario: No git
 - **WHEN** the source is built where git is missing or outside a checkout
-- **THEN** the build succeeds and `yade --version` prints the version without a commit
+- **THEN** the build succeeds and `yaar --version` prints the version without a commit

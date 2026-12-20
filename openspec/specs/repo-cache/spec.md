@@ -34,11 +34,11 @@ Each commit SHALL have at most one worktree. Several runs on the same commit SHA
 - **THEN** there is one worktree and the repository is fetched at most once
 
 ### Requirement: Cleanup
-`yade cache prune` SHALL remove worktrees older than the age limit and, above the size limit, the oldest
+`yaar cache prune` SHALL remove worktrees older than the age limit and, above the size limit, the oldest
 worktrees first. It SHALL never remove a worktree in use.
 
 #### Scenario: Old worktree
-- **WHEN** a worktree was last used 8 days ago and `yade cache prune --older-than 7` runs
+- **WHEN** a worktree was last used 8 days ago and `yaar cache prune --older-than 7` runs
 - **THEN** the worktree is removed and the clone stays
 
 #### Scenario: Worktree in use
@@ -59,12 +59,12 @@ information, SHALL be rejected.
   secret appears in no output or file
 
 ### Requirement: Cache commands
-`yade cache checkout <url> <ref> <commit>` SHALL print the folder of the worktree. `yade cache list` SHALL print one line per repository with key, size in MB, number of worktrees and last use.
-`yade cache prune` SHALL print every removed worktree and the size freed.
+`yaar cache checkout <url> <ref> <commit>` SHALL print the folder of the worktree. `yaar cache list` SHALL print one line per repository with key, size in MB, number of worktrees and last use.
+`yaar cache prune` SHALL print every removed worktree and the size freed.
 
 #### Scenario: List
 - **WHEN** the cache holds one repository with two worktrees
-- **THEN** `yade cache list` prints one line `<key>  <size MB>  2  <yyyy-MM-dd>`
+- **THEN** `yaar cache list` prints one line `<key>  <size MB>  2  <yyyy-MM-dd>`
 
 ### Requirement: Pull request input without a working copy
 Gym measurements and reviews SHALL build the diff in the clone and read files one by one, without checking out a

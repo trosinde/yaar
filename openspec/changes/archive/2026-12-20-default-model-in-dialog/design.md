@@ -2,7 +2,7 @@
 
 ## D1 Choice
 `ModelSelection.ChooseDefault(current, catalog)`: numbered model list, current marked `*`; Enter or end of input keeps
-the current value (or skips when none), a number picks a model. Written by `WriteDefault` into `yade.json`, other keys
+the current value (or skips when none), a number picks a model. Written by `WriteDefault` into `yaar.json`, other keys
 unchanged, not committed.
 
 ## D2 Where

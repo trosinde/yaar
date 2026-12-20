@@ -7,7 +7,7 @@ Measuring a rule in the gym: test cases in the rule repository, several runs per
 ## Requirements
 
 ### Requirement: Test cases in the rule repository
-YADE SHALL read the test cases of a rule from `evaluation/expected-findings.md` in the rule repository. A case
+YAAR SHALL read the test cases of a rule from `evaluation/expected-findings.md` in the rule repository. A case
 SHALL be a bad case (`expect: finding`) or a good case (`expect: clean`), either as a dry run with synthetic files
 in the file or as a reference to a pull request.
 
@@ -25,7 +25,7 @@ in the file or as a reference to a pull request.
 - **THEN** the error names the file, the line and the case
 
 ### Requirement: Minimum cases
-A rule SHALL have at least the minimum number of bad and good cases (default one each, `yade.json` may raise it).
+A rule SHALL have at least the minimum number of bad and good cases (default one each, `yaar.json` may raise it).
 Real pull requests SHALL NOT be required.
 
 #### Scenario: Missing good case
@@ -37,16 +37,16 @@ Real pull requests SHALL NOT be required.
 - **THEN** it is measured and the result says `dry run only`
 
 ### Requirement: Measure and gate 1
-`yade gym measure` SHALL run every case 5 times (or `--runs`) per model and SHALL pass gate 1 for a model when
+`yaar gym measure` SHALL run every case 5 times (or `--runs`) per model and SHALL pass gate 1 for a model when
 every bad case is hit in at least 4 of 5 runs. It SHALL propose the cheapest model that passes.
 
 #### Scenario: Defined model set
-- **WHEN** `yade.json` has `gym.models` `[model-a, model-b]`, the rule has `model: model-c` and no `--models` is given
+- **WHEN** `yaar.json` has `gym.models` `[model-a, model-b]`, the rule has `model: model-c` and no `--models` is given
 - **THEN** model-a, model-b and model-c are measured
 
 #### Scenario: Models from the command line
 - **WHEN** `--models model-b` is given
-- **THEN** only model-b is measured, whatever `yade.json` says
+- **THEN** only model-b is measured, whatever `yaar.json` says
 
 #### Scenario: Unknown model
 - **WHEN** a model of the set is not in the catalog
@@ -78,11 +78,11 @@ time per model, and SHALL be written to `evaluation/results/<rule-id>/<timestamp
   proposal, and the exit code is 0 if a model passed gate 1, otherwise 1
 
 #### Scenario: Demo
-- **WHEN** `yade gym measure demo DEMO-001` runs against the fake endpoint
+- **WHEN** `yaar gym measure demo DEMO-001` runs against the fake endpoint
 - **THEN** the view and the result file match the scripted answers
 
 ### Requirement: Live progress
-`yade gym measure` SHALL print a start line with the number of calls and one line per finished model call with
+`yaar gym measure` SHALL print a start line with the number of calls and one line per finished model call with
 progress, model, case, run, outcome, duration and estimated time left.
 
 #### Scenario: Two runs of one model
@@ -91,14 +91,14 @@ progress, model, case, run, outcome, duration and estimated time left.
   `[1/6]` to `[6/6]`, and the last one has no time left
 
 ### Requirement: Status of measurements
-`yade gym status` SHALL list running measurements and those of the last day with progress, state and proposal.
+`yaar gym status` SHALL list running measurements and those of the last day with progress, state and proposal.
 
 #### Scenario: Finished measurement
-- **WHEN** the measurement above has finished and `yade gym status` runs
+- **WHEN** the measurement above has finished and `yaar gym status` runs
 - **THEN** it shows DEMO-001 with `6/6 (100%)`, state `finished` and proposal `model-a`
 
 ### Requirement: Limited parallel measurements
-`yade gym measure` SHALL refuse to start, before any model call, when the configured number of measurements is already
+`yaar gym measure` SHALL refuse to start, before any model call, when the configured number of measurements is already
 running or the same rule is being measured.
 
 #### Scenario: Limit reached
@@ -106,7 +106,7 @@ running or the same rule is being measured.
 - **THEN** the error names the running rules and no model is called
 
 ### Requirement: Show a measurement again
-`yade gym show` SHALL print the last measurement of a rule as one table with one row per model and the columns model,
+`yaar gym show` SHALL print the last measurement of a rule as one table with one row per model and the columns model,
 one per case, total, gate 1, cost in USD and mean time, without calling a model.
 
 #### Scenario: Two models, one without price
@@ -119,14 +119,14 @@ one per case, total, gate 1, cost in USD and mean time, without calling a model.
 - **THEN** it says so and exits with 1
 
 ### Requirement: Earlier measurements
-`yade gym show --list` SHALL list every measurement of the rule, newest first.
+`yaar gym show --list` SHALL list every measurement of the rule, newest first.
 
 #### Scenario: Two measurements
 - **WHEN** DEMO-001 was measured twice
 - **THEN** the list has two lines, the first with date, `proposal model-a` and `model-a 100 %`
 
 ### Requirement: Cheapest model first
-`yade gym measure` SHALL measure the models cheapest first and SHALL not measure more expensive models once one passed
+`yaar gym measure` SHALL measure the models cheapest first and SHALL not measure more expensive models once one passed
 gate 1 and gate 2, unless `--all` is given.
 
 #### Scenario: Cheapest passes

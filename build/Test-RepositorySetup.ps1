@@ -11,7 +11,7 @@
 #>
 [CmdletBinding()]
 param(
-    [string] $Repository = 'trosinde/yade'
+    [string] $Repository = 'trosinde/yaar'
 )
 
 $ErrorActionPreference = 'Stop'

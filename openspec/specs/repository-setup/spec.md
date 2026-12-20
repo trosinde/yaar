@@ -1,7 +1,7 @@
 # repository-setup Specification
 
 ## Purpose
-Keeps the GitHub repository `trosinde/yade` in the same protected state as
+Keeps the GitHub repository `trosinde/yaar` in the same protected state as
 `trosinde/AzDO-mcp` (settings, security features, Actions settings, ruleset "main protection", CI
 gate, signing secrets), applied and audited by `build/Setup-Repository.ps1` and
 `build/Test-RepositorySetup.ps1`.
@@ -10,7 +10,7 @@ gate, signing secrets), applied and audited by `build/Setup-Repository.ps1` and
 
 ### Requirement: Repository settings match the template
 
-The setup script SHALL set the repository `trosinde/yade` to the same settings as
+The setup script SHALL set the repository `trosinde/yaar` to the same settings as
 `trosinde/AzDO-mcp`: visibility public; squash merge only (merge commit, rebase merge and auto-merge
 off) with the pull request title and body as commit message; delete branch after merge on; issues on;
 wiki, projects and discussions off; sign-off for web commits off.
@@ -18,7 +18,7 @@ wiki, projects and discussions off; sign-off for web commits off.
 #### Scenario: Fresh repository is configured
 
 - **WHEN** the owner runs `./build/Setup-Repository.ps1` against a repository with GitHub defaults
-- **THEN** `gh api repos/trosinde/yade` returns `allow_squash_merge: true`,
+- **THEN** `gh api repos/trosinde/yaar` returns `allow_squash_merge: true`,
   `allow_merge_commit: false`, `allow_rebase_merge: false`, `allow_auto_merge: false`,
   `delete_branch_on_merge: true`, `has_issues: true`, `has_wiki: false`, `has_projects: false`,
   `has_discussions: false`, `web_commit_signoff_required: false`,
@@ -36,7 +36,7 @@ patterns disabled.
 - **THEN** `security_and_analysis` reports `dependabot_security_updates`, `secret_scanning` and
   `secret_scanning_push_protection` as `enabled`, `secret_scanning_validity_checks` and
   `secret_scanning_non_provider_patterns` as `disabled`
-- **AND** `GET repos/trosinde/yade/private-vulnerability-reporting` returns `enabled: true`
+- **AND** `GET repos/trosinde/yaar/private-vulnerability-reporting` returns `enabled: true`
 
 ### Requirement: Actions settings match the template
 
@@ -64,7 +64,7 @@ role to bypass it, in bypass mode `pull_request`.
 #### Scenario: Ruleset is created once
 
 - **WHEN** the setup script runs twice against the same repository
-- **THEN** `GET repos/trosinde/yade/rulesets` lists exactly one ruleset named `main protection`
+- **THEN** `GET repos/trosinde/yaar/rulesets` lists exactly one ruleset named `main protection`
 - **AND** its rules and bypass actors equal the desired state
 
 #### Scenario: Direct push to main is rejected
@@ -105,10 +105,10 @@ The ruleset `main protection` SHALL require the status checks `Build and test (W
 The workflow `.github/workflows/ci.yml` SHALL contain the jobs `Build and test (Windows)` (on
 `windows-latest`) and `OpenSpec validate` (on `ubuntu-latest`), run on push to `main`, on every pull
 request and manually, and grant the token only `contents: read`. The build job SHALL restore, build
-(Release, warnings as errors) and test `Yade.slnx` and fail when a test fails.
+(Release, warnings as errors) and test `Yaar.slnx` and fail when a test fails.
 
 #### Scenario: Pull request with a failing test
-- **WHEN** a pull request makes a test in `tests/Yade.Core.Tests` fail
+- **WHEN** a pull request makes a test in `tests/Yaar.Core.Tests` fail
 - **THEN** the check `Build and test (Windows)` fails, names the failed test as annotation, and the
   pull request cannot be merged
 
@@ -117,26 +117,26 @@ request and manually, and grant the token only `contents: read`. The build job S
 - **THEN** the check `OpenSpec validate` fails and the pull request cannot be merged
 
 #### Scenario: Pull request without solution
-- **WHEN** a pull request deletes or renames `Yade.slnx`
-- **THEN** the check `Build and test (Windows)` fails with "Yade.slnx not found"
+- **WHEN** a pull request deletes or renames `Yaar.slnx`
+- **THEN** the check `Build and test (Windows)` fails with "Yaar.slnx not found"
 
 ### Requirement: Own code signing certificate and secrets
 
-The setup script SHALL create a new self-signed code signing certificate for the later tray app `CN=YADE`
+The setup script SHALL create a new self-signed code signing certificate for the later tray app `CN=YAAR`
 (RSA 3072, SHA-256, valid 3 years), independent of the MCP server certificates, on any system with
 PowerShell 7. It SHALL store its PFX (Base64) and a random
 PFX password as repository secrets `SIGNING_PFX_BASE64` and `SIGNING_PFX_PASSWORD` and write the public
-part to `build/signing/Yade.cer`.
+part to `build/signing/Yaar.cer`.
 
 #### Scenario: First run creates certificate and secrets
 
 - **WHEN** the owner runs the setup script and the signing secrets are not set
-- **THEN** `gh secret list -R trosinde/yade` lists `SIGNING_PFX_BASE64` and
+- **THEN** `gh secret list -R trosinde/yaar` lists `SIGNING_PFX_BASE64` and
   `SIGNING_PFX_PASSWORD`
-- **AND** `build/signing/Yade.cer` contains a certificate with subject
-  `CN=YADE`, the code signing EKU and a validity of 3 years
+- **AND** `build/signing/Yaar.cer` contains a certificate with subject
+  `CN=YAAR`, the code signing EKU and a validity of 3 years
 - **AND** the PFX from the secret, opened with the password from the secret, holds the private key
-  that belongs to `build/signing/Yade.cer`
+  that belongs to `build/signing/Yaar.cer`
 
 #### Scenario: Same result on Linux and Windows
 
@@ -159,20 +159,20 @@ password on disk, also when a step fails.
 
 ### Requirement: Existing certificate is reused
 
-If both signing secrets are set and `build/signing/Yade.cer` exists and is still valid, the
+If both signing secrets are set and `build/signing/Yaar.cer` exists and is still valid, the
 setup script SHALL change nothing, unless the owner passes `-RenewCertificate`.
 
 #### Scenario: Second run keeps the certificate
 
 - **WHEN** the setup script runs again without `-RenewCertificate`
-- **THEN** no new certificate is created, the secrets and `build/signing/Yade.cer` are
+- **THEN** no new certificate is created, the secrets and `build/signing/Yaar.cer` are
   unchanged, and the script prints `Signing certificate: reused <thumbprint>`
 
 #### Scenario: Secrets set but public certificate missing
 
-- **WHEN** both secrets are set but `build/signing/Yade.cer` is missing
+- **WHEN** both secrets are set but `build/signing/Yaar.cer` is missing
 - **THEN** the script stops the signing step with
-  `Signing secrets exist but build/signing/Yade.cer is missing – pass -RenewCertificate`
+  `Signing secrets exist but build/signing/Yaar.cer is missing – pass -RenewCertificate`
   and exits with code 1, because the public part cannot be derived without the private key
 
 ### Requirement: Setup reports deviations
@@ -208,5 +208,5 @@ with `build/Test-RepositorySetup.ps1`.
 - **THEN** the dry run lists no change and every audit line reads `OK`
 
 #### Scenario: Missing admin rights
-- **WHEN** `gh api repos/trosinde/yade --jq .permissions.admin` prints `false`
+- **WHEN** `gh api repos/trosinde/yaar --jq .permissions.admin` prints `false`
 - **THEN** the command stops before the dry run and says that admin rights are needed

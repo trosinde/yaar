@@ -7,7 +7,7 @@
 
 ## 2. Certificate
 - [x] 2.1 Signing request, import with checks, switch without restart (D2). Verify: `CertificateStoreTests.Signed_certificate_of_the_signing_request_is_imported_and_used`, `Certificate_of_another_key_is_refused`.
-- [x] 2.2 Certificate page. Verify: end-to-end `WebhookTests`; CI step "Same certificate after restart" (issuer YADE Test CA).
+- [x] 2.2 Certificate page. Verify: end-to-end `WebhookTests`; CI step "Same certificate after restart" (issuer YAAR Test CA).
 - [x] 2.3 UI guideline: page listed. Verify: `WebDesignTests`.
 
 ## 3. Statistics

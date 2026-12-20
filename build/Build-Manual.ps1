@@ -1,7 +1,7 @@
 #Requires -Version 7.0
 <#
 .SYNOPSIS
-  Builds the YADE user manual as PDF (OpenSpec change add-user-manual; same script as in the owner's MCP servers): docs/manual/*.md -> HTML (build/ManualBuilder) -> PDF (headless Microsoft Edge).
+  Builds the YAAR user manual as PDF (OpenSpec change add-user-manual; same script as in the owner's MCP servers): docs/manual/*.md -> HTML (build/ManualBuilder) -> PDF (headless Microsoft Edge).
 
 .DESCRIPTION
   1. dotnet run build/ManualBuilder: index.md + chapters NN-*.md -> one standalone HTML for A4 printing
@@ -10,7 +10,7 @@
      and works while Edge is open).
   3. Checks that the PDF exists and reports size and page count.
 
-  Output (default): artifacts/manual/Yade-Manual.html and artifacts/manual/Yade-Manual.pdf.
+  Output (default): artifacts/manual/Yaar-Manual.html and artifacts/manual/Yaar-Manual.pdf.
   Needs Windows for the PDF step (Edge); with -SkipPdf only the HTML is built (any OS).
 
 .EXAMPLE
@@ -25,11 +25,11 @@ param(
     # Shown on the title page. Default: <Version> from Directory.Build.props.
     [string] $Version,
 
-    # Folder for Yade-Manual.html and .pdf.
+    # Folder for Yaar-Manual.html and .pdf.
     [string] $OutputDir = 'artifacts/manual',
 
     # File name of the PDF (and of the HTML with .html).
-    [string] $Name = 'Yade-Manual',
+    [string] $Name = 'Yaar-Manual',
 
     # msedge.exe; default: searched in Program Files (x86), Program Files and the App Paths registry key.
     [string] $EdgePath,
@@ -107,7 +107,7 @@ if (-not $IsWindows) { throw 'The PDF needs Windows with Microsoft Edge. HTML on
 # 2. HTML -> PDF with headless Edge and a throw-away profile
 if (-not $EdgePath) { $EdgePath = Find-Edge }
 Write-Host "==> Edge: $EdgePath" -ForegroundColor Cyan
-$profileDir = Join-Path ([IO.Path]::GetTempPath()) ("yade-manual-edge-" + [guid]::NewGuid().ToString('N'))
+$profileDir = Join-Path ([IO.Path]::GetTempPath()) ("yaar-manual-edge-" + [guid]::NewGuid().ToString('N'))
 Remove-Item -LiteralPath $pdf -ErrorAction SilentlyContinue
 $uri = ([Uri] $html).AbsoluteUri
 $arguments = @(

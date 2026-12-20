@@ -1,14 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!-- Build tool (OpenSpec change add-user-manual): docs/manual/*.md -> one printable HTML;
-       build/Build-Manual.ps1 prints it to PDF with Edge. Not part of Yade.slnx and not shipped.
+       build/Build-Manual.ps1 prints it to PDF with Edge. Not part of Yaar.slnx and not shipped.
        Same tool as in the owner's MCP servers. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <!-- A plain console tool: runs on Windows and Linux, not part of the product. -->
     <TargetFramework>net10.0</TargetFramework>
     <IsPackable>false</IsPackable>
-    <AssemblyTitle>YADE ManualBuilder</AssemblyTitle>
+    <AssemblyTitle>YAAR ManualBuilder</AssemblyTitle>
   </PropertyGroup>
 
   <ItemGroup>

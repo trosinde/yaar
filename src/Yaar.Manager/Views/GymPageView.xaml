@@ -1,0 +1,188 @@
+<UserControl x:Class="Yaar.Manager.Views.GymPageView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Yaar.Manager.Core;assembly=Yaar.Manager.Core"
+             xmlns:views="clr-namespace:Yaar.Manager.Views" x:Name="Root">
+  <UserControl.Resources>
+    <!-- One run. The states differ in shape, not only in colour (ui-guideline, "Gym boxes"). -->
+    <DataTemplate x:Key="RunBox" DataType="{x:Type vm:RunBox}">
+      <Grid Width="12" Height="12" Margin="0,0,4,0" ToolTip="{Binding Meaning}">
+        <Rectangle x:Name="Box" RadiusX="2" RadiusY="2" Stroke="{DynamicResource FaintTextBrush}" StrokeThickness="1" />
+        <Path x:Name="Cross" Data="M 3,3 L 9,9 M 9,3 L 3,9" Stroke="{DynamicResource YellowFgBrush}" StrokeThickness="1.5" Visibility="Collapsed" />
+      </Grid>
+      <DataTemplate.Triggers>
+        <DataTrigger Binding="{Binding State}" Value="Hit">
+          <Setter TargetName="Box" Property="Fill" Value="{DynamicResource AccentBrush}" />
+          <Setter TargetName="Box" Property="Stroke" Value="{DynamicResource AccentBrush}" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding State}" Value="Miss">
+          <Setter TargetName="Box" Property="Stroke" Value="{DynamicResource CriticalBrush}" />
+          <Setter TargetName="Box" Property="StrokeThickness" Value="2" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding State}" Value="NotReached">
+          <Setter TargetName="Box" Property="Stroke" Value="{DynamicResource YellowFgBrush}" />
+          <Setter TargetName="Cross" Property="Visibility" Value="Visible" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding State}" Value="Skipped">
+          <Setter TargetName="Box" Property="StrokeDashArray" Value="2 2" />
+        </DataTrigger>
+      </DataTemplate.Triggers>
+    </DataTemplate>
+  </UserControl.Resources>
+  <DockPanel>
+    <StackPanel DockPanel.Dock="Top">
+      <TextBlock Style="{StaticResource PageTitle}" Text="Gym" />
+      <TextBlock Style="{StaticResource Lead}" Margin="0,2,0,10"
+                 Text="Does a rule find what it should, only that, reliably – and with which model is it cheapest?" />
+      <views:ModelAccessHint DataContext="{Binding Access}" />
+      <Button Style="{StaticResource Primary}" Content="Measure untested" Command="{Binding MeasureUntestedCommand}" HorizontalAlignment="Left" Margin="0,0,0,12"
+              Visibility="{Binding Access.IsAvailable, Converter={StaticResource Visible}}" />
+      <!-- The same card as in Settings › Gym models (decision 69). -->
+      <views:GymModelsView DataContext="{Binding ModelSettings}" />
+      <views:BusyBar />
+      <TextBlock Text="{Binding Message}" Style="{StaticResource Subtle}" Margin="0,0,0,10" Visibility="{Binding Message, Converter={StaticResource Visible}}" />
+    </StackPanel>
+
+    <StackPanel DockPanel.Dock="Left" Width="260" Margin="0,0,20,0">
+      <TextBlock Style="{StaticResource Label}" Text="Measurements in this window" Margin="0,0,0,4" />
+      <ItemsControl ItemsSource="{Binding Measurements}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate DataType="{x:Type vm:MeasurementViewModel}">
+            <Button Style="{StaticResource Link}" HorizontalAlignment="Left" Margin="-4,0,0,2"
+                    Command="{Binding DataContext.ShowCommand, ElementName=Root}" CommandParameter="{Binding}">
+              <TextBlock><Run Text="{Binding RuleId, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding State, Mode=OneWay}" /></TextBlock>
+            </Button>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <TextBlock Style="{StaticResource Label}" Text="Running and last day" Margin="0,14,0,4" />
+      <ItemsControl ItemsSource="{Binding Recent}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate DataType="{x:Type vm:MeasurementLine}">
+            <TextBlock Margin="0,0,0,4"><Run Text="{Binding Rule, Mode=OneWay}" FontWeight="SemiBold" /><Run Text=" · " /><Run Text="{Binding State, Mode=OneWay}" /><LineBreak /><Run Text="{Binding Detail, Mode=OneWay}" Foreground="{DynamicResource SubtleTextBrush}" /></TextBlock>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+
+    <Grid>
+    <!-- Overview of the rule repository while no measurement is shown (owner test 19.12.2026). -->
+    <StackPanel Visibility="{Binding Current, Converter={StaticResource Visible}, ConverterParameter=invert}">
+      <TextBlock Style="{StaticResource SectionTitle}" Text="Last measurement per rule" />
+      <TextBlock Style="{StaticResource Subtle}" Text="{Binding MeasuredText}" Margin="0,2,0,8" />
+      <TextBlock Style="{StaticResource Subtle}" Text="{Binding OpenPullRequests}" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="{Binding OpenPullRequests, Converter={StaticResource Visible}}" />
+      <DataGrid ItemsSource="{Binding Measured}" AutomationProperties.Name="Measured rules">
+        <DataGrid.Columns>
+          <DataGridTemplateColumn Header="Rule" Width="100" SortMemberPath="Row.Id">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate>
+                <Button Style="{StaticResource CellLink}" Content="{Binding Row.Id}" ToolTip="Open the rule with all its measurements"
+                        Command="{Binding DataContext.OpenRuleCommand, ElementName=Root}" CommandParameter="{Binding}" />
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+          <DataGridTextColumn Header="Title" Binding="{Binding Row.Title}" Width="*" MinWidth="160" ElementStyle="{StaticResource CellText}" />
+          <DataGridTemplateColumn Header="Status" Width="112" SortMemberPath="Row.Status">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate>
+                <StackPanel ToolTip="{Binding ReadinessText}" VerticalAlignment="Center">
+                  <views:StatusPill Status="{Binding Row.Status}" HorizontalAlignment="Left" />
+                  <TextBlock Text="ready for released" FontSize="11" Foreground="{DynamicResource GreenFgBrush}" Margin="0,2,0,0" Visibility="{Binding IsReady, Converter={StaticResource Visible}}" />
+                </StackPanel>
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+          <DataGridTextColumn Header="Cases" Binding="{Binding Cases}" Width="70" />
+          <DataGridTextColumn Header="Last measurement" Binding="{Binding Measured}" Width="2*" SortMemberPath="Row.Measured" />
+        </DataGrid.Columns>
+      </DataGrid>
+    </StackPanel>
+    <Border Style="{StaticResource Card}" DataContext="{Binding Current}" Visibility="{Binding Converter={StaticResource Visible}}" VerticalAlignment="Top">
+      <StackPanel>
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Content="Stop" Command="{Binding StopCommand}" />
+          <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Overview" Margin="0,0,12,0"
+                  Command="{Binding DataContext.CloseCurrentCommand, ElementName=Root}"
+                  ToolTip="Back to the last measurement of every rule; a running measurement goes on and stays in the list on the left" />
+          <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding Title}" />
+        </DockPanel>
+        <TextBlock Style="{StaticResource Subtle}" Text="{Binding Plan}" Margin="0,2,0,4" />
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+          <ProgressBar IsIndeterminate="{Binding IsPreparing}" Minimum="0" Maximum="1" Value="{Binding Fraction, Mode=OneWay}" Width="160" Height="6" VerticalAlignment="Center"
+                       Visibility="{Binding IsRunning, Converter={StaticResource Visible}}" Margin="0,0,10,0" />
+          <TextBlock Text="{Binding Progress}" />
+        </StackPanel>
+
+        <!-- Header: model and one column per case; gate 1 and the result stand below the boxes, where they have room. -->
+        <StackPanel Orientation="Horizontal">
+          <TextBlock Text="Model" Width="160" Style="{StaticResource Label}" />
+          <ItemsControl ItemsSource="{Binding Cases}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate><TextBlock Text="{Binding}" Width="144" Padding="0,0,8,0" Style="{StaticResource Label}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{Binding}" /></DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+        <ItemsControl ItemsSource="{Binding Models}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="{x:Type vm:ModelRowViewModel}">
+              <StackPanel Margin="0,4,0,4">
+                <StackPanel Orientation="Horizontal">
+                  <TextBlock Text="{Binding Model}" Width="160" Padding="0,0,8,0" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{Binding Model}" />
+                  <ItemsControl ItemsSource="{Binding Cells}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate DataType="{x:Type vm:CaseCell}">
+                        <StackPanel Width="144" AutomationProperties.Name="{Binding Summary}">
+                          <ItemsControl ItemsSource="{Binding Runs}" ItemTemplate="{StaticResource RunBox}" Margin="0,4,0,0" Focusable="False">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                          </ItemsControl>
+                          <TextBlock Text="{Binding Summary}" Style="{StaticResource Subtle}" FontSize="12" Margin="0,2,8,0" TextTrimming="CharacterEllipsis"
+                                     TextWrapping="NoWrap" ToolTip="{Binding Summary}" />
+                        </StackPanel>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+                <TextBlock Text="{Binding Status}" Margin="160,2,0,0" />
+                <TextBlock Text="{Binding Result}" Style="{StaticResource Subtle}" Margin="160,0,0,0" Visibility="{Binding Result, Converter={StaticResource Visible}}" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <ItemsControl ItemsSource="{x:Static vm:RunBox.Legend}" Margin="0,10,0,0" Focusable="False" AutomationProperties.Name="Meaning of the boxes">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="{x:Type vm:RunBox}">
+              <StackPanel Orientation="Horizontal" Margin="0,0,14,4">
+                <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource RunBox}" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding Meaning}" Style="{StaticResource Subtle}" FontSize="12" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Style="{StaticResource Subtle}" FontSize="12" Text="Gate 1: every bad case found in at least 4 of 5 runs" />
+
+        <ItemsControl ItemsSource="{Binding Log}" Margin="0,10,0,0">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate><TextBlock Text="{Binding}" FontFamily="{StaticResource MonoFont}" FontSize="12" Foreground="{DynamicResource SubtleTextBrush}" TextWrapping="Wrap" /></DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <Border Background="{DynamicResource InfoBgBrush}" CornerRadius="8" Padding="12,8" Margin="0,12,0,0"
+                Visibility="{Binding Ending, Converter={StaticResource Visible}}">
+          <StackPanel>
+            <TextBlock Text="{Binding Ending}" FontWeight="SemiBold" />
+            <WrapPanel Margin="0,8,0,0">
+              <Button Style="{StaticResource Primary}" Content="Release as observe" Command="{Binding ReleaseCommand}" Margin="0,0,8,0" />
+              <Button Content="Improve in OpenCode" Command="{Binding ImproveCommand}" Margin="0,0,8,0" Visibility="{Binding Access.IsAvailable, Converter={StaticResource Visible}}" />
+              <Button Content="Measure again" Command="{Binding AgainCommand}" Visibility="{Binding Access.IsAvailable, Converter={StaticResource Visible}}" />
+            </WrapPanel>
+            <TextBlock Text="{Binding Message}" Style="{StaticResource Subtle}" Margin="0,8,0,0" Visibility="{Binding Message, Converter={StaticResource Visible}}" />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </Border>
+    </Grid>
+  </DockPanel>
+</UserControl>

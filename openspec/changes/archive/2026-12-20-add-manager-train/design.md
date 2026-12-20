@@ -2,7 +2,7 @@
 
 ## Context
 Phase 1 (`add-manager-shell`) delivered the window, navigation, jobs, settings and the diagnostic log. The training
-workflows exist in `Yade.Application` (`GymService`, `ProjectService`, `RuleDocsService`); the manager only adds
+workflows exist in `Yaar.Application` (`GymService`, `ProjectService`, `RuleDocsService`); the manager only adds
 input and output (decision 43). Pages of this change replace the planned pages "Rules" and "Gym".
 
 ## Goals / Non-Goals
@@ -33,15 +33,15 @@ measurement afterwards; before, only the number of calls is known.
 
 ### D4 Release
 The release panel asks `GymService.Classify` for level and severity (one model call, as a job), shows the reason and
-similar rules, and lets the user change both (levels from `yade.json`, severities fixed). "Release and commit" calls
+similar rules, and lets the user change both (levels from `yaar.json`, severities fixed). "Release and commit" calls
 `GymService.Release` with commit; "Push the rule repository afterwards" calls `TrainService.Push` (fast-forward push
 of the rule branch only). Demote to observe is always offered for released rules.
 
 ### D5 Improve and add cases in OpenCode
 `AssistantService.OpenCodeStart(folder)` returns how to open OpenCode in a folder: with OpenCode Desktop the link
 `opencode://open-project?directory=<folder>`, else the command `opencode <folder>` in a new console window, else
-nothing (download hint). The manager copies the prompt to the clipboard ("Use the skill yade-gym-improve for rule
-<id> in project <name>." / "Add a synthetic bad and a good test case for rule <id> with yade gym add-case.") and says
+nothing (download hint). The manager copies the prompt to the clipboard ("Use the skill yaar-gym-improve for rule
+<id> in project <name>." / "Add a synthetic bad and a good test case for rule <id> with yaar gym add-case.") and says
 so. The project link of OpenCode Desktop is new and not yet stable; the message always names the folder, so the user
 can open it by hand.
 

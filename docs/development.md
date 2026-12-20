@@ -4,25 +4,25 @@
 
 | Tool | Version / note |
 |---|---|
-| Windows | x64 for the release (`yade.exe` and DPAPI key store); build and tests also run on Linux |
+| Windows | x64 for the release (`yaar.exe` and DPAPI key store); build and tests also run on Linux |
 | .NET SDK | as in [`global.json`](../global.json) |
 | PowerShell | 7 (`pwsh`) for the scripts in `build/` |
 | Git | 2.44 or newer (the tests use local bare repositories) |
 | Microsoft Edge | only for the manual as PDF; without Edge use `Build-Manual.ps1 -SkipPdf` |
 | Node.js | 22, only for `openspec validate` |
 
-Run YADE from the source without a release:
+Run YAAR from the source without a release:
 
 ```powershell
-function yade { dotnet run --project src/Yade.Cli -- @args }
+function yaar { dotnet run --project src/Yaar.Cli -- @args }
 ```
 
 ## Build and test
 
 ```powershell
-dotnet restore Yade.slnx
-dotnet build Yade.slnx -c Release
-dotnet test --solution Yade.slnx -c Release
+dotnet restore Yaar.slnx
+dotnet build Yaar.slnx -c Release
+dotnet test --solution Yaar.slnx -c Release
 npx @fission-ai/openspec@1.17.0 validate --all --strict
 ```
 
@@ -30,49 +30,49 @@ The tests (xUnit v3) use fakes for Azure DevOps and the model endpoint and local
 network, no key and no Copilot sign-in. `Directory.Build.props` turns on the .NET analyzers (`latest-recommended`)
 and code style; every warning breaks the build – the same settings as the owner's MCP servers.
 
-`Directory.Build.targets` appends the commit (`git rev-parse HEAD`) to the version, so `yade --version` shows e.g.
-`yade 0.0.0-dev+3b37958 (built ..., path)` for a local build and `yade 0.1.0+3b37958` for a release. Without git the
+`Directory.Build.targets` appends the commit (`git rev-parse HEAD`) to the version, so `yaar --version` shows e.g.
+`yaar 0.0.0-dev+3b37958 (built ..., path)` for a local build and `yaar 0.1.0+3b37958` for a release. Without git the
 build still works, the version then has no commit.
 
 ## Projects and layers
 
 | Project | Layer | References |
 |---|---|---|
-| `src/Yade.Core` | domain: rules, gym, review, cache, model gateway, statistics; no wiring | – |
-| `src/Yade.Copilot` | GitHub Copilot as a second model source (`Microsoft.Copilot.SDK`) | Core |
-| `src/Yade.Application` | workflows and wiring: `YadeEnvironment`, `ModelAccess`, one service per area (gym, review, projects, models, setup, stats, cache) | Core, Copilot |
-| `src/Yade.Cli` | client: arguments, questions, text output, exit codes | Application |
+| `src/Yaar.Core` | domain: rules, gym, review, cache, model gateway, statistics; no wiring | – |
+| `src/Yaar.Copilot` | GitHub Copilot as a second model source (`Microsoft.Copilot.SDK`) | Core |
+| `src/Yaar.Application` | workflows and wiring: `YaarEnvironment`, `ModelAccess`, one service per area (gym, review, projects, models, setup, stats, cache) | Core, Copilot |
+| `src/Yaar.Cli` | client: arguments, questions, text output, exit codes | Application |
 
-A client never builds infrastructure itself (decision 43): it asks `YadeEnvironment` or a service. Services return
-records, report progress as events and never write to a console; `tests/Yade.Application.Tests/ArchitectureTests.cs`
-checks the references and the command line. A new client (tray, web) references only `Yade.Application`.
+A client never builds infrastructure itself (decision 43): it asks `YaarEnvironment` or a service. Services return
+records, report progress as events and never write to a console; `tests/Yaar.Application.Tests/ArchitectureTests.cs`
+checks the references and the command line. A new client (tray, web) references only `Yaar.Application`.
 
 ## Build the manual
 
 ```powershell
-./build/Build-Manual.ps1            # artifacts/manual/Yade-Manual.html and .pdf (Windows with Edge)
+./build/Build-Manual.ps1            # artifacts/manual/Yaar-Manual.html and .pdf (Windows with Edge)
 ./build/Build-Manual.ps1 -SkipPdf   # HTML only, any OS
 ```
 
 `build/ManualBuilder` joins `docs/manual/index.md` (title page, everything before `## Contents`) and the chapters
 `NN-name.md` into one HTML for A4: table of contents, page break per chapter, links between chapters as anchors, links
 to other documents of `docs/` as their page on GitHub. Headless Edge prints it to PDF. CI builds the HTML for every
-pull request (artifact `manual-html`); the release attaches `Yade-Manual-<version>.pdf` and puts it into the zip.
+pull request (artifact `manual-html`); the release attaches `Yaar-Manual-<version>.pdf` and puts it into the zip.
 
 Writing the manual:
 
 - For users, not for developers: what to click, what you see, what to do when it goes wrong. The manager comes first;
-  the command line and the skills are in chapter 13 and the reference. How YADE works inside belongs in
+  the command line and the skills are in chapter 13 and the reference. How YAAR works inside belongs in
   [architecture.md](architecture.md), not in the manual.
 - Every chapter about a page of the manager shows a screenshot of it (see [Screenshots](#screenshots)).
 - Only placeholders: `https://devops.example.local`, project `demo`, rules `DEMO-001`…, pull request `42`.
 - Transcripts follow the real output; when an output or a message changes, change the chapter in the same pull request.
-- `tests/Yade.Cli.Tests/ManualTests.cs` checks that every link points to an existing file, that `index.md` lists every
-  chapter, that every `yade …` command in the manual exists and that every picture is shown somewhere.
+- `tests/Yaar.Cli.Tests/ManualTests.cs` checks that every link points to an existing file, that `index.md` lists every
+  chapter, that every `yaar …` command in the manual exists and that every picture is shown somewhere.
 
 ### Docs follow the change
 
-Every pull request that changes what users see – `src/Yade.Manager*`, `src/Yade.Cli`, `skills/`, `templates/` – also
+Every pull request that changes what users see – `src/Yaar.Manager*`, `src/Yaar.Cli`, `skills/`, `templates/` – also
 changes `README.md` or `docs/manual/*.md`. The step "Docs follow the change" of the required check "OpenSpec validate"
 (`build/check-docs.py`) fails otherwise. If a change really does not touch the docs (an internal refactoring), its
 OpenSpec change says so in `tasks.md` with a line `- [x] Docs: not affected – <reason>`. Pictures do not count as a
@@ -81,7 +81,7 @@ docs update: they come by themselves after the merge (below).
 ## Screenshots
 
 The pictures of the manual (`docs/manual/images/`) and of the README (`docs/assets/`) are screenshots of the real
-manager, as in the owner's MCP servers. `tools/Screenshots` (not in `Yade.slnx`, not shipped) starts the WPF views with
+manager, as in the owner's MCP servers. `tools/Screenshots` (not in `Yaar.slnx`, not shipped) starts the WPF views with
 synthetic demo data – a git copy of `demo/`, a local code repository with pull requests, an in-memory Azure DevOps and
 in-memory models – really measures, releases and reviews, and renders each page at twice the size:
 
@@ -91,16 +91,16 @@ dotnet run -c Release --project tools/Screenshots -- .
 
 The argument is the repository root.
 
-The pictures of YADE Web (`web-*.png`, manual chapter 16) show only the pages the manager does not have. The job
-"Render web screenshots (Windows)" publishes `src/Yade.Web`, starts it on a fresh data folder on the Windows runner
-(Windows fonts, as in the users' browsers) and runs the stage "screenshots" of `tests/Yade.Web.EndToEnd`
-(`ScreenshotTests`), which writes the pictures to `YADE_WEB_SCREENSHOTS`.
+The pictures of YAAR Web (`web-*.png`, manual chapter 16) show only the pages the manager does not have. The job
+"Render web screenshots (Windows)" publishes `src/Yaar.Web`, starts it on a fresh data folder on the Windows runner
+(Windows fonts, as in the users' browsers) and runs the stage "screenshots" of `tests/Yaar.Web.EndToEnd`
+(`ScreenshotTests`), which writes the pictures to `YAAR_WEB_SCREENSHOTS`.
 
 Nobody needs to run either by hand – the workflow "Screenshots" keeps the pictures up to date:
 
 | When | What it does |
 |---|---|
-| pull request that changes the manager, YADE Web, `tools/Screenshots` or `demo/` | renders the pictures and uploads them as artifact `screenshots` – shows that the tool still runs with the change; commits nothing, so parallel pull requests never conflict on pictures |
+| pull request that changes the manager, YAAR Web, `tools/Screenshots` or `demo/` | renders the pictures and uploads them as artifact `screenshots` – shows that the tool still runs with the change; commits nothing, so parallel pull requests never conflict on pictures |
 | merge of such a change into `main` | renders again; when a picture changed, puts them on the branch `bot/screenshots`, opens or updates its pull request "Screenshots: rendered again …" and squash-merges it when its checks are green, see below (main moved on meanwhile: updates the branch and checks again, up to three times) |
 | by hand on `main` | the same as a merge |
 | by hand on another branch with **commit** | commits the pictures to that branch (push once more afterwards, so the checks run on the new commit) |
@@ -122,16 +122,16 @@ times and durations, so every merge that changes the manager brings one screensh
 
 ## Build a release
 
-Push a tag `v<major>.<minor>.<patch>[-pre]` (owner only). The workflow `release.yml` tests, publishes `yade.exe`
+Push a tag `v<major>.<minor>.<patch>[-pre]` (owner only). The workflow `release.yml` tests, publishes `yaar.exe`
 (self-contained, single file), signs it when the signing certificate secret exists (required for regular releases),
-builds the manual PDF, packs the zip (`yade.exe`, skills, `docs` without the concept, `demo`, manual, license, README),
+builds the manual PDF, packs the zip (`yaar.exe`, skills, `docs` without the concept, `demo`, manual, license, README),
 writes and scans the SBOM, and creates the GitHub release with checksums.
 
 ### Release checklist
 
 Before the tag, the owner checks:
 
-1. **List prices.** Compare `src/Yade.Core/Models/ReferencePrices.cs` with the price pages named in the class
+1. **List prices.** Compare `src/Yaar.Core/Models/ReferencePrices.cs` with the price pages named in the class
    ([Anthropic](https://platform.claude.com/docs/en/about-claude/pricing),
    [OpenAI](https://developers.openai.com/api/docs/pricing)); update the prices and `AsOf` in a pull request when they
    changed (decision 61).
@@ -152,15 +152,15 @@ Before the tag, the owner checks:
 
 | Path | Content |
 |---|---|
-| `src/Yade.Core` | rules, gym, review, model access, repository cache – no UI |
-| `src/Yade.Copilot` | GitHub Copilot as a model source (Copilot SDK) |
-| `src/Yade.Application` | workflows and wiring for all clients (decision 43) |
-| `src/Yade.Cli` | the `yade` command line, setup, project dialogue |
-| `src/Yade.Manager.Core` | view models of the manager, jobs, automation – tested on any OS |
-| `src/Yade.Manager` | the WPF window, tray icon, Windows parts, updates |
-| `skills/` | skills for OpenCode and GitHub Copilot CLI, installed by `yade setup` |
-| `tests/` | `Yade.Core.Tests`, `Yade.Application.Tests`, `Yade.Cli.Tests`, `Yade.Manager.Tests` |
-| `tools/Screenshots` | renders the real manager views to PNG for manual and README (not in `Yade.slnx`, not shipped) |
+| `src/Yaar.Core` | rules, gym, review, model access, repository cache – no UI |
+| `src/Yaar.Copilot` | GitHub Copilot as a model source (Copilot SDK) |
+| `src/Yaar.Application` | workflows and wiring for all clients (decision 43) |
+| `src/Yaar.Cli` | the `yaar` command line, setup, project dialogue |
+| `src/Yaar.Manager.Core` | view models of the manager, jobs, automation – tested on any OS |
+| `src/Yaar.Manager` | the WPF window, tray icon, Windows parts, updates |
+| `skills/` | skills for OpenCode and GitHub Copilot CLI, installed by `yaar setup` |
+| `tests/` | `Yaar.Core.Tests`, `Yaar.Application.Tests`, `Yaar.Cli.Tests`, `Yaar.Manager.Tests` |
+| `tools/Screenshots` | renders the real manager views to PNG for manual and README (not in `Yaar.slnx`, not shipped) |
 | `demo/` | synthetic rule repository, the only example data |
 | `schemas/` | JSON schema of the rule header |
 | `build/` | repository setup, manual builder, SBOM filter, signing certificate |
@@ -171,7 +171,7 @@ Before the tag, the owner checks:
 ## Way of working: spec-driven with OpenSpec
 
 No code without a change under `openspec/changes/`. The order of the changes is the [roadmap](plan/roadmap.md); the
-source is the [concept](konzept/yade-konzept.md). A change is proposed, approved by the owner, implemented in one
+source is the [concept](konzept/yaar-konzept.md). A change is proposed, approved by the owner, implemented in one
 pull request, and archived after the owner's check. Every task says how it is verified. Decisions go to
 [decisions.md](decisions.md) and are not asked again.
 

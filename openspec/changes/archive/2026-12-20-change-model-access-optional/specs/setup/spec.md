@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Setup without a model source
-`yade setup` SHALL offer "none for now" as fourth model source, ask for no endpoint, key or sign-in then, and go on with the next
+`yaar setup` SHALL offer "none for now" as fourth model source, ask for no endpoint, key or sign-in then, and go on with the next
 step. Endpoint URL, key variable, prices and a stored key SHALL be kept.
 
 #### Scenario: None for now

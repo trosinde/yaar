@@ -26,7 +26,7 @@ works, never applicable and no finding.
 - **THEN** it is marked "ready for released" and the panel offers "Release as released"
 
 ### Requirement: Release thresholds
-`yade.json` SHALL accept under `release` the values `minPullRequests`, `minPrecision`, `noisyPrecision` and per-rule
+`yaar.json` SHALL accept under `release` the values `minPullRequests`, `minPrecision`, `noisyPrecision` and per-rule
 values under `rules`. Releasing an observe rule as released that is not ready SHALL ask whether to release anyway.
 
 #### Scenario: Per rule
@@ -35,7 +35,7 @@ values under `rules`. Releasing an observe rule as released that is not ready SH
 
 ### Requirement: Review coverage
 Review coverage SHALL count the completed pull requests of a period, those with a vote of the reviewer group (or of
-anyone but the author without a group), per month, and list those merged without such a review where YADE found
+anyone but the author without a group), per month, and list those merged without such a review where YAAR found
 critical or major, with their path; persons SHALL not be ranked.
 
 #### Scenario: Group vote
@@ -43,7 +43,7 @@ critical or major, with their path; persons SHALL not be ranked.
 - **THEN** one of two has a review and the critical finding of 40 is listed
 
 ### Requirement: Team report on the rule repository
-The manager SHALL offer a report "Costs and usage (team)" that reads the branch `yade-stats` and the gym results under
+The manager SHALL offer a report "Costs and usage (team)" that reads the branch `yaar-stats` and the gym results under
 `evaluation/results/` of the rule branch from the rule repository (not the working copy) and shows per rule and per
 month: review runs, applicable, findings, execution cost, training cost and total cost, with a filter for period and
 category. Records of this computer not collected yet SHALL be counted and named in the title.
@@ -65,10 +65,10 @@ category. Records of this computer not collected yet SHALL be counted and named 
 - **THEN** its row shows 0 review runs and the training cost
 
 ### Requirement: Training cost on the command line
-`yade stats show` SHALL add the column `training USD` per rule from the gym results of the rule branch.
+`yaar stats show` SHALL add the column `training USD` per rule from the gym results of the rule branch.
 
 #### Scenario: JSON
-- **WHEN** `yade stats show --json` runs
+- **WHEN** `yaar stats show --json` runs
 - **THEN** every object has `trainingUsd`
 
 ### Requirement: Cost overview for training and rule execution
@@ -169,7 +169,7 @@ merge" of the table by rule and in the Markdown export.
 - **THEN** the card shows "–" and "no completed PR was reviewed at an earlier commit"
 
 ### Requirement: Review history
-YADE SHALL keep one saved review per pull request and source commit, at most 20 per pull request, besides the latest review.
+YAAR SHALL keep one saved review per pull request and source commit, at most 20 per pull request, besides the latest review.
 
 #### Scenario: Review saved before the history
 - **WHEN** a pull request has only a review saved before this change
@@ -193,7 +193,7 @@ that changed a rule in the period.
 - **THEN** "Rule changes in the period" lists "2026-12-03 · DEMO-001 · Narrow applies_to of DEMO-001"
 
 ### Requirement: Group by team
-With teams in `reporting.teams` of `yade.json` the quality report SHALL offer "Group by" path or team and the review coverage SHALL
+With teams in `reporting.teams` of `yaar.json` the quality report SHALL offer "Group by" path or team and the review coverage SHALL
 name the team of each finding; a file SHALL belong to the team with the longest matching path. Nothing SHALL be grouped by person.
 
 #### Scenario: Findings by team
@@ -202,7 +202,7 @@ name the team of each finding; a file SHALL belong to the team with the longest 
 
 #### Scenario: Teams typed in the settings
 - **WHEN** Settings › Projects gets "Weighing: src/Weighing, \src\Tare\" in Teams in the reports and is saved
-- **THEN** `yade.json` has `reporting.teams` with the paths "src/Weighing/" and "src/Tare/"
+- **THEN** `yaar.json` has `reporting.teams` with the paths "src/Weighing/" and "src/Tare/"
 
 #### Scenario: Wrong line
 - **WHEN** the teams text has the line "Weighing src/Weighing/"
@@ -217,7 +217,7 @@ signed in to Azure DevOps, and SHALL say whose pull requests are shown. No repor
 - **THEN** the report counts 2 completed pull requests and says "Only pull requests of Ada Example"
 
 #### Scenario: Command line
-- **WHEN** `yade report quality --project demo --mine` runs
+- **WHEN** `yaar report quality --project demo --mine` runs
 - **THEN** the report covers only the pull requests of the person signed in to Azure DevOps
 
 ### Requirement: Report housekeeping
@@ -226,7 +226,7 @@ the checklist of an observe rule SHALL name comment threads that are still activ
 next to the Markdown file.
 
 #### Scenario: Records waiting
-- **WHEN** 3 usage records of this computer are not in the branch `yade-stats`
+- **WHEN** 3 usage records of this computer are not in the branch `yaar-stats`
 - **THEN** rule effectiveness says "3 usage records of this computer not collected yet", and "Collect statistics now" moves them
 
 #### Scenario: Active threads

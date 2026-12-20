@@ -27,6 +27,6 @@ it only for waits longer than a moment.
 _None._ The jobs list of `add-manager-progress` stays.
 
 ## Impact
-- Code: `src/Yade.Application/ReviewWorkflow.cs`, `AutomationService.cs`, `src/Yade.Manager.Core` (jobs, pages),
-  `src/Yade.Manager` (ring control, header, pages).
+- Code: `src/Yaar.Application/ReviewWorkflow.cs`, `AutomationService.cs`, `src/Yaar.Manager.Core` (jobs, pages),
+  `src/Yaar.Manager` (ring control, header, pages).
 - Tests: application (steps with amounts), manager (amounts and the ring's state).

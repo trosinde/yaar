@@ -19,6 +19,6 @@ reviewed one after the other. The owner wants it settable in the manager.
 _None._
 
 ## Impact
-- Code: `src/Yade.Application/ReviewWorkflow.cs`, `AutomationService.cs`, `src/Yade.Manager.Core` (settings, review
-  session, gym), `src/Yade.Manager` (settings view).
+- Code: `src/Yaar.Application/ReviewWorkflow.cs`, `AutomationService.cs`, `src/Yaar.Manager.Core` (settings, review
+  session, gym), `src/Yaar.Manager` (settings view).
 - Tests: manager settings and the value reaching review and gym.

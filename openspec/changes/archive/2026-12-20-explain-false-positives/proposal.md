@@ -13,11 +13,11 @@ reviewer's computer, and the test case stayed in the local rule folder until som
   the rule said and the comment. The format is that of `expected-findings.md`.
 - **Published by itself** in the background through a pull request that completes on its own, like gym results. Several decisions
   in a row share a pull request. Missed problems take the same way.
-- **Used**: the gym measures the cases; the rule detail shows the comments; the skills `yade-improve` and `yade-gym-improve` read them
+- **Used**: the gym measures the cases; the rule detail shows the comments; the skills `yaar-improve` and `yaar-gym-improve` read them
   for "Do not flag".
-- Command line: `yade review false-positive … --reason "<text>"`.
+- Command line: `yaar review false-positive … --reason "<text>"`.
 
 ## Impact
 
 - Capabilities `manager-review`, `gym-measure`. Core `ExpectedFindings`, `AddCase`, `GymResults`; application `ReviewService`,
-  `PublishService`; manager queue and rule detail. Decision 73. An older YADE does not read the new folder.
+  `PublishService`; manager queue and rule detail. Decision 73. An older YAAR does not read the new folder.

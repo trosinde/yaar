@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Changing the model source keeps the endpoint
-Choosing GitHub Copilot alone in `yade setup` SHALL keep the endpoint URL in the model settings, switched off, and
+Choosing GitHub Copilot alone in `yaar setup` SHALL keep the endpoint URL in the model settings, switched off, and
 choosing the endpoint or both again SHALL use it without asking for the URL.
 
 #### Scenario: Copilot only, then both again

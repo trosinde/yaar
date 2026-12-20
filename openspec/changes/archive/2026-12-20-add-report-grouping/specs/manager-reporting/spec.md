@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Group by team
-With teams in `reporting.teams` of `yade.json` the quality report SHALL offer "Group by" path or team and the review coverage SHALL
+With teams in `reporting.teams` of `yaar.json` the quality report SHALL offer "Group by" path or team and the review coverage SHALL
 name the team of each finding; a file SHALL belong to the team with the longest matching path. Nothing SHALL be grouped by person.
 
 #### Scenario: Findings by team
@@ -10,7 +10,7 @@ name the team of each finding; a file SHALL belong to the team with the longest 
 
 #### Scenario: Teams typed in the settings
 - **WHEN** Settings › Projects gets "Weighing: src/Weighing, \src\Tare\" in Teams in the reports and is saved
-- **THEN** `yade.json` has `reporting.teams` with the paths "src/Weighing/" and "src/Tare/"
+- **THEN** `yaar.json` has `reporting.teams` with the paths "src/Weighing/" and "src/Tare/"
 
 #### Scenario: Wrong line
 - **WHEN** the teams text has the line "Weighing src/Weighing/"

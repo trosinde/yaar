@@ -14,12 +14,12 @@
 
 ## 3. Command and documentation
 
-- [x] 3.1 `yade models list [--models <file>]`. Verify: `ModelsCommandTests` (output lines quoted in the spec, exit codes).
+- [x] 3.1 `yaar models list [--models <file>]`. Verify: `ModelsCommandTests` (output lines quoted in the spec, exit codes).
 - [x] 3.2 `docs/model-access.md` and `demo/models/models.json`. Verify: review in the pull request.
 
 ## 4. Open
 
-- [x] 4.1 DPAPI-protected key store as a second key source (design D6) and `yade models key set|clear`. Verify:
+- [x] 4.1 DPAPI-protected key store as a second key source (design D6) and `yaar models key set|clear`. Verify:
   `ModelAccessTests.Protected_key_store_round_trip` (runs on the Windows build), `ModelsCommandTests` (set, clear, errors).
-- [ ] 4.2 The owner runs `yade models list` against the real endpoint locally. Verify: owner confirms the list matches
+- [ ] 4.2 The owner runs `yaar models list` against the real endpoint locally. Verify: owner confirms the list matches
   the spike (no endpoint data is committed).

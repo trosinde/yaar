@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Test cases in the rule repository
-YADE SHALL read the test cases of a rule from `evaluation/expected-findings.md` in the rule repository. A case
+YAAR SHALL read the test cases of a rule from `evaluation/expected-findings.md` in the rule repository. A case
 SHALL be a bad case (`expect: finding`) or a good case (`expect: clean`), either as a dry run with synthetic files
 in the file or as a reference to a pull request.
 
@@ -19,7 +19,7 @@ in the file or as a reference to a pull request.
 - **THEN** the error names the file, the line and the case
 
 ### Requirement: Minimum cases
-A rule SHALL have at least the minimum number of bad and good cases (default one each, `yade.json` may raise it).
+A rule SHALL have at least the minimum number of bad and good cases (default one each, `yaar.json` may raise it).
 Real pull requests SHALL NOT be required.
 
 #### Scenario: Missing good case
@@ -31,16 +31,16 @@ Real pull requests SHALL NOT be required.
 - **THEN** it is measured and the result says `dry run only`
 
 ### Requirement: Measure and gate 1
-`yade gym measure` SHALL run every case 5 times (or `--runs`) per model and SHALL pass gate 1 for a model when
+`yaar gym measure` SHALL run every case 5 times (or `--runs`) per model and SHALL pass gate 1 for a model when
 every bad case is hit in at least 4 of 5 runs. It SHALL propose the cheapest model that passes.
 
 #### Scenario: Defined model set
-- **WHEN** `yade.json` has `gym.models` `[model-a, model-b]`, the rule has `model: model-c` and no `--models` is given
+- **WHEN** `yaar.json` has `gym.models` `[model-a, model-b]`, the rule has `model: model-c` and no `--models` is given
 - **THEN** model-a, model-b and model-c are measured
 
 #### Scenario: Models from the command line
 - **WHEN** `--models model-b` is given
-- **THEN** only model-b is measured, whatever `yade.json` says
+- **THEN** only model-b is measured, whatever `yaar.json` says
 
 #### Scenario: Unknown model
 - **WHEN** a model of the set is not in the catalog
@@ -72,5 +72,5 @@ time per model, and SHALL be written to `evaluation/results/<rule-id>/<timestamp
   proposal, and the exit code is 0 if a model passed gate 1, otherwise 1
 
 #### Scenario: Demo
-- **WHEN** `yade gym measure demo DEMO-001` runs against the fake endpoint
+- **WHEN** `yaar gym measure demo DEMO-001` runs against the fake endpoint
 - **THEN** the view and the result file match the scripted answers

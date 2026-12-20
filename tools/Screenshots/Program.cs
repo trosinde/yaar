@@ -5,11 +5,11 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
-using Yade.Manager;
-using Yade.Manager.Core;
-using Yade.Manager.Tray;
+using Yaar.Manager;
+using Yaar.Manager.Core;
+using Yaar.Manager.Tray;
 
-namespace Yade.Screenshots;
+namespace Yaar.Screenshots;
 
 /// <summary>
 /// Renders the real manager views with synthetic data (see <see cref="Fixture"/>) to PNG files:
@@ -41,7 +41,7 @@ public static class Program
         {
             app.Resources.MergedDictionaries.Add(new ResourceDictionary
             {
-                Source = new Uri("pack://application:,,,/YadeManager;component/" + dictionary, UriKind.Absolute),
+                Source = new Uri("pack://application:,,,/YaarManager;component/" + dictionary, UriKind.Absolute),
             });
         }
 
@@ -99,7 +99,7 @@ public static class Program
             host.Resources[key] = window.Resources[key];
         }
 
-        using var source = new HwndSource(new HwndSourceParameters("YADE screenshots", Width, Height)
+        using var source = new HwndSource(new HwndSourceParameters("YAAR screenshots", Width, Height)
         {
             PositionX = -20000,
             PositionY = -20000,

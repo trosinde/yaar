@@ -4,7 +4,7 @@
 
 - [x] 1.1 `ExpectedFindings` parser for `evaluation/expected-findings.md` (design D1). Verify: `ExpectedFindingsTests`
   (dry-run cases, pull request case, broken case with file and line, unknown fields ignored).
-- [x] 1.2 Minimum cases from `yade.json` `gym` (D1). Verify: `ExpectedFindingsTests` (missing good case message,
+- [x] 1.2 Minimum cases from `yaar.json` `gym` (D1). Verify: `ExpectedFindingsTests` (missing good case message,
   raised minimum, dry run only accepted), `GymSettingsTests`.
 - [x] 1.3 `demo/evaluation/expected-findings.md` with synthetic bad and good cases for `DEMO-001`. Verify:
   `ExpectedFindingsTests.Demo_cases_are_valid`.
@@ -23,7 +23,7 @@
 
 - [x] 3.1 Result view and result file (D5). Verify: `GymReportTests` (line format quoted in the design, `dry run only`,
   JSON file content).
-- [x] 3.2 `yade gym measure <root> <rule-id> [--models a,b] [--runs n] [--parallel n] [--models-file f] [--cache d]`.
+- [x] 3.2 `yaar gym measure <root> <rule-id> [--models a,b] [--runs n] [--parallel n] [--models-file f] [--cache d]`.
   Verify: `GymCommandTests` (demo exit 0, failing model exit 1, unknown rule, usage exit 2).
 
 ## 4. Documentation
@@ -32,7 +32,7 @@
 
 ## 5. Owner
 
-- [ ] 5.1 The owner runs `yade gym measure demo DEMO-001 --models <two real models>` against the real endpoint.
+- [ ] 5.1 The owner runs `yaar gym measure demo DEMO-001 --models <two real models>` against the real endpoint.
   Verify: owner confirms the view and the cost estimate (no endpoint data is committed).
 - [ ] 5.2 The owner checks whether the real rule repository's `evaluation/expected-findings.md` fits design D1 and
   says what to align. Verify: owner decision in the pull request (no rule content is committed).
