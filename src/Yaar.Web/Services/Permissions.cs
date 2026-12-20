@@ -59,6 +59,10 @@ public sealed class Permissions
     /// webhook reviews (owner decision 19.12.2026).</summary>
     public bool CanStartReview(int projectId) => IsServerAdmin || IsProjectAdmin(projectId);
 
+    /// <summary>Costs and rule development of a project: only its admins and server admins; reviewers see no money (change
+    /// add-web-costs).</summary>
+    public bool CanSeeCosts(int projectId) => IsServerAdmin || IsProjectAdmin(projectId);
+
     /// <summary>The area Train of a project: rules, gym, release. Only for its admins, also when the person is admin of another project
     /// (change fix-web-train-rights).</summary>
     public bool CanSeeTrain(int projectId) => IsServerAdmin || IsProjectAdmin(projectId);

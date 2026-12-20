@@ -15,14 +15,15 @@
 ## Decisions
 - **D1 Workspace call.** `ProjectWorkspace.Costs(refresh, plannedRules)` calls `CostService.Overview` with the project's
   `stats` folder; nothing in the web reads usage records.
-- **D2 Sum in the application layer.** `CostService.Sum(IEnumerable<(string Project, CostOverview Overview, string RulesRepository)>)`
+- **D2 Sum in the application layer.** `CostSum.Of(IEnumerable<(string Project, string RulesRepository, CostReport Report)>)`
   returns rows and a sum that counts every rule repository once; rows of a shared repository carry the names of the others.
   Alternative "sum the rows in the page" rejected: double counting and logic in the client.
 - **D3 Selection in the address.** Selected year and month and planned rules are query parameters, validated on the server.
 - **D4 Chart.** Bars per month with execution and training stacked, drawn as plain HTML/CSS bars like the quality report's
   months, colours from the tokens; no chart library.
-- **D5 Refresh as a job.** "Refresh" reads the rule repository; it runs as a short job of the project's queue so a slow
-  repository does not hold the page, and the page shows the data time ("Data of 14:02").
+- **D5 Refresh within the request.** "Refresh" reads the rule repository in the background of the request, like the manager;
+  the page shows the data time. Changed while building: a job for one read was more than it needed; `CostService` keeps its cache
+  of 5 minutes and falls back to the last data with a warning when the repository does not answer.
 - **D6 Rights.** `Permissions.CanSeeCosts(projectId)` = server admin or project admin of that project; the server costs view =
   `CanManageServer`. Checked on every request and download.
 

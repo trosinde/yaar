@@ -9,7 +9,7 @@
    admins of the project, because it uses the project's token. *@
 
 <Shell Area="reporting" Title="Rule effectiveness">
-    <Side><ReportingSide Active="effectiveness" /></Side>
+    <Side><ReportingSide Active="effectiveness" ShowCosts="@(Project is not null && Rights.CanSeeCosts(Project.Id))" /></Side>
     <ChildContent>
         @if (!Allowed)
         {

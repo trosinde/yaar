@@ -172,3 +172,32 @@ public sealed class CostService(YaarEnvironment environment)
     private string? Remote(string root) =>
         Directory.Exists(root) && _environment.Git.Run(root, "remote", "get-url", "origin") is { Succeeded: true, Output.Length: > 0 } remote ? remote.Output : null;
 }
+
+/// <summary>The costs of one project of YAAR Web for the server admins (change add-web-costs).</summary>
+/// <param name="SharedWith">Other projects with the same rule repository: their costs are the same and count once in the sum.</param>
+public sealed record ProjectCostRow(string Project, string RulesRepository, decimal MonthUsd, decimal YearUsd, decimal? ExpectedYearUsd,
+    int CallsWithoutPrice, IReadOnlyList<string> SharedWith);
+
+/// <summary>The costs of all projects and their sum, every rule repository counted once (change add-web-costs, design D2).</summary>
+public sealed record CostSum(IReadOnlyList<ProjectCostRow> Rows, decimal MonthUsd, decimal YearUsd, decimal? ExpectedYearUsd, int CallsWithoutPrice)
+{
+    /// <summary>Rows and sum of several projects; projects of the same rule repository share one cost.</summary>
+    public static CostSum Of(IEnumerable<(string Project, string RulesRepository, CostReport Report)> projects)
+    {
+        ArgumentNullException.ThrowIfNull(projects);
+        var list = projects.ToList();
+        static string Key(string repository) => repository.Trim().TrimEnd('/').ToUpperInvariant();
+        var rows = list.Select(p =>
+        {
+            var year = p.Report.Years.FirstOrDefault(y => y.Running);
+            var month = year?.Months.FirstOrDefault(m => m.Running);
+            var shared = list.Where(o => o.Project != p.Project && Key(o.RulesRepository) == Key(p.RulesRepository)).Select(o => o.Project)
+                .Order(StringComparer.Ordinal).ToList();
+            return new ProjectCostRow(p.Project, p.RulesRepository, month?.Cost.TotalUsd ?? 0m, year?.Actual.TotalUsd ?? 0m,
+                year?.Expected?.TotalUsd, year?.Actual.CallsWithoutPrice ?? 0, shared);
+        }).OrderBy(r => r.Project, StringComparer.Ordinal).ToList();
+        var once = rows.GroupBy(r => Key(r.RulesRepository)).Select(g => g.First()).ToList();
+        decimal? expected = once.Count == 0 || once.Any(r => r.ExpectedYearUsd is null) ? null : once.Sum(r => r.ExpectedYearUsd!.Value);
+        return new CostSum(rows, once.Sum(r => r.MonthUsd), once.Sum(r => r.YearUsd), expected, once.Sum(r => r.CallsWithoutPrice));
+    }
+}

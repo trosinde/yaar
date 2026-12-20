@@ -409,6 +409,19 @@ public sealed class ProjectWorkspace
         return new ReportingService(_environment).Coverage(ReportProject(repository), period, group, today);
     }
 
+    /// <summary>The cost overview of the project's rule repository (change add-web-costs): execution and training per month and
+    /// year, projections, rule development; <paramref name="refresh"/> reads the rule repository again.</summary>
+    public CostOverview Costs(bool refresh, int? plannedRules, DateTimeOffset now)
+    {
+        EnsureRules();
+        var project = new Project(Name, _settings.CodeRepositories.FirstOrDefault() ?? _settings.RulesRepository, RulesFolder, null,
+            _settings.RulesRepository, _settings.RulesBranch);
+        return new CostService(_environment).Overview(project, refresh, plannedRules, now, Path.Join(_settings.Folder, "stats"));
+    }
+
+    /// <summary>The address of the rule repository, as the cost sum compares projects.</summary>
+    public string RulesRepository => _settings.RulesRepository;
+
     /// <summary>The rule runs of every saved review of the project: the basis of its estimates.</summary>
     private IEnumerable<RuleRun> EarlierRuns() => _settings.CodeRepositories
         .SelectMany(repository => ReviewStore.Latest(ReviewsFolder, repository))
