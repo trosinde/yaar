@@ -13,6 +13,7 @@
         <TextBlock Style="{StaticResource Lead}" Text="{Binding Lead}" />
       </StackPanel>
     </DockPanel>
+    <views:ModelAccessHint DataContext="{Binding Access}" />
     <views:BusyBar />
     <TextBlock Text="{Binding Problem}" Foreground="{DynamicResource RedFgBrush}" Margin="0,0,0,10" Visibility="{Binding Problem, Converter={StaticResource Visible}}" />
 
@@ -47,7 +48,8 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <Border BorderBrush="{DynamicResource RowBorderBrush}" BorderThickness="0,1,0,0" Padding="0,8,0,0">
+        <Border BorderBrush="{DynamicResource RowBorderBrush}" BorderThickness="0,1,0,0" Padding="0,8,0,0"
+                Visibility="{Binding Access.IsAvailable, Converter={StaticResource Visible}}">
           <Grid>
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="*" />

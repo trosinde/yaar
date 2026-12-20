@@ -10,9 +10,9 @@
     <TextBlock Style="{StaticResource PageTitle}"><Run Text="{Binding RuleId, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding Title, Mode=OneWay}" /></TextBlock>
     <TextBlock Style="{StaticResource Subtle}" Text="{Binding Facts}" Margin="0,2,0,10" />
     <WrapPanel Margin="0,0,0,10">
-      <Button Content="{Binding Source={x:Static vm:RuleDetailViewModel.TryOnPullRequest}}" IsEnabled="False" Margin="0,0,8,4" />
-      <Button Content="Measure" Command="{Binding MeasureCommand}" Margin="0,0,8,4" />
-      <Button Content="Improve in OpenCode" Command="{Binding ImproveCommand}" Margin="0,0,8,4" />
+      <Button Content="{Binding Source={x:Static vm:RuleDetailViewModel.TryOnPullRequest}}" IsEnabled="False" Margin="0,0,8,4" Visibility="{Binding Access.IsAvailable, Converter={StaticResource Visible}}" />
+      <Button Content="Measure" Command="{Binding MeasureCommand}" Margin="0,0,8,4" Visibility="{Binding Access.IsAvailable, Converter={StaticResource Visible}}" />
+      <Button Content="Improve in OpenCode" Command="{Binding ImproveCommand}" Margin="0,0,8,4" Visibility="{Binding Access.IsAvailable, Converter={StaticResource Visible}}" />
       <Button Style="{StaticResource Primary}" Content="{Binding ReleaseLabel}" Command="{Binding ReleaseCommand}" Margin="0,0,8,4" />
       <Button Content="Demote to observe" Command="{Binding DemoteCommand}" Margin="0,0,8,4" />
     </WrapPanel>

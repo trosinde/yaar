@@ -34,7 +34,9 @@
       <TextBlock Style="{StaticResource PageTitle}" Text="Gym" />
       <TextBlock Style="{StaticResource Lead}" Margin="0,2,0,10"
                  Text="Does a rule find what it should, only that, reliably – and with which model is it cheapest?" />
-      <Button Style="{StaticResource Primary}" Content="Measure untested" Command="{Binding MeasureUntestedCommand}" HorizontalAlignment="Left" Margin="0,0,0,12" />
+      <views:ModelAccessHint DataContext="{Binding Access}" />
+      <Button Style="{StaticResource Primary}" Content="Measure untested" Command="{Binding MeasureUntestedCommand}" HorizontalAlignment="Left" Margin="0,0,0,12"
+              Visibility="{Binding Access.IsAvailable, Converter={StaticResource Visible}}" />
       <!-- The same card as in Settings › Gym models (decision 69). -->
       <views:GymModelsView DataContext="{Binding ModelSettings}" />
       <views:BusyBar />
@@ -166,8 +168,8 @@
             <TextBlock Text="{Binding Ending}" FontWeight="SemiBold" />
             <WrapPanel Margin="0,8,0,0">
               <Button Style="{StaticResource Primary}" Content="Release as observe" Command="{Binding ReleaseCommand}" Margin="0,0,8,0" />
-              <Button Content="Improve in OpenCode" Command="{Binding ImproveCommand}" Margin="0,0,8,0" />
-              <Button Content="Measure again" Command="{Binding AgainCommand}" />
+              <Button Content="Improve in OpenCode" Command="{Binding ImproveCommand}" Margin="0,0,8,0" Visibility="{Binding Access.IsAvailable, Converter={StaticResource Visible}}" />
+              <Button Content="Measure again" Command="{Binding AgainCommand}" Visibility="{Binding Access.IsAvailable, Converter={StaticResource Visible}}" />
             </WrapPanel>
             <TextBlock Text="{Binding Message}" Style="{StaticResource Subtle}" Margin="0,8,0,0" Visibility="{Binding Message, Converter={StaticResource Visible}}" />
           </StackPanel>

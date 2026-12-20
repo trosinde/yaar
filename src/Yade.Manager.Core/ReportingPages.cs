@@ -34,6 +34,9 @@ public abstract class ReportPageViewModel : BusyViewModel
 
     protected ManagerContext Context { get; }
 
+    /// <summary>Whether a model can be called; what starts a review or a measurement is hidden without it (decision 87).</summary>
+    public ModelAccessViewModel Access => Context.Access;
+
     protected Project Project { get; }
 
     protected Action? OpenPage { get; }

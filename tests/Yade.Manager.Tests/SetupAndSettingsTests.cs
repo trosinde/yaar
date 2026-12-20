@@ -29,7 +29,7 @@ public sealed class SetupAndSettingsTests : IDisposable
     {
         Assert.Equal(new[] { "Model source", "Models", "Project", "Gym models", "OpenCode" }, SetupAssistantViewModel.StepTitles);
         Assert.Equal(SetupAssistantViewModel.StepTitles, SettingsViewModel.Sections.Take(5));
-        Assert.Equal(new[] { "Automation and posting", "Notifications", "Repository cache", "About and updates" }, SettingsViewModel.Sections.Skip(5));
+        Assert.Equal(new[] { "Automation and posting", "Notifications", "Repository cache", "Export and import", "About and updates" }, SettingsViewModel.Sections.Skip(5));
     }
 
     [Fact]

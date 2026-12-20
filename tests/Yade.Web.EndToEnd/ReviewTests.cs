@@ -32,6 +32,16 @@ public sealed partial class ReviewTests : IAsyncDisposable
         await admin.GetByLabel("Rules repository").FillAsync("file:///e2e/rules.git");
         await admin.GetByLabel("Code repositories").FillAsync(Code);
         await admin.GetByLabel("Endpoint", new() { Exact = true }).FillAsync("http://fake:8080/v1");
+        await admin.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
+        await Assertions.Expect(admin.GetByText("Settings saved.")).ToBeVisibleAsync();
+
+        // Without an API key the pull requests can be read, but no review can start (decision 87).
+        await admin.GotoAsync("/project/select?name=review-demo&back=/review");
+        await Assertions.Expect(admin.GetByText("Add order worker")).ToBeVisibleAsync();
+        await Assertions.Expect(admin.GetByTestId("no-model-access")).ToBeVisibleAsync();
+        await Assertions.Expect(admin.GetByRole(AriaRole.Button, new() { Name = "Review selected", Exact = true })).ToHaveCountAsync(0);
+        await admin.GetByRole(AriaRole.Link, new() { Name = "Set up model access" }).ClickAsync();
+        await Assertions.Expect(admin.GetByRole(AriaRole.Heading, new() { Name = "Settings", Exact = true })).ToBeVisibleAsync();
         await admin.GetByLabel("API key of this project").FillAsync("fake-key");
         await admin.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
         await Assertions.Expect(admin.GetByText("Settings saved.")).ToBeVisibleAsync();

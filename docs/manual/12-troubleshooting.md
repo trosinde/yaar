@@ -46,6 +46,7 @@ with `error:`. The most common ones:
 |---|---|---|
 | `git not found; install git 2.44 or newer` | git is missing or too old | install Git for Windows, start the manager again |
 | `… is not set and no key is stored …` | no API key on this computer | Settings › Model source: enter the key and **Save** |
+| The buttons Measure, Improve or Review are missing; `no model access …` | no API key and no GitHub Copilot sign-in on this computer | **Set up model access** on the page, or Settings › Model source ([Without model access](11-models.md#without-model-access)) |
 | `no model endpoint configured (only GitHub Copilot) …` | something needs the endpoint, but only Copilot is set up | Settings › Model source: choose **Both** and give the endpoint |
 | `GitHub Copilot models not available (…) …` | not signed in to Copilot, or no license | **Sign in to GitHub Copilot**, then try again |
 | `GitHub Copilot sign-in failed: …` | the code expired or was not confirmed | sign in again; your GitHub account needs a Copilot license |

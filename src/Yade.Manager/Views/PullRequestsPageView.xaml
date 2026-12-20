@@ -7,9 +7,11 @@
     <StackPanel DockPanel.Dock="Top">
       <TextBlock Style="{StaticResource PageTitle}" Text="Open pull requests" />
       <TextBlock Style="{StaticResource Subtle}" Text="{Binding Target}" Margin="0,2,0,10" />
+      <views:ModelAccessHint DataContext="{Binding Access}" />
       <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
         <Button Content="Refresh" Command="{Binding RefreshCommand}" />
         <Button Style="{StaticResource Primary}" Content="{Binding ReviewSelectedLabel}" Command="{Binding ReviewSelectedCommand}" Margin="8,0,0,0"
+                Visibility="{Binding Access.IsAvailable, Converter={StaticResource Visible}}"
                 ToolTip="Tick pull requests in the first column, then choose categories and status for a manual review" />
         <ComboBox ItemsSource="{x:Static vm:PullRequestsPageViewModel.Views}" SelectedItem="{Binding View, Mode=TwoWay}" Width="180" Margin="16,0,0,0" AutomationProperties.Name="View" />
         <TextBlock Style="{StaticResource Subtle}" Text="{Binding Counts}" Margin="12,0,0,0" VerticalAlignment="Center" />

@@ -100,7 +100,7 @@ public sealed class TrainPagesTests : IDisposable
     [Fact]
     public async Task Rules_page_lists_the_demo_rules_with_one_next_step_each()
     {
-        _manager.WithModels();
+        _manager.WithModels().WithKey();
         var main = await MainOn(_manager.DemoCopy());
         main.Navigate("rules");
         var page = Assert.IsType<RulesPageViewModel>(main.Page);
@@ -156,7 +156,7 @@ public sealed class TrainPagesTests : IDisposable
     [Fact]
     public async Task Add_cases_opens_opencode_in_the_rule_folder_with_the_prompt_on_the_clipboard()
     {
-        _manager.WithModels();
+        _manager.WithModels().WithKey();
         var rules = _manager.DemoCopy();
         var main = await MainOn(rules);
         main.Navigate("rules");

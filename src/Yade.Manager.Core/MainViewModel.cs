@@ -91,6 +91,9 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
         };
         context.Jobs.ProgressChanged += (_, _) => OnJobsProgress();
 
+        context.Access.SetUpRequested += (_, _) => OpenSettings(SettingsViewModel.ModelSourceSection);
+        context.Access.Changed += (_, _) => FollowAccess();
+        ShowTrainingEntries();
         if (NeedsSetup)
         {
             ShowSetup();
@@ -103,6 +106,42 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
         CountUnlessToDo();
 
         RefreshStatus();
+        context.Access.AskSignIn();
+    }
+
+    /// <summary>Whether a model can be called (decision 87).</summary>
+    public ModelAccessViewModel Access => _context.Access;
+
+    /// <summary>Model access came or went: navigation, tray and the page shown follow without a restart.</summary>
+    private void FollowAccess()
+    {
+        ShowTrainingEntries();
+        RefreshStatus();
+        switch (_page)
+        {
+            case ToDoPageViewModel toDo:
+                toDo.Reload();
+                break;
+            case RulesPageViewModel rules:
+                rules.Reload();
+                break;
+            case NewRulesPageViewModel when !Access.IsAvailable:
+                Navigate(NavigationMap.Rules);
+                break;
+        }
+    }
+
+    private void ShowTrainingEntries()
+    {
+        foreach (var item in _groups[Area.Train].SelectMany(g => g.Items).Where(i => i.Entry.Key == NavigationMap.NewRules))
+        {
+            item.IsVisible = Access.IsAvailable;
+        }
+
+        foreach (var item in _groups[Area.Settings].SelectMany(g => g.Items).Where(i => i.Label == SettingsViewModel.TransferSection))
+        {
+            item.IsVisible = SettingsTransferService.IsAvailable;
+        }
     }
 
     public ProjectPickerViewModel Picker { get; }
@@ -402,6 +441,11 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
     public void Navigate(string key)
     {
         var entry = NavigationMap.Entries.FirstOrDefault(e => e.Key == key) ?? NavigationMap.Find(NavigationMap.ToDo);
+        if (entry.Key == NavigationMap.NewRules && !Access.IsAvailable)
+        {
+            entry = NavigationMap.Find(NavigationMap.Rules); // the page is not there without model access
+        }
+
         if (entry.Key == NavigationMap.Setup)
         {
             ShowSetup();
@@ -517,12 +561,13 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
     public void Reload()
     {
         Picker.Reload();
+        Access.Refresh();
         RefreshStatus();
     }
 
     public void RefreshStatus()
     {
-        var status = ManagerStatus.Compute(SetupService.CurrentModelSource(_context.ModelsFile), Picker.Projects.Count);
+        var status = ManagerStatus.Compute(SetupService.CurrentModelSource(_context.ModelsFile), Picker.Projects.Count, Access.IsAvailable);
         Status = status.State == ManagerState.Running && Automation.Paused ? new ManagerStatus(ManagerState.Stopped, "Automation paused · " + status.Text) : status;
         StatusChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -651,7 +696,7 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
     /// <summary>"Run review"; with <paramref name="start"/> it starts at once with the last filters.</summary>
     public void OpenRunReview(IReadOnlyList<int>? pullRequests, bool start)
     {
-        if (Picker.Current is null)
+        if (Picker.Current is null || (!Access.IsAvailable && _run is not { IsRunning: true }))
         {
             return;
         }
@@ -679,6 +724,11 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
     /// <summary>Opens the gym and measures the rules one after the other.</summary>
     public void Measure(IReadOnlyList<string> ruleIds)
     {
+        if (!Access.IsAvailable)
+        {
+            return; // no button leads here without model access
+        }
+
         Navigate(NavigationMap.Gym);
         var gym = GymPage();
         Measuring = gym.MeasureAsync(ruleIds);

@@ -51,6 +51,9 @@ public sealed class ReleaseViewModel : ObservableObject
         ReleaseCommand.Failed += (_, ex) => Problem = ex.Message;
     }
 
+    /// <summary>Whether a model can be called; what needs one is hidden without it (decision 87).</summary>
+    public ModelAccessViewModel Access => _context.Access;
+
     public RuleStatus Target { get; }
 
     public string Title => $"Release {_detail.Rule.Id} as {ProjectService.StatusName(Target)}";

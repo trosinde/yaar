@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Globalization;
+using Yade.Application;
 using Yade.Manager.Core.Mvvm;
 
 namespace Yade.Manager.Core;
@@ -32,6 +33,7 @@ public sealed class SetupAssistantViewModel : ObservableObject
         BackCommand = new RelayCommand(() => Open(_step - 1), () => _step > 0);
         GoToCommand = new RelayCommand(s => Open(IndexOf(s)), s => CanOpen(IndexOf(s)));
         DetailsCommand = new RelayCommand(() => DetailsRequested?.Invoke(this, StepTitle));
+        ImportCommand = new RelayCommand(() => DetailsRequested?.Invoke(this, SettingsViewModel.TransferSection));
 
         settings.ModelSource.PropertyChanged += OnFormChanged;
         settings.GymModels.PropertyChanged += OnFormChanged;
@@ -93,6 +95,11 @@ public sealed class SetupAssistantViewModel : ObservableObject
 
     public RelayCommand DetailsCommand { get; }
 
+    /// <summary>"Import settings from a file…" on the first step: somebody who has an export does not type anything again.</summary>
+    public RelayCommand ImportCommand { get; }
+
+    public bool ShowsImport => _step == ModelSourceStep && SettingsTransferService.IsAvailable;
+
     /// <summary>The user clicked "Done".</summary>
     public event EventHandler? Finished;
 
@@ -115,7 +122,7 @@ public sealed class SetupAssistantViewModel : ObservableObject
 
         // The models are listed at once: on this step there is nothing else to do (owner test 19.12.2026: the choice behind
         // a button was not found).
-        if (_step == GymModelsStep && !Settings.GymModels.IsOpen)
+        if (_step == GymModelsStep && !Settings.GymModels.IsOpen && _context.Access.HasSource)
         {
             Settings.GymModels.OpenCommand.Execute(null);
         }
@@ -125,6 +132,7 @@ public sealed class SetupAssistantViewModel : ObservableObject
         OnPropertyChanged(nameof(StepText));
         OnPropertyChanged(nameof(DetailsText));
         OnPropertyChanged(nameof(NextLabel));
+        OnPropertyChanged(nameof(ShowsImport));
         RefreshCommands();
     }
 

@@ -77,10 +77,21 @@ public sealed partial class ReviewJobs(IServiceScopeFactory scopes, WorkspaceFac
 
     public int Running => _jobs.Values.Count(j => j.Active);
 
+    /// <summary>The server decides, not the page: without endpoint and key nothing that needs a model is queued
+    /// (decision 87).</summary>
+    private static void RequireModelAccess(WebProject project)
+    {
+        if (!project.HasModelAccess)
+        {
+            throw new InvalidOperationException(ModelAccessRule.Hint);
+        }
+    }
+
     /// <summary>Queues a review unless the same pull request already waits or runs; returns the job.</summary>
     public WebJob Enqueue(WebProject project, string repository, int pullRequest, string title, ReviewTrigger trigger, string by)
     {
         ArgumentNullException.ThrowIfNull(project);
+        RequireModelAccess(project);
         lock (_jobs)
         {
             var existing = _jobs.Values.FirstOrDefault(j => j.Active && j.ProjectId == project.Id && j.Repository == repository && j.PullRequest == pullRequest);
@@ -115,6 +126,7 @@ public sealed partial class ReviewJobs(IServiceScopeFactory scopes, WorkspaceFac
     public WebJob EnqueueGym(WebProject project, string ruleId, string by)
     {
         ArgumentNullException.ThrowIfNull(project);
+        RequireModelAccess(project);
         lock (_jobs)
         {
             var existing = _jobs.Values.FirstOrDefault(j => j.Active && j.ProjectId == project.Id && j.Kind == "gym" && j.RuleId == ruleId);
@@ -280,6 +292,11 @@ public sealed class ReviewScheduler(IServiceScopeFactory scopes, WorkspaceFactor
             }
 
             _lastLook[project.Id] = now;
+            if (!project.HasModelAccess)
+            {
+                continue; // the schedule stays on and works again once a key is stored
+            }
+
             var workspace = workspaces.Open(project);
             var open = await Task.Run(() => workspace.OpenPullRequests(), cancel).ConfigureAwait(false);
             foreach (var pullRequest in open.PullRequests.Where(p => !jobs.IsActive(project.Id, p.Repository, p.PullRequest.Id) && workspace.NeedsReview(p)))

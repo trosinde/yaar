@@ -48,7 +48,7 @@ public sealed class ShellTests : IDisposable
     [Fact]
     public async Task Numbers_of_the_navigation_come_from_what_the_pages_read()
     {
-        _manager.WithModels().WithProject("app").WithProject("web");
+        _manager.WithModels().WithKey().WithProject("app").WithProject("web");
         var context = _manager.Context();
         var main = new MainViewModel(context, new UpdateViewModel(new FakeUpdates("0.4.0", installed: false), _manager.Shell, () => 0));
         main.Picker.Current = main.Picker.Projects.Single(p => p.Name == "app");
@@ -87,7 +87,7 @@ public sealed class ShellTests : IDisposable
             new[]
             {
                 "(none): Setup assistant", "Setup: Model source, Models, Project, Gym models, OpenCode",
-                "Automation: Automation and posting, Notifications", "This computer: Repository cache, About and updates",
+                "Automation: Automation and posting, Notifications", "This computer: Repository cache, Export and import, About and updates",
             },
             main.Groups.Select(g => $"{g.Title ?? "(none)"}: {string.Join(", ", g.Items.Select(i => i.Label))}"));
         Assert.Equal(SettingsViewModel.Sections, main.Groups.Skip(1).SelectMany(g => g.Items).Select(i => i.Label));
@@ -124,7 +124,7 @@ public sealed class ShellTests : IDisposable
     [Fact]
     public async Task New_rules_page_scans_by_itself_and_stays_usable_without_azure_devops()
     {
-        _manager.WithModels().WithProject("app");
+        _manager.WithModels().WithKey().WithProject("app");
         var main = Main();
 
         main.Navigate("newrules");

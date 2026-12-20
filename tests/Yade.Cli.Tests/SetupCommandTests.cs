@@ -1,4 +1,5 @@
 using System.Globalization;
+using Yade.Application;
 using Yade.Core;
 using Yade.Core.Models;
 
@@ -97,15 +98,43 @@ public sealed class SetupCommandTests : IDisposable
     }
 
     [Fact]
-    public void Endpoint_switched_off_counts_only_while_copilot_is_on()
+    public void Both_sources_switched_off_is_valid_and_keeps_url_and_prices()
     {
         var file = Path.Join(_temp, "models.json");
-        File.WriteAllText(file, """{"baseUrl":"https://llm.example.local/v1","copilot":{"enabled":false},"endpoint":{"enabled":false}}""");
+        File.WriteAllText(file, """{"baseUrl":"https://llm.example.local/v1","prices":{"model-a":{"inputPerMillion":1,"outputPerMillion":2}},"copilot":{"enabled":false},"endpoint":{"enabled":false}}""");
 
-        Assert.True(ModelSettings.Load(file).Endpoint);
+        var none = ModelSettings.Load(file);
+        Assert.False(none.Endpoint);
+        Assert.False(none.Copilot);
+        Assert.Single(none.Prices);
+        Assert.Equal(SetupService.NoSource, SetupService.CurrentModelSource(file).Choice);
+        Assert.Equal("https://llm.example.local/v1", SetupService.CurrentEndpoint(file));
+        SetupService.SetModelSource(file, 1);
+        Assert.Equal("https://llm.example.local/v1/", ModelSettings.Load(file).BaseUrl!.AbsoluteUri);
 
         File.WriteAllText(file, """{"baseUrl":"https://llm.example.local/v1","copilot":{"enabled":true},"endpoint":{"enabled":"no"}}""");
         Assert.Throws<InvalidOperationException>(() => ModelSettings.Load(file));
+    }
+
+    [Fact]
+    public void None_for_now_asks_for_no_key_and_goes_on_with_the_project()
+    {
+        using var output = new StringWriter(CultureInfo.InvariantCulture);
+        using var input = new StringReader("4\n\n");
+        using var handler = new GymFakeEndpoint(["model-a"], (_, _, _) => throw new InvalidOperationException("no call expected"));
+
+        var code = SetupCommand.Run(
+            ["--skills-dir", Path.Join(_temp, "skills"), "--models-file", Path.Join(_temp, "models.json"),
+             "--projects-file", Path.Join(_temp, "projects.json"), "--no-path"],
+            output, input, _ => null, handler);
+
+        var text = output.ToString();
+        Assert.Equal(0, code);
+        Assert.Contains("Model source: none for now.", text, StringComparison.Ordinal);
+        Assert.Contains("Skipped: no model source for now.", text, StringComparison.Ordinal);
+        Assert.Contains("Model check skipped: no model source for now.", text, StringComparison.Ordinal);
+        Assert.Contains("First project name", text, StringComparison.Ordinal);
+        Assert.Equal(SetupService.NoSource, SetupService.CurrentModelSource(Path.Join(_temp, "models.json")).Choice);
     }
 
     [Fact]

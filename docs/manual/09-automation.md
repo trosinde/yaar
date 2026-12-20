@@ -18,6 +18,9 @@ posting** and Settings › **Notifications**, and is stored on your computer onl
 | **Collect usage statistics into the rule repository daily at** | every review run already pushes its notes at its end; this daily collection only catches up what could not be pushed then, for example without network ([chapter 13](13-command-line.md#usage-statistics)) |
 
 **Save** applies the settings. **Pause automation** (also in the tray menu) stops all of it; the tray icon turns grey.
+Without [model access](11-models.md#without-model-access) no automatic review starts; the settings stay and the usage
+statistics are collected as before.
+
 **Run automation now** starts a run at once. Below the buttons: when the last automatic run was and what it found.
 
 ## Posting per author

@@ -35,6 +35,7 @@ installing or updating, so it reads both.
 | Settings › Models | – | `yade models list` |
 | Settings › Model source | – | `yade models key set`, `yade models copilot on`, `yade models copilot login` |
 | Settings › Repository cache | – | `yade cache list`, `yade cache prune` |
+| Settings › Export and import | – | `yade settings export my.yade-settings`, `yade settings import my.yade-settings --dry-run` |
 | Automation › usage statistics | – | `yade stats collect --project demo`, `yade stats show --project demo` |
 
 `--project <name>` stands for the code repository and the rule folder of a project; all commands are in the
@@ -54,7 +55,8 @@ rights are needed. Then, in a terminal in that folder:
 The setup asks five things; **Enter always keeps what is already set**, so you can run it again at any time:
 
 1. **Skills** – copies the YADE skills to `%USERPROFILE%\.agents\skills`.
-2. **Model source** – `1` API key and endpoint, `2` GitHub Copilot, `3` both.
+2. **Model source** – `1` API key and endpoint, `2` GitHub Copilot, `3` both, `4` none for now (reviews and
+   training stay off; commands that need a model stop and say so).
 3. **API key and endpoint** – only for `1` and `3`; the key is stored encrypted.
 4. **Model check** – with GitHub Copilot and nobody signed in, it offers the sign-in with a code in the browser; then
    it lists the models and tests each endpoint model.

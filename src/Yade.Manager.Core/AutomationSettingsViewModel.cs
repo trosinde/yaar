@@ -118,6 +118,9 @@ public sealed class AutomationSettingsViewModel : ObservableObject
         Load();
     }
 
+    /// <summary>"Run automation now" needs model access (decision 87).</summary>
+    public ModelAccessViewModel Access => _context.Access;
+
     public bool Scheduled { get => _scheduled; set => Set(ref _scheduled, value); }
 
     /// <summary>"07:10, 13:10".</summary>
@@ -170,6 +173,13 @@ public sealed class AutomationSettingsViewModel : ObservableObject
     public RelayCommand AddAuthorCommand { get; }
 
     public RelayCommand RemoveAuthorCommand { get; }
+
+    /// <summary>Takes over what an import wrote: the fields, and the Windows task, which an import always switches off.</summary>
+    public void Reload()
+    {
+        _automation.Save(_automation.Settings);
+        Load();
+    }
 
     private void Load()
     {

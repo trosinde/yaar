@@ -30,9 +30,11 @@ public sealed class ModelService(YadeEnvironment environment)
         return access.Catalog();
     }
 
-    /// <summary>The models, or null when no model settings exist yet.</summary>
+    /// <summary>The models, or null when no model settings exist yet or both sources are switched off.</summary>
     public ModelCatalog? CatalogIfSetUp(string? modelsFile) =>
-        File.Exists(SettingsPath(modelsFile)) ? Catalog(modelsFile) : null;
+        File.Exists(SettingsPath(modelsFile)) && _environment.LoadModelSettings(modelsFile) is not { Endpoint: false, Copilot: false }
+            ? Catalog(modelsFile)
+            : null;
 
     /// <summary>True when the settings file switches GitHub Copilot on.</summary>
     public static bool CopilotEnabled(string file) => ModelSettings.Load(file).Copilot;
@@ -54,7 +56,15 @@ public sealed class ModelService(YadeEnvironment environment)
         json["copilot"] = new JsonObject { ["enabled"] = on };
         if (!on)
         {
-            json.Remove("endpoint");
+            if (json.ContainsKey("baseUrl"))
+            {
+                json.Remove("endpoint");
+            }
+            else
+            {
+                // No endpoint either: no model access until one is set up (change change-model-access-optional).
+                json["endpoint"] = new JsonObject { ["enabled"] = false };
+            }
         }
 
         File.WriteAllText(file, json.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));

@@ -35,6 +35,8 @@ to open it.
    - **GitHub Copilot** – your own license; YADE signs you in with a code in the browser. Nothing else to configure.
    - **API key and model endpoint** – the key and the address your team gives you.
    - **Both** – the endpoint first, GitHub Copilot only when an endpoint call fails.
+   - **None for now** – no key and no sign-in. You read rules, stored results and reports; the buttons for training and for
+     starting reviews are not shown ([Without model access](11-models.md#without-model-access)).
 
    Not sure? Take GitHub Copilot if you have a license.
    With an endpoint, the fields for its address and the key appear below: the host is enough, for example
@@ -67,6 +69,28 @@ The step "OpenCode" of the setup assistant and Settings › OpenCode have the sa
 | **Environment variables** | settings of OpenCode that only exist as a variable, for example `HTTPS_PROXY`. They are set for your Windows user, so OpenCode Desktop gets them too. Close OpenCode completely and open it again afterwards. Passwords and keys are refused, because Windows stores variables unencrypted |
 
 You can open the assistant again at any time: the gear at the bottom left, then **Setup assistant**.
+
+### You have YADE on another computer already
+
+Take its settings along instead of typing them again. On the old computer: Settings › **Export and import** › **Export
+settings…**. On the new one: **Import settings from a file…** on the first step of the assistant.
+
+1. **Export** – tick **Include API key** if the key should come along, give a password (at least 12 characters) or let
+   **Generate password** make one, and save the file. YADE cannot recover the password.
+2. Bring the file and the password to the other computer, best on two different ways.
+3. **Import** – choose the file, type the password and look at the list: what is new is ticked, what differs from this
+   computer is not. Nothing is written before you click **Import**, and nothing is removed.
+4. Do what the list at the end says, for example sign in to GitHub Copilot. Your rule repositories are cloned again; for a
+   project with a local rule folder choose the folder in the list.
+
+In the file are projects, model source, prices, automation, review filters, reviewer groups and posting per author. Never in
+the file: the GitHub Copilot sign-in, access tokens, reviews, measurements and folders of the old computer. Automatic runs
+arrive switched off, and "Allow" for posting becomes "Ask", so that not two computers review the same pull requests.
+
+**How long is the file valid?** 24 hours. After that YADE does not import it and deletes it when somebody tries. Without the
+API key you can tick **No expiry (backup)**. Mind the limits: YADE deletes only the file you chose, no copies in mails or
+cloud folders, and somebody who has both the file and the password can read it with other programs even later. If a file with
+the API key and its password fell into the wrong hands, have the key replaced.
 
 ## 4. Check that it works
 

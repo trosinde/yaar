@@ -22,11 +22,13 @@ public enum ManagerState
 /// <summary>State and status text of the manager for the tray (design D5).</summary>
 public sealed record ManagerStatus(ManagerState State, string Text)
 {
-    /// <summary>Error when no model source is set up or no project exists, else running.</summary>
-    public static ManagerStatus Compute(ModelSource source, int projects) =>
+    /// <summary>Error when no model source was chosen or no project exists, else running. Without model access the manager
+    /// is ready too (decision 87).</summary>
+    public static ManagerStatus Compute(ModelSource source, int projects, bool modelAccess = true) =>
         !source.SettingsExist ? new(ManagerState.Error, "No model source set up")
         : projects == 0 ? new(ManagerState.Error, "No project")
-        : new(ManagerState.Running, projects == 1 ? "Ready · 1 project" : string.Create(CultureInfo.InvariantCulture, $"Ready · {projects} projects"));
+        : new(ManagerState.Running, (projects == 1 ? "Ready · 1 project" : string.Create(CultureInfo.InvariantCulture, $"Ready · {projects} projects"))
+            + (modelAccess ? "" : " · no model access"));
 
     /// <summary>"YADE – &lt;status&gt;", at most 63 characters (Windows limit for tray tooltips).</summary>
     public string Tooltip

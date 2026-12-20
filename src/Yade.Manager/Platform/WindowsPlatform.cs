@@ -64,6 +64,26 @@ public sealed class WindowsShell : IShell
         Process.Start(start)?.Dispose();
     }
 
+    public string? ChooseFileToSave(string suggestedName)
+    {
+        var dialog = new Microsoft.Win32.SaveFileDialog { FileName = suggestedName, Filter = SettingsFilter, AddExtension = true, OverwritePrompt = true };
+        return dialog.ShowDialog() == true ? dialog.FileName : null;
+    }
+
+    public string? ChooseFileToOpen()
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog { Filter = SettingsFilter, CheckFileExists = true };
+        return dialog.ShowDialog() == true ? dialog.FileName : null;
+    }
+
+    public string? ChooseFolder(string title)
+    {
+        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = title };
+        return dialog.ShowDialog() == true ? dialog.FolderName : null;
+    }
+
+    private const string SettingsFilter = "YADE settings (*.yade-settings)|*.yade-settings";
+
     public bool Confirm(string question) =>
         (System.Windows.Application.Current.MainWindow is { IsVisible: true } owner
             ? MessageBox.Show(owner, question, "YADE", MessageBoxButton.YesNo, MessageBoxImage.Question)

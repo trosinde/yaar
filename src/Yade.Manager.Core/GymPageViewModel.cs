@@ -84,6 +84,9 @@ public sealed class MeasurementViewModel : ObservableObject, IDisposable
         AgainCommand = new RelayCommand(() => _navigator.Measure([RuleId]), () => _state is MeasurementState.Incomplete or MeasurementState.Stopped or MeasurementState.Failed);
     }
 
+    /// <summary>Whether a model can be called; what needs one is hidden without it (decision 87).</summary>
+    public ModelAccessViewModel Access => _context.Access;
+
     public string RuleId { get; }
 
     public string Title { get; private set; } = "";
@@ -421,6 +424,9 @@ public sealed class GymPageViewModel : BusyViewModel
         Refresh();
     }
 
+    /// <summary>Whether a model can be called; what needs one is hidden without it (decision 87).</summary>
+    public ModelAccessViewModel Access => _context.Access;
+
     /// <summary>Measurements started in this manager, newest first.</summary>
     public ObservableCollection<MeasurementViewModel> Measurements { get; } = [];
 
@@ -504,7 +510,7 @@ public sealed class GymPageViewModel : BusyViewModel
             foreach (var (row, i) in loaded.rows.Select((r, i) => (r, i)).Where(x => x.r.Measured is not null)
                 .OrderByDescending(x => x.r.Measured, StringComparer.Ordinal).ThenBy(x => x.r.Id, StringComparer.Ordinal))
             {
-                Measured.Add(new RuleRowViewModel(row, i + 1));
+                Measured.Add(new RuleRowViewModel(row, i + 1, _context.Access.IsAvailable));
             }
 
             MeasuredText = string.Create(CultureInfo.InvariantCulture, $"{Measured.Count} of {loaded.rows.Count} rules measured");

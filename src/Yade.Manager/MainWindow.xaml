@@ -230,7 +230,7 @@
                   <DataTemplate DataType="{x:Type vm:NavItemViewModel}">
                     <!-- Settings sections that are steps of the setup assistant show ✓ or ! (decision 71). -->
                     <Button Style="{StaticResource NavButton}" AutomationProperties.Name="{Binding Label}" AutomationProperties.AutomationId="{Binding AutomationId}"
-                            ToolTip="{Binding Step.Text}"
+                            ToolTip="{Binding Step.Text}" Visibility="{Binding IsVisible, Converter={StaticResource Visible}}"
                             Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                             CommandParameter="{Binding Entry.Key}">
                       <DockPanel>

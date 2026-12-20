@@ -21,6 +21,8 @@
 | `yade models key set\|clear` | store or remove the API key |
 | `yade models copilot on\|off` | GitHub Copilot as model source |
 | `yade models copilot login` | sign in to GitHub Copilot with a code in the browser |
+| `yade settings export <file> [--include-api-key \| --no-expiry]` | settings as an encrypted file; asks for the password hidden, or reads one line from standard input; valid for 24 hours |
+| `yade settings import <file> [--dry-run] [--overwrite] [--delete-after]` | imports new entries, with `--overwrite` also changed ones; `--dry-run` only shows the list; an expired file is deleted |
 | `yade gym measure <root> <rule> [--models <id,id>] [--runs <n>] [--parallel <n>] [--max-measurements <n>] [--all] [--no-push]` | measure a rule; the result goes to the rule branch through a pull request (chapter 7) |
 | `yade gym status [<root>]` | running and recent measurements |
 | `yade gym show <root> <rule> [--list]` | last or all results |

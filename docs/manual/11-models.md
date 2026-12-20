@@ -10,7 +10,7 @@
 | Cost shown | in USD, from the prices in the settings | `unknown` – Copilot counts requests, not tokens |
 | Good for | the pipeline, shared use | measuring and reviewing on your own computer |
 
-Settings › **Model source** sets the source – GitHub Copilot, the endpoint, or both – with the same form as the setup
+Settings › **Model source** sets the source – GitHub Copilot, the endpoint, both, or none for now – with the same form as the setup
 assistant:
 
 ![Settings › Model source: the model source, the endpoint address and the API key with Save, and below the line the key variable and Clear key](images/settings-models.png)
@@ -22,12 +22,36 @@ assistant:
 - **Key variable** – the name of the environment variable that may hold the key (default `YADE_API_KEY`, saved with
   **Save** as `apiKeyEnv` in `models.json`). A key stored for the old name is not moved: enter it again.
 
+An imported settings file can bring another endpoint. Then YADE does not use your stored key there by itself: the endpoint
+arrives switched off until you have looked at the address, chosen the source again and saved.
+
 Settings › **Models** tests the models: **Check models** lists them and sends each endpoint model a tiny question. With GitHub
 Copilot, **Sign in to GitHub Copilot** signs you in once per computer, with a code in the browser.
 
 With **both**, the endpoint is used first. Only when an endpoint call fails – its budget is used up, the network is
 gone, a time-out – YADE asks the same model through your Copilot license. A wrong answer of a model is not retried
 elsewhere.
+
+## Without model access
+
+Key and GitHub Copilot are both optional. Choose **None for now** under Settings › **Model source**, or leave the key or the
+sign-in out. Then YADE hides every button that would call a model and says so in one line, "No model access: reviews and
+training are off.", with **Set up model access**.
+
+| | with model access | without |
+|---|---|---|
+| Rules, examples, wiki, stored measurements | yes | yes |
+| Release a rule with a passed measurement, demote | yes | yes, choose level and severity by hand |
+| Measure, improve, add cases, new rules, propose level and severity | yes | hidden |
+| Open pull requests, findings that are already there, decisions | yes | yes |
+| Start a review, scheduled run, looking for new pull requests | yes | hidden or skipped |
+| Reports and costs | yes | yes |
+
+As soon as a key is stored or GitHub Copilot is signed in, the buttons are back, without a restart. An endpoint that does
+not answer or refuses the key is something else: the buttons stay and the call says what is wrong.
+
+Results of a review stay on the computer that made it. Without model access you therefore see no findings of your
+colleagues in the YADE Manager; in YADE Web you do.
 
 ## The same model from both sources
 
