@@ -1,0 +1,16 @@
+@* A command to copy (change add-web-update-notice, D3): title, the command in a code block and a button that copies it. *@
+<div class="command">
+    <div class="command-head">
+        <span>@Title</span>
+        <button type="button" class="btn" aria-label="Copy: @Title" onclick="navigator.clipboard.writeText(this.closest('.command').querySelector('pre').innerText)">Copy</button>
+    </div>
+    <pre class="code">@Command</pre>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public string Command { get; set; } = "";
+}

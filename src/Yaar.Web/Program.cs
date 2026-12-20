@@ -69,6 +69,8 @@ builder.Services.AddSingleton<DecisionSharing>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<DecisionSharing>());
 builder.Services.AddSingleton<ReviewScheduler>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<ReviewScheduler>());
+builder.Services.AddSingleton(sp => new UpdateNotice(builder.Configuration, paths, sp.GetRequiredService<TimeProvider>()));
+builder.Services.AddHostedService(sp => sp.GetRequiredService<UpdateNotice>());
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
 
 builder.WebHost.ConfigureKestrel((context, kestrel) =>

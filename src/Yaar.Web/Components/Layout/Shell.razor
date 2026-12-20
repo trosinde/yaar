@@ -3,6 +3,7 @@
 @inject ProjectStore Store
 @inject CertificateStore Certificate
 @inject ReviewJobs Jobs
+@inject UpdateNotice Updates
 
 <PageTitle>@Title · YAAR</PageTitle>
 <div class="app">
@@ -62,6 +63,10 @@
     <footer class="status">
         <span>@(_project is null ? "no project" : $"rules on {_project.RulesBranch}")</span>
         <span class="fill"></span>
+        @if (_permissions.IsServerAdmin && Updates.Available is { } update)
+        {
+            <a class="update" href="/admin">Update: @update.Version</a>
+        }
         <span>@(Certificate.SelfSigned ? "HTTPS · self-signed" : "HTTPS · signed")</span>
         <span>YAAR web @Version</span>
     </footer>

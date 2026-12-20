@@ -14,6 +14,7 @@ services:
     environment:
       YAAR_WEB_HOSTNAME: ${YAAR_WEB_HOSTNAME:-localhost}
       YAAR_GIT_TIMEOUT: ${YAAR_GIT_TIMEOUT:-30}
+      YAAR_UPDATE_CHECK: ${YAAR_UPDATE_CHECK:-true}
     volumes:
       - yaar-data:/data
 
