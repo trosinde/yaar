@@ -69,6 +69,7 @@ have to open the file:
 | Ready for released, noisy | pull requests and precision for the hint "ready for released", and the precision below which a rule counts as noisy |
 | Usage statistics | record which rules applied, and after how many reviews the marks start |
 | Decisions on findings | share decisions with the team through the rule repository, and how many lines a shared decision may be off ([Review](08-review.md#working-on-the-same-pull-requests-as-a-team)) |
+| Teams in the reports | one team per line as `name: path, path`, for example `Weighing: src/Weighing/, src/Tare/`; the [reports](10-reports.md) can then group by team, a file belongs to the team with the longest matching path (`reporting.teams` in `yade.json`) |
 | Levels, severities | ids, labels, definitions and examples (one per line) that the gym uses to propose level and severity |
 
 **Save rule repository settings** checks the file like every command (nothing is saved when a value is wrong), keeps

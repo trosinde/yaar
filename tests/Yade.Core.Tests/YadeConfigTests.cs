@@ -83,4 +83,23 @@ public class YadeConfigTests
         Assert.Contains(message, error.Message, StringComparison.Ordinal);
         Assert.Equal(4, config.Levels.Count);
     }
+    [Fact]
+    public void Teams_are_read_and_a_file_belongs_to_the_longest_matching_path()
+    {
+        var settings = new ReportingSettings([new ReportTeam("Weighing", ["src/Weighing/"]), new ReportTeam("Tare", ["src/Weighing/Tare/"])]);
+
+        Assert.Equal("Tare", settings.TeamOf("src/Weighing/Tare/Drift.cs"));
+        Assert.Equal("Weighing", settings.TeamOf("src\\weighing\\Scale.cs"));
+        Assert.Null(settings.TeamOf("src/Lims/Upload.cs"));
+        Assert.Null(settings.TeamOf(null));
+        Assert.Equal("src/A/", ReportTeam.Normalize(" /src/A "));
+
+        using var set = new TempRoot().With("yade.json", """{ "reporting": { "teams": [ { "name": "Weighing", "paths": [ "src\\Weighing" ] } ] } }""");
+        using var wrong = new TempRoot().With("yade.json", """{ "reporting": { "teams": { "Weighing": [ "src/" ] } } }""");
+        var errors = new List<RuleError>();
+        Assert.Equal("src/Weighing/", Assert.Single(YadeConfig.Load(set.Root, errors).Reporting.Teams).Paths.Single());
+        Assert.Empty(errors);
+        Assert.Empty(YadeConfig.Load(wrong.Root, errors).Reporting.Teams);
+        Assert.StartsWith("reporting.teams: expected a list of", Assert.Single(errors).Message, StringComparison.Ordinal);
+    }
 }

@@ -76,6 +76,10 @@ public sealed record QualityReport(
 
     public double FindingsPerPullRequest => Reviewed == 0 ? 0 : (double)(Critical + Major + Minor) / Reviewed;
 
+    /// <summary>Findings and pull requests per team of <c>reporting.teams</c>, files of no team as "no team"; empty
+    /// without teams (change add-report-grouping).</summary>
+    public IReadOnlyList<CountRow> Teams { get; init; } = [];
+
     /// <summary>Findings gone before the merge; <see cref="FixedBeforeMerge.None"/> when no pull request has an earlier review.</summary>
     public FixedBeforeMerge Fixed { get; init; } = FixedBeforeMerge.None;
 
@@ -107,6 +111,15 @@ public sealed record QualityReport(
         foreach (var h in Hotspots)
         {
             md.Append(c, $"- `{h.Name}`: {h.Count} findings in {h.PullRequests} PRs\n");
+        }
+
+        if (Teams.Count > 0)
+        {
+            md.Append("\n## By team\n\n");
+            foreach (var t in Teams)
+            {
+                md.Append(c, $"- {t.Name}: {t.Count} findings in {t.PullRequests} PRs\n");
+            }
         }
 
         md.Append("\n## By rule\n\n| Rule | Title | Level | PRs with finding | Confirmed | Fixed before merge | USD |\n|---|---|---|---|---|---|---|\n");
@@ -332,7 +345,11 @@ public sealed record EffectivenessReport(string Project, DateTimeOffset? Since, 
     }
 }
 
-public sealed record CoverageRow(int PullRequest, string Title, string RuleId, Severity Severity, string Path);
+public sealed record CoverageRow(int PullRequest, string Title, string RuleId, Severity Severity, string Path)
+{
+    /// <summary>Team of the finding's file from <c>reporting.teams</c>; null without teams or outside every team.</summary>
+    public string? Team { get; init; }
+}
 
 public sealed record CoverageMonth(string Month, int WithReview, int YadeOnly, bool Partial);
 
@@ -343,6 +360,9 @@ public sealed record CoverageReport(
     IReadOnlyList<CoverageRow> WithoutReview, IReadOnlyList<CoverageMonth> Months)
 {
     public double GroupShare => Completed == 0 ? 0 : (double)WithGroupReview / Completed;
+
+    /// <summary>Severe findings without a review of the group per team; empty without teams (change add-report-grouping).</summary>
+    public IReadOnlyList<CountRow> Teams { get; init; } = [];
 
     /// <summary>Reviewer groups that voted on the completed pull requests, to choose from.</summary>
     public IReadOnlyList<string> Groups { get; init; } = [];
@@ -451,6 +471,8 @@ public sealed class ReportingService(YadeEnvironment environment)
             .OrderByDescending(h => h.Count).ThenBy(h => h.Name, StringComparer.Ordinal)
             .Take(5)
             .ToList();
+        var teams = RuleLoader.Load(project.Rules).Config.Reporting;
+        IReadOnlyList<CountRow> byTeam = teams.Teams.Count == 0 ? [] : ByTeam(all.Select(x => (x.f.File, PullRequest: x.Pr.PullRequest.Id)), teams);
         var byRule = released.Order(StringComparer.Ordinal).Select(id =>
         {
             var rule = rules[id];
@@ -481,6 +503,7 @@ public sealed class ReportingService(YadeEnvironment environment)
             reviewed.Sum(r => r.Review.CostUsd ?? 0m), reviewed.Count(r => r.Review.Errors.Count > 0),
             months, levels, hotspots, byRule, notable)
         {
+            Teams = byTeam,
             Fixed = fixedBefore,
         };
     }
@@ -688,11 +711,15 @@ public sealed class ReportingService(YadeEnvironment environment)
         bool Reviewed(CompletedPullRequest pr) => pr.Reviewers.Any(v => v.Vote != 0 && (string.IsNullOrWhiteSpace(group)
             ? !string.Equals(v.Name, pr.PullRequest.Author, StringComparison.OrdinalIgnoreCase) && !v.IsGroup
             : string.Equals(v.Name, group, StringComparison.OrdinalIgnoreCase) || v.VotedFor.Contains(group, StringComparer.OrdinalIgnoreCase)));
+        var teams = Directory.Exists(project.Rules) ? RuleLoader.Load(project.Rules).Config.Reporting : ReportingSettings.Default;
         var without = completed
             .Where(p => !Reviewed(p) && saved.ContainsKey(p.PullRequest.Id))
             .SelectMany(p => saved[p.PullRequest.Id].Findings
                 .Where(f => f.Severity is Severity.Critical or Severity.Major)
-                .Select(f => new CoverageRow(p.PullRequest.Id, p.PullRequest.Title, f.RuleId, f.Severity, f.File is null ? "" : Folder(f.File))))
+                .Select(f => new CoverageRow(p.PullRequest.Id, p.PullRequest.Title, f.RuleId, f.Severity, f.File is null ? "" : Folder(f.File))
+                {
+                    Team = teams.TeamOf(f.File),
+                }))
             .DistinctBy(r => (r.PullRequest, r.RuleId, r.Path))
             .OrderByDescending(r => r.Severity == Severity.Critical).ThenByDescending(r => r.PullRequest)
             .ToList();
@@ -704,6 +731,9 @@ public sealed class ReportingService(YadeEnvironment environment)
         return new CoverageReport(project.Name, period, string.IsNullOrWhiteSpace(group) ? null : group, completed.Count,
             completed.Count(p => saved.ContainsKey(p.PullRequest.Id)), completed.Count(Reviewed), without, months)
         {
+            Teams = teams.Teams.Count == 0 ? [] : [.. without.GroupBy(r => r.Team ?? NoTeam)
+                .Select(g => new CountRow(g.Key, g.Count(), g.Select(r => r.PullRequest).Distinct().Count()))
+                .OrderByDescending(r => r.Count).ThenBy(r => r.Name, StringComparer.Ordinal)],
             Groups = [.. completed.SelectMany(p => p.Reviewers).Where(v => v.IsGroup).Select(v => v.Name)
                 .Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase)],
         };
@@ -724,6 +754,20 @@ public sealed class ReportingService(YadeEnvironment environment)
         var end = rest.IndexOfAny([' ', '*', '\n']);
         var id = end < 0 ? rest : rest[..end];
         return id.Length > 0 ? id : null;
+    }
+
+    /// <summary>Name of the group of files that belong to no team.</summary>
+    public const string NoTeam = "no team";
+
+    /// <summary>Findings and pull requests per team; files of no team count as <see cref="NoTeam"/>.</summary>
+    public static IReadOnlyList<CountRow> ByTeam(IEnumerable<(string? File, int PullRequest)> findings, ReportingSettings teams)
+    {
+        ArgumentNullException.ThrowIfNull(findings);
+        ArgumentNullException.ThrowIfNull(teams);
+        return [.. findings
+            .GroupBy(f => teams.TeamOf(f.File) ?? NoTeam)
+            .Select(g => new CountRow(g.Key, g.Count(), g.Select(f => f.PullRequest).Distinct().Count()))
+            .OrderByDescending(r => r.Count).ThenBy(r => r.Name, StringComparer.Ordinal)];
     }
 
     /// <summary>"src/Demo/Orders/OrderWorker.cs" → "src/Demo/Orders/".</summary>
