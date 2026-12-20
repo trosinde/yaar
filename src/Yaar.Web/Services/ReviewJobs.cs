@@ -325,7 +325,7 @@ public sealed class ReviewScheduler(IServiceScopeFactory scopes, WorkspaceFactor
             }
 
             _lastStats[project.Id] = now;
-            var workspace = workspaces.Open(project);
+            var workspace = workspaces.Open(project, cancel);
             if (Directory.Exists(Path.Join(workspace.RulesFolder, ".git")) && Directory.Exists(Path.Join(workspace.ReviewsFolder)))
             {
                 await Task.Run(() => workspace.CollectStats(), cancel).ConfigureAwait(false);
@@ -353,7 +353,7 @@ public sealed class ReviewScheduler(IServiceScopeFactory scopes, WorkspaceFactor
                 continue; // the schedule stays on and works again once a key is stored
             }
 
-            var workspace = workspaces.Open(project);
+            var workspace = workspaces.Open(project, cancel);
             var open = await Task.Run(() => workspace.OpenPullRequests(), cancel).ConfigureAwait(false);
             foreach (var pullRequest in open.PullRequests.Where(p => !jobs.IsActive(project.Id, p.Repository, p.PullRequest.Id) && workspace.NeedsReview(p)))
             {
