@@ -81,12 +81,31 @@ internal sealed class TestManager : IDisposable
         return this;
     }
 
-    /// <summary>A project on a copy of the demo rules (not a git work tree).</summary>
+    /// <summary>A project on a copy of the demo rules (not a git work tree). The folder <c>demo</c> of the checkout is inside the work tree of
+    /// YAAR itself: pages that read statistics or costs would fetch from its origin on GitHub in the background and hold the lock of the
+    /// repository cache while the test ends.</summary>
     public TestManager WithProject(string name, string? rules = null, string? rulesBranch = null)
     {
         ProjectSettings.Save(Variables[ProjectSettings.EnvironmentVariable]!,
-            new Project(name, CodeRepository, rules ?? DemoRules(), "main", rulesBranch is null ? null : "https://git.example.local/rules.git", rulesBranch));
+            new Project(name, CodeRepository, rules ?? PlainDemo(), "main", rulesBranch is null ? null : "https://git.example.local/rules.git", rulesBranch));
         return this;
+    }
+
+    /// <summary>A copy of the demo rules without git, made once per manager.</summary>
+    private string PlainDemo()
+    {
+        var target = Path.Join(Root, "rules-plain");
+        if (!Directory.Exists(target))
+        {
+            foreach (var file in Directory.EnumerateFiles(DemoRules(), "*", SearchOption.AllDirectories))
+            {
+                var copy = Path.Join(target, Path.GetRelativePath(DemoRules(), file));
+                Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
+                File.Copy(file, copy);
+            }
+        }
+
+        return target;
     }
 
     public static string DemoRules() => Path.Join(RepositoryRoot(), "demo");
