@@ -83,7 +83,8 @@ public sealed class ManagerTrainTests : IDisposable
     [Theory]
     [InlineData("", true)]
     [InlineData("\"promptVersion\":1,", true)]
-    [InlineData("\"promptVersion\":2,", false)]
+    [InlineData("\"promptVersion\":2,", true)]
+    [InlineData("\"promptVersion\":3,", false)]
     public void Rule_measured_with_an_older_prompt_is_offered_again(string version, bool again)
     {
         var root = Path.Join(_temp, "rules-" + version.Length + again);
