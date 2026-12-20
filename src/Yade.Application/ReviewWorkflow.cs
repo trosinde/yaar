@@ -113,6 +113,9 @@ public sealed class ReviewWorkflow : IDisposable
     public ReviewResult? SavedReview(int pullRequest) =>
         File.Exists(ReviewStore.PathOf(Reviews, _project.Repository, pullRequest)) ? _service.Load(pullRequest) : null;
 
+    /// <summary>Every saved review of a pull request, one per source commit, oldest first (change add-report-fixed-before-merge).</summary>
+    public IReadOnlyList<ReviewResult> History(int pullRequest) => ReviewStore.History(Reviews, _project.Repository, pullRequest);
+
     /// <summary>Rules the selection takes and the most calls for <paramref name="pullRequests"/>.</summary>
     public ReviewEstimate Estimate(ReviewSelection selection, int pullRequests)
     {

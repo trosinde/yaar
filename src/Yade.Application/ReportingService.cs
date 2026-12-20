@@ -38,7 +38,28 @@ public sealed record MonthRow(string Month, int Critical, int Major, int Minor, 
 
 public sealed record CountRow(string Name, int Count, int PullRequests = 0);
 
-public sealed record QualityRuleRow(string RuleId, string Title, string Level, Severity Severity, int PrsWithFinding, int PrsApplicable, double? Confirmed, decimal CostUsd);
+public sealed record QualityRuleRow(string RuleId, string Title, string Level, Severity Severity, int PrsWithFinding, int PrsApplicable, double? Confirmed, decimal CostUsd)
+{
+    /// <summary>Findings of the rule in earlier commits and how many were gone at the merge; null without history.</summary>
+    public FixedCount? Fixed { get; init; }
+}
+
+/// <summary>Findings seen in an earlier commit of a pull request and how many of them were gone at the merge.</summary>
+public sealed record FixedCount(int Earlier, int Gone)
+{
+    public double? Share => Earlier == 0 ? null : (double)Gone / Earlier;
+
+    public override string ToString() => Share is { } share
+        ? string.Create(CultureInfo.InvariantCulture, $"{share:P0} ({Gone} of {Earlier})")
+        : "–";
+}
+
+/// <summary>"Fixed before merge" (change add-report-fixed-before-merge): over the completed pull requests that were
+/// reviewed at an earlier commit too, the findings of the earlier reviews and how many were gone at the merge.</summary>
+public sealed record FixedBeforeMerge(int PullRequests, FixedCount Total, IReadOnlyDictionary<string, FixedCount> Rules)
+{
+    public static FixedBeforeMerge None { get; } = new(0, new FixedCount(0, 0), new Dictionary<string, FixedCount>(StringComparer.Ordinal));
+}
 
 public sealed record NotablePullRequest(int PullRequest, string Title, bool Completed, int Critical, int Major);
 
@@ -52,13 +73,21 @@ public sealed record QualityReport(
 
     public double FindingsPerPullRequest => Reviewed == 0 ? 0 : (double)(Critical + Major + Minor) / Reviewed;
 
+    /// <summary>Findings gone before the merge; <see cref="FixedBeforeMerge.None"/> when no pull request has an earlier review.</summary>
+    public FixedBeforeMerge Fixed { get; init; } = FixedBeforeMerge.None;
+
+    /// <summary>"74 % · 52 PRs with an earlier review", or why there is no number.</summary>
+    public string FixedText => Fixed.Total.Share is { } share
+        ? string.Create(CultureInfo.InvariantCulture, $"{share:P0} · {Fixed.Total.Gone} of {Fixed.Total.Earlier} findings · {Fixed.PullRequests} PRs with an earlier review")
+        : "no completed PR was reviewed at an earlier commit";
+
     /// <summary>The report as Markdown for export.</summary>
     public string ToMarkdown()
     {
         var c = CultureInfo.InvariantCulture;
         var md = new StringBuilder();
         md.Append(c, $"# Quality report · {Project}\n\n{Period} · {PullRequests} pull requests · {Reviewed} reviewed · released rules only\n\n");
-        md.Append(c, $"| PRs with critical or major | Findings per reviewed PR | Cost |\n|---|---|---|\n| {SevereShare:P0} | {FindingsPerPullRequest:0.0} (critical {Critical} · major {Major} · minor {Minor}) | {CostUsd:0.00} USD{(NotDone > 0 ? $" · {NotDone} runs not done" : "")} |\n\n");
+        md.Append(c, $"| PRs with critical or major | Findings per reviewed PR | Fixed before merge | Cost |\n|---|---|---|---|\n| {SevereShare:P0} | {FindingsPerPullRequest:0.0} (critical {Critical} · major {Major} · minor {Minor}) | {FixedText} | {CostUsd:0.00} USD{(NotDone > 0 ? $" · {NotDone} runs not done" : "")} |\n\n");
         md.Append("## Pull requests per month by worst finding\n\n| Month | critical | major | minor | clean | critical or major |\n|---|---|---|---|---|---|\n");
         foreach (var m in Months)
         {
@@ -77,10 +106,10 @@ public sealed record QualityReport(
             md.Append(c, $"- `{h.Name}`: {h.Count} findings in {h.PullRequests} PRs\n");
         }
 
-        md.Append("\n## By rule\n\n| Rule | Title | Level | PRs with finding | Confirmed | USD |\n|---|---|---|---|---|---|\n");
+        md.Append("\n## By rule\n\n| Rule | Title | Level | PRs with finding | Confirmed | Fixed before merge | USD |\n|---|---|---|---|---|---|---|\n");
         foreach (var r in Rules)
         {
-            md.Append(c, $"| {r.RuleId} | {r.Title} | {r.Level} · {GymClassifyName(r.Severity)} | {r.PrsWithFinding} / {r.PrsApplicable} | {(r.Confirmed is { } p ? p.ToString("P0", c) : "–")} | {r.CostUsd:0.00} |\n");
+            md.Append(c, $"| {r.RuleId} | {r.Title} | {r.Level} · {GymClassifyName(r.Severity)} | {r.PrsWithFinding} / {r.PrsApplicable} | {(r.Confirmed is { } p ? p.ToString("P0", c) : "–")} | {r.Fixed?.ToString() ?? "–"} | {r.CostUsd:0.00} |\n");
         }
 
         md.Append("\n## Most notable pull requests\n\n| PR | Title | State | critical | major |\n|---|---|---|---|---|\n");
@@ -265,12 +294,68 @@ public sealed class ReportingService(YadeEnvironment environment)
             .OrderByDescending(n => n.Critical).ThenByDescending(n => n.Major).ThenByDescending(n => n.PullRequest)
             .Take(5)
             .ToList();
+        var fixedBefore = CountFixed(
+            reviewed.Where(r => r.Pr.Completed).Select(r => (r.Review, workflow.History(r.Pr.PullRequest.Id))),
+            released);
+        byRule = [.. byRule.Select(r => fixedBefore.Rules.TryGetValue(r.RuleId, out var count) ? r with { Fixed = count } : r)];
         return new QualityReport(project.Name, plan.Period, plan.PullRequests.Count, reviewed.Count,
             all.Count(x => x.f.Severity == Severity.Critical), all.Count(x => x.f.Severity == Severity.Major), all.Count(x => x.f.Severity == Severity.Minor),
             reviewed.Count(r => r.Findings.Any(f => f.Severity is Severity.Critical or Severity.Major)),
             reviewed.Sum(r => r.Review.CostUsd ?? 0m), reviewed.Count(r => r.Review.Errors.Count > 0),
-            months, levels, hotspots, byRule, notable);
+            months, levels, hotspots, byRule, notable)
+        {
+            Fixed = fixedBefore,
+        };
     }
+
+    /// <summary>Counts the findings of the earlier reviews of each pull request (other source commits than the final
+    /// review) of the given rules, and how many are gone in the final review: no finding of the same rule in the same
+    /// file within <paramref name="tolerance"/> lines. The same finding seen in several earlier commits counts once.</summary>
+    public static FixedBeforeMerge CountFixed(
+        IEnumerable<(ReviewResult Final, IReadOnlyList<ReviewResult> History)> pullRequests, IReadOnlySet<string> rules, int tolerance = 3)
+    {
+        ArgumentNullException.ThrowIfNull(pullRequests);
+        ArgumentNullException.ThrowIfNull(rules);
+        var withHistory = 0;
+        var earlier = 0;
+        var gone = 0;
+        var perRule = new Dictionary<string, (int Earlier, int Gone)>(StringComparer.Ordinal);
+        foreach (var (final, history) in pullRequests)
+        {
+            var before = history.Where(h => !string.Equals(h.SourceCommit, final.SourceCommit, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (before.Count == 0)
+            {
+                continue;
+            }
+
+            withHistory++;
+            var seen = new List<ReviewFinding>();
+            foreach (var finding in before.SelectMany(h => h.Findings).Where(f => rules.Contains(f.RuleId)))
+            {
+                if (!seen.Any(s => Same(s, finding, tolerance)))
+                {
+                    seen.Add(finding);
+                }
+            }
+
+            foreach (var finding in seen)
+            {
+                var isGone = !final.Findings.Any(f => Same(f, finding, tolerance));
+                earlier++;
+                gone += isGone ? 1 : 0;
+                var (e, g) = perRule.GetValueOrDefault(finding.RuleId);
+                perRule[finding.RuleId] = (e + 1, g + (isGone ? 1 : 0));
+            }
+        }
+
+        return new FixedBeforeMerge(withHistory, new FixedCount(earlier, gone),
+            perRule.ToDictionary(p => p.Key, p => new FixedCount(p.Value.Earlier, p.Value.Gone), StringComparer.Ordinal));
+    }
+
+    private static bool Same(ReviewFinding a, ReviewFinding b, int tolerance) =>
+        string.Equals(a.RuleId, b.RuleId, StringComparison.Ordinal)
+        && string.Equals(a.File?.Replace('\\', '/'), b.File?.Replace('\\', '/'), StringComparison.OrdinalIgnoreCase)
+        && (a.Line is null || b.Line is null ? a.Line == b.Line : Math.Abs(a.Line.Value - b.Line.Value) <= tolerance);
 
     /// <summary>"Rule effectiveness" over the saved reviews since <paramref name="since"/>; with
     /// <paramref name="threads"/> the states of the posted comment threads are read from Azure DevOps.</summary>
