@@ -26,7 +26,7 @@ and `add-web-reporting` are merged, from the newest `main`.
 - [ ] 3.1 Manual chapter 16: Train and findings in the browser; the hint on Train names only "Improve in OpenCode" and new rules
   from comments as manager-only. Verify: `ManualTests`, docs check in CI.
 - [ ] 3.2 Decision row (next free number): examples and wiki pages in the web only through "Commit and push"; roadmap row
-  `13t add-web-train-parity`. Verify: docs check in CI.
+  `13u add-web-train-parity`. Verify: docs check in CI.
 - [ ] 3.3 PR description lists "Visible UI changes". Verify: present in the pull request.
 
 ## Workflow follow-up
