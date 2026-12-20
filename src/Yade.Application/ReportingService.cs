@@ -141,7 +141,9 @@ public sealed record QualityReport(
     public string ToHtml()
     {
         var c = CultureInfo.InvariantCulture;
-        static string E(string text) => System.Net.WebUtility.HtmlEncode(text);
+        // Only the characters HTML needs; "·" and "–" stay readable (WebUtility.HtmlEncode writes them as entities).
+        static string E(string text) => text.Replace("&", "&amp;", StringComparison.Ordinal).Replace("<", "&lt;", StringComparison.Ordinal)
+            .Replace(">", "&gt;", StringComparison.Ordinal).Replace("\"", "&quot;", StringComparison.Ordinal);
         var html = new StringBuilder();
         html.Append("<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>").Append(E("Quality report · " + Project)).Append("</title>\n")
             .Append("<style>body{font-family:Inter,Segoe UI,sans-serif;margin:32px;color:#1d2024}h1{font-size:22px}h2{font-size:16px;margin-top:24px}")
