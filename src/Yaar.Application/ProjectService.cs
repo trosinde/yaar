@@ -273,6 +273,13 @@ public sealed class ProjectService(YaarEnvironment environment)
             errors.Take(5).Select(e => e.ToString()).ToList());
     }
 
+    /// <summary>The rules of a rule folder and every error in it, as <c>yaar rules validate</c> prints them.</summary>
+    public static RuleSet Validate(string root) => RuleLoader.Load(root);
+
+    /// <summary>The categories of the rules in a rule folder, in order.</summary>
+    public static IReadOnlyList<string> Categories(string root) =>
+        [.. RuleLoader.Load(root).Rules.Select(r => r.Category).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
+
     /// <summary>Every rule with category, status, level, severity, cases, the last measurement and the next step;
     /// <paramref name="activeOnly"/> only observe and released rules in review.</summary>
     public static RulesOverview Overview(string root, bool activeOnly)

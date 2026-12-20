@@ -507,13 +507,13 @@ public sealed class RunReviewViewModel : BusyViewModel
         try
         {
             return (open: _session.Workflow.PullRequests().Select(r => r.PullRequest).ToList(),
-                categories: RuleLoader.Load(_session.Project.Rules).Rules.Select(r => r.Category).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList(),
+                categories: ProjectService.Categories(_session.Project.Rules),
                 problem: Loaded.None);
         }
         catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or IOException or ArgumentException or TaskCanceledException)
         {
             _context.Log.Warning("review", "pull requests not readable", ex);
-            return (open: new List<PullRequestInfo>(), categories: new List<string>(), problem: Loaded.Problem("Pull requests not readable: " + ex.Message));
+            return (open: new List<PullRequestInfo>(), categories: (IReadOnlyList<string>)[], problem: Loaded.Problem("Pull requests not readable: " + ex.Message));
         }
     },
         loaded =>

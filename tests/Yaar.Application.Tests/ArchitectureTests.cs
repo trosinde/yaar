@@ -81,6 +81,43 @@ public sealed partial class ArchitectureTests
     [InlineData("Yaar.Web")]
     public void Clients_decide_findings_only_through_the_application_layer(string project) => Assert.Empty(LinesIn(project, OwnDecisions()));
 
+    /// <summary>Change extend-architecture-tests: a client that reads rules, settings, reviews or the cache with the classes of the core
+    /// answers a question its own way; the others then answer it differently.</summary>
+    [Theory]
+    [InlineData("Yaar.Cli")]
+    [InlineData("Yaar.Manager.Core")]
+    [InlineData("Yaar.Manager")]
+    [InlineData("Yaar.Web")]
+    public void Clients_read_shared_data_only_through_the_application_layer(string project) => Assert.Empty(LinesIn(project, SharedData()));
+
+    /// <summary>The only files of the clients that write files, each with what it writes. A new entry needs a reason: data the
+    /// programs share belongs into the application layer.</summary>
+    private static readonly Dictionary<string, string> OwnFiles = new(StringComparer.Ordinal)
+    {
+        ["ReportCommand.cs"] = "the report, into the file the person names",
+        ["ReportingPages.cs"] = "the exported quality report",
+        ["CostsPageViewModel.cs"] = "the exported cost report",
+        ["ManagerContext.cs"] = "the window's own state (chosen project, size)",
+        ["CertificateStore.cs"] = "the TLS certificate of YAAR Web",
+    };
+
+    [Theory]
+    [InlineData("Yaar.Cli")]
+    [InlineData("Yaar.Manager.Core")]
+    [InlineData("Yaar.Manager")]
+    [InlineData("Yaar.Web")]
+    public void Clients_write_only_their_own_files(string project) =>
+        Assert.Empty(LinesIn(project, FileWrite()).Where(l => !OwnFiles.ContainsKey(l[..l.IndexOf(':', StringComparison.Ordinal)])));
+
+    [Fact]
+    public void The_list_of_files_that_write_has_no_dead_entry()
+    {
+        var writing = new[] { "Yaar.Cli", "Yaar.Manager.Core", "Yaar.Manager", "Yaar.Web" }
+            .SelectMany(p => LinesIn(p, FileWrite())).Select(l => l[..l.IndexOf(':', StringComparison.Ordinal)]).ToHashSet(StringComparer.Ordinal);
+
+        Assert.Empty(OwnFiles.Keys.Where(f => !writing.Contains(f)));
+    }
+
     private static List<string> InfrastructureIn(string project) => LinesIn(project, Infrastructure());
 
     private static List<string> LinesIn(string project, Regex pattern) =>
@@ -97,6 +134,12 @@ public sealed partial class ArchitectureTests
 
     [GeneratedRegex(@"\bTriageStore\.|\bTriageMatch\.(Assign|FromComments|CommentThreads|TakeBackCase|State)\b|\.Withdraw\(|\bPostCommentAsync\b|\bCloseThreadAsync\b")]
     private static partial Regex OwnDecisions();
+
+    [GeneratedRegex(@"\b(RuleLoader|RuleWiki|RuleFileWriter|ReviewStore|GymResults|CacheLayout|SharedFile)\.(?!EnvironmentVariable\b)\w|\b(YaarConfig|ProjectSettings)\.(Load|Save|Find|Remove)\b|\bModelSettings\.Load\b")]
+    private static partial Regex SharedData();
+
+    [GeneratedRegex(@"\bFile\.(Write|Append|Create|Open|Move|Copy|Replace)\w*\(|new\s+(FileStream|StreamWriter)\b")]
+    private static partial Regex FileWrite();
 
     private static string[] References(string project) =>
         XDocument.Load(Path.Join(Root, project)).Descendants("ProjectReference")

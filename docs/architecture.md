@@ -27,6 +27,9 @@ How YAAR is built inside. For using YAAR, read the [user manual](manual/index.md
   and is tested without Windows; `Yaar.Manager` holds the WPF views, the tray icon and the Windows parts (task
   scheduler, autostart, single instance, updates with Velopack).
 
+`ArchitectureTests` checks the layers in every pull request: references, infrastructure, shared data read past the application
+layer, and the list of files a client may write itself.
+
 Manager and command line share the same files, so what one sets up the other sees; the manager reads them again when
 its window is activated.
 
