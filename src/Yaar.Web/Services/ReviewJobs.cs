@@ -16,8 +16,7 @@ public sealed class WorkspaceFactory(WebPaths paths, SecretBox secrets)
     /// <summary>For tests: model and Azure DevOps calls go to this handler instead of the network.</summary>
     public HttpMessageHandler? Handler { get; init; }
 
-    /// <param name="project">The project.</param>
-    /// <param name="cancel">Stops git when the job is stopped.</param>
+    /// <summary>The workspace of <paramref name="project"/>; git in it stops with <paramref name="cancel"/>.</summary>
     public ProjectWorkspace Open(WebProject project, CancellationToken cancel = default)
     {
         ArgumentNullException.ThrowIfNull(project);
