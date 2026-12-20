@@ -38,6 +38,7 @@ public sealed class StatsBranch(GitRunner git, string statsFolder)
         ArgumentNullException.ThrowIfNull(files);
         ArgumentNullException.ThrowIfNull(message);
         ArgumentException.ThrowIfNullOrWhiteSpace(folder);
+        using var only = Hold(url);
         var clone = Prepare(url);
         for (var attempt = 1; ; attempt++)
         {
@@ -104,6 +105,7 @@ public sealed class StatsBranch(GitRunner git, string statsFolder)
     public IReadOnlyList<BranchFile> ReadFolder(string url, string folder)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(folder);
+        using var only = Hold(url);
         var clone = Prepare(url);
         if (!Fetch(clone))
         {
@@ -120,6 +122,14 @@ public sealed class StatsBranch(GitRunner git, string statsFolder)
         return [.. Directory.EnumerateFiles(root, "*.json", SearchOption.AllDirectories)
             .Select(f => new BranchFile(Path.GetRelativePath(clone, f).Replace('\\', '/'), File.ReadAllText(f)))
             .OrderBy(f => f.Path, StringComparer.Ordinal)];
+    }
+
+    /// <summary>One process and one thread at a time in the clone (change lock-shared-files): the manager, a scheduled run and the command
+    /// line share it, and each of them cleans it before it writes.</summary>
+    private IDisposable Hold(string url)
+    {
+        var key = CacheLayout.Key(RepoCache.ParseUrl(url));
+        return SharedFile.Lock(Path.Join(statsFolder, "locks", key + ".lock"), "statistics of " + key, TimeSpan.FromMinutes(5));
     }
 
     /// <summary>The clone for <paramref name="url"/>, created on first use with only <c>origin</c>.</summary>

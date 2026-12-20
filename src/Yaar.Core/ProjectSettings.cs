@@ -116,6 +116,6 @@ public static class ProjectSettings
         }
 
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
-        File.WriteAllText(file, new JsonObject { ["projects"] = array }.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+        SharedFile.WriteText(file, new JsonObject { ["projects"] = array }.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
     }
 }

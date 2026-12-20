@@ -77,7 +77,7 @@ public static class PostingStore
     {
         ArgumentNullException.ThrowIfNull(policy);
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
-        File.WriteAllText(file, JsonSerializer.Serialize(policy, Json));
+        SharedFile.WriteText(file, JsonSerializer.Serialize(policy, Json));
     }
 }
 

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Yaar.Copilot;
+using Yaar.Core;
 using Yaar.Core.Models;
 
 namespace Yaar.Application;
@@ -67,7 +68,7 @@ public sealed class ModelService(YaarEnvironment environment)
             }
         }
 
-        File.WriteAllText(file, json.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+        SharedFile.WriteText(file, json.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
         return true;
     }
 

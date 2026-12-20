@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Yaar.Core;
 using Yaar.Core.Models;
 
 namespace Yaar.Application;
@@ -165,7 +166,7 @@ public static class PriceService
 
     private static void Save(string modelsFile, JsonObject json)
     {
-        File.WriteAllText(modelsFile, json.ToJsonString(Indented));
+        SharedFile.WriteText(modelsFile, json.ToJsonString(Indented));
         _ = ModelSettings.Load(modelsFile); // the reader of every command must still accept the file
     }
 }
