@@ -21,6 +21,9 @@ public interface IReviewNavigator
     /// <summary>Shows a run that is going or has ended again, with its lines and progress (owner test 19.12.2026: the run
     /// was gone after another page).</summary>
     void ShowRun(RunReviewViewModel run);
+
+    /// <summary>Reporting › Quality report ("Open reporting" on To do, change add-todo-report-tiles).</summary>
+    void OpenQualityReport();
 }
 
 /// <summary>The review workflow of the current project, opened on first use and kept while the project stays; the
@@ -60,6 +63,21 @@ public sealed class ReviewSession(ManagerContext context, Project project) : IDi
         {
             context.Log.Warning("rules", "readiness for released not readable", ex);
             return new Dictionary<string, EffectivenessRow>();
+        }
+    }
+
+    /// <summary>The numbers on To do (change add-todo-report-tiles), on a background thread; null when the saved reviews
+    /// cannot be read.</summary>
+    public ReviewPulse? Pulse()
+    {
+        try
+        {
+            return ReportingService.Pulse(Workflow, Project, DateTimeOffset.Now);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or ArgumentException or UnauthorizedAccessException)
+        {
+            context.Log.Warning("review", "numbers of To do not readable", ex);
+            return null;
         }
     }
 

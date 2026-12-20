@@ -72,9 +72,11 @@ Short reads (rules, pull requests, the code of a finding) show a wait indicator 
 Closing the window keeps the manager running in the tray. A click on the icon opens the menu, a double-click opens the
 window.
 
-![The tray menu: status, the project demo, Open manager, Run automation now, Pause automation, Start with Windows and Exit](images/tray.png)
+![The tray menu: status, the project demo, Open manager, Go through findings, Run review now, Run automation now, Pause automation, Start with Windows and Exit](images/tray.png)
 
-The menu shows the status and your projects (a click opens the window on that project), and **Open manager**, **Run
+The menu shows the status and your projects (a click opens the window on that project), and **Open manager**, **Go
+through findings (n)** – the findings of the current project that wait for a decision, straight into the queue –,
+**Run review now** – the open pull requests with your last filters, as on To do; not shown without model access –, **Run
 automation now**, **Pause automation** / **Resume automation** ([chapter 9](09-automation.md)), **Start with Windows**
 and **Exit**. "Exit" asks while jobs run.
 

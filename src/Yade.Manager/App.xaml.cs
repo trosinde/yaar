@@ -214,6 +214,14 @@ public partial class App : System.Windows.Application
                 Tray!.Autostart = !Tray.Autostart;
                 _log.Info("tray", "start with Windows " + (Tray.Autostart ? "on" : "off"));
                 break;
+            case TrayCommand.GoThroughFindings:
+                ShowMain();
+                Tray!.GoThroughFindings();
+                break;
+            case TrayCommand.RunReview:
+                ShowMain();
+                Tray!.RunReviewNow();
+                break;
             case TrayCommand.RunAutomation:
                 _ = Tray!.RunNow();
                 break;

@@ -61,6 +61,22 @@ public sealed class ReviewPagesTests : IDisposable
         Assert.EndsWith(" in 1 pull request", todo.Summary, StringComparison.Ordinal);
         Assert.Equal(findings + todo.Rules.Count, main.Areas.Single(a => a.Area == Area.ToDo).Count);
         Assert.Equal(findings, main.Areas.Single(a => a.Area == Area.Review).Count);
+        Assert.True(todo.HasPulse);
+        Assert.Equal(1, todo.Pulse!.Reviewed);
+        Assert.True(todo.Pulse.TodayCalls > 0);
+
+        // Tray (change polish-tray-menu): the same number, and the queue of the same pull requests.
+        var tray = new TrayViewModel(main, new FakeAutostart());
+        Assert.Equal("Go through findings (" + findings + ")", tray.FindingsLabel);
+        Assert.True(tray.CanGoThrough);
+        Assert.True(tray.CanRunReview);
+        tray.GoThroughFindings();
+        var fromTray = Assert.IsType<FindingQueueViewModel>(main.Page);
+        await fromTray.Loading;
+        Assert.Equal("1 of " + findings, fromTray.Position);
+        main.OpenToDo();
+        todo = Assert.IsType<ToDoPageViewModel>(main.Page);
+        await todo.Loading;
 
         todo.GoThroughCommand.Execute(null);
         var queue = Assert.IsType<FindingQueueViewModel>(main.Page);
