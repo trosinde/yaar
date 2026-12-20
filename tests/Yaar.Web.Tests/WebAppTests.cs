@@ -142,6 +142,58 @@ public sealed class WebAppTests : IDisposable
         Assert.True(project.HasModelAccess);
     }
 
+    /// <summary>A queue of its own that is not started: every job stays where the test puts it.</summary>
+    private ReviewJobs Jobs() => new(_factory.Services.GetRequiredService<IServiceScopeFactory>(),
+        _factory.Services.GetRequiredService<WorkspaceFactory>(), Microsoft.Extensions.Logging.Abstractions.NullLogger<ReviewJobs>.Instance);
+
+    private async Task<Yaar.Web.Data.WebProject> ProjectAsync(IServiceScope scope, string name)
+    {
+        var store = scope.ServiceProvider.GetRequiredService<ProjectStore>();
+        var (project, _) = await store.CreateAsync(name, "test");
+        await store.SaveAsync(project!, new ProjectSettingsInput { ModelEndpoint = "https://llm.example.local/v1", NewApiKey = "synthetic-test-key" }, "test");
+        return project!;
+    }
+
+    [Fact]
+    public async Task One_job_per_project_runs_and_a_busy_project_stops_no_other()
+    {
+        using var scope = _factory.Services.CreateScope();
+        using var jobs = Jobs();
+        var first = await ProjectAsync(scope, "first");
+        var second = await ProjectAsync(scope, "second");
+        jobs.EnqueueGym(first, "DEMO-001", "test");
+        jobs.EnqueueGym(first, "DEMO-002", "test");
+        jobs.EnqueueGym(second, "DEMO-001", "test");
+
+        Assert.Equal("first", jobs.Next()!.Project);
+        Assert.Equal("second", jobs.Next()!.Project);
+        Assert.Null(jobs.Next());
+    }
+
+    [Fact]
+    public async Task After_a_restart_waiting_jobs_wait_again_and_the_interrupted_one_is_named()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var project = await ProjectAsync(scope, "demo");
+        var db = scope.ServiceProvider.GetRequiredService<Yaar.Web.Data.WebDb>();
+        using (var before = Jobs())
+        {
+            before.EnqueueGym(project, "DEMO-001", "test");
+            before.EnqueueGym(project, "DEMO-002", "test");
+            var stopped = before.EnqueueGym(project, "DEMO-003", "test");
+            before.Stop(stopped.Id, "test");
+        }
+
+        db.StoredJobs.OrderBy(j => j.Id).First().Running = true; // killed in the middle of the first
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        using var after = Jobs();
+        after.Restore();
+
+        Assert.Equal(new[] { "waiting", "failed" }, after.All.Select(j => j.State));
+        Assert.Equal("The server stopped in the middle of this job. Start it again.", after.All[1].Error);
+        Assert.Equal("DEMO-002", after.Next()!.RuleId);
+    }
+
     [Fact]
     public async Task A_job_that_waits_is_stopped_once_and_the_pull_request_can_be_started_again()
     {
@@ -149,9 +201,7 @@ public sealed class WebAppTests : IDisposable
         var store = scope.ServiceProvider.GetRequiredService<ProjectStore>();
         var (project, _) = await store.CreateAsync("demo", "test");
         await store.SaveAsync(project!, new ProjectSettingsInput { ModelEndpoint = "https://llm.example.local/v1", NewApiKey = "synthetic-test-key" }, "test");
-        // Not started: every job stays in the queue.
-        using var jobs = new ReviewJobs(_factory.Services.GetRequiredService<IServiceScopeFactory>(),
-            _factory.Services.GetRequiredService<WorkspaceFactory>(), Microsoft.Extensions.Logging.Abstractions.NullLogger<ReviewJobs>.Instance);
+        using var jobs = Jobs();
         var first = jobs.Enqueue(project!, "https://dev.example.local/tfs/Coll/Demo/_git/app", 42, "Add order worker", ReviewTrigger.Hand, "test");
 
         Assert.True(jobs.Stop(first.Id, "admin"));

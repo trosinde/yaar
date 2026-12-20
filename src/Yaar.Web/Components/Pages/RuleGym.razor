@@ -109,6 +109,12 @@
     private async Task LoadAsync(WebProject project)
     {
         var workspace = Workspaces.Open(project);
+        if (!workspace.HasRules)
+        {
+            Navigation.NavigateTo("/train", forceLoad: true); // fetches the rules as a job
+            return;
+        }
+
         try
         {
             var overview = await Task.Run(() => workspace.Rules());

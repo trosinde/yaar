@@ -135,6 +135,36 @@ public sealed class FindingDecision
     public DateTimeOffset At { get; set; }
 }
 
+/// <summary>A job that waits or runs (change change-web-jobs), so a restart of the container loses none; deleted when the job
+/// ends.</summary>
+public sealed class StoredJob
+{
+    public int Id { get; set; }
+
+    public int ProjectId { get; set; }
+
+    /// <summary>review, gym or rules.</summary>
+    public string Kind { get; set; } = "";
+
+    public string? RuleId { get; set; }
+
+    public string Repository { get; set; } = "";
+
+    public int PullRequest { get; set; }
+
+    public string Title { get; set; } = "";
+
+    /// <summary>Hand, Schedule or Webhook.</summary>
+    public string Trigger { get; set; } = "";
+
+    public string StartedBy { get; set; } = "";
+
+    public DateTimeOffset Queued { get; set; }
+
+    /// <summary>The job had started; still set at the next start, the server was killed in the middle of it.</summary>
+    public bool Running { get; set; }
+}
+
 /// <summary>Who did what and when; metadata only, never secrets, code or findings.</summary>
 public sealed class AuditEntry
 {
@@ -158,6 +188,8 @@ public sealed class WebDb(DbContextOptions<WebDb> options) : IdentityDbContext<W
 
     public DbSet<FindingDecision> FindingDecisions => Set<FindingDecision>();
 
+    public DbSet<StoredJob> StoredJobs => Set<StoredJob>();
+
     /// <summary>One decision per finding; <see cref="SchemaUpgrade"/> makes the same index in an older database.</summary>
     public const string DecisionIndex = "IX_FindingDecisions_Finding";
 
@@ -171,6 +203,7 @@ public sealed class WebDb(DbContextOptions<WebDb> options) : IdentityDbContext<W
         builder.Entity<Membership>().HasOne<WebProject>().WithMany().HasForeignKey(m => m.ProjectId).OnDelete(DeleteBehavior.Cascade);
         builder.Entity<FindingDecision>().HasIndex(d => new { d.ProjectId, d.Repository, d.PullRequest, d.SourceCommit, d.RuleId, d.File, d.Line, d.Occurrence })
             .IsUnique().HasDatabaseName(DecisionIndex);
+        builder.Entity<StoredJob>().HasOne<WebProject>().WithMany().HasForeignKey(j => j.ProjectId).OnDelete(DeleteBehavior.Cascade);
         builder.Entity<FindingDecision>().HasOne<WebProject>().WithMany().HasForeignKey(d => d.ProjectId).OnDelete(DeleteBehavior.Cascade);
     }
 

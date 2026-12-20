@@ -42,7 +42,7 @@ public sealed class WebJob
     public required int Id { get; init; }
     public required int ProjectId { get; init; }
     public required string Project { get; init; }
-    /// <summary>review or gym.</summary>
+    /// <summary>review, gym or rules (fetching the rules).</summary>
     public string Kind { get; init; } = "review";
     public string? RuleId { get; init; }
     public required string Repository { get; init; }
@@ -50,6 +50,8 @@ public sealed class WebJob
     public required string Title { get; init; }
     public required ReviewTrigger Trigger { get; init; }
     public required string StartedBy { get; init; }
+    /// <summary>The row that keeps the job over a restart.</summary>
+    public int StoredId { get; set; }
     public DateTimeOffset Queued { get; init; } = DateTimeOffset.UtcNow;
     public DateTimeOffset? Started { get; set; }
     public DateTimeOffset? Finished { get; set; }
@@ -66,11 +68,15 @@ public sealed class WebJob
     public bool Active => State is "waiting" or "running";
 }
 
-/// <summary>The review queue of the container (concept: long runs do not depend on the browser). One review at a time;
-/// a pull request already waiting or running is not queued twice.</summary>
+/// <summary>The queue of the container (concept: long runs do not depend on the browser; change change-web-jobs). One job at a time per
+/// project and at most <see cref="MaxProjects"/> projects at once, so a project that hangs stops no other. What waits is in the
+/// database and goes on after a restart; what already waits or runs is not queued twice.</summary>
 public sealed partial class ReviewJobs(IServiceScopeFactory scopes, WorkspaceFactory workspaces, ILogger<ReviewJobs> logger) : BackgroundService
 {
-    private readonly Channel<WebJob> _queue = Channel.CreateUnbounded<WebJob>();
+    /// <summary>Projects that work at the same time; more would only share the same model endpoint and disk.</summary>
+    public const int MaxProjects = 3;
+
+    private readonly Channel<bool> _wake = Channel.CreateBounded<bool>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite });
     private readonly ConcurrentDictionary<int, WebJob> _jobs = new();
     private readonly IServiceScopeFactory _scopes = scopes ?? throw new ArgumentNullException(nameof(scopes));
     private readonly WorkspaceFactory _workspaces = workspaces ?? throw new ArgumentNullException(nameof(workspaces));
@@ -97,34 +103,7 @@ public sealed partial class ReviewJobs(IServiceScopeFactory scopes, WorkspaceFac
     {
         ArgumentNullException.ThrowIfNull(project);
         RequireModelAccess(project);
-        lock (_jobs)
-        {
-            var existing = _jobs.Values.FirstOrDefault(j => j.Active && j.ProjectId == project.Id && j.Repository == repository && j.PullRequest == pullRequest);
-            if (existing is not null)
-            {
-                return existing;
-            }
-
-            var job = new WebJob
-            {
-                Id = Interlocked.Increment(ref _next),
-                ProjectId = project.Id,
-                Project = project.Name,
-                Repository = repository,
-                PullRequest = pullRequest,
-                Title = title,
-                Trigger = trigger,
-                StartedBy = by,
-            };
-            _jobs[job.Id] = job;
-            foreach (var old in _jobs.Values.Where(j => !j.Active).OrderByDescending(j => j.Id).Skip(100).ToList())
-            {
-                _jobs.TryRemove(old.Id, out _);
-            }
-
-            _queue.Writer.TryWrite(job);
-            return job;
-        }
+        return Add(j => j.Repository == repository && j.PullRequest == pullRequest, project, "review", null, repository, pullRequest, title, trigger, by);
     }
 
     /// <summary>Queues a gym measurement of one rule unless it already waits or runs.</summary>
@@ -132,10 +111,25 @@ public sealed partial class ReviewJobs(IServiceScopeFactory scopes, WorkspaceFac
     {
         ArgumentNullException.ThrowIfNull(project);
         RequireModelAccess(project);
+        return Add(j => j.RuleId == ruleId, project, "gym", ruleId, "", 0, "Measure " + ruleId, ReviewTrigger.Hand, by);
+    }
+
+    /// <summary>Queues a look at the rule repository: the first clone, or what is new on the branch. Asks no model.</summary>
+    public WebJob EnqueueRules(WebProject project, string by)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        return Add(_ => true, project, "rules", null, "", 0, "Fetch the rules", ReviewTrigger.Hand, by);
+    }
+
+    /// <summary>The newest look at the rule repository of a project, or null.</summary>
+    public WebJob? LastRules(int projectId) => _jobs.Values.Where(j => j.ProjectId == projectId && j.Kind == "rules").MaxBy(j => j.Id);
+
+    private WebJob Add(Func<WebJob, bool> same, WebProject project, string kind, string? ruleId, string repository, int pullRequest, string title,
+        ReviewTrigger trigger, string by)
+    {
         lock (_jobs)
         {
-            var existing = _jobs.Values.FirstOrDefault(j => j.Active && j.ProjectId == project.Id && j.Kind == "gym" && j.RuleId == ruleId);
-            if (existing is not null)
+            if (_jobs.Values.FirstOrDefault(j => j.Active && j.ProjectId == project.Id && j.Kind == kind && same(j)) is { } existing)
             {
                 return existing;
             }
@@ -145,18 +139,111 @@ public sealed partial class ReviewJobs(IServiceScopeFactory scopes, WorkspaceFac
                 Id = Interlocked.Increment(ref _next),
                 ProjectId = project.Id,
                 Project = project.Name,
-                Kind = "gym",
+                Kind = kind,
                 RuleId = ruleId,
-                Repository = "",
-                PullRequest = 0,
-                Title = "Measure " + ruleId,
-                Trigger = ReviewTrigger.Hand,
+                Repository = repository,
+                PullRequest = pullRequest,
+                Title = title,
+                Trigger = trigger,
                 StartedBy = by,
             };
+            Store(job);
             _jobs[job.Id] = job;
-            _queue.Writer.TryWrite(job);
+            foreach (var old in _jobs.Values.Where(j => !j.Active).OrderByDescending(j => j.Id).Skip(100).ToList())
+            {
+                _jobs.TryRemove(old.Id, out _);
+            }
+
+            _wake.Writer.TryWrite(true);
             return job;
         }
+    }
+
+    private void Store(WebJob job)
+    {
+        using var scope = _scopes.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<WebDb>();
+        var row = new StoredJob
+        {
+            ProjectId = job.ProjectId,
+            Kind = job.Kind,
+            RuleId = job.RuleId,
+            Repository = job.Repository,
+            PullRequest = job.PullRequest,
+            Title = job.Title,
+            Trigger = job.Trigger.ToString(),
+            StartedBy = job.StartedBy,
+            Queued = job.Queued,
+        };
+        db.StoredJobs.Add(row);
+        db.SaveChanges();
+        job.StoredId = row.Id;
+    }
+
+    /// <summary>Marks the stored job as running or waiting, or removes it with null.</summary>
+    private void Mark(WebJob job, bool? running)
+    {
+        using var scope = _scopes.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<WebDb>();
+        if (db.StoredJobs.FirstOrDefault(j => j.Id == job.StoredId) is not { } row)
+        {
+            return; // the project was deleted
+        }
+
+        if (running is { } now)
+        {
+            row.Running = now;
+        }
+        else
+        {
+            db.StoredJobs.Remove(row);
+        }
+
+        db.SaveChanges();
+    }
+
+    /// <summary>Reads the jobs a restart left behind: what waited waits again; what the server was killed in is shown as failed and not
+    /// started again by itself, because it may be what killed it.</summary>
+    public void Restore()
+    {
+        using var scope = _scopes.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<WebDb>();
+        var names = db.Projects.AsNoTracking().ToDictionary(p => p.Id, p => p.Name);
+        lock (_jobs)
+        {
+            var known = _jobs.Values.Select(j => j.StoredId).ToHashSet();
+            foreach (var row in db.StoredJobs.OrderBy(j => j.Id).ToList().Where(r => !known.Contains(r.Id)))
+            {
+                var job = new WebJob
+                {
+                    Id = Interlocked.Increment(ref _next),
+                    StoredId = row.Id,
+                    ProjectId = row.ProjectId,
+                    Project = names.GetValueOrDefault(row.ProjectId, ""),
+                    Kind = row.Kind,
+                    RuleId = row.RuleId,
+                    Repository = row.Repository,
+                    PullRequest = row.PullRequest,
+                    Title = row.Title,
+                    Trigger = Enum.TryParse<ReviewTrigger>(row.Trigger, out var trigger) ? trigger : ReviewTrigger.Hand,
+                    StartedBy = row.StartedBy,
+                    Queued = row.Queued,
+                };
+                if (row.Running)
+                {
+                    job.State = "failed";
+                    job.Step = "failed";
+                    job.Error = "The server stopped in the middle of this job. Start it again.";
+                    job.Finished = DateTimeOffset.UtcNow;
+                    db.StoredJobs.Remove(row);
+                }
+
+                _jobs[job.Id] = job;
+            }
+        }
+
+        db.SaveChanges();
+        _wake.Writer.TryWrite(true);
     }
 
     /// <summary>Stops a job that waits or runs; false when it has ended already. The page checks the right.</summary>
@@ -181,6 +268,7 @@ public sealed partial class ReviewJobs(IServiceScopeFactory scopes, WorkspaceFac
                 job.State = "stopped";
                 job.Step = "stopped by " + by;
                 job.Finished = DateTimeOffset.UtcNow;
+                Mark(job, null);
             }
 
             return true;
@@ -206,36 +294,68 @@ public sealed partial class ReviewJobs(IServiceScopeFactory scopes, WorkspaceFac
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        await foreach (var job in _queue.Reader.ReadAllAsync(stoppingToken).ConfigureAwait(false))
+        Restore();
+        var running = new List<Task>();
+        try
         {
-            await RunAsync(job, stoppingToken).ConfigureAwait(false);
+            while (await _wake.Reader.WaitToReadAsync(stoppingToken).ConfigureAwait(false))
+            {
+                _wake.Reader.TryRead(out _);
+                running.RemoveAll(t => t.IsCompleted);
+                while (Next() is { } job)
+                {
+                    running.Add(Task.Run(() => RunAsync(job, stoppingToken), CancellationToken.None));
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The server stops.
+        }
+
+        await Task.WhenAll(running).ConfigureAwait(false);
+    }
+
+    /// <summary>Takes the oldest waiting job of a project that does nothing at the moment, or null.</summary>
+    internal WebJob? Next()
+    {
+        lock (_jobs)
+        {
+            var busy = _jobs.Values.Where(j => j.State == "running").Select(j => j.ProjectId).ToHashSet();
+            var job = busy.Count >= MaxProjects ? null : _jobs.Values.Where(j => j.State == "waiting" && !busy.Contains(j.ProjectId)).MinBy(j => j.Id);
+            if (job is not null)
+            {
+                _stops[job.Id] = new CancellationTokenSource();
+                job.State = "running";
+                job.Started = DateTimeOffset.UtcNow;
+                job.Step = job.Kind == "rules" ? "fetching the rules" : "fetching the pull request";
+            }
+
+            return job;
         }
     }
 
     private async Task RunAsync(WebJob job, CancellationToken stoppingToken)
     {
-        using var stop = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
-        lock (_jobs)
-        {
-            if (!job.Active)
-            {
-                return; // stopped while it waited
-            }
-
-            _stops[job.Id] = stop;
-            job.State = "running";
-            job.Started = DateTimeOffset.UtcNow;
-            job.Step = "fetching the pull request";
-        }
-
+        using var mine = _stops[job.Id];
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken, mine.Token);
         var cancel = stop.Token;
         using var scope = _scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<WebDb>();
         try
         {
+            Mark(job, true);
             var project = await db.Projects.AsNoTracking().FirstOrDefaultAsync(p => p.Id == job.ProjectId, cancel).ConfigureAwait(false)
                 ?? throw new InvalidOperationException("the project was deleted");
             var workspace = _workspaces.Open(project, cancel);
+            if (job.Kind == "rules")
+            {
+                await Task.Run(workspace.FetchRules, cancel).ConfigureAwait(false);
+                job.State = "done";
+                job.Step = "done";
+                return;
+            }
+
             if (job.Kind == "gym")
             {
                 job.Step = "preparing the cases";
@@ -261,7 +381,13 @@ public sealed partial class ReviewJobs(IServiceScopeFactory scopes, WorkspaceFac
             job.State = "stopped";
             job.Step = "stopped by " + job.StoppedBy;
         }
-        catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
+        catch (Exception) when (stoppingToken.IsCancellationRequested)
+        {
+            // The server stops: the job waits in the database and runs after the next start.
+            job.State = "waiting";
+            job.Step = "waits for the next start";
+        }
+        catch (Exception ex)
         {
             job.State = "failed";
             job.Error = ex.Message;
@@ -270,22 +396,40 @@ public sealed partial class ReviewJobs(IServiceScopeFactory scopes, WorkspaceFac
         }
         finally
         {
-            job.Finished = DateTimeOffset.UtcNow;
             lock (_jobs)
             {
                 _stops.TryRemove(job.Id, out _);
             }
 
-            db.AuditEntries.Add(new AuditEntry
-            {
-                At = DateTimeOffset.UtcNow,
-                Who = job.StoppedBy ?? job.StartedBy,
-                What = job.Kind == "gym"
-                    ? $"measured {job.RuleId} in {job.Project}: {job.State}"
-                    : $"review of pull request {job.PullRequest} in {job.Project} ({job.Trigger.ToString().ToLowerInvariant()}): {job.State}",
-            });
-            await db.SaveChangesAsync(CancellationToken.None).ConfigureAwait(false);
+            await EndAsync(job, db).ConfigureAwait(false);
+            _wake.Writer.TryWrite(true);
         }
+    }
+
+    private async Task EndAsync(WebJob job, WebDb db)
+    {
+        if (job.State == "waiting")
+        {
+            Mark(job, false);
+            return;
+        }
+
+        job.Finished = DateTimeOffset.UtcNow;
+        Mark(job, null);
+        if (job.Kind == "rules")
+        {
+            return; // reading changes nothing
+        }
+
+        db.AuditEntries.Add(new AuditEntry
+        {
+            At = DateTimeOffset.UtcNow,
+            Who = job.StoppedBy ?? job.StartedBy,
+            What = job.Kind == "gym"
+                ? $"measured {job.RuleId} in {job.Project}: {job.State}"
+                : $"review of pull request {job.PullRequest} in {job.Project} ({job.Trigger.ToString().ToLowerInvariant()}): {job.State}",
+        });
+        await db.SaveChangesAsync(CancellationToken.None).ConfigureAwait(false);
     }
 
     private static string Version => typeof(ReviewJobs).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
