@@ -30,7 +30,56 @@ on:
       - '.github/workflows/screenshots.yml'
   workflow_dispatch:
     inputs:
-      # YADE Web runs from its published output on the Windows runner, not in the container: the browser then has the fonts
+      commit:
+        description: On a branch other than main, commit changed pictures to that branch
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+
+jobs:
+  render:
+    name: Render screenshots (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Render
+        shell: pwsh
+        run: dotnet run -c Release --project tools/Screenshots -- .
+
+      - name: Upload screenshots
+        uses: actions/upload-artifact@v7
+        with:
+          name: screenshots
+          path: |
+            docs/manual/images/*.png
+            docs/assets/*.png
+          if-no-files-found: error
+
+      # Open drop-down, calendar, title bar and the gym models: only to look at in a pull request, never committed.
+      - name: Upload pictures of the controls
+        uses: actions/upload-artifact@v7
+        with:
+          name: controls
+          path: artifacts/controls/*.png
+          if-no-files-found: warn
+
+  # YADE Web runs from its published output on the Windows runner, not in the container: the browser then has the fonts
   # of a user on Windows. Fresh data folder, example addresses only; nothing outside the runner is contacted.
   render-web:
     name: Render web screenshots (Windows)
@@ -89,55 +138,6 @@ on:
           name: screenshots-web
           path: docs/manual/images/web-*.png
           if-no-files-found: error
-
-  commit:
-        description: On a branch other than main, commit changed pictures to that branch
-        type: boolean
-        default: false
-
-permissions:
-  contents: read
-
-concurrency:
-  group: screenshots-${{ github.ref }}
-  cancel-in-progress: true
-
-env:
-  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
-  DOTNET_NOLOGO: '1'
-
-jobs:
-  render:
-    name: Render screenshots (Windows)
-    runs-on: windows-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-dotnet@v6
-        with:
-          global-json-file: global.json
-
-      - name: Render
-        shell: pwsh
-        run: dotnet run -c Release --project tools/Screenshots -- .
-
-      - name: Upload screenshots
-        uses: actions/upload-artifact@v7
-        with:
-          name: screenshots
-          path: |
-            docs/manual/images/*.png
-            docs/assets/*.png
-          if-no-files-found: error
-
-      # Open drop-down, calendar, title bar and the gym models: only to look at in a pull request, never committed.
-      - name: Upload pictures of the controls
-        uses: actions/upload-artifact@v7
-        with:
-          name: controls
-          path: artifacts/controls/*.png
-          if-no-files-found: warn
 
   commit:
     name: Commit screenshots to the branch
