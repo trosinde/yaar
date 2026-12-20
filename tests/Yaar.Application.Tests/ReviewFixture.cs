@@ -229,7 +229,7 @@ internal sealed class ReviewFixture : IDisposable
 
             if (ThreadsFail && request.Method == HttpMethod.Get && path.EndsWith("/threads", StringComparison.Ordinal))
             {
-                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable) { Content = new StringContent("busy") });
+                return Task.FromResult(Json("busy", HttpStatusCode.ServiceUnavailable));
             }
 
             var id = int.TryParse(path.Split('/').Reverse().FirstOrDefault(p => p.All(char.IsDigit) && p.Length > 0), out var n) ? n : 42;
@@ -251,8 +251,8 @@ internal sealed class ReviewFixture : IDisposable
         }
 
         /// <summary>The response goes to the caller, which disposes it.</summary>
-        private static HttpResponseMessage Json(string json) =>
-            new(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
+        private static HttpResponseMessage Json(string json, HttpStatusCode status = HttpStatusCode.OK) =>
+            new(status) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
     }
 
     /// <summary>Model calls to the fake models, everything else to the fake Azure DevOps.</summary>

@@ -219,7 +219,12 @@ public sealed class ProjectWorkspace
     {
         var review = ReviewStore.History(ReviewsFolder, repository, pullRequest)
             .FirstOrDefault(r => r.SourceCommit.Equals(sourceCommit, StringComparison.OrdinalIgnoreCase));
-        return review?.Findings.FirstOrDefault(f => f.Number == number && f.RuleId == ruleId) is { } finding
+        if (review is null)
+        {
+            return null;
+        }
+
+        return review.Findings.FirstOrDefault(f => f.Number == number && f.RuleId == ruleId) is { } finding
             ? (finding, TriageMatch.OccurrenceOf(review.Findings, finding))
             : null;
     }

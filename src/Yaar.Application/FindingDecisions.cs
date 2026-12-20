@@ -45,6 +45,7 @@ public sealed class FindingDecisions
     private readonly Func<SignedInUser> _me;
     private readonly Func<WikiSettings?>? _wiki;
 
+    /// <summary>The workflow for one repository, one store and one person.</summary>
     /// <param name="service">The repository the pull requests belong to.</param>
     /// <param name="store">Where the decisions are kept.</param>
     /// <param name="rulesRoot">The rule folder for test cases, wiki links and the line tolerance; null without one.</param>
