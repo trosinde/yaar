@@ -117,7 +117,7 @@
     protected override async Task OnPageAsync()
     {
         Input ??= new TrainInput();
-        if (Project is null || !Rights.CanSeeTrain || !Rights.CanSeeProject(Project.Id))
+        if (Project is null || !Rights.CanSeeTrain(Project.Id))
         {
             Refuse();
             return;

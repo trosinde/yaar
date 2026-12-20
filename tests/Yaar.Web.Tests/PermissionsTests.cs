@@ -14,7 +14,7 @@ public sealed class PermissionsTests
         var reviewer = Of(false, (1, ProjectRole.Reviewer));
 
         Assert.False(reviewer.CanStartReview(1));
-        Assert.False(reviewer.CanSeeTrain);
+        Assert.False(reviewer.CanSeeTrain(1));
         Assert.False(reviewer.CanSeeAdmin);
         Assert.False(reviewer.CanEditProject(1));
         Assert.False(reviewer.CanManageMembers(1));
@@ -35,7 +35,8 @@ public sealed class PermissionsTests
         Assert.True(admin.CanManageMembers(1));
         Assert.False(admin.CanManageMembers(3));
         Assert.False(admin.CanSeeProject(3));
-        Assert.True(admin.CanSeeTrain);
+        Assert.True(admin.CanSeeTrain(1));
+        Assert.False(admin.CanSeeTrain(2));
         Assert.False(admin.CanCreateProjects);
         Assert.False(admin.CanDeleteProjects);
         Assert.False(admin.CanManageServer);
@@ -50,7 +51,7 @@ public sealed class PermissionsTests
         Assert.True(server.CanStartReview(7));
         Assert.True(server.CanEditProject(7));
         Assert.True(server.CanSeeProject(7));
-        Assert.True(server.CanCreateProjects && server.CanDeleteProjects && server.CanManageServer && server.CanSeeTrain && server.CanSeeAdmin);
+        Assert.True(server.CanCreateProjects && server.CanDeleteProjects && server.CanManageServer && server.CanSeeTrain(7) && server.CanSeeAdmin);
         Assert.Equal("Server admin", server.Title);
     }
 

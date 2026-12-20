@@ -127,7 +127,8 @@ their last review by severity, how many are decided, and "new commit since" when
 
 ## Train
 
-**Train** is for project admins and server admins; reviewers do not see it.
+**Train** is for project admins and server admins; reviewers do not see it. The role in the chosen project counts: an admin of one
+project who is a reviewer in another has no Train there.
 
 - **Rules** lists the rules of the project with status, level, model, quality and the next step. **Measure** runs the gym
   for the rule as a job (see **Jobs**); **Results** opens its gym page.
