@@ -226,7 +226,7 @@ public sealed class ReviewCommandTests : IDisposable
     }
 
     [Fact]
-    public void Review_of_the_active_rules_records_usage_and_a_single_rule_does_not()
+    public void Review_of_the_active_rules_records_usage_and_a_single_rule_counts_for_cost_only()
     {
         var stats = Path.Join(_temp, "stats");
         UseKnownModelForDemo003();
@@ -243,21 +243,29 @@ public sealed class ReviewCommandTests : IDisposable
         Assert.Equal(new[] { "DEMO-003", "DEMO-004" }, record.Rules.Select(r => r.Id));
         Assert.All(record.Rules, r => Assert.Equal(Yade.Core.Review.RuleOutcome.Finding, r.Outcome));
 
-        Run("run", _rules, "--pr", "42", "--rule", "DEMO-001", "--stats", stats);
+        Assert.All(record.Rules, r => Assert.NotNull(r.Status));
 
-        Assert.Single(new Yade.Core.Stats.UsageOutbox(stats).Pending());
+        var (_, single) = Run("run", _rules, "--pr", "42", "--rule", "DEMO-001", "--stats", stats);
+
+        Assert.DoesNotContain(single, l => l.StartsWith("Usage statistics:", StringComparison.Ordinal));
+        var records = new Yade.Core.Stats.UsageOutbox(stats).Pending().Select(p => p.Record).ToList();
+        Assert.Equal(2, records.Count);
+        var test = Assert.Single(records, r => r.Kind == Yade.Core.Stats.UsageRecord.RuleTestKind);
+        Assert.Equal("DEMO-001", Assert.Single(test.Rules).Id);
+        Assert.False(test.CountsForUsage);
     }
 
     [Fact]
-    public void Review_without_rule_remote_records_nothing()
+    public void Review_without_rule_remote_keeps_the_cost_on_this_computer()
     {
         var stats = Path.Join(_temp, "stats");
         UseKnownModelForDemo003();
 
         var (_, lines) = Run("run", _rules, "--pr", "42", "--stats", stats);
 
-        Assert.Contains(lines, l => l.StartsWith("Usage statistics: not recorded, the rule folder has no remote", StringComparison.Ordinal));
-        Assert.Empty(new Yade.Core.Stats.UsageOutbox(stats).Pending());
+        Assert.Contains("Usage statistics: not collected, the rule folder has no remote 'origin'; costs are counted on this computer only.", lines);
+        var record = Assert.Single(new Yade.Core.Stats.UsageOutbox(stats).Pending()).Record;
+        Assert.StartsWith(Yade.Core.Stats.UsageRecord.LocalPrefix, record.RulesRepository, StringComparison.Ordinal);
     }
 
     [Fact]

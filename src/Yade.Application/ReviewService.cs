@@ -22,9 +22,13 @@ public sealed record ReviewRunOptions(string? ModelsFile = null, string? Cache =
 /// <summary>What happened to the usage record of a review (change add-rule-usage-stats).</summary>
 public enum UsageRecording
 {
-    /// <summary>Single-rule runs (rule improvement) are not counted.</summary>
+    /// <summary>Single-rule run (rule improvement): recorded for the cost only, not for the usage statistics.</summary>
     NotCounted,
+
+    /// <summary>Statistics switched off in <c>yade.json</c>: recorded for the cost only.</summary>
     SwitchedOff,
+
+    /// <summary>The rule folder has no remote: recorded, but the cost is counted on this computer only.</summary>
     NoRemote,
     Recorded,
     Failed,
@@ -139,37 +143,35 @@ public sealed class ReviewService : IDisposable
         return result with { Findings = findings, Selection = plan.Selection.Describe() };
     }
 
-    /// <summary>Saves the review and, unless it ran a single rule, records the rules' usage in the local outbox.
-    /// <paramref name="version"/> is the client's version for the usage record.</summary>
+    /// <summary>Saves the review and records the cost of its calls in the local outbox (change fix-costs-count-every-call):
+    /// a review over several rules for the usage statistics too, a single-rule run and a review with statistics switched
+    /// off for the cost only; without a remote the record stays on this computer. <paramref name="version"/> is the
+    /// client's version for the usage record.</summary>
     public ReviewSaved Save(ReviewPlan plan, ReviewResult result, ReviewRunOptions options, string version)
     {
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(options);
         var file = ReviewStore.Save(Reviews, result);
-        // Single-rule runs (rule development and improvement) would distort the usage statistics.
-        if (plan.Selection.RuleId is not null)
-        {
-            return new ReviewSaved(file, UsageRecording.NotCounted, null);
-        }
-
-        if (!plan.Loaded.Config.Stats.Enabled)
-        {
-            return new ReviewSaved(file, UsageRecording.SwitchedOff, null);
-        }
-
+        // Single-rule runs (rule development and improvement) would distort the usage statistics, but they cost money.
+        var (kind, usage) = plan.Selection.RuleId is not null ? (UsageRecord.RuleTestKind, UsageRecording.NotCounted)
+            : !plan.Loaded.Config.Stats.Enabled ? (UsageRecord.CostOnlyKind, UsageRecording.SwitchedOff)
+            : (UsageRecord.ReviewKind, UsageRecording.Recorded);
         var remote = _environment.Git.Run(plan.Root, "remote", "get-url", "origin");
-        if (!remote.Succeeded || remote.Output.Length == 0)
+        var hasRemote = remote.Succeeded && remote.Output.Length > 0;
+        var repository = hasRemote ? remote.Output : UsageRecord.LocalPrefix + Path.GetFullPath(plan.Root);
+        if (!hasRemote && usage != UsageRecording.NotCounted)
         {
-            return new ReviewSaved(file, UsageRecording.NoRemote, null);
+            usage = UsageRecording.NoRemote;
         }
 
         var folder = UsageOutbox.ResolveFolder(options.StatsFolder, _environment.Variables);
         try
         {
-            var record = UsageRecord.From(result, remote.Output, pipeline: !string.IsNullOrEmpty(_environment.Variables("TF_BUILD")),
-                version, DateTimeOffset.UtcNow);
+            var statuses = plan.Rules.DistinctBy(r => r.Id, StringComparer.Ordinal).ToDictionary(r => r.Id, r => r.Status.ToString().ToLowerInvariant(), StringComparer.Ordinal);
+            var record = UsageRecord.From(result, repository, pipeline: !string.IsNullOrEmpty(_environment.Variables("TF_BUILD")),
+                version, DateTimeOffset.UtcNow, kind, id => statuses.GetValueOrDefault(id));
             new UsageOutbox(folder).Write(record);
-            return new ReviewSaved(file, UsageRecording.Recorded, null);
+            return new ReviewSaved(file, usage, null);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {

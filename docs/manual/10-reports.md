@@ -105,13 +105,22 @@ with the rule repository, not only this computer.
 The page reads the usage statistics of the branch `yade-stats` and the gym results under `evaluation/results/` of the
 rule branch. It fetches them when it opens, at most every five minutes; **Refresh** fetches at once. The line under the
 title says when the data was read and how many notes of this computer are not pushed yet (they count all the same).
-When the rule repository cannot be reached, the page shows the last data with a warning instead of only your own.
+When the rule repository cannot be reached, the page shows the last data with a warning instead of only your own. A
+rule folder without a remote `origin` has nothing to share: the page then shows the costs of this computer only and
+says so.
+
+Every model call counts – whatever the status of the rule (draft, observe, released), whether it ran in a review over
+several rules, alone for a rule test or improvement, or in the gym, and also when the usage statistics are switched off
+in `yade.json`.
 
 Reading the rule repository runs as a job: the jobs list shows the step and **Stop**, and you can use other pages
 meanwhile. For five minutes the page then opens at once; **Refresh** reads again.
 
-- **Cards**: cost of the running year so far, its expected total, the projection of the next year, and the execution
-  cost per reviewed pull request of the last full month.
+- **Cards**: cost of the running year so far – execution split into released and observe/draft rules –, its expected
+  total, the projection of the next year, and the execution cost per reviewed pull request of the last full month.
+- **Cost per month**: one bar per month of the selected year, execution and training stacked; the running month (`*`)
+  shows its expected total as an outline, the next month its forecast. A month with calls without price is marked. Click
+  a bar to select the month in the tables.
 - **Years**: past years with their actual cost; the running year as actual → expected; the next year as projection.
   Execution and training stay apart, each with the total.
 - **Months** of the selected year: execution, training, total, reviewed pull requests, cost per pull request, rules
@@ -123,7 +132,10 @@ meanwhile. For five minutes the page then opens at once; **Refresh** reads again
 How it projects: execution takes the mean of the last three full months; training takes the new rules per month of the
 last three full months × the training cost per created rule. The running month is extrapolated from its days so far.
 Below 14 days of data there is no projection. All amounts are estimates from tokens and the price list
-(`models.json`); calls of GitHub Copilot models are counted but not priced. Not included: grouping review comments
+(`models.json`); a call that ran before its model had a price is priced from its tokens with today's list. Calls
+without a price are never added as 0: the amount reads like `12.40 USD + 37 calls without price`, and the note names
+the models – GitHub Copilot calls are billed by your plan, other models get a price in **Settings › Models › Update
+pricing**. The same text stands wherever a cost is shown: the header of a review run, the quality report and To do. Not included: grouping review comments
 into rule candidates in OpenCode (Train › New rules) runs outside YADE; only measuring the drafts in the gym is counted.
 
 **Export Markdown and CSV** writes both files into the folder `reports` next to `projects.json` and opens the Markdown

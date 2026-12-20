@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using Yade.Core;
+using Yade.Core.Models;
 using Yade.Core.Stats;
 
 namespace Yade.Application;
@@ -32,7 +33,8 @@ public sealed class CostService(YadeEnvironment environment)
 
     private readonly YadeEnvironment _environment = environment ?? throw new ArgumentNullException(nameof(environment));
 
-    private sealed record CostData(IReadOnlyList<UsageRecord> Records, IReadOnlyList<TrainingRun> Trainings, IReadOnlyList<RuleLife> Lives, DateTimeOffset At);
+    private sealed record CostData(IReadOnlyList<UsageRecord> Records, IReadOnlyList<TrainingRun> Trainings, IReadOnlyList<RuleLife> Lives,
+        IReadOnlyDictionary<string, string> Statuses, DateTimeOffset At);
 
     /// <summary>The overview of <paramref name="project"/> as of <paramref name="now"/>; <paramref name="refresh"/> reads
     /// the rule repository even when the last read is younger than <see cref="MaxAge"/>. <paramref name="cancel"/> is
@@ -42,6 +44,19 @@ public sealed class CostService(YadeEnvironment environment)
     {
         ArgumentNullException.ThrowIfNull(project);
         var key = Path.GetFullPath(project.Rules);
+        var folder = UsageOutbox.ResolveFolder(statsFolder, _environment.Variables);
+        var remote = Remote(project.Rules);
+        var prices = Prices();
+        if (remote is null)
+        {
+            // No rule repository to share: the costs of this computer only, from its outbox (change fix-costs-count-every-call).
+            var own = UsageRecord.LocalPrefix + key;
+            List<UsageRecord> mine = [.. new UsageOutbox(folder).Pending(null).Where(p => p.Record.RulesRepository == own).Select(p => p.Record)];
+            var statuses = Statuses(project.Rules);
+            var alone = CostReport.Build(mine, [], [], now, plannedRules, prices, id => statuses.GetValueOrDefault(id));
+            return new CostOverview(alone, now, 0, "The rule folder has no remote 'origin': costs of this computer only.");
+        }
+
         string? warning = null;
         CostData? cached = Cache.TryGetValue(key, out var found) ? found : null;
         CostData data;
@@ -68,10 +83,9 @@ public sealed class CostService(YadeEnvironment environment)
             }
         }
 
-        var folder = UsageOutbox.ResolveFolder(statsFolder, _environment.Variables);
-        var remote = Remote(project.Rules);
-        List<UsageRecord> local = remote is null ? [] : [.. new UsageOutbox(folder).Pending(null).Where(p => p.Record.RulesRepository == remote).Select(p => p.Record)];
-        var report = CostReport.Build(data.Records.Concat(local), data.Trainings, data.Lives, now, plannedRules);
+        List<UsageRecord> local = [.. new UsageOutbox(folder).Pending(null).Where(p => p.Record.RulesRepository == remote).Select(p => p.Record)];
+        var report = CostReport.Build(data.Records.Concat(local), data.Trainings, data.Lives, now, plannedRules, prices,
+            id => data.Statuses.GetValueOrDefault(id));
         return new CostOverview(report, data.At, local.Count(l => data.Records.All(r => r.Id != l.Id)), warning);
     }
 
@@ -84,6 +98,7 @@ public sealed class CostService(YadeEnvironment environment)
 
     private CostData Read(Project project, DateTimeOffset now, string? statsFolder, IProgress<CostStep>? steps, CancellationToken cancel)
     {
+        var prices = Prices();
         void Step(string text, double fraction)
         {
             cancel.ThrowIfCancellationRequested();
@@ -118,7 +133,7 @@ public sealed class CostService(YadeEnvironment environment)
             // A result file never changes once written: the local copy is the same file, read without a git call.
             var local = Path.Join(root, path);
             var json = File.Exists(local) ? File.ReadAllText(local) : git.RunUntrimmed(root, "show", reference + ":" + path) is { Succeeded: true } shown ? shown.Output : null;
-            if (json is not null && CostReport.ParseResult(json) is { } runs)
+            if (json is not null && CostReport.ParseResult(json, prices) is { } runs)
             {
                 trainings.AddRange(runs);
             }
@@ -126,10 +141,32 @@ public sealed class CostService(YadeEnvironment environment)
 
         Step("reading the history of the rules …", 0.8);
         var history = RuleHistory.Read(git, root, reference);
-        List<RuleLife> lives = [.. RuleLoader.Load(root).Rules.Select(r => history.TryGetValue(r.RelativePath, out var life)
+        var loaded = RuleLoader.Load(root).Rules;
+        List<RuleLife> lives = [.. loaded.Select(r => history.TryGetValue(r.RelativePath, out var life)
             ? new RuleLife(r.Id, life.Created, life.Released)
             : new RuleLife(r.Id, null, null))];
-        return new CostData(records, trainings, lives, now);
+        return new CostData(records, trainings, lives, Statuses(root), now);
+    }
+
+    /// <summary>Current status of each rule, for usage entries written before the status was kept.</summary>
+    private static Dictionary<string, string> Statuses(string root) => Directory.Exists(root)
+        ? RuleLoader.Load(root).Rules.DistinctBy(r => r.Id, StringComparer.Ordinal)
+            .ToDictionary(r => r.Id, r => r.Status.ToString().ToLowerInvariant(), StringComparer.Ordinal)
+        : new Dictionary<string, string>(StringComparer.Ordinal);
+
+    /// <summary>Today's price list of <c>models.json</c>: calls that ran before their model had a price are priced from
+    /// their tokens (change fix-costs-count-every-call). Without readable settings nothing is priced later.</summary>
+    private Func<string, ModelPrice?> Prices()
+    {
+        try
+        {
+            var prices = _environment.LoadModelSettings(null).Prices;
+            return model => prices.TryGetValue(model, out var price) ? price : null;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException or System.Text.Json.JsonException or ArgumentException)
+        {
+            return _ => null;
+        }
     }
 
     private string? Remote(string root) =>

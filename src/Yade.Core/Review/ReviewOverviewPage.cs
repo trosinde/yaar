@@ -168,7 +168,7 @@ internal static class ReviewOverviewPage
             html.Append("</button>");
         }
 
-        html.Append("</td><td class=\"n mono\">").Append(row.Review is null ? "" : ReviewOverview.Usd(row.CostUsd)).Append("</td></tr>\n");
+        html.Append("</td><td class=\"n mono\">").Append(ReviewOverview.RowCost(row)).Append("</td></tr>\n");
     }
 
     private static void Cell(StringBuilder html, ReviewOverview.Row row, string ruleId)

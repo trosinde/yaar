@@ -111,7 +111,8 @@ Done:
 - **Model access** – one endpoint in the OpenAI format for models of all vendors, or your GitHub Copilot license
 - **YADE Manager** – window and tray: setup assistant, training, review, jobs, settings, updates
 - **Automation** – scheduled runs, budget, posting per author, notifications
-- **Reports** – quality report, rule effectiveness, review coverage
+- **Reports** – quality report, rule effectiveness, review coverage, costs per month with execution and training
+  (every model call counted, calls without price named instead of added as 0)
 - **Pipeline** – pull request check with the released rules in Azure Pipelines
 - **Examples and wiki** – examples in every released rule, a wiki page per rule linked from every comment
 - **New rules from review comments** – Train › New rules: choose reviewers, collect their comments of a period, group
