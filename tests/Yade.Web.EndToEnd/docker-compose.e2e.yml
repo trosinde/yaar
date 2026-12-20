@@ -6,7 +6,7 @@ services:
     depends_on:
       - fake
     volumes:
-      - ${YADE_E2E_REPOS:-/tmp/yade-e2e}:/e2e:ro
+      - ${YADE_E2E_REPOS:-/tmp/yade-e2e}:/e2e
 
   fake:
     image: python:3.13-slim

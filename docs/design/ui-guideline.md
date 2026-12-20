@@ -174,7 +174,8 @@ Benutzerverwaltung".
 | `Components/Pages/LastRun.razor` | Review · last run (as in the manager) |
 | `Components/Pages/Findings.razor` | Review · going through findings: Post, Wrong with a reason, Skip |
 | `Components/Pages/Jobs.razor` | jobs list: reviews running in the container |
-| `Components/Pages/Train.razor` | Train (content with add-web-gym) |
+| `Components/Pages/Train.razor` | Train · rules (as in the manager): next step, measure, update, commit and push |
+| `Components/Pages/RuleGym.razor` | Train · gym of one rule: result table, release as observe or released |
 | `Components/Pages/Reporting.razor` | Reporting (content later) |
 | `Components/Pages/Account/MyAccount.razor` | Arbeiten · Mein Konto |
 | `Components/Pages/Account/ChangePassword.razor` | Arbeiten · Mein Konto, change password |

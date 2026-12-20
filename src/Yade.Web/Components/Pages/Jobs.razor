@@ -20,7 +20,7 @@
                         @foreach (var job in _jobs)
                         {
                             <tr>
-                                <th scope="row">Review #@job.PullRequest @job.Title<div class="hint">@job.Project · @job.Queued.ToLocalTime().ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture)</div></th>
+                                <th scope="row">@(job.Kind == "gym" ? job.Title : $"Review #{job.PullRequest} {job.Title}")<div class="hint">@job.Project · @job.Queued.ToLocalTime().ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture)</div></th>
                                 <td>@(job.Trigger switch { ReviewTrigger.Schedule => "schedule", ReviewTrigger.Webhook => "webhook", _ => job.StartedBy })</td>
                                 <td><span class="state @(job.State switch { "done" => "ok", "failed" => "bad", "running" => "warn", _ => "off" })" data-testid="job-state">@job.State</span></td>
                                 <td>@job.Step@if (job.Error is not null) { <div class="hint">@job.Error</div> }</td>

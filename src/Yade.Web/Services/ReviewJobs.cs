@@ -41,6 +41,9 @@ public sealed class WebJob
     public required int Id { get; init; }
     public required int ProjectId { get; init; }
     public required string Project { get; init; }
+    /// <summary>review or gym.</summary>
+    public string Kind { get; init; } = "review";
+    public string? RuleId { get; init; }
     public required string Repository { get; init; }
     public required int PullRequest { get; init; }
     public required string Title { get; init; }
@@ -108,6 +111,41 @@ public sealed partial class ReviewJobs(IServiceScopeFactory scopes, WorkspaceFac
         }
     }
 
+    /// <summary>Queues a gym measurement of one rule unless it already waits or runs.</summary>
+    public WebJob EnqueueGym(WebProject project, string ruleId, string by)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        lock (_jobs)
+        {
+            var existing = _jobs.Values.FirstOrDefault(j => j.Active && j.ProjectId == project.Id && j.Kind == "gym" && j.RuleId == ruleId);
+            if (existing is not null)
+            {
+                return existing;
+            }
+
+            var job = new WebJob
+            {
+                Id = Interlocked.Increment(ref _next),
+                ProjectId = project.Id,
+                Project = project.Name,
+                Kind = "gym",
+                RuleId = ruleId,
+                Repository = "",
+                PullRequest = 0,
+                Title = "Measure " + ruleId,
+                Trigger = ReviewTrigger.Hand,
+                StartedBy = by,
+            };
+            _jobs[job.Id] = job;
+            _queue.Writer.TryWrite(job);
+            return job;
+        }
+    }
+
+    /// <summary>True while a measurement of this rule waits or runs.</summary>
+    public bool IsMeasuring(int projectId, string ruleId) =>
+        _jobs.Values.Any(j => j.Active && j.ProjectId == projectId && j.Kind == "gym" && j.RuleId == ruleId);
+
     /// <summary>True while a review of this pull request waits or runs.</summary>
     public bool IsActive(int projectId, string repository, int pullRequest) =>
         _jobs.Values.Any(j => j.Active && j.ProjectId == projectId && j.Repository == repository && j.PullRequest == pullRequest);
@@ -132,6 +170,18 @@ public sealed partial class ReviewJobs(IServiceScopeFactory scopes, WorkspaceFac
             var project = await db.Projects.AsNoTracking().FirstOrDefaultAsync(p => p.Id == job.ProjectId, stoppingToken).ConfigureAwait(false)
                 ?? throw new InvalidOperationException("the project was deleted");
             var workspace = _workspaces.Open(project);
+            if (job.Kind == "gym")
+            {
+                job.Step = "preparing the cases";
+                var gymProgress = new Progress<GymEvent>(e => job.Step = e is GymRunFinished run
+                    ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"run {run.Done} of {run.Total}")
+                    : job.Step);
+                var measured = await Task.Run(() => workspace.Measure(job.RuleId!, gymProgress, stoppingToken), stoppingToken).ConfigureAwait(false);
+                job.State = "done";
+                job.Step = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"done · {measured.Models.Count} model(s)");
+                return;
+            }
+
             var progress = new Progress<ReviewProgress>(p => job.Step = p.Phase == ReviewPhase.Fetching
                 ? "fetching the pull request"
                 : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"rule {p.Done} of {p.Total}{(p.RuleId is null ? "" : " · " + p.RuleId)}"));
@@ -145,7 +195,7 @@ public sealed partial class ReviewJobs(IServiceScopeFactory scopes, WorkspaceFac
             job.State = "failed";
             job.Error = ex.Message;
             job.Step = "failed";
-            LogFailed(logger, job.PullRequest, job.Project, ex.Message);
+            LogFailed(logger, job.Title, job.Project, ex.Message);
         }
         finally
         {
@@ -154,7 +204,9 @@ public sealed partial class ReviewJobs(IServiceScopeFactory scopes, WorkspaceFac
             {
                 At = DateTimeOffset.UtcNow,
                 Who = job.StartedBy,
-                What = $"review of pull request {job.PullRequest} in {job.Project} ({job.Trigger.ToString().ToLowerInvariant()}): {job.State}",
+                What = job.Kind == "gym"
+                    ? $"measured {job.RuleId} in {job.Project}: {job.State}"
+                    : $"review of pull request {job.PullRequest} in {job.Project} ({job.Trigger.ToString().ToLowerInvariant()}): {job.State}",
             });
             await db.SaveChangesAsync(CancellationToken.None).ConfigureAwait(false);
         }
@@ -162,8 +214,8 @@ public sealed partial class ReviewJobs(IServiceScopeFactory scopes, WorkspaceFac
 
     private static string Version => typeof(ReviewJobs).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
 
-    [LoggerMessage(Level = Microsoft.Extensions.Logging.LogLevel.Warning, Message = "Review of pull request {PullRequest} in {Project} failed: {Error}")]
-    private static partial void LogFailed(ILogger logger, int pullRequest, string project, string error);
+    [LoggerMessage(Level = Microsoft.Extensions.Logging.LogLevel.Warning, Message = "Job {Title} in {Project} failed: {Error}")]
+    private static partial void LogFailed(ILogger logger, string title, string project, string error);
 }
 
 /// <summary>The scheduled review (change add-web-review): every minute it looks at the projects with automatic reviews

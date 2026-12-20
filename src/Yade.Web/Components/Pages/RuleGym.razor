@@ -1,0 +1,162 @@
+@page "/train/rule"
+@attribute [Authorize]
+@inherits WebPage
+@inject WorkspaceFactory Workspaces
+@inject ReviewJobs Queue
+@* Train · gym of one rule: the stored result table (models × cases, runs, cost) and the release buttons, as in the manager. *@
+
+<Shell Area="train" Title="@($"Gym {Id}")">
+    <Side><TrainSide Active="rules" /></Side>
+    <ChildContent>
+        @if (!Allowed || Project is null)
+        {
+            <h1>No access</h1>
+            <p>@Refusal</p>
+        }
+        else
+        {
+            <EditForm Model="Input" method="post" FormName="rule-gym" OnSubmit="SubmitAsync">
+                <div style="display:flex;flex-direction:column;gap:20px">
+                    <div class="title-row">
+                        <div><h1>@(_row?.Id ?? Id) @_row?.Title</h1><span class="subtle">@Project.Name · @(_row?.Status ?? "unknown") · next: @(_row?.Next ?? "–")</span></div>
+                        @if (_canChange && _row is not null)
+                        {
+                            <div class="actions">
+                                <button type="submit" name="Input.Action" value="measure" class="btn" disabled="@Queue.IsMeasuring(Project.Id, _row.Id)">Measure</button>
+                                @if (_row.Action == Yade.Application.RuleAction.ReleaseObserve)
+                                {
+                                    <button type="submit" name="Input.Action" value="observe" class="btn primary">Release as observe</button>
+                                }
+                                @if (_row.Action == Yade.Application.RuleAction.ReleaseReleased)
+                                {
+                                    <button type="submit" name="Input.Action" value="released" class="btn primary">Release as released</button>
+                                }
+                            </div>
+                        }
+                    </div>
+                    @if (_message is not null)
+                    {
+                        <div class="notice ok" role="status">@_message</div>
+                    }
+                    @if (_error is not null)
+                    {
+                        <div class="notice error" role="alert">@_error</div>
+                    }
+                    @if (_table is null)
+                    {
+                        <section class="card"><p>No measurement yet.</p><p class="hint">Measure the rule; the result appears here and in the rule folder.</p></section>
+                    }
+                    else
+                    {
+                        <section class="card flush" aria-label="Gym result">
+                            @foreach (var line in _table.Above)
+                            {
+                                <p class="hint" style="padding:12px 22px 0">@line</p>
+                            }
+                            <div class="scroll">
+                                <table class="list" data-testid="gym-table">
+                                    <thead><tr>@foreach (var column in _table.Columns) { <th scope="col">@column</th> }</tr></thead>
+                                    <tbody>
+                                        @foreach (var row in _table.Rows)
+                                        {
+                                            <tr>@foreach (var cell in row) { <td class="mono">@cell</td> }</tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                            @foreach (var line in _table.Below)
+                            {
+                                <p class="hint" style="padding:0 22px 12px">@line</p>
+                            }
+                        </section>
+                    }
+                </div>
+            </EditForm>
+        }
+    </ChildContent>
+</Shell>
+
+@code {
+    private Yade.Application.RuleRow? _row;
+    private Yade.Core.Gym.GymReport.ResultTable? _table;
+    private bool _canChange;
+    private string? _message;
+    private string? _error;
+
+    [SupplyParameterFromQuery(Name = "id")]
+    private string Id { get; set; } = "";
+
+    [SupplyParameterFromForm]
+    private GymInput Input { get; set; } = default!;
+
+    protected override async Task OnPageAsync()
+    {
+        Input ??= new GymInput();
+        if (Project is null || !Rights.CanSeeTrain || !Rights.CanSeeProject(Project.Id))
+        {
+            Refuse();
+            return;
+        }
+
+        _canChange = Rights.CanEditProject(Project.Id);
+        await LoadAsync(Project);
+    }
+
+    private async Task LoadAsync(WebProject project)
+    {
+        var workspace = Workspaces.Open(project);
+        try
+        {
+            var overview = await Task.Run(() => workspace.Rules());
+            _row = overview.Rows.FirstOrDefault(r => r.Id == Id);
+            if (_row is not null)
+            {
+                // The id of the rule as read from the rule folder, never the address: no path from the browser.
+                var rule = _row.Id;
+                _table = (await Task.Run(() => workspace.GymResults(rule))).Table;
+            }
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or ArgumentException)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (!Allowed || Project is null || _row is null || !Rights.CanEditProject(Project.Id))
+        {
+            _error = "Only admins of this project change rules.";
+            return;
+        }
+
+        var workspace = Workspaces.Open(Project);
+        try
+        {
+            switch (Input.Action)
+            {
+                case "measure":
+                    Queue.EnqueueGym(Project, _row.Id, Rights.UserName);
+                    Navigation.NavigateTo("/jobs", forceLoad: true);
+                    return;
+                case "observe":
+                case "released":
+                    var status = Input.Action == "observe" ? Yade.Core.RuleStatus.Observe : Yade.Core.RuleStatus.Released;
+                    var outcome = await Task.Run(() => workspace.Release(_row.Id, status));
+                    _message = $"{_row.Id}: {outcome.Message} Commit and push on the page Rules sends it to the rule repository.";
+                    break;
+            }
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or ArgumentException)
+        {
+            _error = ex.Message;
+        }
+
+        await LoadAsync(Project);
+    }
+
+    private sealed class GymInput
+    {
+        public string Action { get; set; } = "";
+    }
+}

@@ -4,8 +4,8 @@
 company network, or on your own computer to try it. It looks and works like the YADE Manager; this chapter covers what
 is different: running the container, signing in, roles, users and projects.
 
-You sign in, see the projects you have a role in, go through the findings of reviews and decide them. Train and
-Reporting follow in the next phases; until then you train rules in the manager.
+You sign in, see the projects you have a role in, go through the findings of reviews, and project admins train the
+rules. Reporting follows later; improving a rule with an AI assistant stays in the manager.
 
 ## Run the container
 
@@ -97,6 +97,19 @@ their last review by severity, how many are decided, and "new commit since" when
   and the fix. **Post** writes it as a comment into the pull request (under the project's technical user), **Wrong (false
   positive)** needs a reason and becomes a test case for the gym, **Skip** leaves it. To do counts what nobody decided.
 
+## Train
+
+**Train** is for project admins and server admins; reviewers do not see it.
+
+- **Rules** lists the rules of the project with status, level, model, quality and the next step. **Measure** runs the gym
+  for the rule as a job (see **Jobs**); **Results** opens its gym page.
+- The **gym page** of a rule shows the stored result: models, cases, runs and cost. When the gym proposes it, **Release
+  as observe** or **Release as released** commits the release in the project's rule folder.
+- **Rule folder** on the page Rules says how many commits wait and which files changed – releases and the cases of
+  "Wrong". Nothing reaches the rule repository until you click **Commit and push**. **Update rules** fetches what others
+  pushed.
+- Improving a rule with an AI assistant and new rules from review comments stay in the YADE Manager.
+
 ## Forgotten password
 
 Ask your project admin or a server admin for a one-time password. If the last server admin cannot sign in any more,
@@ -109,6 +122,5 @@ locked for 15 minutes.
 
 ## What comes next
 
-- Train: rules and gym as in the manager; "Improve in OpenCode" stays in the manager.
 - Webhook per project and the certificate page with signing request and import.
 - Later: sign-in with the company account (single sign-on); roles stay in YADE.
