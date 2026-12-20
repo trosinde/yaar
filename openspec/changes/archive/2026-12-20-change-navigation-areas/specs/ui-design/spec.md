@@ -13,3 +13,8 @@ update state. To do SHALL have no side bar. Each area SHALL have exactly one way
 #### Scenario: To do
 - **WHEN** the user clicks "To do" in the activity bar
 - **THEN** the page uses the whole width next to the activity bar, and project, search and jobs stand where they were
+
+#### Scenario: Settings
+- **WHEN** the user clicks the gear
+- **THEN** the side bar heading says "SETTINGS", the navigation shows the setup assistant and below it the sections, and the
+  gear is marked active
