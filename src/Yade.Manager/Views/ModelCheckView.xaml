@@ -7,7 +7,9 @@
   <StackPanel>
     <TextBlock Style="{StaticResource Lead}" TextWrapping="Wrap" Margin="0,0,0,10"
                Text="YADE lists the models and sends each endpoint model a tiny test question. Copilot models are only listed: each call counts against your plan." />
-    <StackPanel Orientation="Horizontal">
+    <TextBlock Style="{StaticResource Subtle}" Text="Nothing to check: no model source is chosen. Reviews and training stay off until you add one under Model source." TextWrapping="Wrap"
+               Visibility="{Binding Access.HasSource, Converter={StaticResource Visible}, ConverterParameter=invert}" />
+    <StackPanel Orientation="Horizontal" Visibility="{Binding Access.HasSource, Converter={StaticResource Visible}}">
       <Button Style="{StaticResource Primary}" Content="Check models" Command="{Binding CheckCommand}" />
       <Button Content="Sign in to GitHub Copilot" Margin="8,0,0,0" Command="{Binding SignInCommand}" Visibility="{Binding UsesCopilot, Converter={StaticResource Visible}}" />
     </StackPanel>

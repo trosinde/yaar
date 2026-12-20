@@ -95,7 +95,7 @@
                             <label class="field">Endpoint<InputText class="input mono" @bind-Value="Input.ModelEndpoint" placeholder="https://llm.example.local/v1" /></label>
                             <label class="field">API key of this project · @Stored(Project.ProtectedApiKey)<InputText class="input mono" type="password" @bind-Value="Input.NewApiKey" autocomplete="off" placeholder="@(Project.ProtectedApiKey is null ? "" : "stored – type to replace")" /></label>
                         </div>
-                        <p class="hint">Each project has its own key, so costs are billed per project.</p>
+                        <p class="hint">Each project has its own key, so costs are billed per project. Both are optional: without them rules, findings and reports can be read, reviews and training are off.</p>
                     </section>
                     <section class="card">
                         <h2>New pull requests</h2>

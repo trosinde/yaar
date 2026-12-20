@@ -13,7 +13,11 @@
       <DatePicker SelectedDate="{Binding ToDate, Mode=TwoWay}" SelectedDateFormat="Short" Width="140" AutomationProperties.Name="To" ToolTip="Last day of the period" />
       <Button Content="Apply" Command="{Binding ApplyCommand}" Margin="8,0,0,0" />
       <Button Content="Read comment threads" Command="{Binding ThreadsCommand}" Margin="8,0,0,0" ToolTip="States of the posted comments from Azure DevOps" />
+      <Button Content="Collect statistics now" Command="{Binding CollectCommand}" Margin="8,0,0,0"
+              ToolTip="Moves the usage records of this computer into the branch yade-stats of the rule repository (yade stats collect)" />
     </WrapPanel>
+    <TextBlock Text="{Binding PendingText}" Style="{StaticResource Subtle}" Margin="0,0,0,6" Visibility="{Binding PendingText, Converter={StaticResource Visible}}" />
+    <TextBlock Text="{Binding Message}" Margin="0,0,0,6" TextWrapping="Wrap" Visibility="{Binding Message, Converter={StaticResource Visible}}" />
     <views:BusyBar />
     <TextBlock Text="{Binding Problem}" Foreground="{DynamicResource RedFgBrush}" Margin="0,0,0,10" TextWrapping="Wrap" Visibility="{Binding Problem, Converter={StaticResource Visible}}" />
     <DockPanel>
@@ -47,7 +51,7 @@
           </ItemsControl>
           <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
             <Button Style="{StaticResource Primary}" Content="Release as released" Command="{Binding ReleaseCommand}" />
-            <Button Content="Back to gym" Command="{Binding GymCommand}" Margin="8,0,0,0" />
+            <Button Content="Back to gym" Command="{Binding GymCommand}" Margin="8,0,0,0" Visibility="{Binding Access.IsAvailable, Converter={StaticResource Visible}}" />
           </StackPanel>
           <TextBlock Style="{StaticResource Subtle}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"
                      Text="Thresholds live in yade.json of the rule repository (release), so the team decides with the same numbers. The release itself stays your decision." />

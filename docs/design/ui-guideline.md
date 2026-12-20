@@ -147,7 +147,9 @@ to this list in the same pull request; the test fails for a screen that is not l
 | `Views/GymModelsView.xaml` | part: gym models and default model on the gym page, setup step 4 and Settings › Gym models |
 | `Views/OpenCodeView.xaml` | part: setup step 5 and Settings › OpenCode |
 | `Views/SettingsView.xaml` | Settings · all sections |
+| `Views/SettingsTransferView.xaml` | part: Settings › Export and import, cards as in the other sections (decision 88) |
 | `Views/BusyBar.xaml` | component: wait indicator of a page |
+| `Views/ModelAccessHint.xaml` | component: line "No model access …" with "Set up model access" on To do, Rules, Gym and Open pull requests (decision 87) |
 | `Views/JobRing.xaml` | component: jobs ring |
 
 The controls written in C# (`Views/CodeView.cs`, `Views/MarkdownView.cs`, `Views/GridTable.cs`) take their colours and

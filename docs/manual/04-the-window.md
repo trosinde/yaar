@@ -72,9 +72,11 @@ Short reads (rules, pull requests, the code of a finding) show a wait indicator 
 Closing the window keeps the manager running in the tray. A click on the icon opens the menu, a double-click opens the
 window.
 
-![The tray menu: status, the project demo, Open manager, Run automation now, Pause automation, Start with Windows and Exit](images/tray.png)
+![The tray menu: status, the project demo, Open manager, Go through findings, Run review now, Run automation now, Pause automation, Start with Windows and Exit](images/tray.png)
 
-The menu shows the status and your projects (a click opens the window on that project), and **Open manager**, **Run
+The menu shows the status and your projects (a click opens the window on that project), and **Open manager**, **Go
+through findings (n)** – the findings of the current project that wait for a decision, straight into the queue –,
+**Run review now** – the open pull requests with your last filters, as on To do; not shown without model access –, **Run
 automation now**, **Pause automation** / **Resume automation** ([chapter 9](09-automation.md)), **Start with Windows**
 and **Exit**. "Exit" asks while jobs run.
 
@@ -99,6 +101,7 @@ the reason stands below the title of the section.
 | Automation and posting | scheduled runs, budget, parallel model calls, posting per author | [9](09-automation.md) |
 | Notifications | tray notifications after automatic runs | [9](09-automation.md) |
 | Repository cache | size per repository, prune old ones | [12](12-troubleshooting.md) |
+| Export and import | your settings as one encrypted file, for another computer or as a backup | [3](03-installation.md#you-have-yade-on-another-computer-already) |
 | About and updates | version, check and install updates, prereleases, **Open log folder** | [12](12-troubleshooting.md) |
 
 The first five show the same form as the step of the assistant; below the line stands what only the settings have. **Open in the

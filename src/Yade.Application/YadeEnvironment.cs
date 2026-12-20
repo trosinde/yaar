@@ -67,12 +67,34 @@ public sealed class YadeEnvironment
     public ModelAccess OpenModels(string? modelsFile, TimeSpan? timeout = null)
     {
         var settings = LoadModelSettings(modelsFile);
+        if (settings is { Endpoint: true, Copilot: true } && !HasKey(settings))
+        {
+            // One usable source is enough: without a key only GitHub Copilot is used (decision 87).
+            settings = settings with { BaseUrl = null };
+        }
+
         return OpenModels(settings, ReadKey(settings), timeout);
     }
 
-    /// <summary>Opens the model sources with settings and key already read.</summary>
+    /// <summary>An API key for the endpoint of the settings is stored or set in the environment.</summary>
+    public bool HasKey(ModelSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        var variable = settings.ApiKeyEnvironmentVariable;
+        return !string.IsNullOrWhiteSpace(Variables(variable)) || !string.IsNullOrWhiteSpace(KeyStore?.Read(ProtectedKeyStore.Target(variable)));
+    }
+
+    /// <summary>Opens the model sources with settings and key already read. Without a source it stops here, before any
+    /// request (change change-model-access-optional).</summary>
     public ModelAccess OpenModels(ModelSettings settings, string key, TimeSpan? timeout = null)
     {
+        ArgumentNullException.ThrowIfNull(settings);
+        if (settings is { Endpoint: false, Copilot: false })
+        {
+            throw new InvalidOperationException(
+                "no model access: neither an API key with an endpoint nor GitHub Copilot is set up; run yade setup, or open Settings › Model source in the YADE Manager");
+        }
+
         var http = CreateHttp(timeout);
         try
         {

@@ -284,13 +284,81 @@ public static class ReviewStore
     public static string PathOf(string folder, string repositoryUrl, int pullRequest) =>
         Path.Join(folder, CacheLayout.Key(new Uri(repositoryUrl)) + "-pr" + pullRequest.ToString(CultureInfo.InvariantCulture) + ".json");
 
+    /// <summary>Reviews kept per pull request in the history, one per source commit (change add-report-fixed-before-merge).</summary>
+    public const int HistoryLimit = 20;
+
+    /// <summary>Folder of the history of one pull request: <c>&lt;folder&gt;/history/&lt;repository key&gt;-pr&lt;id&gt;</c>.</summary>
+    public static string HistoryFolderOf(string folder, string repositoryUrl, int pullRequest) =>
+        Path.Join(folder, "history", CacheLayout.Key(new Uri(repositoryUrl)) + "-pr" + pullRequest.ToString(CultureInfo.InvariantCulture));
+
+    /// <summary>Saves the review as the latest of its pull request and keeps a copy per source commit in the history,
+    /// so a later report can tell which findings were gone before the merge.</summary>
     public static string Save(string folder, ReviewResult result)
     {
         ArgumentNullException.ThrowIfNull(result);
         var file = PathOf(folder, result.RepositoryUrl, result.PullRequest);
         Directory.CreateDirectory(folder);
-        File.WriteAllText(file, JsonSerializer.Serialize(result, Options));
+        var json = JsonSerializer.Serialize(result, Options);
+        File.WriteAllText(file, json);
+        SaveHistory(folder, result, json);
         return file;
+    }
+
+    /// <summary>Every saved review of a pull request, one per source commit, oldest first; the latest review counts even
+    /// when it was saved before the history existed.</summary>
+    public static IReadOnlyList<ReviewResult> History(string folder, string repositoryUrl, int pullRequest)
+    {
+        var found = new List<(ReviewResult Review, DateTime Saved)>();
+        var history = HistoryFolderOf(folder, repositoryUrl, pullRequest);
+        if (Directory.Exists(history))
+        {
+            foreach (var file in Directory.EnumerateFiles(history, "*.json"))
+            {
+                if (Read(file) is { } review)
+                {
+                    found.Add((review, File.GetLastWriteTimeUtc(file)));
+                }
+            }
+        }
+
+        var latest = PathOf(folder, repositoryUrl, pullRequest);
+        if (File.Exists(latest) && Read(latest) is { } last)
+        {
+            found.RemoveAll(f => string.Equals(f.Review.SourceCommit, last.SourceCommit, StringComparison.OrdinalIgnoreCase));
+            found.Add((last, DateTime.MaxValue));
+        }
+
+        return [.. found.OrderBy(f => f.Saved).Select(f => f.Review)];
+    }
+
+    private static void SaveHistory(string folder, ReviewResult result, string json)
+    {
+        var name = new string(result.SourceCommit.Where(char.IsAsciiLetterOrDigit).ToArray());
+        if (name.Length == 0)
+        {
+            return;
+        }
+
+        var history = HistoryFolderOf(folder, result.RepositoryUrl, result.PullRequest);
+        Directory.CreateDirectory(history);
+        File.WriteAllText(Path.Join(history, name + ".json"), json);
+        foreach (var old in new DirectoryInfo(history).EnumerateFiles("*.json").OrderByDescending(f => f.LastWriteTimeUtc).Skip(HistoryLimit))
+        {
+            old.Delete();
+        }
+    }
+
+    private static ReviewResult? Read(string file)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<ReviewResult>(File.ReadAllText(file), Options);
+        }
+        catch (Exception ex) when (ex is JsonException or IOException)
+        {
+            // A damaged file is left out; the next review writes it again.
+            return null;
+        }
     }
 
     public static ReviewResult Load(string folder, string repositoryUrl, int pullRequest)

@@ -13,6 +13,7 @@
         <TextBlock Style="{StaticResource Lead}" Text="{Binding Lead}" />
       </StackPanel>
     </DockPanel>
+    <views:ModelAccessHint DataContext="{Binding Access}" />
     <views:BusyBar />
     <TextBlock Text="{Binding Problem}" Foreground="{DynamicResource RedFgBrush}" Margin="0,0,0,10" Visibility="{Binding Problem, Converter={StaticResource Visible}}" />
 
@@ -47,7 +48,8 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <Border BorderBrush="{DynamicResource RowBorderBrush}" BorderThickness="0,1,0,0" Padding="0,8,0,0">
+        <Border BorderBrush="{DynamicResource RowBorderBrush}" BorderThickness="0,1,0,0" Padding="0,8,0,0"
+                Visibility="{Binding Access.IsAvailable, Converter={StaticResource Visible}}">
           <Grid>
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="*" />
@@ -85,7 +87,15 @@
                   </Grid.ColumnDefinitions>
                   <StackPanel Margin="0,0,12,0">
                     <TextBlock TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}"><Run Text="{Binding RuleId, Mode=OneWay}" FontFamily="{StaticResource MonoFont}" FontWeight="SemiBold" /><Run Text="  " /><Run Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold" /></TextBlock>
-                    <TextBlock Style="{StaticResource Subtle}" Text="{Binding Why}" />
+                    <TextBlock Text="{Binding Why}" TextWrapping="Wrap">
+                      <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource Subtle}">
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsReady}" Value="True"><Setter Property="Foreground" Value="{DynamicResource GreenFgBrush}" /></DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </TextBlock.Style>
+                    </TextBlock>
                   </StackPanel>
                   <Button Grid.Column="1" Content="{Binding Action}" Command="{Binding DataContext.OpenRuleCommand, ElementName=Root}" CommandParameter="{Binding}"
                           HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0" />
@@ -96,5 +106,26 @@
         </ItemsControl>
       </StackPanel>
     </Border>
+
+    <!-- Two numbers from the saved reviews (change add-todo-report-tiles, board "To do"). -->
+    <UniformGrid Rows="1" Columns="2" Margin="0,0,0,14" Visibility="{Binding HasPulse, Converter={StaticResource Visible}}">
+      <Border Style="{StaticResource Card}" Margin="0,0,12,0">
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Open reporting →" Command="{Binding OpenReportingCommand}" VerticalAlignment="Top" />
+          <StackPanel>
+            <TextBlock Style="{StaticResource Subtle}" FontSize="13" Text="Critical or major · last 8 weeks" />
+            <TextBlock FontSize="24" FontWeight="Bold" Text="{Binding Pulse.SevereText}" />
+            <TextBlock Style="{StaticResource Subtle}" FontSize="12" Text="{Binding Pulse.SevereNote}" TextWrapping="Wrap" />
+          </StackPanel>
+        </DockPanel>
+      </Border>
+      <Border Style="{StaticResource Card}">
+        <StackPanel>
+          <TextBlock Style="{StaticResource Subtle}" FontSize="13" Text="Reviews today" />
+          <TextBlock FontSize="24" FontWeight="Bold" Text="{Binding Pulse.TodayText}" />
+          <TextBlock Style="{StaticResource Subtle}" FontSize="12" Text="{Binding Pulse.TodayNote}" />
+        </StackPanel>
+      </Border>
+    </UniformGrid>
   </StackPanel>
 </UserControl>

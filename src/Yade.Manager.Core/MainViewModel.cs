@@ -91,6 +91,9 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
         };
         context.Jobs.ProgressChanged += (_, _) => OnJobsProgress();
 
+        context.Access.SetUpRequested += (_, _) => OpenSettings(SettingsViewModel.ModelSourceSection);
+        context.Access.Changed += (_, _) => FollowAccess();
+        ShowTrainingEntries();
         if (NeedsSetup)
         {
             ShowSetup();
@@ -103,6 +106,42 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
         CountUnlessToDo();
 
         RefreshStatus();
+        context.Access.AskSignIn();
+    }
+
+    /// <summary>Whether a model can be called (decision 87).</summary>
+    public ModelAccessViewModel Access => _context.Access;
+
+    /// <summary>Model access came or went: navigation, tray and the page shown follow without a restart.</summary>
+    private void FollowAccess()
+    {
+        ShowTrainingEntries();
+        RefreshStatus();
+        switch (_page)
+        {
+            case ToDoPageViewModel toDo:
+                toDo.Reload();
+                break;
+            case RulesPageViewModel rules:
+                rules.Reload();
+                break;
+            case NewRulesPageViewModel when !Access.IsAvailable:
+                Navigate(NavigationMap.Rules);
+                break;
+        }
+    }
+
+    private void ShowTrainingEntries()
+    {
+        foreach (var item in _groups[Area.Train].SelectMany(g => g.Items).Where(i => i.Entry.Key == NavigationMap.NewRules))
+        {
+            item.IsVisible = Access.IsAvailable;
+        }
+
+        foreach (var item in _groups[Area.Settings].SelectMany(g => g.Items).Where(i => i.Label == SettingsViewModel.TransferSection))
+        {
+            item.IsVisible = SettingsTransferService.IsAvailable;
+        }
     }
 
     public ProjectPickerViewModel Picker { get; }
@@ -402,6 +441,11 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
     public void Navigate(string key)
     {
         var entry = NavigationMap.Entries.FirstOrDefault(e => e.Key == key) ?? NavigationMap.Find(NavigationMap.ToDo);
+        if (entry.Key == NavigationMap.NewRules && !Access.IsAvailable)
+        {
+            entry = NavigationMap.Find(NavigationMap.Rules); // the page is not there without model access
+        }
+
         if (entry.Key == NavigationMap.Setup)
         {
             ShowSetup();
@@ -517,12 +561,13 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
     public void Reload()
     {
         Picker.Reload();
+        Access.Refresh();
         RefreshStatus();
     }
 
     public void RefreshStatus()
     {
-        var status = ManagerStatus.Compute(SetupService.CurrentModelSource(_context.ModelsFile), Picker.Projects.Count);
+        var status = ManagerStatus.Compute(SetupService.CurrentModelSource(_context.ModelsFile), Picker.Projects.Count, Access.IsAvailable);
         Status = status.State == ManagerState.Running && Automation.Paused ? new ManagerStatus(ManagerState.Stopped, "Automation paused · " + status.Text) : status;
         StatusChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -549,6 +594,23 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
         }
 
         return _settings;
+    }
+
+    /// <summary>Findings waiting for a decision in the current project (tray "Go through findings (N)").</summary>
+    public int WaitingFindings => Picker.Current is null ? 0 : _context.Waiting.Findings;
+
+    /// <summary>Tray "Go through findings": the queue of the pull requests with findings waiting; To do when the
+    /// numbers are not read yet.</summary>
+    public void GoThroughFindings()
+    {
+        if (_context.Waiting.FindingPullRequests is { Count: > 0 } pullRequests)
+        {
+            OpenQueue(pullRequests);
+        }
+        else
+        {
+            Navigate(NavigationMap.ToDo);
+        }
     }
 
     /// <summary>Click on a notification: the project of the run, then the queue of its pull requests.</summary>
@@ -582,7 +644,7 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
     {
         if (_gym is null)
         {
-            _gym = new GymPageViewModel(_context, () => Picker.Current, this);
+            _gym = new GymPageViewModel(_context, () => Picker.Current, this, CurrentSession);
         }
         else
         {
@@ -597,7 +659,7 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
     {
         if (_rules is null)
         {
-            _rules = new RulesPageViewModel(_context, Picker.Current!, this);
+            _rules = new RulesPageViewModel(_context, Picker.Current!, this, CurrentSession);
         }
         else
         {
@@ -616,7 +678,7 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
         }
 
         Navigate(NavigationMap.Rules);
-        var detail = new RuleDetailViewModel(_context, project, ruleId, this);
+        var detail = new RuleDetailViewModel(_context, project, ruleId, this, CurrentSession);
         if (release)
         {
             _ = detail.Loading.ContinueWith(_ => _context.Dispatcher.Post(detail.OpenRelease), TaskScheduler.Default);
@@ -630,11 +692,16 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
     /// <summary>The review of the current project; connects to Azure DevOps on first use.</summary>
     public ReviewSession Session() => _session ??= new ReviewSession(_context, Picker.Current!);
 
+    private ReviewSession? CurrentSession() => Picker.Current is null ? null : Session();
+
     public void OpenToDo() => Navigate(NavigationMap.ToDo);
 
     public void OpenPullRequests() => Navigate(NavigationMap.PullRequests);
 
     public void OpenLastRun() => Navigate(NavigationMap.LastRun);
+
+    /// <summary>Reporting › Quality report.</summary>
+    public void OpenQualityReport() => Navigate(NavigationMap.QualityReport);
 
     /// <summary>The queue of undecided findings, under "Review".</summary>
     public void OpenQueue(IReadOnlyList<int> pullRequests)
@@ -651,7 +718,7 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
     /// <summary>"Run review"; with <paramref name="start"/> it starts at once with the last filters.</summary>
     public void OpenRunReview(IReadOnlyList<int>? pullRequests, bool start)
     {
-        if (Picker.Current is null)
+        if (Picker.Current is null || (!Access.IsAvailable && _run is not { IsRunning: true }))
         {
             return;
         }
@@ -679,6 +746,11 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
     /// <summary>Opens the gym and measures the rules one after the other.</summary>
     public void Measure(IReadOnlyList<string> ruleIds)
     {
+        if (!Access.IsAvailable)
+        {
+            return; // no button leads here without model access
+        }
+
         Navigate(NavigationMap.Gym);
         var gym = GymPage();
         Measuring = gym.MeasureAsync(ruleIds);

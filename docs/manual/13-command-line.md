@@ -35,7 +35,9 @@ installing or updating, so it reads both.
 | Settings › Models | – | `yade models list` |
 | Settings › Model source | – | `yade models key set`, `yade models copilot on`, `yade models copilot login` |
 | Settings › Repository cache | – | `yade cache list`, `yade cache prune` |
+| Settings › Export and import | – | `yade settings export my.yade-settings`, `yade settings import my.yade-settings --dry-run` |
 | Automation › usage statistics | – | `yade stats collect --project demo`, `yade stats show --project demo` |
+| Reporting | "write the quality report of demo for December" | `yade report quality --project demo`, `yade report effectiveness --project demo`, `yade report coverage --project demo`, `yade report costs --project demo` |
 
 `--project <name>` stands for the code repository and the rule folder of a project; all commands are in the
 [Reference](15-reference.md).
@@ -54,7 +56,8 @@ rights are needed. Then, in a terminal in that folder:
 The setup asks five things; **Enter always keeps what is already set**, so you can run it again at any time:
 
 1. **Skills** – copies the YADE skills to `%USERPROFILE%\.agents\skills`.
-2. **Model source** – `1` API key and endpoint, `2` GitHub Copilot, `3` both.
+2. **Model source** – `1` API key and endpoint, `2` GitHub Copilot, `3` both, `4` none for now (reviews and
+   training stay off; commands that need a model stop and say so).
 3. **API key and endpoint** – only for `1` and `3`; the key is stored encrypted.
 4. **Model check** – with GitHub Copilot and nobody signed in, it offers the sign-in with a code in the browser; then
    it lists the models and tests each endpoint model.
@@ -187,6 +190,25 @@ pipeline step can run it; the manager also runs it at the end of every review ru
 with the cost of the rule's gym measurements. From 20 reviews on, `show` marks rules that were **never applicable** or found **no
 finding** – candidates for a cheaper model, narrower files, or retiring. `--since 2027-01-15` counts only reviews from
 that day on.
+
+## Reports
+
+The four reports of the manager's **Reporting** area ([chapter 10](10-reports.md)) also come from the command line, as
+Markdown for a mail or a wiki page, or as JSON for your own evaluation:
+
+```text
+yade report quality --project demo --from 2026-10-01 --to 2026-12-31    quality report over the saved reviews
+yade report effectiveness --project demo --threads                       rule effectiveness, with the comment threads
+yade report coverage --project demo --group "[Demo]\Architecture"        review coverage of a reviewer group
+yade report costs --project demo --format csv --out costs.csv            costs of the whole team
+```
+
+Without `--from` and `--to` a report covers the last 90 days; `--format json` gives the numbers as JSON (costs: `csv`),
+`--out` writes a file instead of the screen. The quality report reads only the saved reviews and says how many pull
+requests it left out because they have no review at their current commit. `--review-new` reviews them first, like
+**Review n new PRs** in the manager: without `--yes` it only shows what that costs. `--open-prs` takes the open pull
+requests of the period too. `--mine` (quality and coverage) keeps only the pull requests of the person signed in to
+Azure DevOps.
 
 ## Skills
 

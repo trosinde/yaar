@@ -10,9 +10,9 @@
     <TextBlock Style="{StaticResource PageTitle}"><Run Text="{Binding RuleId, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding Title, Mode=OneWay}" /></TextBlock>
     <TextBlock Style="{StaticResource Subtle}" Text="{Binding Facts}" Margin="0,2,0,10" />
     <WrapPanel Margin="0,0,0,10">
-      <Button Content="{Binding Source={x:Static vm:RuleDetailViewModel.TryOnPullRequest}}" IsEnabled="False" Margin="0,0,8,4" />
-      <Button Content="Measure" Command="{Binding MeasureCommand}" Margin="0,0,8,4" />
-      <Button Content="Improve in OpenCode" Command="{Binding ImproveCommand}" Margin="0,0,8,4" />
+      <Button Content="{Binding Source={x:Static vm:RuleDetailViewModel.TryOnPullRequest}}" IsEnabled="False" Margin="0,0,8,4" Visibility="{Binding Access.IsAvailable, Converter={StaticResource Visible}}" />
+      <Button Content="Measure" Command="{Binding MeasureCommand}" Margin="0,0,8,4" Visibility="{Binding Access.IsAvailable, Converter={StaticResource Visible}}" />
+      <Button Content="Improve in OpenCode" Command="{Binding ImproveCommand}" Margin="0,0,8,4" Visibility="{Binding Access.IsAvailable, Converter={StaticResource Visible}}" />
       <Button Style="{StaticResource Primary}" Content="{Binding ReleaseLabel}" Command="{Binding ReleaseCommand}" Margin="0,0,8,4" />
       <Button Content="Demote to observe" Command="{Binding DemoteCommand}" Margin="0,0,8,4" />
     </WrapPanel>
@@ -60,6 +60,15 @@
         </DataTemplate>
       </ItemsControl.ItemTemplate>
     </ItemsControl>
+    <TextBlock Text="{Binding ReadinessText}" TextWrapping="Wrap" Margin="0,0,0,10" Visibility="{Binding ReadinessText, Converter={StaticResource Visible}}">
+      <TextBlock.Style>
+        <Style TargetType="TextBlock" BasedOn="{StaticResource Subtle}">
+          <Style.Triggers>
+            <DataTrigger Binding="{Binding IsReady}" Value="True"><Setter Property="Foreground" Value="{DynamicResource GreenFgBrush}" /></DataTrigger>
+          </Style.Triggers>
+        </Style>
+      </TextBlock.Style>
+    </TextBlock>
     <TextBlock Text="{Binding Message}" Style="{StaticResource Subtle}" Margin="0,0,0,10" Visibility="{Binding Message, Converter={StaticResource Visible}}" />
     <views:ReleaseView DataContext="{Binding Release}" Visibility="{Binding Converter={StaticResource Visible}}" />
 

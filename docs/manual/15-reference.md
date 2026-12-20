@@ -21,6 +21,8 @@
 | `yade models key set\|clear` | store or remove the API key |
 | `yade models copilot on\|off` | GitHub Copilot as model source |
 | `yade models copilot login` | sign in to GitHub Copilot with a code in the browser |
+| `yade settings export <file> [--include-api-key \| --no-expiry]` | settings as an encrypted file; asks for the password hidden, or reads one line from standard input; valid for 24 hours |
+| `yade settings import <file> [--dry-run] [--overwrite] [--delete-after]` | imports new entries, with `--overwrite` also changed ones; `--dry-run` only shows the list; an expired file is deleted |
 | `yade gym measure <root> <rule> [--models <id,id>] [--runs <n>] [--parallel <n>] [--max-measurements <n>] [--all] [--no-push]` | measure a rule; the result goes to the rule branch through a pull request (chapter 7) |
 | `yade gym status [<root>]` | running and recent measurements |
 | `yade gym show <root> <rule> [--list]` | last or all results |
@@ -38,6 +40,11 @@
 | `yade review pipeline <root> [--repo <url>] [--pr <id>] [--category <name>] [--fail-on major\|critical\|minor\|none] [--no-comments]` | pull request check in the build pipeline: released rules, posts their findings, fails the build (chapter 14) |
 | `yade stats collect [--project <name>]` | move the usage notes of reviews into branch `yade-stats` of the rule repository |
 | `yade stats show <root> [--since <yyyy-MM-dd>] [--json]` | per rule: reviews, applicable, findings, tokens, cost, marks (chapter 13) |
+| `yade report quality <root> [--from <date>] [--to <date>] [--open-prs] [--mine] [--review-new [--yes]]` | quality report over the saved reviews; `--review-new` reviews pull requests without a review first (chapter 13) |
+| `yade report effectiveness <root> [--from <date>] [--threads]` | rule effectiveness with decisions, precision, marks and readiness |
+| `yade report coverage <root> [--from <date>] [--to <date>] [--group <reviewer group>] [--mine]` | review coverage of the completed pull requests |
+| `yade report costs <root> [--planned-rules <n>] [--refresh]` | costs of execution and training of the whole team |
+| `yade report … [--format md\|json] [--out <file>]` | every report as Markdown (default) or JSON (costs: `csv`), on the screen or into a file |
 | `yade cache list` / `prune [--older-than <days>] [--max-size <GB>]` | local repository cache |
 
 Exit codes: `0` success, `1` error or gate failed, `2` wrong usage (the usage is printed).
@@ -57,7 +64,7 @@ All under `%LOCALAPPDATA%\yade` unless set otherwise; nothing of it belongs into
 | `keys\` | API key, encrypted for your Windows user | – |
 | `rules\<project>` | working folders of cloned rule repositories | chosen per project |
 | `cache\` | bare clones of code repositories (only changed files are read) | `--cache`, `YADE_CACHE` |
-| `reviews\` | saved review results, last overview per selection, overview page | `YADE_REVIEWS` |
+| `reviews\` | saved review results (the latest per pull request, and in `history\` one per commit, at most 20), last overview per selection, overview page | `YADE_REVIEWS` |
 | `gym-runs\` | status of running measurements | `--runs-dir`, `YADE_GYM_RUNS` |
 | `stats\outbox\` | usage notes of reviews, until `yade stats collect` | `--stats`, `YADE_STATS` |
 | `stats\repos\` | small clones of the rule repositories' branch `yade-stats` | `--stats`, `YADE_STATS` |

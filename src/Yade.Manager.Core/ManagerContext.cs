@@ -16,6 +16,15 @@ public interface IShell
 
     /// <summary>Starts a console program in its own window (OpenCode in a terminal).</summary>
     void Start(string program, IReadOnlyList<string> arguments, string workingDirectory);
+
+    /// <summary>Asks where to save a settings file; null when the user cancels.</summary>
+    string? ChooseFileToSave(string suggestedName);
+
+    /// <summary>Asks for a settings file to import; null when the user cancels.</summary>
+    string? ChooseFileToOpen();
+
+    /// <summary>Asks for a folder; null when the user cancels.</summary>
+    string? ChooseFolder(string title);
 }
 
 /// <summary>State of the window kept for the next start (design D7): last project and last page per area; <paramref
@@ -25,7 +34,7 @@ public sealed record ManagerSettings(string? LastProject = null, string? LastWor
     IReadOnlyDictionary<string, ReviewFilter>? ReviewFilters = null, AutomationSettings? Automation = null,
     IReadOnlyDictionary<string, string>? CoverageGroups = null, string? OpenCodePath = null, string? LastModelCheck = null,
     OpenCodeWay OpenCodeWay = OpenCodeWay.Automatic, IReadOnlyList<string>? OpenCodeVariables = null,
-    string? LastReviewPage = null, string? LastTrainPage = null)
+    string? LastReviewPage = null, string? LastTrainPage = null, bool? CopilotSignedIn = null)
 {
     public const string FileName = "manager.json";
 
@@ -68,6 +77,7 @@ public sealed class ManagerContext
         Projects = new ProjectService(environment);
         Models = new ModelService(environment);
         Setup = new SetupService(environment);
+        CopilotSignIn = Setup.AskCopilotSignIn;
         Cache = new CacheService(environment);
         Gym = new GymService(environment);
         Train = new TrainService(environment);
@@ -77,6 +87,7 @@ public sealed class ManagerContext
         Discovery = new DiscoveryService(environment);
         Publish = new PublishService(environment);
         Costs = new CostService(environment);
+        Transfer = new SettingsTransferService(environment);
         Assistant = assistant ?? AssistantService.ForCurrentUser();
         Log = log ?? new DiagnosticLog(DiagnosticLog.ResolveFolder(environment.Variables), "manager");
         Jobs = new JobRegistry(dispatcher, Log);
@@ -87,6 +98,9 @@ public sealed class ManagerContext
         _settings = ManagerSettings.Load(SettingsFile);
         Assistant.OwnPath = _settings.OpenCodePath;
         Assistant.Way = _settings.OpenCodeWay;
+        Access = new ModelAccessViewModel(this);
+        Waiting.CanTrain = Access.IsAvailable;
+        Access.Changed += (_, _) => Waiting.CanTrain = Access.IsAvailable;
     }
 
     public YadeEnvironment Environment { get; }
@@ -141,6 +155,13 @@ public sealed class ManagerContext
     /// <summary>What waits in the current project, for the numbers of the navigation; the pages bring what they read.</summary>
     public WaitingCounts Waiting { get; } = new();
 
+    /// <summary>Whether a model can be called; pages hide what needs one (decision 87).</summary>
+    public ModelAccessViewModel Access { get; }
+
+    /// <summary>Asks whether somebody is signed in to GitHub Copilot on this computer, for the model settings file; tests
+    /// answer without the Copilot runtime.</summary>
+    public Func<string, bool> CopilotSignIn { get; set; }
+
     /// <summary>The diagnostic log, shared with the command line.</summary>
     public DiagnosticLog Log { get; }
 
@@ -152,6 +173,12 @@ public sealed class ManagerContext
 
     /// <summary><c>manager.json</c> next to <c>projects.json</c>.</summary>
     public string SettingsFile { get; }
+
+    /// <summary>Export and import of the settings (change add-settings-transfer).</summary>
+    public SettingsTransferService Transfer { get; set; }
+
+    /// <summary>Reads <c>manager.json</c> again after an import wrote it.</summary>
+    public void ReloadSettings() => _settings = ManagerSettings.Load(SettingsFile);
 
     public ManagerSettings Settings
     {

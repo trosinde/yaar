@@ -13,7 +13,9 @@ Where does pull request quality stand against the **released** rules?
 
 ![The quality report: 18 % of the pull requests with critical or major, 0.4 findings per reviewed pull request, cost of the report, pull requests per month by worst finding, findings by level, hotspots by path](images/quality-report.png)
 
-Completed pull requests count by their close date, open ones by creation ("with open pull requests"). The plan above
+Completed pull requests count by their close date, open ones by creation ("with open pull requests"). **Mine** keeps only
+your own pull requests – those of the person signed in to Azure DevOps – so authors can look at their own work; the
+report never names other people. The plan above
 the cards says how many pull requests the period has and how many are reviewed. **Review n new PRs · ≈ …** asks once
 and reviews those without a saved review at their current commit – completed ones with the released rules, open ones
 with observe and released, so their observe findings still reach "Go through findings". Unchanged pull requests are
@@ -21,13 +23,31 @@ skipped, so a stopped run continues next time. Nothing is posted.
 
 The report shows:
 
-- the share of pull requests with critical or major findings, findings per reviewed pull request and the cost,
+- the share of pull requests with critical or major findings, findings per reviewed pull request, **fixed before merge**
+  and the cost,
 - pull requests per month by their worst finding (red critical, yellow major, grey minor, green clean),
 - findings by level – L1 and L2 can be left to YADE; L3 and L4 show where architects are still needed,
-- hotspots by folder, a table by rule with the share of findings you confirmed, and the most notable pull requests.
+- hotspots by folder – or, with teams in the project settings, **Group by** team: findings and pull requests per team
+  (files of no team as "no team") –, a table by rule with the share of findings you confirmed, and the most notable
+  pull requests.
 
-**Export Markdown** writes the report as a Markdown file and opens it – for a mail or a wiki page. "Fixed before merge"
-is not measured yet.
+**Fixed before merge** looks at the completed pull requests that YADE also reviewed at an earlier commit – for example
+by the automation while the pull request was open. Of the findings of the released rules in those earlier commits, it
+counts how many were gone at the merge: no finding of the same rule in the same file within three lines. A finding seen
+in several commits counts once. The card says on how many pull requests the number rests; the table by rule has the
+same column. A pull request reviewed only once does not count, so the number needs reviews while pull requests are open.
+YADE keeps one review per commit and pull request, at most 20.
+
+**Compare periods** also reads the period of the same length directly before – from the saved reviews only, nothing is
+reviewed for it. The cards then say how the share with critical or major changed ("▼ 9 pts against 2026-09-01 –
+2026-11-30") and the findings per pull request before; the table by rule gets the column **Trend**: the share of
+applicable pull requests with a finding before and now ("▼ 31 → 12 %", "new" when the rule had none before). Below the
+monthly chart, **Rule changes in the period** lists the commits of the rule repository that changed a rule, so a drop
+can be read next to the change that caused it.
+
+**Export Markdown and HTML** writes the report as a Markdown file and as an HTML page next to it and opens the Markdown
+file – for a mail or a wiki page; open the HTML page in the browser and print it to get a PDF; with a comparison it
+is part of the file.
 
 ## Rule effectiveness
 
@@ -37,7 +57,10 @@ Which rules earn their tokens on real pull requests?
 
 Per rule in review: reviews, how often it was applicable (a changed file matched the files it applies to), findings,
 your decisions (posted / wrong / skipped) with the **precision** posted ÷ (posted + wrong), and the cost. **Read comment
-threads** adds the state of the posted comments in Azure DevOps (fixed, won't fix, active).
+threads** adds the state of the posted comments in Azure DevOps (fixed, won't fix, active); threads that are still
+active or "won't fix" appear in the checklist of an observe rule as a hint to read them before you decide. **Collect
+statistics now** moves the usage records of this computer into the rule repository's branch `yade-stats` (as
+`yade stats collect`); the line below the filters says how many are not collected yet.
 
 | Mark | When |
 |---|---|
@@ -45,6 +68,9 @@ threads** adds the state of the posted comments in Azure DevOps (fixed, won't fi
 | noisy · back to gym | precision too low, at least 3 decisions |
 | works | released, precision high enough |
 | never applicable / no finding | after enough reviews |
+
+"Ready for released" also stands on To do, Rules, Gym and the rule itself. There all saved reviews count, as in the question before a
+release; the report counts the period you chose, so its numbers can be lower.
 
 The panel on the right shows the checklist of the selected observe rule with **Release as released** and **Back to
 gym**. It is a hint, not a gate: releasing a rule that is not ready asks first. The thresholds are your team's, in
@@ -67,8 +93,9 @@ How many completed pull requests had a human review – and what did YADE find w
 
 **Reviewer group** is a group of Azure DevOps, picked from the groups that voted in the period (or typed, for example
 `[Demo]\Architecture`); it is kept per project. Without a group the card says **With a human review**. A pull request counts as reviewed when the group voted, or someone voted for it; without a group, any vote but
-the author's counts. Per month: with a review of the group, or YADE only. The table lists pull requests merged without
-such a review where YADE found critical or major, with their folder. Persons are not ranked.
+the author's counts. **Mine** keeps only your own pull requests. Per month: with a review of the group, or YADE only. The
+table lists pull requests merged without such a review where YADE found critical or major, with their folder and, with
+teams in the project settings, their team. Persons are not ranked.
 
 ## Costs
 

@@ -18,8 +18,10 @@ public interface ITrainNavigator
 }
 
 /// <summary>A row of the rules page: the overview row, its number and its one next-step button.</summary>
-public sealed class RuleRowViewModel(RuleRow row, int number)
+public sealed class RuleRowViewModel(RuleRow row, int number, bool modelAccess = true) : ObservableObject
 {
+    private EffectivenessRow? _readiness;
+
     public RuleRow Row { get; } = row;
 
     public int Number { get; } = number;
@@ -32,9 +34,29 @@ public sealed class RuleRowViewModel(RuleRow row, int number)
     public string Cases => string.Create(CultureInfo.InvariantCulture, $"{Row.Bad} / {Row.Good}");
 
     /// <summary>Text of the next-step button; empty when there is none.</summary>
-    public string ActionLabel => Label(Row.Action);
+    public string ActionLabel => HasAction ? Label(Row.Action) : "";
 
-    public bool HasAction => Row.Action != RuleAction.None;
+    /// <summary>There is a next step; one that needs a model only with model access (decision 87).</summary>
+    public bool HasAction => Row.Action != RuleAction.None && (modelAccess || !Row.NeedsModel);
+
+    /// <summary>How ready an observe rule is for released; read after the rows, null until then and for other rules.</summary>
+    public EffectivenessRow? Readiness
+    {
+        get => _readiness;
+        set
+        {
+            if (Set(ref _readiness, value))
+            {
+                OnPropertyChanged(nameof(IsReady));
+                OnPropertyChanged(nameof(ReadinessText));
+            }
+        }
+    }
+
+    /// <summary>"ready for released" is shown below the status (change show-ready-for-released).</summary>
+    public bool IsReady => _readiness?.Ready == true;
+
+    public string? ReadinessText => _readiness?.ReadinessText;
 
     public static string Label(RuleAction action) => action switch
     {
@@ -55,6 +77,7 @@ public sealed class RulesPageViewModel : BusyViewModel
     private readonly ManagerContext _context;
     private readonly Project _project;
     private readonly ITrainNavigator _navigator;
+    private readonly Func<ReviewSession?> _session;
     private List<RuleRowViewModel> _all = [];
     private string _view = Views[0];
     private string _category = All;
@@ -66,20 +89,21 @@ public sealed class RulesPageViewModel : BusyViewModel
     private int _ahead;
     private string _categoriesNote = "";
 
-    public RulesPageViewModel(ManagerContext context, Project project, ITrainNavigator navigator)
+    public RulesPageViewModel(ManagerContext context, Project project, ITrainNavigator navigator, Func<ReviewSession?> session)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(project);
         _context = context;
         _project = project;
         _navigator = navigator;
+        _session = session;
         OpenCommand = new RelayCommand(r => _navigator.OpenRule(((RuleRowViewModel)r!).Row.Id), r => r is RuleRowViewModel);
         ActionCommand = new AsyncCommand(r => ActAsync((RuleRowViewModel)r!), r => r is RuleRowViewModel { HasAction: true });
         SyncCommand = new AsyncCommand(SyncAsync, () => _project.RulesBranch is not null);
         ValidateCommand = new AsyncCommand(ValidateAsync);
         DocsCommand = new AsyncCommand(DocsAsync);
         PublishWikiCommand = new AsyncCommand(PublishWikiAsync);
-        MeasureUntestedCommand = new RelayCommand(MeasureUntested, () => Untested.Count > 0);
+        MeasureUntestedCommand = new RelayCommand(MeasureUntested, () => ShowsMeasureUntested);
         RefreshCommand = new AsyncCommand(() => RefreshStateAsync(fetch: true));
         RefreshAllCommand = new AsyncCommand(RefreshAllAsync);
         PushCommand = new AsyncCommand(PushAsync, () => _ahead > 0);
@@ -91,6 +115,9 @@ public sealed class RulesPageViewModel : BusyViewModel
 
         Reload();
     }
+
+    /// <summary>Whether a model can be called; what needs one is hidden without it (decision 87).</summary>
+    public ModelAccessViewModel Access => _context.Access;
 
     public string ProjectName => _project.Name;
 
@@ -109,6 +136,9 @@ public sealed class RulesPageViewModel : BusyViewModel
 
     /// <summary>"Measure untested" is shown only when there is something to measure (owner test 19.12.2026).</summary>
     public bool HasUntested => Untested.Count > 0;
+
+    /// <summary>The button itself also needs model access.</summary>
+    public bool ShowsMeasureUntested => HasUntested && _context.Access.IsAvailable;
 
     /// <summary>"Push" is shown only while local commits are not pushed.</summary>
     public bool CanPush => _ahead > 0;
@@ -229,7 +259,7 @@ public sealed class RulesPageViewModel : BusyViewModel
     {
         _errors = loaded.overview.Errors.Count;
         _context.Waiting.Take(_project.Name, loaded.overview.Rows);
-        _all = [.. loaded.overview.Rows.Select((r, i) => new RuleRowViewModel(r, i + 1))];
+        _all = [.. loaded.overview.Rows.Select((r, i) => new RuleRowViewModel(r, i + 1, _context.Access.IsAvailable))];
         Untested = loaded.untested;
         var (category, status, level) = (_category, _status, _level);
         _category = Fill(Categories, _all.Select(r => r.Row.Category), category);
@@ -246,10 +276,16 @@ public sealed class RulesPageViewModel : BusyViewModel
         OnPropertyChanged(nameof(Untested));
         OnPropertyChanged(nameof(MeasureUntestedLabel));
         OnPropertyChanged(nameof(HasUntested));
+        OnPropertyChanged(nameof(ShowsMeasureUntested));
         OnPropertyChanged(nameof(ViewLabels));
         OnPropertyChanged(nameof(Counts));
         MeasureUntestedCommand.Refresh();
+        Judging = _session()?.JudgeAsync(_all) ?? Task.CompletedTask;
     });
+
+    /// <summary>Reads how ready the observe rules are, after the rows are shown: it may ask the rule repository for the
+    /// decisions of the team.</summary>
+    public Task Judging { get; private set; } = Task.CompletedTask;
 
     /// <summary>Fetches the rule branch and shows new commits on the server.</summary>
     public async Task RefreshStateAsync(bool fetch)

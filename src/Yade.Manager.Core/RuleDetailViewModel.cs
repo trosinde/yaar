@@ -33,7 +33,9 @@ public sealed class RuleDetailViewModel : BusyViewModel
     private readonly ManagerContext _context;
     private readonly Project _project;
     private readonly ITrainNavigator _navigator;
+    private readonly Func<ReviewSession?> _session;
     private RuleDetail? _detail;
+    private EffectivenessRow? _readiness;
     private readonly string _ruleId;
     private string _tab = Tabs[0];
     private string? _message;
@@ -41,13 +43,14 @@ public sealed class RuleDetailViewModel : BusyViewModel
     private GymReport.ResultTable? _lastResult;
     private ReleaseViewModel? _release;
 
-    public RuleDetailViewModel(ManagerContext context, Project project, string ruleId, ITrainNavigator navigator)
+    public RuleDetailViewModel(ManagerContext context, Project project, string ruleId, ITrainNavigator navigator, Func<ReviewSession?> session)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(project);
         _context = context;
         _project = project;
         _navigator = navigator;
+        _session = session;
         _ruleId = ruleId;
         BackCommand = new RelayCommand(() => _navigator.OpenRules());
         MeasureCommand = new RelayCommand(() => _navigator.Measure([RuleId]), () => _detail is { Cases.Count: > 0, Rule.Enabled: true });
@@ -64,6 +67,9 @@ public sealed class RuleDetailViewModel : BusyViewModel
         OpenWikiCommand = new RelayCommand(() => _context.Shell.OpenUrl(WikiUrl!), () => WikiUrl is not null);
         Load();
     }
+
+    /// <summary>Whether a model can be called; what needs one is hidden without it (decision 87).</summary>
+    public ModelAccessViewModel Access => _context.Access;
 
     public string RuleId => _ruleId;
 
@@ -102,6 +108,31 @@ public sealed class RuleDetailViewModel : BusyViewModel
 
     /// <summary>"Release as observe" or "Release as released".</summary>
     public string ReleaseLabel => NextStatus is { } next ? "Release as " + ProjectService.StatusName(next) : "Release";
+
+    /// <summary>"ready for released · checked on 12 pull requests · precision 92 %", or what is missing; null for a rule that
+    /// is not in observe and until it is read (change show-ready-for-released).</summary>
+    public string? ReadinessText => _readiness?.ReadinessText;
+
+    public bool IsReady => _readiness?.Ready == true;
+
+    /// <summary>Reads the readiness after the page is shown; opening a release does not wait for it.</summary>
+    public Task Judging { get; private set; } = Task.CompletedTask;
+
+    private async Task JudgeAsync(RuleDetail? detail)
+    {
+        EffectivenessRow? readiness = null;
+        if (detail is { Rule: { Status: RuleStatus.Observe, Enabled: true } } && _session() is { } session)
+        {
+            readiness = (await Task.Run(session.Readiness).ConfigureAwait(true)).GetValueOrDefault(RuleId);
+        }
+
+        if (ReferenceEquals(detail, _detail))
+        {
+            _readiness = readiness;
+            OnPropertyChanged(nameof(ReadinessText));
+            OnPropertyChanged(nameof(IsReady));
+        }
+    }
 
     /// <summary>The release of the review phase; shown in the header.</summary>
     public static string TryOnPullRequest => "Try on a pull request: Improve in OpenCode (skill yade-improve)";
@@ -270,6 +301,7 @@ public sealed class RuleDetailViewModel : BusyViewModel
         MeasureCommand.Refresh();
         ReleaseCommand.Refresh();
         DemoteCommand.Refresh();
+        Judging = JudgeAsync(loaded.Detail);
     }
 
     /// <summary>A result table as aligned text: lines above, header, rows, lines below.</summary>

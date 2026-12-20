@@ -21,6 +21,9 @@ public interface IReviewNavigator
     /// <summary>Shows a run that is going or has ended again, with its lines and progress (owner test 19.12.2026: the run
     /// was gone after another page).</summary>
     void ShowRun(RunReviewViewModel run);
+
+    /// <summary>Reporting › Quality report ("Open reporting" on To do, change add-todo-report-tiles).</summary>
+    void OpenQualityReport();
 }
 
 /// <summary>The review workflow of the current project, opened on first use and kept while the project stays; the
@@ -45,6 +48,51 @@ public sealed class ReviewSession(ManagerContext context, Project project) : IDi
                 _workflow.Parallel = (context.Settings.Automation ?? new()).Parallel;
                 return _workflow;
             }
+        }
+    }
+
+    /// <summary>The observe rules by id with how ready they are for released (change show-ready-for-released), on a background
+    /// thread. Empty when the reviews cannot be read: the hint is missing then, nothing else.</summary>
+    public IReadOnlyDictionary<string, EffectivenessRow> Readiness()
+    {
+        try
+        {
+            return Directory.Exists(Project.Rules) ? ReportingService.Observed(Workflow, Project) : new Dictionary<string, EffectivenessRow>();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or ArgumentException or UnauthorizedAccessException or HttpRequestException or TaskCanceledException)
+        {
+            context.Log.Warning("rules", "readiness for released not readable", ex);
+            return new Dictionary<string, EffectivenessRow>();
+        }
+    }
+
+    /// <summary>The numbers on To do (change add-todo-report-tiles), on a background thread; null when the saved reviews
+    /// cannot be read.</summary>
+    public ReviewPulse? Pulse()
+    {
+        try
+        {
+            return ReportingService.Pulse(Workflow, Project, DateTimeOffset.Now);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or ArgumentException or UnauthorizedAccessException)
+        {
+            context.Log.Warning("review", "numbers of To do not readable", ex);
+            return null;
+        }
+    }
+
+    /// <summary>Hands the readiness to the rows of a table; without an observe rule nothing is read.</summary>
+    internal async Task JudgeAsync(IReadOnlyList<RuleRowViewModel> rows)
+    {
+        if (!rows.Any(r => r.Row.Action == RuleAction.ReleaseReleased))
+        {
+            return;
+        }
+
+        var ready = await Task.Run(Readiness).ConfigureAwait(true);
+        foreach (var row in rows)
+        {
+            row.Readiness = ready.GetValueOrDefault(row.Row.Id);
         }
     }
 

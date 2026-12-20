@@ -16,7 +16,8 @@
           <TextBlock Style="{StaticResource Label}" Text="Severity" Margin="0,0,0,4" />
           <ComboBox ItemsSource="{x:Static vm:ReleaseViewModel.SeverityNames}" SelectedItem="{Binding Severity, Mode=TwoWay}" Width="140" AutomationProperties.Name="Severity" />
         </StackPanel>
-        <Button Content="Propose level and severity" Command="{Binding ProposeCommand}" Margin="16,0,0,0" VerticalAlignment="Bottom" />
+        <Button Content="Propose level and severity" Command="{Binding ProposeCommand}" Margin="16,0,0,0" VerticalAlignment="Bottom"
+                Visibility="{Binding Access.IsAvailable, Converter={StaticResource Visible}}" />
       </StackPanel>
       <TextBlock Text="{Binding Reason}" Style="{StaticResource Subtle}" Margin="0,8,0,0" Visibility="{Binding Reason, Converter={StaticResource Visible}}" />
       <CheckBox Content="Publish to the rule branch through a pull request" IsChecked="{Binding PushAfterwards}" Margin="0,10,0,0" />

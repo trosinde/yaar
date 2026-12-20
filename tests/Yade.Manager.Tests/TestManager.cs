@@ -56,7 +56,12 @@ internal sealed class TestManager : IDisposable
                     WindowsVariables[name] = value;
                 }
             }),
+            // Never the Copilot runtime of the computer that executes the tests.
+            CopilotSignIn = _ => SignedInToCopilot,
         };
+
+    /// <summary>What the Copilot runtime answers when the manager asks for the sign-in.</summary>
+    public bool SignedInToCopilot { get; set; }
 
     /// <summary>Stands in for the environment variables of the Windows user.</summary>
     public Dictionary<string, string> WindowsVariables { get; } = [];
@@ -65,6 +70,13 @@ internal sealed class TestManager : IDisposable
     public TestManager WithModels()
     {
         SetupService.SetEndpoint(Variables["YADE_MODELS"]!, "https://llm.example.local");
+        return this;
+    }
+
+    /// <summary>A key for the endpoint, so there is model access; nothing is called.</summary>
+    public TestManager WithKey()
+    {
+        Variables["YADE_API_KEY"] = "synthetic-test-key";
         return this;
     }
 
@@ -246,6 +258,15 @@ internal sealed class FakeShell : IShell
         Questions.Add(question);
         return Answer;
     }
+
+    /// <summary>What the next file and folder dialogs return; null cancels.</summary>
+    public string? Chosen { get; set; }
+
+    public string? ChooseFileToSave(string suggestedName) => Chosen;
+
+    public string? ChooseFileToOpen() => Chosen;
+
+    public string? ChooseFolder(string title) => Chosen;
 }
 
 /// <summary>Key store in memory.</summary>

@@ -69,7 +69,7 @@ public sealed class PullRequestItem(PullRequestRow row) : ObservableObject
 }
 
 /// <summary>A rule waiting in training, on "To do".</summary>
-public sealed record WaitingRule(string RuleId, string Title, string Why, string Action);
+public sealed record WaitingRule(string RuleId, string Title, string Why, string Action, bool IsReady = false);
 
 /// <summary>"To do" (requirement "To do"): what waits in Review and in Train, each with one next step.</summary>
 public sealed class ToDoPageViewModel : BusyViewModel
@@ -81,6 +81,7 @@ public sealed class ToDoPageViewModel : BusyViewModel
     private string? _problem;
     private int _undecided;
     private bool _loaded;
+    private ReviewPulse? _pulse;
 
     public ToDoPageViewModel(ManagerContext context, ReviewSession session, IReviewNavigator review, ITrainNavigator train)
     {
@@ -97,8 +98,12 @@ public sealed class ToDoPageViewModel : BusyViewModel
         OpenRuleCommand = new RelayCommand(r => _train.OpenRule(((WaitingRule)r!).RuleId), r => r is WaitingRule);
         OpenReviewCommand = new RelayCommand(() => _review.OpenPullRequests());
         OpenTrainCommand = new RelayCommand(() => _train.OpenRules());
+        OpenReportingCommand = new RelayCommand(() => _review.OpenQualityReport());
         Reload();
     }
+
+    /// <summary>Whether a model can be called; what starts a review is hidden without it (decision 87).</summary>
+    public ModelAccessViewModel Access => _context.Access;
 
     /// <summary>Pull requests with undecided findings.</summary>
     public ObservableCollection<PullRequestItem> PullRequests { get; } = [];
@@ -158,13 +163,30 @@ public sealed class ToDoPageViewModel : BusyViewModel
 
     public RelayCommand OpenTrainCommand { get; }
 
+    /// <summary>"Open reporting" at the tile with the critical and major share.</summary>
+    public RelayCommand OpenReportingCommand { get; }
+
+    /// <summary>The numbers of the two tiles (change add-todo-report-tiles); null until read or when not readable.</summary>
+    public ReviewPulse? Pulse
+    {
+        get => _pulse;
+        private set
+        {
+            Set(ref _pulse, value);
+            OnPropertyChanged(nameof(HasPulse));
+        }
+    }
+
+    public bool HasPulse => _pulse is not null && ShowsReview;
+
     public void Reload() => Loading = LoadLatest("Reading pull requests and rules …", () =>
     {
         var (rows, problem) = WaitingCounts.ReadPullRequests(_context, _session);
-        return (rows, rules: WaitingCounts.ReadRules(_session), problem);
+        return (rows, rules: WaitingCounts.ReadRules(_session), ready: _session.Readiness(), pulse: _session.Pulse(), problem);
     }, loaded =>
     {
         _loaded = true;
+        Pulse = loaded.pulse;
         Problem = loaded.problem;
         if (loaded.rows is not null)
         {
@@ -180,15 +202,17 @@ public sealed class ToDoPageViewModel : BusyViewModel
 
         _undecided = PullRequests.Sum(p => p.Row.Undecided);
         Rules.Clear();
-        foreach (var row in loaded.rules.Where(r => r.Waits))
+        // Rules that are ready for released stand on top (change show-ready-for-released).
+        foreach (var row in loaded.rules.Where(r => r.Waits && (_context.Access.IsAvailable || !r.NeedsModel))
+            .OrderByDescending(r => loaded.ready.GetValueOrDefault(r.Id)?.Ready == true))
         {
             Rules.Add(new WaitingRule(row.Id, row.Title, row.Action switch
             {
                 RuleAction.Improve => "no model passed gate 1 · " + (row.Quality ?? ""),
                 RuleAction.ReleaseObserve => "passed with " + row.Model + " · ready for observe",
-                RuleAction.ReleaseReleased => "observe · release when it held up",
+                RuleAction.ReleaseReleased => loaded.ready.GetValueOrDefault(row.Id)?.ReadinessText ?? "observe · release when it held up",
                 _ => "not measured yet",
-            }, RuleRowViewModel.Label(row.Action)));
+            }, RuleRowViewModel.Label(row.Action), loaded.ready.GetValueOrDefault(row.Id)?.Ready == true));
         }
 
         OnPropertyChanged(nameof(GoThroughLabel));
@@ -222,9 +246,12 @@ public sealed class PullRequestsPageViewModel : BusyViewModel
         ReviewSelectedCommand = new RelayCommand(
             () => _navigator.OpenRunReview([.. _all.Where(p => p.IsSelected).Select(p => p.Id)], start: false),
             () => _all.Any(p => p.IsSelected));
-        OpenCommand = new RelayCommand(p => Open((PullRequestItem)p!), p => p is PullRequestItem);
+        OpenCommand = new RelayCommand(p => Open((PullRequestItem)p!), p => p is PullRequestItem item && (item.Row.Reviewed || _context.Access.IsAvailable));
         Reload();
     }
+
+    /// <summary>Whether a model can be called; what starts a review is hidden without it (decision 87).</summary>
+    public ModelAccessViewModel Access => _context.Access;
 
     public ObservableCollection<PullRequestItem> Rows { get; } = [];
 
@@ -326,7 +353,8 @@ public sealed class PullRequestsPageViewModel : BusyViewModel
 
     private void Open(PullRequestItem item)
     {
-        if (item.Row.Reviewed && !item.Row.Changed)
+        // Without model access the findings of the older commit are all there is to show.
+        if (item.Row.Reviewed && (!item.Row.Changed || !_context.Access.IsAvailable))
         {
             _navigator.OpenQueue([item.Id]);
         }
@@ -369,7 +397,7 @@ public sealed class RunReviewViewModel : BusyViewModel
         var last = session.LastFilter;
         _category = last.Category ?? AllCategories;
         _status = ReviewSession.StatusOptions.Contains(last.Status) ? last.Status : ReviewSession.StatusOptions[0];
-        StartCommand = new AsyncCommand(StartAsync, () => _open.Count > 0);
+        StartCommand = new AsyncCommand(StartAsync, () => _open.Count > 0 && _context.Access.IsAvailable);
         CancelCommand = new RelayCommand(() => _stop?.Invoke(), () => StartCommand.IsRunning);
         GoThroughCommand = new RelayCommand(() => _navigator.OpenQueue([.. Targets().Select(p => p.Id)]), () => Lines.Count > 0 && !StartCommand.IsRunning);
         OpenPullRequestCommand = new RelayCommand(p => _navigator.OpenQueue([((ReviewRunLine)p!).PullRequest]), p => p is ReviewRunLine);
@@ -382,6 +410,9 @@ public sealed class RunReviewViewModel : BusyViewModel
         };
         Load();
     }
+
+    /// <summary>Whether a model can be called; what starts a review is hidden without it (decision 87).</summary>
+    public ModelAccessViewModel Access => _context.Access;
 
     public ObservableCollection<string> Categories { get; } = [AllCategories];
 
@@ -677,6 +708,9 @@ public sealed class LastRunPageViewModel : BusyViewModel
         CloseCellCommand = new RelayCommand(() => CellTitle = null);
         Reload(all: false);
     }
+
+    /// <summary>Whether a model can be called; what starts a review is hidden without it (decision 87).</summary>
+    public ModelAccessViewModel Access => _context.Access;
 
     /// <summary>One tab per rule category, each one table (change-review-pages-to-design 1.6).</summary>
     public ObservableCollection<OverviewTab> Tabs { get; } = [];
@@ -1039,6 +1073,9 @@ public sealed class FindingQueueViewModel : BusyViewModel
         });
     }
 
+    /// <summary>Whether a model can be called; what starts a review is hidden without it (decision 87).</summary>
+    public ModelAccessViewModel Access => _context.Access;
+
     public QueueItem? Current => _index < _items.Count ? _items[_index] : null;
 
     /// <summary>All findings of the pull requests, most severe first; the list on the left.</summary>
@@ -1113,6 +1150,10 @@ public sealed class FindingQueueViewModel : BusyViewModel
     /// <summary>"Open PR #42 in Azure DevOps ↗  (O)", next to the finding (owner test 19.12.2026: the small link above the
     /// title was not seen).</summary>
     public string OpenInAzureLabel => Current is not { } item ? "" : string.Create(CultureInfo.InvariantCulture, $"Open PR #{item.Review.PullRequest} in Azure DevOps ↗  (O)");
+
+    /// <summary>"Rules in this review: DEMO-001 1 finding · DEMO-004 nothing found · DEMO-003 no matching file" for the
+    /// pull request of the current finding (change polish-finding-queue).</summary>
+    public string? RulesInReview => Current is { } item ? ReviewWorkflow.RulesInReview(item.Review) : null;
 
     /// <summary>"Rule DEMO-001 in the wiki ↗  (W)" (owner test 19.12.2026: the link stood only in the last line of the comment,
     /// and nowhere when yade.json had no address). Without an address the button opens the rule in the manager.</summary>
@@ -1198,7 +1239,7 @@ public sealed class FindingQueueViewModel : BusyViewModel
     public Task Publishing { get; private set; } = Task.CompletedTask;
 
     /// <summary>"Measure DEMO-003 again now" after a wrong finding.</summary>
-    public string? MeasureAgainLabel => _wrongRule is null ? null : $"Measure {_wrongRule} again now";
+    public string? MeasureAgainLabel => _wrongRule is null || !_context.Access.IsAvailable ? null : $"Measure {_wrongRule} again now";
 
     public string MissedRule
     {
@@ -1479,7 +1520,7 @@ public sealed class FindingQueueViewModel : BusyViewModel
     private void Refresh()
     {
         foreach (var name in new[] { nameof(Current), nameof(IsDecided), nameof(IsDone), nameof(Position), nameof(PullRequest), nameof(Rule),
-            nameof(Location), nameof(OpenInAzureLabel), nameof(WikiLabel), nameof(WikiNote), nameof(FindingMessage), nameof(Fix), nameof(ObserveNote), nameof(Code), nameof(Comment),
+            nameof(Location), nameof(RulesInReview), nameof(OpenInAzureLabel), nameof(WikiLabel), nameof(WikiNote), nameof(FindingMessage), nameof(Fix), nameof(ObserveNote), nameof(Code), nameof(Comment),
             nameof(Selected), nameof(FindingMarkdown), nameof(CodeText), nameof(CodeFirstLine), nameof(CodeMarkedLine), nameof(CodeFile),
             nameof(HasCode), nameof(CodeNote), nameof(DecisionNote), nameof(IsChanging), nameof(ReasonLabel) })
         {

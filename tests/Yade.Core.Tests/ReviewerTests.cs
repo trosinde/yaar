@@ -303,4 +303,48 @@ public sealed class ReviewerTests : IDisposable
         Assert.Equal(Source, loaded.SourceCommit);
         Assert.Throws<InvalidOperationException>(() => ReviewStore.Load(folder, result.RepositoryUrl, 43));
     }
+    [Fact]
+    public void History_keeps_one_review_per_commit_and_the_latest_wins()
+    {
+        var folder = Path.Join(_temp.Root, "reviews");
+        var first = new ReviewResult("https://devops.example.local/tfs/C/Demo/_git/app", 5, "t", "refs/heads/feature", "aaa111", Target,
+            "file:///x", null, ["DEMO-001"], [], [],
+            [new ReviewFinding(1, "DEMO-001", "No silent catch", "L2", Severity.Major, RuleStatus.Released, "src/A.cs", 11, "m", null)], 0m);
+        ReviewStore.Save(folder, first);
+        ReviewStore.Save(folder, first with { SourceCommit = "bbb222", Findings = [] });
+        ReviewStore.Save(folder, first with { SourceCommit = "bbb222", Title = "again" });
+
+        var history = ReviewStore.History(folder, first.RepositoryUrl, 5);
+
+        Assert.Equal(new[] { "aaa111", "bbb222" }, history.Select(h => h.SourceCommit));
+        Assert.Equal("again", history[^1].Title);
+        Assert.Equal("again", ReviewStore.Load(folder, first.RepositoryUrl, 5).Title);
+        Assert.Empty(ReviewStore.History(folder, first.RepositoryUrl, 6));
+    }
+
+    [Fact]
+    public void History_counts_a_review_saved_before_the_history_existed()
+    {
+        var folder = Path.Join(_temp.Root, "reviews");
+        var result = new ReviewResult("https://devops.example.local/tfs/C/Demo/_git/app", 8, "t", "refs/heads/feature", Source, Target,
+            "file:///x", null, ["DEMO-001"], [], [], [], 0m);
+        ReviewStore.Save(folder, result);
+        Directory.Delete(ReviewStore.HistoryFolderOf(folder, result.RepositoryUrl, 8), recursive: true);
+
+        Assert.Equal(Source, Assert.Single(ReviewStore.History(folder, result.RepositoryUrl, 8)).SourceCommit);
+    }
+
+    [Fact]
+    public void History_keeps_at_most_the_limit()
+    {
+        var folder = Path.Join(_temp.Root, "reviews");
+        var result = new ReviewResult("https://devops.example.local/tfs/C/Demo/_git/app", 9, "t", "refs/heads/feature", Source, Target,
+            "file:///x", null, ["DEMO-001"], [], [], [], 0m);
+        for (var i = 0; i < ReviewStore.HistoryLimit + 3; i++)
+        {
+            ReviewStore.Save(folder, result with { SourceCommit = "c" + i.ToString(System.Globalization.CultureInfo.InvariantCulture) });
+        }
+
+        Assert.Equal(ReviewStore.HistoryLimit, Directory.GetFiles(ReviewStore.HistoryFolderOf(folder, result.RepositoryUrl, 9), "*.json").Length);
+    }
 }

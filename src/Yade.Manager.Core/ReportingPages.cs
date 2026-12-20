@@ -34,6 +34,9 @@ public abstract class ReportPageViewModel : BusyViewModel
 
     protected ManagerContext Context { get; }
 
+    /// <summary>Whether a model can be called; what starts a review or a measurement is hidden without it (decision 87).</summary>
+    public ModelAccessViewModel Access => Context.Access;
+
     protected Project Project { get; }
 
     protected Action? OpenPage { get; }
@@ -130,8 +133,13 @@ public sealed class QualityReportViewModel : ReportPageViewModel
 {
     private readonly ITrainNavigator _navigator;
     private bool _includeOpen = true;
+    private bool _mine;
+    private string? _me;
+    private string _groupBy = "path";
+    private bool _compare;
     private QualityPlan? _plan;
     private QualityReport? _report;
+    private QualityComparison? _comparison;
     private string? _message;
 
     public QualityReportViewModel(ManagerContext context, Project project, ITrainNavigator navigator, Action? open = null) : base(context, project, 90, open)
@@ -145,6 +153,70 @@ public sealed class QualityReportViewModel : ReportPageViewModel
 
     public bool IncludeOpen { get => _includeOpen; set => Set(ref _includeOpen, value); }
 
+    /// <summary>"Mine": only the pull requests of the person signed in to Azure DevOps (change add-report-mine).</summary>
+    public bool Mine
+    {
+        get => _mine;
+        set
+        {
+            if (Set(ref _mine, value))
+            {
+                Reload();
+            }
+        }
+    }
+
+    /// <summary>"Group by": path or team; team only when <c>reporting.teams</c> has teams (change add-report-grouping).</summary>
+    public static IReadOnlyList<string> GroupOptions { get; } = ["path", "team"];
+
+    public string GroupBy
+    {
+        get => _groupBy;
+        set
+        {
+            if (Set(ref _groupBy, value == "team" ? "team" : "path"))
+            {
+                OnPropertyChanged(nameof(Groups));
+                OnPropertyChanged(nameof(GroupTitle));
+            }
+        }
+    }
+
+    /// <summary>"Compare periods": the report also reads the period of the same length before (saved reviews only) and
+    /// shows the change per card and the trend per rule (change add-report-period-compare).</summary>
+    public bool Compare
+    {
+        get => _compare;
+        set
+        {
+            if (Set(ref _compare, value))
+            {
+                Reload();
+            }
+        }
+    }
+
+    /// <summary>"Only pull requests of Ada Example", or null without "Mine".</summary>
+    public string? MineText => _mine && _me is { } me ? "Only pull requests of " + me : null;
+
+    public bool HasTeams => _report is { Teams.Count: > 0 };
+
+    public string GroupTitle => _groupBy == "team" && HasTeams ? "Findings by team" : "Hotspots by path";
+
+    public IReadOnlyList<CountRow> Groups => _report is not { } r ? [] : _groupBy == "team" && r.Teams.Count > 0 ? r.Teams : r.Hotspots;
+
+    public QualityComparison? Comparison { get => _comparison; private set => Set(ref _comparison, value); }
+
+    /// <summary>"Compared with 2026-09-01 – 2026-11-30 · saved reviews only", or null without a comparison.</summary>
+    public string? ComparisonText => _comparison is { } c ? "Compared with " + c.Before.Period + " · saved reviews only" : null;
+
+    /// <summary>Commits of the rule repository that changed a rule in the period: "2026-12-03 · DEMO-001 · Narrow applies_to".</summary>
+    public IReadOnlyList<string> RuleChanges => _comparison is { } c
+        ? [.. c.Changes.Select(x => string.Create(CultureInfo.InvariantCulture, $"{x.Day:yyyy-MM-dd} · {x.RuleId} · {x.Subject}"))]
+        : [];
+
+    public bool HasRuleChanges => RuleChanges.Count > 0;
+
     public QualityReport? Report
     {
         get => _report;
@@ -155,6 +227,9 @@ public sealed class QualityReportViewModel : ReportPageViewModel
             OnPropertyChanged(nameof(Months));
             OnPropertyChanged(nameof(Levels));
             OnPropertyChanged(nameof(Cards));
+            OnPropertyChanged(nameof(HasTeams));
+            OnPropertyChanged(nameof(Groups));
+            OnPropertyChanged(nameof(GroupTitle));
             ExportCommand.Refresh();
         }
     }
@@ -174,9 +249,13 @@ public sealed class QualityReportViewModel : ReportPageViewModel
     /// <summary>The four cards: share with critical or major, findings per PR, cost, not done.</summary>
     public IReadOnlyList<ReportCard> Cards => _report is not { } r ? [] :
     [
-        new("PRs with critical or major", r.SevereShare.ToString("P0", CultureInfo.InvariantCulture), string.Create(CultureInfo.InvariantCulture, $"{r.WithSevere} of {r.Reviewed} reviewed")),
-        new("Findings per reviewed PR", r.FindingsPerPullRequest.ToString("0.0", CultureInfo.InvariantCulture), string.Create(CultureInfo.InvariantCulture, $"critical {r.Critical} · major {r.Major} · minor {r.Minor}")),
-        new("Fixed before merge", "–", "needs the review history of a pull request (later)"),
+        new("PRs with critical or major", r.SevereShare.ToString("P0", CultureInfo.InvariantCulture), string.Create(CultureInfo.InvariantCulture, $"{r.WithSevere} of {r.Reviewed} reviewed")
+            + (_comparison is { } c ? " · " + c.SevereText(r) : "")),
+        new("Findings per reviewed PR", r.FindingsPerPullRequest.ToString("0.0", CultureInfo.InvariantCulture), string.Create(CultureInfo.InvariantCulture, $"critical {r.Critical} · major {r.Major} · minor {r.Minor}")
+            + (_comparison is { Before.Reviewed: > 0 } b ? string.Create(CultureInfo.InvariantCulture, $" · before {b.Before.FindingsPerPullRequest:0.0}") : "")),
+        new("Fixed before merge", r.Fixed.Total.Share is { } share ? share.ToString("P0", CultureInfo.InvariantCulture) : "–",
+            r.Fixed.Total.Share is null ? "no completed PR was reviewed at an earlier commit"
+                : string.Create(CultureInfo.InvariantCulture, $"gone in a later commit · {r.Fixed.Total.Gone} of {r.Fixed.Total.Earlier} · {r.Fixed.PullRequests} PRs")),
         new("Cost of the report", r.CostUsd.ToString("0.00", CultureInfo.InvariantCulture) + " USD", r.NotDone > 0 ? string.Create(CultureInfo.InvariantCulture, $"{r.NotDone} runs not done") : "all runs done"),
     ];
 
@@ -226,20 +305,46 @@ public sealed class QualityReportViewModel : ReportPageViewModel
         }
 
         var reporting = Context.Reporting;
-        var (project, includeOpen) = (Project, _includeOpen);
+        var mine = _mine;
+        var (project, includeOpen, compare) = (Project, _includeOpen, _compare);
         Loading = LoadAsJob(Context.Jobs, "Read quality report of " + project.Name, (step, cancel) =>
         {
             step.Report("reading the pull requests of the period …");
             var plan = reporting.PlanQuality(project, period, includeOpen);
+            string? me = null;
+            if (mine)
+            {
+                me = reporting.Me(project);
+                plan = ReportingService.Mine(plan, me);
+            }
+
+            _me = me;
+
             cancel.ThrowIfCancellationRequested();
             step.Report("evaluating the saved reviews …");
-            return (plan, report: reporting.Quality(project, plan, Today));
-        }, loaded => Apply(loaded.plan, loaded.report, null), problem => Apply(null, null, problem), canStop: true, OpenPage);
+            var report = reporting.Quality(project, plan, Today);
+            QualityComparison? comparison = null;
+            if (compare)
+            {
+                cancel.ThrowIfCancellationRequested();
+                step.Report("reading the period before …");
+                var compared = reporting.Compare(project, report, includeOpen, Today, me);
+                report = report with { Rules = [.. report.Rules.Select(r => r with { Trend = compared.TrendOf(r.RuleId) })] };
+                comparison = compared;
+            }
+
+            return (plan, report, comparison);
+        }, loaded => Apply(loaded.plan, loaded.report, loaded.comparison, null), problem => Apply(null, null, null, problem), canStop: true, OpenPage);
     }
 
-    private void Apply(QualityPlan? plan, QualityReport? report, string? problem)
+    private void Apply(QualityPlan? plan, QualityReport? report, QualityComparison? comparison, string? problem)
     {
         _plan = plan;
+        OnPropertyChanged(nameof(MineText));
+        Comparison = comparison;
+        OnPropertyChanged(nameof(ComparisonText));
+        OnPropertyChanged(nameof(RuleChanges));
+        OnPropertyChanged(nameof(HasRuleChanges));
         Report = report;
         Problem = problem;
         OnPropertyChanged(nameof(PlanText));
@@ -286,9 +391,11 @@ public sealed class QualityReportViewModel : ReportPageViewModel
         var folder = Path.Join(Path.GetDirectoryName(Context.ProjectsFile) ?? ".", "reports");
         Directory.CreateDirectory(folder);
         var file = Path.Join(folder, $"{Project.Name}-quality-{_report!.Period.From:yyyy-MM-dd}-{_report.Period.To:yyyy-MM-dd}.md".Replace(' ', '-'));
-        File.WriteAllText(file, _report.ToMarkdown());
-        Context.Log.Info("report", "exported " + file);
-        Message = "Exported: " + file;
+        File.WriteAllText(file, _report.ToMarkdown() + (_comparison?.ToMarkdown(_report) ?? ""));
+        var html = Path.ChangeExtension(file, ".html");
+        File.WriteAllText(html, _report.ToHtml());
+        Context.Log.Info("report", "exported " + file + " and " + html);
+        Message = "Exported: " + file + " and .html (print it to PDF from the browser)";
         Context.Shell.OpenUrl(file);
     }
 
@@ -330,6 +437,8 @@ public sealed class EffectivenessViewModel : ReportPageViewModel
     private readonly ITrainNavigator _navigator;
     private EffectivenessRowViewModel? _selected;
     private string _summary = "";
+    private string? _message;
+    private int _pending;
 
     public EffectivenessViewModel(ManagerContext context, Project project, ITrainNavigator navigator, Action? open = null) : base(context, project, 60, open)
     {
@@ -337,6 +446,7 @@ public sealed class EffectivenessViewModel : ReportPageViewModel
         ThreadsCommand = new RelayCommand(() => Load(threads: true));
         ReleaseCommand = new RelayCommand(() => _navigator.OpenRule(_selected!.Row.RuleId, release: true), () => _selected is { Row.Status: RuleStatus.Observe });
         GymCommand = new RelayCommand(() => _navigator.Measure([_selected!.Row.RuleId]), () => _selected is not null);
+        CollectCommand = new AsyncCommand(CollectAsync, () => !IsBusy);
         Reload();
     }
 
@@ -360,6 +470,12 @@ public sealed class EffectivenessViewModel : ReportPageViewModel
     public string Summary { get => _summary; private set => Set(ref _summary, value); }
 
     public RelayCommand ThreadsCommand { get; }
+
+    /// <summary>"Collect statistics now": the usage records of this computer into the branch yade-stats (as
+    /// <c>yade stats collect</c>), then the report again (change polish-reporting).</summary>
+    public AsyncCommand CollectCommand { get; }
+
+    public string? Message { get => _message; private set => Set(ref _message, value); }
 
     public RelayCommand ReleaseCommand { get; }
 
@@ -388,11 +504,14 @@ public sealed class EffectivenessViewModel : ReportPageViewModel
             return;
         }
 
+        var stats = Context.Stats;
         Loading = LoadLatest("Reading saved reviews and decisions …", (EffectivenessReport? report, string? problem) () =>
         {
             try
             {
-                return (reporting.Effectiveness(project, period.Start), null);
+                var report = reporting.Effectiveness(project, period.Start);
+                _pending = stats.Pending(project.Rules, null);
+                return (report, null);
             }
             catch (Exception ex) when (Expected(ex))
             {
@@ -402,8 +521,40 @@ public sealed class EffectivenessViewModel : ReportPageViewModel
         }, loaded => Apply(loaded.report, loaded.problem));
     }
 
+    /// <summary>"3 usage records of this computer not collected yet", or null when all are collected.</summary>
+    public string? PendingText => _pending switch
+    {
+        0 => null,
+        1 => "1 usage record of this computer not collected yet",
+        var n => string.Create(CultureInfo.InvariantCulture, $"{n} usage records of this computer not collected yet"),
+    };
+
+    private async Task CollectAsync()
+    {
+        var stats = Context.Stats;
+        var project = Project;
+        try
+        {
+            var result = await Context.Jobs.Run("Collect usage statistics of " + project.Name, (step, _) =>
+            {
+                step.Report("into the branch yade-stats of the rule repository …");
+                return stats.Collect(project.Rules, null);
+            }).ConfigureAwait(true);
+            Message = result.Failed
+                ? "Not collected: " + string.Join("; ", result.Problems.Concat(result.Repositories.Select(r => r.Error).OfType<string>()))
+                : string.Create(CultureInfo.InvariantCulture, $"Collected: {result.Repositories.Sum(r => r.Stored)} usage records stored.");
+        }
+        catch (Exception ex) when (Expected(ex))
+        {
+            Message = "Not collected: " + ex.Message;
+        }
+
+        Reload();
+    }
+
     private void Apply(EffectivenessReport? report, string? problem)
     {
+        OnPropertyChanged(nameof(PendingText));
         var keep = _selected?.Row.RuleId;
         Rows.Clear();
         foreach (var row in report?.Rules ?? [])
@@ -424,6 +575,8 @@ public sealed class CoverageViewModel : ReportPageViewModel
 {
     private string _group;
     private CoverageReport? _report;
+    private bool _mine;
+    private string? _me;
 
     public CoverageViewModel(ManagerContext context, Project project, Action? open = null) : base(context, project, 90, open)
     {
@@ -448,6 +601,22 @@ public sealed class CoverageViewModel : ReportPageViewModel
 
     /// <summary>Reviewer groups that voted in the period, to pick from.</summary>
     public ObservableCollection<string> Groups { get; } = [];
+
+    /// <summary>"Mine": only the pull requests of the person signed in to Azure DevOps (change add-report-mine).</summary>
+    public bool Mine
+    {
+        get => _mine;
+        set
+        {
+            if (Set(ref _mine, value))
+            {
+                Reload();
+            }
+        }
+    }
+
+    /// <summary>"Only pull requests of Ada Example", or null without "Mine".</summary>
+    public string? MineText => _mine && _me is { } me ? "Only pull requests of " + me : null;
 
     /// <summary>"With a human review" without a group (anyone but the author counts), else "With a review of &lt;group&gt;"
     /// (owner test 19.12.2026: "of the group" with no group was confusing).</summary>
@@ -492,10 +661,13 @@ public sealed class CoverageViewModel : ReportPageViewModel
         Context.Settings = Context.Settings with { CoverageGroups = groups };
         var reporting = Context.Reporting;
         var project = Project;
+        var mine = _mine;
         Loading = LoadAsJob(Context.Jobs, "Read review coverage of " + project.Name, (step, _) =>
         {
             step.Report("reading the completed pull requests and their votes …");
-            return reporting.Coverage(project, period, group, Today);
+            var me = mine ? reporting.Me(project) : null;
+            _me = me;
+            return reporting.Coverage(project, period, group, Today, me);
         }, report => Apply(report, null), problem => Apply(null, problem), open: OpenPage);
     }
 
@@ -514,5 +686,6 @@ public sealed class CoverageViewModel : ReportPageViewModel
 
         OnPropertyChanged(nameof(ShareTitle));
         OnPropertyChanged(nameof(ShareNote));
+        OnPropertyChanged(nameof(MineText));
     }
 }

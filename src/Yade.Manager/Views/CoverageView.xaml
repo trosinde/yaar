@@ -14,11 +14,14 @@
       <TextBlock Text="Reviewer group:" VerticalAlignment="Center" Margin="12,0,6,0" />
       <ComboBox ItemsSource="{Binding Groups}" IsEditable="True" Text="{Binding Group, UpdateSourceTrigger=LostFocus}" Width="260"
                 AutomationProperties.Name="Reviewer group" ToolTip="The groups that voted in the period; empty counts anyone but the author" />
+      <CheckBox IsChecked="{Binding Mine}" Content="Mine" VerticalAlignment="Center" Margin="12,0,0,0"
+                ToolTip="Only your own pull requests (the person signed in to Azure DevOps)" />
       <Button Content="Apply" Command="{Binding ApplyCommand}" Margin="8,0,0,0" />
     </WrapPanel>
     <views:BusyBar />
     <TextBlock Text="{Binding Problem}" Foreground="{DynamicResource RedFgBrush}" Margin="0,0,0,10" TextWrapping="Wrap" Visibility="{Binding Problem, Converter={StaticResource Visible}}" />
     <StackPanel Visibility="{Binding HasReport, Converter={StaticResource Visible}}">
+      <TextBlock Text="{Binding MineText}" Style="{StaticResource Subtle}" Margin="0,0,0,8" Visibility="{Binding MineText, Converter={StaticResource Visible}}" />
       <UniformGrid Rows="1" Margin="0,0,0,12">
         <Border Style="{StaticResource Card}" Margin="0,0,12,0"><StackPanel><TextBlock Style="{StaticResource Subtle}" FontSize="13" Text="Completed pull requests" /><TextBlock FontSize="24" FontWeight="Bold" Text="{Binding Report.Completed}" /><TextBlock Style="{StaticResource Subtle}" FontSize="12"><Run Text="{Binding Report.ReviewedByYade, Mode=OneWay}" /><Run Text=" reviewed by YADE" /></TextBlock></StackPanel></Border>
         <Border Style="{StaticResource Card}" Margin="0,0,12,0"><StackPanel><TextBlock Style="{StaticResource Subtle}" FontSize="13" Text="{Binding ShareTitle}" /><TextBlock FontSize="24" FontWeight="Bold" Text="{Binding Report.GroupShare, StringFormat=P0}" /><TextBlock Style="{StaticResource Subtle}" FontSize="12" Text="{Binding ShareNote}" /></StackPanel></Border>
@@ -56,6 +59,7 @@
                 <DataGridTemplateColumn.CellTemplate><DataTemplate><views:SeverityMark Severity="{Binding Severity}" /></DataTemplate></DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
               <DataGridTextColumn Header="Path" Binding="{Binding Path}" MinWidth="120" ElementStyle="{StaticResource CellText}" />
+              <DataGridTextColumn Header="Team" Binding="{Binding Team, TargetNullValue=–}" />
             </DataGrid.Columns>
           </DataGrid>
           <Border Style="{StaticResource Card}" Margin="0,10,0,0">

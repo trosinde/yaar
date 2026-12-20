@@ -150,7 +150,7 @@ internal static class ProjectsCommand
             return [.. rest];
         }
 
-        var usesRules = rest[0] is "rules" or "gym" or "stats" || (rest[0] == "review" && rest[1] is "run" or "overview" or "false-positive" or "missed");
+        var usesRules = rest[0] is "rules" or "gym" or "stats" or "report" || (rest[0] == "review" && rest[1] is "run" or "overview" or "false-positive" or "missed");
         if (usesRules)
         {
             projects.EnsureRulesBranch(project);
@@ -160,6 +160,15 @@ internal static class ProjectsCommand
         {
             case "rules" when rest[1] == "discover" && rest.Count >= 3:
                 rest.Insert(3, project.Rules);
+                rest.AddRange(["--repo", project.Repository, "--name", project.Name]);
+                if (project.Branch is not null)
+                {
+                    rest.AddRange(["--target-branch", project.Branch]);
+                }
+
+                break;
+            case "report" when rest.Count >= 2:
+                rest.Insert(2, project.Rules);
                 rest.AddRange(["--repo", project.Repository, "--name", project.Name]);
                 if (project.Branch is not null)
                 {

@@ -8,8 +8,8 @@ namespace Yade.Application;
 /// <summary>A skill copied into the skills folder, or a retired one removed.</summary>
 public sealed record SkillInstalled(string Name, string Folder, bool Removed);
 
-/// <summary>Where the models come from: 1 the endpoint (API key), 2 GitHub Copilot, 3 both. <paramref name="Endpoint"/> is
-/// the endpoint URL in the settings, also when it is switched off.</summary>
+/// <summary>Where the models come from: 1 the endpoint (API key), 2 GitHub Copilot, 3 both, 4 none for now.
+/// <paramref name="Endpoint"/> is the endpoint URL in use; null when it is switched off or missing.</summary>
 public sealed record ModelSource(int Choice, bool SettingsExist, Uri? Endpoint);
 
 /// <summary>Whether an API key is there: from the environment, stored, and whether a store exists at all.</summary>
@@ -70,17 +70,27 @@ public sealed class SetupService(YadeEnvironment environment)
     public static ModelSource CurrentModelSource(string file)
     {
         var settings = File.Exists(file) ? ModelSettings.Load(file) : null;
-        var choice = settings is null ? 1 : settings.Copilot ? settings.Endpoint ? 3 : 2 : 1;
+        var choice = settings switch
+        {
+            null => 1,
+            { Copilot: true, Endpoint: true } => 3,
+            { Copilot: true } => 2,
+            { Endpoint: true } => 1,
+            _ => NoSource,
+        };
         return new ModelSource(choice, settings is not null, settings?.BaseUrl);
     }
 
-    /// <summary>Writes the model source (change add-copilot-provider). Copilot only switches the endpoint off but keeps
-    /// its URL, so choosing 1 or 3 later needs no URL again (change fix-setup-keeps-endpoint). Without a settings file
-    /// and without Copilot nothing is written.</summary>
+    /// <summary>The choice "none for now": both sources off (change change-model-access-optional).</summary>
+    public const int NoSource = 4;
+
+    /// <summary>Writes the model source (change add-copilot-provider). Copilot only and "none for now" switch the endpoint
+    /// off but keep its URL, so choosing 1 or 3 later needs no URL again (change fix-setup-keeps-endpoint). Without a
+    /// settings file nothing is written for the endpoint alone.</summary>
     public static void SetModelSource(string file, int choice)
     {
         var copilot = choice is 2 or 3;
-        if (!File.Exists(file) && !copilot)
+        if (!File.Exists(file) && choice == 1)
         {
             return;
         }
@@ -89,7 +99,7 @@ public sealed class SetupService(YadeEnvironment environment)
             ? JsonNode.Parse(File.ReadAllText(file), documentOptions: Lenient)!.AsObject()
             : new JsonObject { ["apiKeyEnv"] = ModelSettings.DefaultKeyVariable, ["prices"] = new JsonObject() };
         json["copilot"] = new JsonObject { ["enabled"] = copilot };
-        if (choice == 2 && json.ContainsKey("baseUrl"))
+        if (choice == NoSource || (choice == 2 && json.ContainsKey("baseUrl")))
         {
             json["endpoint"] = new JsonObject { ["enabled"] = false };
         }
@@ -102,9 +112,46 @@ public sealed class SetupService(YadeEnvironment environment)
         File.WriteAllText(file, json.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
     }
 
-    /// <summary>The endpoint URL of the settings file, or null.</summary>
-    public static string? CurrentEndpoint(string file) =>
-        File.Exists(file) ? ModelSettings.Load(file).BaseUrl?.AbsoluteUri.TrimEnd('/') : null;
+    /// <summary>The endpoint URL of the settings file, also while the endpoint is switched off, or null.</summary>
+    public static string? CurrentEndpoint(string file)
+    {
+        if (!File.Exists(file))
+        {
+            return null;
+        }
+
+        if (ModelSettings.Load(file).BaseUrl is { } used)
+        {
+            return used.AbsoluteUri.TrimEnd('/');
+        }
+
+        return JsonNode.Parse(File.ReadAllText(file), documentOptions: Lenient)?["baseUrl"] is JsonValue value
+            && value.TryGetValue<string>(out var stored) && !string.IsNullOrWhiteSpace(stored)
+            ? stored.TrimEnd('/')
+            : null;
+    }
+
+    /// <summary>The state of the model access (decision 87), read from the files without a network call.</summary>
+    /// <param name="copilotSignedIn">The last known GitHub Copilot sign-in; a token in the environment counts too.</param>
+    public ModelAccessState Access(string file, bool copilotSignedIn)
+    {
+        var settings = LoadSettings(file);
+        return ModelAccessRule.Of(settings, settings is not null && _environment.HasKey(settings),
+            copilotSignedIn || !string.IsNullOrWhiteSpace(_environment.Variables(CopilotBackend.TokenVariable)));
+    }
+
+    /// <summary>Asks the Copilot runtime whether somebody is signed in on this computer; false when Copilot is off. Starts
+    /// a process, so never on the UI thread.</summary>
+    public bool AskCopilotSignIn(string file)
+    {
+        if (LoadSettings(file) is not { Copilot: true } settings)
+        {
+            return false;
+        }
+
+        using var access = _environment.OpenModels(settings with { BaseUrl = null }, "", TimeSpan.FromSeconds(60));
+        return !access.CopilotNeedsSignIn();
+    }
 
     /// <summary>Writes the endpoint URL; keeps prices and the key variable of an existing file. Returns the normalised URL.</summary>
     public static string SetEndpoint(string file, string url)
@@ -200,6 +247,11 @@ public sealed class SetupService(YadeEnvironment environment)
         if (LoadSettings(file) is not { } settings)
         {
             return new(null, false, "No model source set up.", "Choose a model source first.");
+        }
+
+        if (settings is { Endpoint: false, Copilot: false })
+        {
+            return new(null, false, "No model source chosen.", "Choose GitHub Copilot or an API key first.");
         }
 
         string key;

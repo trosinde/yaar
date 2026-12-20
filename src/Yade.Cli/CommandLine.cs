@@ -52,8 +52,12 @@ internal static class CommandLine
                 yade review false-positive <root> --repo <url> --pr <id> --finding <n> [--reason "<why it is wrong>"]
                 yade review show --repo <url> --pr <id> [--finding <n>[,<n>]] [--context <lines>]
                 yade review missed <root> --repo <url> --pr <id> --rule <id> --file <path> [--line <n>]
+                yade settings export <file> [--include-api-key | --no-expiry]   (encrypted; asks for a password; valid for 24 hours)
+                yade settings import <file> [--dry-run] [--overwrite] [--delete-after]   (new entries; --overwrite also changed ones)
                 yade stats collect [<root>]   (usage records of reviews into the rule repository's branch yade-stats)
                 yade stats show <root> [--since <yyyy-MM-dd>] [--json]   (per rule: applicable, findings, tokens, cost)
+                yade report quality|effectiveness|coverage|costs <root> --repo <url> [--from <date>] [--to <date>]
+                                 [--format md|json] [--out <file>]   (the reports of the manager; yade report for all options)
 
         --project <name> replaces <root> and --repo with the project's rule folder and repository
         (yade projects; file projects.json in the local application data folder, or YADE_PROJECTS).
@@ -103,7 +107,10 @@ internal static class CommandLine
             reviewArgs, output, Environment.GetEnvironmentVariable,
             store: Store, aligned: !Console.IsOutputRedirected) ?? PrintUsage(output),
         ["cache", .. var rest] => CacheCommand.Run(rest, output, Environment.GetEnvironmentVariable) ?? PrintUsage(output),
+        ["settings", .. var rest] => SettingsCommand.Run(rest, output, new SettingsTransferService(YadeEnvironment.ForCurrentUser()), SettingsCommand.ReadPassword,
+            confirm: !Console.IsInputRedirected) ?? PrintUsage(output),
         ["stats", .. var rest] => StatsCommand.Run(rest, output, Environment.GetEnvironmentVariable) ?? PrintUsage(output),
+        ["report", .. var rest] => ReportCommand.Run(rest, output, Environment.GetEnvironmentVariable, store: Store) ?? PrintUsage(output),
         ["models", .. var rest] => ModelsCommand.Run(
             rest, output, Environment.GetEnvironmentVariable,
             store: Store) ?? PrintUsage(output),

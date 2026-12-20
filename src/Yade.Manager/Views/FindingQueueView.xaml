@@ -10,7 +10,8 @@
   <DockPanel Height="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}, Converter={StaticResource Remaining}, ConverterParameter=24}">
     <StackPanel DockPanel.Dock="Top">
       <DockPanel>
-        <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Run again" Command="{Binding RunAgainCommand}" />
+        <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Run again" Command="{Binding RunAgainCommand}"
+                Visibility="{Binding Access.IsAvailable, Converter={StaticResource Visible}}" />
         <Button Style="{StaticResource Link}" Content="← To do" Command="{Binding ToDoCommand}" HorizontalAlignment="Left" Margin="-4,0,0,0" />
       </DockPanel>
       <views:BusyBar />
@@ -74,6 +75,8 @@
                       ToolTip="Opens the pull request in the browser, at the file of this finding" />
             </WrapPanel>
             <TextBlock Style="{StaticResource Subtle}" Text="{Binding WikiNote}" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="{Binding WikiNote, Converter={StaticResource Visible}}" />
+            <TextBlock Style="{StaticResource Subtle}" Text="{Binding RulesInReview}" TextWrapping="Wrap" Margin="0,0,0,8" FontSize="12"
+                       AutomationProperties.Name="Rules in this review" Visibility="{Binding RulesInReview, Converter={StaticResource Visible}}" />
             <views:MarkdownView Markdown="{Binding FindingMarkdown}" />
             <views:CodeView Code="{Binding CodeText}" FileName="{Binding CodeFile}" FirstLine="{Binding CodeFirstLine}" MarkedLine="{Binding CodeMarkedLine}"
                             Margin="0,4,0,0" Visibility="{Binding HasCode, Converter={StaticResource Visible}}" />

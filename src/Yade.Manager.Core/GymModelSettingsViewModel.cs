@@ -42,7 +42,11 @@ public sealed class GymModelSettingsViewModel : ObservableObject
         SaveCasesCommand.Failed += (_, ex) => CasesMessage = ex.Message;
         OpenCommand.Failed += (_, ex) => Message = ex.Message;
         SaveCommand.Failed += (_, ex) => Message = ex.Message;
+        context.Access.Changed += (_, _) => OnPropertyChanged(nameof(ShowsChoose));
     }
+
+    /// <summary>The models can be listed only with model access (decision 87).</summary>
+    public ModelAccessViewModel Access => _context.Access;
 
     /// <summary>Models to tick, cheapest first.</summary>
     public ObservableCollection<GymModelChoice> Choices { get; } = [];
@@ -120,8 +124,17 @@ public sealed class GymModelSettingsViewModel : ObservableObject
     public bool IsOpen
     {
         get => _isOpen;
-        private set => Set(ref _isOpen, value);
+        private set
+        {
+            if (Set(ref _isOpen, value))
+            {
+                OnPropertyChanged(nameof(ShowsChoose));
+            }
+        }
     }
+
+    /// <summary>"Choose models" is shown while the choice is closed and there is a model source to list.</summary>
+    public bool ShowsChoose => !_isOpen && _context.Access.HasSource;
 
     public string? Message
     {

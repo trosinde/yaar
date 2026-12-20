@@ -125,6 +125,51 @@ public sealed class WebAppTests : IDisposable
     }
 
     [Fact]
+    public async Task Without_an_api_key_the_server_queues_no_review_and_no_measurement()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var store = scope.ServiceProvider.GetRequiredService<ProjectStore>();
+        var jobs = _factory.Services.GetRequiredService<ReviewJobs>();
+        var (project, _) = await store.CreateAsync("demo", "test");
+        await store.SaveAsync(project!, new ProjectSettingsInput { ModelEndpoint = "https://llm.example.local/v1" }, "test");
+
+        Assert.False(project!.HasModelAccess);
+        Assert.Throws<InvalidOperationException>(() => jobs.Enqueue(project, "https://dev.example.local/tfs/Coll/Demo/_git/app", 42, "Add order worker", ReviewTrigger.Hand, "test"));
+        Assert.Throws<InvalidOperationException>(() => jobs.EnqueueGym(project, "DEMO-001", "test"));
+        Assert.Empty(jobs.All);
+
+        await store.SaveAsync(project, new ProjectSettingsInput { ModelEndpoint = "https://llm.example.local/v1", NewApiKey = "synthetic-test-key" }, "test");
+        Assert.True(project.HasModelAccess);
+    }
+
+    [Fact]
+    public async Task Webhook_without_an_api_key_answers_success_and_queues_nothing()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var store = scope.ServiceProvider.GetRequiredService<ProjectStore>();
+        var box = scope.ServiceProvider.GetRequiredService<SecretBox>();
+        Assert.True((await scope.ServiceProvider.GetRequiredService<AccountService>().CreateFirstServerAdminAsync("admin", "Admin", "Secret-Passw0rd")).Ok);
+        var db = scope.ServiceProvider.GetRequiredService<Yade.Web.Data.WebDb>();
+        var (project, _) = await store.CreateAsync("demo", "test");
+        await store.SaveAsync(project!, new ProjectSettingsInput { CodeRepositories = "https://dev.example.local/tfs/Coll/Demo/_git/app" }, "test");
+        project!.WebhookActive = true;
+        project.ProtectedWebhookSecret = box.Protect("synthetic-secret");
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        using var client = Client();
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri("/hooks/demo", UriKind.Relative))
+        {
+            Content = new StringContent("""{"eventType":"git.pullrequest.created","resource":{"pullRequestId":42,"status":"active","repository":{"name":"app","remoteUrl":"https://dev.example.local/tfs/Coll/Demo/_git/app"}}}"""),
+        };
+        request.Headers.Add(WebhookReceiver.SecretHeader, "synthetic-secret");
+
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("no model access", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
+        Assert.Empty(_factory.Services.GetRequiredService<ReviewJobs>().All);
+    }
+
+    [Fact]
     public async Task Project_names_are_checked()
     {
         using var scope = _factory.Services.CreateScope();

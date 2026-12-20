@@ -39,6 +39,31 @@ public sealed class Fixture : IDisposable
 
     public string Rules { get; private set; } = "";
 
+    public QuietShell Shell { get; } = new();
+
+    /// <summary>The key of this computer is gone: the manager without model access.</summary>
+    public void RemoveKey() => _variables.Remove("YADE_API_KEY");
+
+    /// <summary>An encrypted settings file of a second synthetic computer: another endpoint, "demo" and a new project.</summary>
+    public string SettingsFileOfAnotherComputer(string password)
+    {
+        var other = Path.Join(Root, "other");
+        Directory.CreateDirectory(other);
+        var (projects, models) = (Path.Join(other, "projects.json"), Path.Join(other, "models.json"));
+        ProjectSettings.Save(projects, new Project("demo", CodeRepository, Rules, "main", null, null));
+        ProjectSettings.Save(projects, new Project("shop", CodeRepository.Replace("/app", "/shop", StringComparison.Ordinal), Rules, "main", null, null));
+        SetupService.SetEndpoint(models, "https://llm-new.example.local/v1");
+        var file = Path.Join(other, "yade-demo.yade-settings");
+        new SettingsTransferService(new YadeEnvironment(name => name switch
+        {
+            ProjectSettings.EnvironmentVariable => projects,
+            "YADE_MODELS" => models,
+            "YADE_API_KEY" => "synthetic-other-key",
+            _ => null,
+        })).Export(file, new SettingsExportOptions(password, IncludeApiKey: true));
+        return file;
+    }
+
     public static Fixture Create(Dispatcher dispatcher)
     {
         var fx = new Fixture(Path.Join(Path.GetTempPath(), "yade-screenshots", Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)));
@@ -70,7 +95,7 @@ public sealed class Fixture : IDisposable
         }
 
         var assistant = new AssistantService(() => ["OpenCode Desktop"], name => v.GetValueOrDefault(name), skills);
-        fx.Context = new ManagerContext(environment, new QuietShell(), new WpfDispatcher(dispatcher), assistant)
+        fx.Context = new ManagerContext(environment, fx.Shell, new WpfDispatcher(dispatcher), assistant)
         {
             UserVariables = new UserVariables(name => name == "HTTPS_PROXY" ? "http://proxy.example.local:8080" : null, (_, _) => { }),
         };
@@ -643,6 +668,15 @@ public sealed class QuietShell : IShell
     public void Start(string program, IReadOnlyList<string> arguments, string workingDirectory)
     {
     }
+
+    public string? ChooseFileToSave(string suggestedName) => null;
+
+    /// <summary>The file the dialog "Open" answers with.</summary>
+    public string? FileToOpen { get; set; }
+
+    public string? ChooseFileToOpen() => FileToOpen;
+
+    public string? ChooseFolder(string title) => null;
 }
 
 /// <summary>Key store in memory.</summary>

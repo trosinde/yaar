@@ -113,6 +113,33 @@ public sealed class ReviewWorkflow : IDisposable
     public ReviewResult? SavedReview(int pullRequest) =>
         File.Exists(ReviewStore.PathOf(Reviews, _project.Repository, pullRequest)) ? _service.Load(pullRequest) : null;
 
+    /// <summary>"Rules in this review: DEMO-001 · 1 finding · DEMO-004 · nothing found · DEMO-003 · no matching file":
+    /// what each rule of the review did, findings first (change polish-finding-queue); null for a review saved before the
+    /// rules were recorded.</summary>
+    public static string? RulesInReview(ReviewResult review)
+    {
+        ArgumentNullException.ThrowIfNull(review);
+        if (review.Runs is not { Count: > 0 } runs)
+        {
+            return null;
+        }
+
+        static string Outcome(RuleRun run) => run.Outcome switch
+        {
+            RuleOutcome.Finding => run.Findings == 1 ? "1 finding" : string.Create(CultureInfo.InvariantCulture, $"{run.Findings} findings"),
+            RuleOutcome.Checked => "nothing found",
+            RuleOutcome.NotApplicable => "no matching file",
+            _ => "failed",
+        };
+        var ordered = runs
+            .OrderBy(r => r.Outcome switch { RuleOutcome.Finding => 0, RuleOutcome.Checked => 1, RuleOutcome.NotApplicable => 3, _ => 2 })
+            .ThenBy(r => r.RuleId, StringComparer.Ordinal);
+        return "Rules in this review: " + string.Join(" · ", ordered.Select(r => r.RuleId + " " + Outcome(r)));
+    }
+
+    /// <summary>Every saved review of a pull request, one per source commit, oldest first (change add-report-fixed-before-merge).</summary>
+    public IReadOnlyList<ReviewResult> History(int pullRequest) => ReviewStore.History(Reviews, _project.Repository, pullRequest);
+
     /// <summary>Rules the selection takes and the most calls for <paramref name="pullRequests"/>.</summary>
     public ReviewEstimate Estimate(ReviewSelection selection, int pullRequests)
     {

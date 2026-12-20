@@ -57,7 +57,9 @@ internal static class SetupCommand
             }
             else
             {
-                output.WriteLine("Skipped: only GitHub Copilot is used.");
+                output.WriteLine(SetupService.CurrentModelSource(modelsFile).Choice == SetupService.NoSource
+                    ? "Skipped: no model source for now."
+                    : "Skipped: only GitHub Copilot is used.");
             }
 
             Heading(output, "4/5  Model check");
@@ -143,10 +145,11 @@ internal static class SetupCommand
         output.WriteLine("  1  API key and model endpoint (OpenAI format)");
         output.WriteLine("  2  GitHub Copilot (your own license; YADE signs you in with a code in the browser)");
         output.WriteLine("  3  both; the endpoint first, Copilot only when an endpoint call fails");
+        output.WriteLine("  4  none for now; rules and stored results can be read, reviews and training are off");
         output.Write($"Model source, Enter keeps {current}: ");
         var answer = input.ReadLine()?.Trim();
-        var choice = answer is "1" or "2" or "3" ? answer[0] - '0' : current;
-        if (!string.IsNullOrEmpty(answer) && answer is not ("1" or "2" or "3"))
+        var choice = answer is "1" or "2" or "3" or "4" ? answer[0] - '0' : current;
+        if (!string.IsNullOrEmpty(answer) && answer is not ("1" or "2" or "3" or "4"))
         {
             output.WriteLine($"  Not accepted: {answer}; keeping {current}.");
         }
@@ -157,9 +160,10 @@ internal static class SetupCommand
             1 => "  Model source: endpoint.",
             2 when source.Endpoint is { } kept => $"  Model source: GitHub Copilot. The endpoint {kept.AbsoluteUri.TrimEnd('/')} stays in the settings, switched off; choose 3 to use it again.",
             2 => "  Model source: GitHub Copilot.",
+            SetupService.NoSource => "  Model source: none for now. Run yade setup again to add one.",
             _ => "  Model source: endpoint and GitHub Copilot.",
         });
-        return choice != 2;
+        return choice is 1 or 3;
     }
 
     /// <summary>Asks for the API key (first step); with a key already present, an empty answer keeps it.</summary>
@@ -191,6 +195,12 @@ internal static class SetupCommand
     {
         if (SetupService.LoadSettings(file) is not { } settings)
         {
+            return;
+        }
+
+        if (settings is { Endpoint: false, Copilot: false })
+        {
+            output.WriteLine("  Model check skipped: no model source for now.");
             return;
         }
 
@@ -302,6 +312,11 @@ internal static class SetupCommand
         string file, string modelsFile, string? added, TextWriter output, TextReader input, Func<string, string?> environment,
         HttpMessageHandler? handler, IKeyStore? store)
     {
+        if (SetupService.CurrentModelSource(modelsFile).Choice == SetupService.NoSource)
+        {
+            return; // no models to choose from
+        }
+
         ModelCatalog? catalog = null;
         var loaded = false;
         foreach (var project in ProjectService.List(file).Where(p => p.Name != added))

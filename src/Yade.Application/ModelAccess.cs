@@ -47,6 +47,11 @@ public sealed class ModelAccess : IDisposable
             // an endpoint call fails (decision 38, replaces the Copilot preference of decision 33).
             return _catalog = catalog.With(_copilot.ListModelsAsync().GetAwaiter().GetResult(), CopilotBackend.ModelPrefix);
         }
+        catch (InvalidOperationException ex) when (_settings.Endpoint && ex.Message == CopilotBackend.NotSignedIn)
+        {
+            // One usable source is enough: the endpoint works without the sign-in (decision 87).
+            return _catalog = catalog;
+        }
         catch (Exception ex) when (ex is InvalidOperationException or IOException or TimeoutException or OperationCanceledException)
         {
             throw new InvalidOperationException(

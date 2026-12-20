@@ -7,6 +7,23 @@ namespace Yade.Manager.Core;
 public sealed class WaitingCounts
 {
     private string? _project;
+    private IReadOnlyList<RuleRow> _ruleRows = [];
+    private bool _canTrain = true;
+
+    /// <summary>False without model access: only next steps that are shown wait (decision 87).</summary>
+    public bool CanTrain
+    {
+        get => _canTrain;
+        set
+        {
+            if (_canTrain != value)
+            {
+                _canTrain = value;
+                CountRules();
+                Changed?.Invoke(this, EventArgs.Empty);
+            }
+        }
+    }
 
     /// <summary>Raised when a number changed.</summary>
     public event EventHandler? Changed;
@@ -23,10 +40,15 @@ public sealed class WaitingCounts
     /// <summary>All rules of the project.</summary>
     public int Rules { get; private set; }
 
+    /// <summary>Open pull requests with findings waiting for a decision, for "Go through findings" in the tray.</summary>
+    public IReadOnlyList<int> FindingPullRequests { get; private set; } = [];
+
     /// <summary>Another project: nothing is known yet.</summary>
     public void Reset(string? project)
     {
         _project = project;
+        _ruleRows = [];
+        FindingPullRequests = [];
         (Findings, WaitingRules, PullRequests, Rules) = (0, 0, 0, 0);
         Changed?.Invoke(this, EventArgs.Empty);
     }
@@ -42,6 +64,7 @@ public sealed class WaitingCounts
 
         PullRequests = rows.Count;
         Findings = rows.Where(r => r.Waits).Sum(r => r.Undecided);
+        FindingPullRequests = [.. rows.Where(r => r.Waits && r.Undecided > 0).Select(r => r.PullRequest.Id)];
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -54,9 +77,15 @@ public sealed class WaitingCounts
             return;
         }
 
-        Rules = rows.Count;
-        WaitingRules = rows.Count(r => r.Waits);
+        _ruleRows = rows;
+        CountRules();
         Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void CountRules()
+    {
+        Rules = _ruleRows.Count;
+        WaitingRules = _ruleRows.Count(r => r.Waits && (_canTrain || !r.NeedsModel));
     }
 
     /// <summary>A finding was decided: one less until the pull requests are read again.</summary>

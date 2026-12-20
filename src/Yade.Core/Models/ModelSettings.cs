@@ -16,7 +16,8 @@ public sealed record ModelPrice(decimal InputPerMillion, decimal OutputPerMillio
 /// <summary>Machine settings of the model endpoint, file <c>models.json</c> (design D1).</summary>
 /// <param name="Copilot">True when <c>"copilot": { "enabled": true }</c>: the models of the user's GitHub Copilot license are
 /// offered too, as <c>copilot/&lt;id&gt;</c>.</param>
-/// <param name="BaseUrl">The OpenAI-format endpoint; null when only GitHub Copilot is used.</param>
+/// <param name="BaseUrl">The OpenAI-format endpoint; null when only GitHub Copilot is used, or no source at all (change
+/// change-model-access-optional).</param>
 public sealed record ModelSettings(Uri? BaseUrl, string ApiKeyEnvironmentVariable, IReadOnlyDictionary<string, ModelPrice> Prices, bool Copilot = false)
 {
     public const string FileName = "models.json";
@@ -24,9 +25,11 @@ public sealed record ModelSettings(Uri? BaseUrl, string ApiKeyEnvironmentVariabl
     /// <summary>True when an endpoint is configured (API key and base URL).</summary>
     public bool Endpoint => BaseUrl is not null;
 
-    /// <summary>The endpoint's base URL; throws with a readable reason when only GitHub Copilot is configured.</summary>
+    /// <summary>The endpoint's base URL; throws with a readable reason when the endpoint is not used.</summary>
     public Uri RequireBaseUrl() =>
-        BaseUrl ?? throw new InvalidOperationException("no model endpoint configured (only GitHub Copilot); run yade setup to add one");
+        BaseUrl ?? throw new InvalidOperationException(Copilot
+            ? "no model endpoint configured (only GitHub Copilot); run yade setup to add one"
+            : "no model endpoint configured; run yade setup to add one");
     public const string EnvironmentVariable = "YADE_MODELS";
     public const string DefaultKeyVariable = "YADE_API_KEY";
 
@@ -77,8 +80,9 @@ public sealed record ModelSettings(Uri? BaseUrl, string ApiKeyEnvironmentVariabl
             }
 
             var copilot = ReadCopilot(json, file);
-            // With Copilot on, the endpoint can be switched off without losing its URL (change fix-setup-keeps-endpoint).
-            var baseUrl = copilot && (!json.TryGetProperty("baseUrl", out _) || !ReadEndpointEnabled(json, file)) ? null : ReadBaseUrl(json, file);
+            // The endpoint can be switched off without losing its URL (change fix-setup-keeps-endpoint), also while Copilot
+            // is off: then there is no model access (change change-model-access-optional).
+            var baseUrl = !ReadEndpointEnabled(json, file) || (copilot && !json.TryGetProperty("baseUrl", out _)) ? null : ReadBaseUrl(json, file);
             return new ModelSettings(baseUrl, ReadKeyVariable(json, file), ReadPrices(json, file), copilot);
         }
     }
@@ -136,8 +140,7 @@ public sealed record ModelSettings(Uri? BaseUrl, string ApiKeyEnvironmentVariabl
             : throw new InvalidOperationException($"{file}: apiKeyEnv: expected the name of an environment variable");
     }
 
-    /// <summary><c>"endpoint": { "enabled": false }</c> keeps <c>baseUrl</c> in the file but does not use it; only honoured
-    /// while GitHub Copilot is on, so there is always a model source.</summary>
+    /// <summary><c>"endpoint": { "enabled": false }</c> keeps <c>baseUrl</c> in the file but does not use it.</summary>
     private static bool ReadEndpointEnabled(JsonElement json, string file)
     {
         if (!json.TryGetProperty("endpoint", out var value))

@@ -84,6 +84,9 @@ public sealed class MeasurementViewModel : ObservableObject, IDisposable
         AgainCommand = new RelayCommand(() => _navigator.Measure([RuleId]), () => _state is MeasurementState.Incomplete or MeasurementState.Stopped or MeasurementState.Failed);
     }
 
+    /// <summary>Whether a model can be called; what needs one is hidden without it (decision 87).</summary>
+    public ModelAccessViewModel Access => _context.Access;
+
     public string RuleId { get; }
 
     public string Title { get; private set; } = "";
@@ -400,17 +403,19 @@ public sealed class GymPageViewModel : BusyViewModel
 {
     private readonly ManagerContext _context;
     private readonly Func<Project?> _project;
+    private readonly Func<ReviewSession?> _session;
     private readonly ITrainNavigator _navigator;
     private MeasurementViewModel? _current;
     private string? _message;
     private string _measuredText = "";
     private string _openPullRequests = "";
 
-    public GymPageViewModel(ManagerContext context, Func<Project?> project, ITrainNavigator navigator)
+    public GymPageViewModel(ManagerContext context, Func<Project?> project, ITrainNavigator navigator, Func<ReviewSession?> session)
     {
         ArgumentNullException.ThrowIfNull(context);
         _context = context;
         _project = project;
+        _session = session;
         _navigator = navigator;
         ShowCommand = new RelayCommand(m => Current = m as MeasurementViewModel, m => m is MeasurementViewModel);
         OpenRuleCommand = new RelayCommand(r => _navigator.OpenRule(((RuleRowViewModel)r!).Row.Id), r => r is RuleRowViewModel);
@@ -420,6 +425,9 @@ public sealed class GymPageViewModel : BusyViewModel
         ModelSettings = new GymModelSettingsViewModel(context, project, Refresh);
         Refresh();
     }
+
+    /// <summary>Whether a model can be called; what needs one is hidden without it (decision 87).</summary>
+    public ModelAccessViewModel Access => _context.Access;
 
     /// <summary>Measurements started in this manager, newest first.</summary>
     public ObservableCollection<MeasurementViewModel> Measurements { get; } = [];
@@ -504,7 +512,7 @@ public sealed class GymPageViewModel : BusyViewModel
             foreach (var (row, i) in loaded.rows.Select((r, i) => (r, i)).Where(x => x.r.Measured is not null)
                 .OrderByDescending(x => x.r.Measured, StringComparer.Ordinal).ThenBy(x => x.r.Id, StringComparer.Ordinal))
             {
-                Measured.Add(new RuleRowViewModel(row, i + 1));
+                Measured.Add(new RuleRowViewModel(row, i + 1, _context.Access.IsAvailable));
             }
 
             MeasuredText = string.Create(CultureInfo.InvariantCulture, $"{Measured.Count} of {loaded.rows.Count} rules measured");
@@ -517,8 +525,12 @@ public sealed class GymPageViewModel : BusyViewModel
             }
 
             ModelSettings.Show(project.Rules, loaded.config.Gym.Models, loaded.config.DefaultModel);
+            Judging = _session()?.JudgeAsync([.. Measured]) ?? Task.CompletedTask;
         });
     }
+
+    /// <summary>Reads how ready the measured observe rules are, as on the page Rules.</summary>
+    public Task Judging { get; private set; } = Task.CompletedTask;
 
     /// <summary>Measures the rules one after the other; the first one is shown.</summary>
     public async Task MeasureAsync(IReadOnlyList<string> ruleIds)

@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Yade.Core;
+using Yade.Core.Review;
 
 namespace Yade.Application.Tests;
 
@@ -41,6 +42,37 @@ public sealed class ReportingServiceTests : IDisposable
         Assert.Equal("src/Demo/", Assert.Single(report.Hotspots).Name);
         Assert.Equal(3, report.Levels.Sum(l => l.Count));
         Assert.Contains("# Quality report · demo", report.ToMarkdown(), StringComparison.Ordinal);
+        Assert.Contains("<h1>Quality report · demo</h1>", report.ToHtml(), StringComparison.Ordinal);
+        Assert.Equal(0, report.Fixed.PullRequests);
+        Assert.Equal("no completed PR was reviewed at an earlier commit", report.FixedText);
+    }
+
+    [Fact]
+    public void Fixed_before_merge_counts_findings_of_earlier_commits_that_are_gone_at_the_merge()
+    {
+        static ReviewFinding F(string rule, string file, int line) =>
+            new(1, rule, "t", "L2", Severity.Major, RuleStatus.Released, file, line, "m", null);
+        static ReviewResult R(int pr, string commit, params ReviewFinding[] findings) =>
+            new(ReviewFixture.Repo, pr, "t", "refs/heads/f", commit, "base", "file:///x", null, ["DEMO-001", "DEMO-004"], [], [], findings, 0m);
+
+        // PR 1: two findings at commit a, one moved by two lines at b, the other gone at the merge commit c.
+        var oneFinal = R(1, "c", F("DEMO-001", "src/A.cs", 12));
+        var oneHistory = new[] { R(1, "a", F("DEMO-001", "src/A.cs", 10), F("DEMO-004", "src/B.cs", 5)), R(1, "b", F("DEMO-001", "src/A.cs", 11)), oneFinal };
+        // PR 2: only reviewed at the merge commit – not in the base.
+        var twoFinal = R(2, "z", F("DEMO-001", "src/C.cs", 3));
+        // PR 3: a finding of a rule that is not released is not counted.
+        var threeFinal = R(3, "y");
+        var threeHistory = new[] { R(3, "x", F("DEMO-003", "src/D.cs", 1), F("DEMO-004", "src\\E.cs", 7)), threeFinal };
+
+        var result = ReportingService.CountFixed(
+            [(oneFinal, oneHistory), (twoFinal, new[] { twoFinal }), (threeFinal, threeHistory)],
+            new HashSet<string>(["DEMO-001", "DEMO-004"], StringComparer.Ordinal));
+
+        Assert.Equal(2, result.PullRequests);
+        Assert.Equal(new FixedCount(3, 2), result.Total);
+        Assert.Equal(new FixedCount(1, 0), result.Rules["DEMO-001"]);
+        Assert.Equal(new FixedCount(2, 2), result.Rules["DEMO-004"]);
+        Assert.Equal("67 % (2 of 3)", result.Total.ToString());
     }
 
     [Fact]
@@ -61,6 +93,29 @@ public sealed class ReportingServiceTests : IDisposable
 
         var anyone = Service().Coverage(_fixture.Project, December, null, Today);
         Assert.Equal(0, anyone.WithGroupReview);
+
+        // "Mine" (change add-report-mine): only the signed-in person's pull requests.
+        _fixture.Azure.User = "Demo Author";
+        var me = Service().Me(_fixture.Project);
+        Assert.Equal("Demo Author", me);
+        Assert.Equal(2, Service().Coverage(_fixture.Project, December, null, Today, me).Completed);
+        Assert.Equal(0, Service().Coverage(_fixture.Project, December, null, Today, "Someone Else").Completed);
+    }
+
+    [Fact]
+    public void Mine_keeps_the_own_pull_requests_and_scales_the_estimate()
+    {
+        static ReportPullRequest Pr(int id, string author) => new(
+            new PullRequestInfo(id, "t", author, "refs/heads/f", "refs/heads/main", "s", "t", new DateTimeOffset(2026, 12, 2, 0, 0, 0, TimeSpan.Zero), "file:///x"),
+            true, new DateTimeOffset(2026, 12, 3, 0, 0, 0, TimeSpan.Zero), []);
+        var all = new[] { Pr(1, "Ada Example"), Pr(2, "Ben Example"), Pr(3, "ada example"), Pr(4, "Ben Example") };
+        var plan = new QualityPlan(December, all, [all[0], all[1]], 10, 2.0m);
+
+        var mine = ReportingService.Mine(plan, "Ada Example");
+
+        Assert.Equal(new[] { 1, 3 }, mine.PullRequests.Select(p => p.PullRequest.Id));
+        Assert.Equal(1, Assert.Single(mine.New).PullRequest.Id);
+        Assert.Equal((5, 1.0m), (mine.Calls, mine.EstimatedUsd));
     }
 
     [Fact]
@@ -94,6 +149,92 @@ public sealed class ReportingServiceTests : IDisposable
         Assert.True(observe.Ready);
         Assert.Equal("ready for released", observe.Mark);
         Assert.Contains(observe.Readiness, c => c.Text.StartsWith("checked on at least 1 pull requests", StringComparison.Ordinal));
+        Assert.Equal("ready for released · checked on 1 pull request · precision 100 %", observe.ReadinessText);
+        Assert.Equal("", released.ReadinessText);
+
+        // The manager reads the same numbers with its open workflow (change show-ready-for-released).
+        using var open = new ReviewWorkflow(_fixture.Environment(), _fixture.Project);
+        var observed = ReportingService.Observed(open, _fixture.Project);
+        Assert.Equal(observe.ReadinessText, observed["DEMO-003"].ReadinessText);
+        Assert.DoesNotContain("DEMO-004", observed.Keys);
+    }
+
+    [Fact]
+    public void An_observe_rule_that_is_not_ready_says_what_is_missing()
+    {
+        using var workflow = new ReviewWorkflow(_fixture.Environment(), _fixture.Project);
+
+        Assert.Equal("not ready for released yet · checked on 0 pull requests (10 needed) · no decision yet (80 % needed)",
+            ReportingService.Observed(workflow, _fixture.Project)["DEMO-003"].ReadinessText);
+    }
+
+    [Fact]
+    public void Pulse_of_to_do_compares_8_weeks_and_counts_today()
+    {
+        var now = new DateTimeOffset(2026, 12, 19, 15, 0, 0, TimeSpan.Zero);
+        static ReviewResult R(int pr, Severity? severe, decimal usd, int calls) => new(ReviewFixture.Repo, pr, "t", "f", "s", "b", "file:///x", null, [], [], [],
+            severe is { } s ? [new ReviewFinding(1, "DEMO-004", "t", "L2", s, RuleStatus.Released, "a.cs", 1, "m", null)] : [], usd,
+            [.. Enumerable.Range(0, calls).Select(i => new RuleRun("DEMO-004", RuleOutcome.Checked, 0, "m", 1, 1, 0m)), new RuleRun("DEMO-001", RuleOutcome.NotApplicable, 0, null, 0, 0, null)]);
+        var saved = new List<(ReviewResult, DateTimeOffset)>
+        {
+            (R(1, Severity.Critical, 0.10m, 2), now.AddHours(-2)),
+            (R(2, null, 0.05m, 1), now.AddHours(-1)),
+            (R(3, Severity.Minor, 0.20m, 3), now.AddDays(-3)),
+            (R(4, Severity.Major, 0m, 0), now.AddDays(-60)),
+            (R(5, null, 0m, 0), now.AddDays(-70)),
+        };
+
+        var pulse = ReportingService.Pulse(saved, new HashSet<string>(["DEMO-004"], StringComparer.Ordinal), now);
+
+        Assert.Equal((3, "33 %"), (pulse.Reviewed, pulse.SevereText));
+        Assert.Equal("▼ 17 pts against the 8 weeks before · 3 PRs", pulse.SevereNote);
+        Assert.Equal(("0.15 USD", "3 model calls in reviews"), (pulse.TodayText, pulse.TodayNote));
+        Assert.Equal("no reviewed PR in the last 8 weeks", ReportingService.Pulse([], new HashSet<string>(StringComparer.Ordinal), now).SevereNote);
+    }
+
+    [Fact]
+    public void The_period_before_has_the_same_length()
+    {
+        Assert.Equal(new ReportPeriod(new DateOnly(2026, 10, 31), new DateOnly(2026, 11, 30)), ReportingService.Before(December));
+        Assert.Equal(new ReportPeriod(new DateOnly(2026, 11, 30), new DateOnly(2026, 11, 30)),
+            ReportingService.Before(new ReportPeriod(new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 1))));
+    }
+
+    [Fact]
+    public void Trend_per_rule_and_change_of_the_severe_share()
+    {
+        static QualityReport Report(ReportPeriod period, int reviewed, int severe, params QualityRuleRow[] rules) =>
+            new("demo", period, reviewed, reviewed, 0, severe, 0, severe, 0m, 0, [], [], [], rules, []);
+        static QualityRuleRow Row(string id, int with, int applicable) => new(id, "t", "L2", Severity.Major, with, applicable, null, 0m);
+        var before = Report(ReportingService.Before(December), 10, 3, Row("DEMO-001", 3, 10), Row("DEMO-002", 1, 10), Row("DEMO-004", 0, 0));
+        var now = Report(December, 10, 1, Row("DEMO-001", 1, 10), Row("DEMO-002", 2, 10), Row("DEMO-003", 1, 4), Row("DEMO-004", 0, 5));
+
+        var trends = ReportingService.Trends(now, before);
+        var comparison = new QualityComparison(before, trends, []);
+
+        Assert.Equal(new[] { "▼ 30 → 10 %", "▲ 10 → 20 %", "new", "new" }, trends.Select(t => t.ToString()));
+        Assert.Equal(-20, QualityComparison.Points(now, before));
+        Assert.Equal("▼ 20 pts against 2026-10-31 – 2026-11-30", comparison.SevereText(now));
+        Assert.Contains("| DEMO-001 | ▼ 30 → 10 % |", comparison.ToMarkdown(now), StringComparison.Ordinal);
+        Assert.Equal("no reviewed PR in 2026-10-31 – 2026-11-30", (comparison with { Before = Report(before.Period, 0, 0) }).SevereText(now));
+    }
+
+    [Fact]
+    public void Rule_changes_come_from_the_log_of_the_rule_repository()
+    {
+        const string log = "@2026-12-03\tNarrow applies_to of DEMO-001\nrules/code/no-silent-catch.md\nREADME.md\n\n@2026-12-01\tTwo rules\r\nrules/code/no-silent-catch.md\r\nrules/naming/naming-guideline.md\r\n";
+        var paths = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["rules/code/no-silent-catch.md"] = "DEMO-001",
+            ["rules/naming/naming-guideline.md"] = "DEMO-004",
+        };
+
+        var changes = ReportingService.ParseRuleChanges(log, paths);
+
+        Assert.Equal(new[] { "2026-12-03 DEMO-001", "2026-12-01 DEMO-001", "2026-12-01 DEMO-004" },
+            changes.Select(c => c.Day.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) + " " + c.RuleId));
+        Assert.Equal("Narrow applies_to of DEMO-001", changes[0].Subject);
+        Assert.Empty(new ReportingService(_fixture.Environment()).RuleChanges(_fixture.Project with { Rules = Path.Join(_fixture.Root, "no-git") }, December));
     }
 
     [Theory]

@@ -19,7 +19,7 @@ public sealed record RepositorySettings(
     int MinPullRequests, double MinPrecision, double NoisyPrecision,
     bool StatsEnabled, int MinReviews,
     IReadOnlyList<LevelSetting> Levels, IReadOnlyList<SeveritySetting> Severities,
-    bool ShareDecisions = true, int LineTolerance = 3);
+    bool ShareDecisions = true, int LineTolerance = 3, string Teams = "");
 
 /// <summary>Changes single keys of <c>yade.json</c> in a rule folder and keeps everything else.</summary>
 public static class RuleConfigFile
@@ -42,7 +42,40 @@ public static class RuleConfigFile
             [.. SeverityIds.Select(id => config.Definitions.Severities.TryGetValue(id, out var d)
                 ? new SeveritySetting(id, d.Text, Lines(d.Examples))
                 : new SeveritySetting(id, "", ""))],
-            config.Triage.Shared, config.Triage.LineTolerance);
+            config.Triage.Shared, config.Triage.LineTolerance, TeamsText(config.Reporting.Teams));
+    }
+
+    /// <summary>Teams as the settings form shows them, one per line: "Weighing: src/Weighing/, src/Tare/".</summary>
+    public static string TeamsText(IReadOnlyList<ReportTeam> teams)
+    {
+        ArgumentNullException.ThrowIfNull(teams);
+        return string.Join("\n", teams.Select(t => t.Name + ": " + string.Join(", ", t.Paths)));
+    }
+
+    /// <summary>Reads the lines of <see cref="TeamsText"/>; empty lines are ignored; throws with the line that is wrong.</summary>
+    public static IReadOnlyList<ReportTeam> ParseTeams(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        var teams = new List<ReportTeam>();
+        foreach (var line in text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var colon = line.IndexOf(':', StringComparison.Ordinal);
+            var paths = colon < 0 ? [] : line[(colon + 1)..].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (colon <= 0 || paths.Length == 0)
+            {
+                throw new ArgumentException($"Teams: \"{line}\" – write one team per line as name: path, path (e.g. Weighing: src/Weighing/).");
+            }
+
+            var name = line[..colon].Trim();
+            if (teams.Any(t => t.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+            {
+                throw new ArgumentException($"Teams: the name \"{name}\" is used twice.");
+            }
+
+            teams.Add(new ReportTeam(name, [.. paths.Select(ReportTeam.Normalize)]));
+        }
+
+        return teams;
     }
 
     /// <summary>Writes every key of <paramref name="settings"/> into <c>yade.json</c>, keeps all other keys (for example
@@ -92,6 +125,27 @@ public static class RuleConfigFile
         var triage = Child(json, "triage");
         triage["shared"] = settings.ShareDecisions;
         triage["lineTolerance"] = settings.LineTolerance;
+
+        var teams = ParseTeams(settings.Teams);
+        if (teams.Count == 0)
+        {
+            if (json["reporting"] is JsonObject old)
+            {
+                old.Remove("teams");
+                if (old.Count == 0)
+                {
+                    json.Remove("reporting");
+                }
+            }
+        }
+        else
+        {
+            Child(json, "reporting")["teams"] = new JsonArray([.. teams.Select(t => (JsonNode?)new JsonObject
+            {
+                ["name"] = t.Name,
+                ["paths"] = new JsonArray([.. t.Paths.Select(p => (JsonNode?)JsonValue.Create(p))]),
+            })]);
+        }
 
         json["levels"] = new JsonArray([.. settings.Levels.Select(l => (JsonNode?)Definition(new JsonObject { ["id"] = l.Id.Trim(), ["label"] = l.Label.Trim() }, l.Definition, l.Examples))]);
         json["severities"] = new JsonArray([.. settings.Severities.Select(s => (JsonNode?)Definition(new JsonObject { ["id"] = s.Id }, s.Definition, s.Examples))]);
