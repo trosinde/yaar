@@ -101,7 +101,12 @@ jobs:
           dotnet publish src/Yade.Web/Yade.Web.csproj -c Release -o "$env:RUNNER_TEMP/yade-web-app"
           dotnet build tests/Yade.Web.EndToEnd/Yade.Web.EndToEnd.csproj -c Release
 
-      - name: Start YADE Web (fresh data folder)
+      - name: Install Chromium
+        shell: pwsh
+        run: tests/Yade.Web.EndToEnd/bin/Release/net10.0/playwright.ps1 install chromium
+
+      # One step: Windows ends the processes a step started when the step ends.
+      - name: Start YADE Web (fresh data folder) and render
         shell: pwsh
         run: |
           $env:YADE_WEB_DATA = Join-Path $env:RUNNER_TEMP 'yade-web-data'
@@ -110,22 +115,15 @@ jobs:
           $app = Join-Path $env:RUNNER_TEMP 'yade-web-app'
           Start-Process dotnet -ArgumentList 'Yade.Web.dll' -WorkingDirectory $app `
             -RedirectStandardOutput (Join-Path $env:RUNNER_TEMP 'web.log') -RedirectStandardError (Join-Path $env:RUNNER_TEMP 'web.err')
-          for ($i = 0; $i -lt 60; $i++) {
-            try { Invoke-WebRequest "$env:YADE_WEB_URL/health" -SkipCertificateCheck -UseBasicParsing | Out-Null; exit 0 }
+          $up = $false
+          for ($i = 0; $i -lt 60 -and -not $up; $i++) {
+            try { Invoke-WebRequest "$env:YADE_WEB_URL/health" -SkipCertificateCheck -UseBasicParsing | Out-Null; $up = $true }
             catch { Start-Sleep -Seconds 2 }
           }
-          Get-Content (Join-Path $env:RUNNER_TEMP 'web.log'), (Join-Path $env:RUNNER_TEMP 'web.err')
-          exit 1
-
-      - name: Install Chromium
-        shell: pwsh
-        run: tests/Yade.Web.EndToEnd/bin/Release/net10.0/playwright.ps1 install chromium
-
-      - name: Render
-        shell: pwsh
-        run: |
+          if (-not $up) { Write-Error 'YADE Web did not start.'; exit 1 }
           $env:YADE_WEB_SCREENSHOTS = Join-Path $env:GITHUB_WORKSPACE 'docs/manual/images'
           dotnet test --project tests/Yade.Web.EndToEnd/Yade.Web.EndToEnd.csproj -c Release --no-build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Log of YADE Web
         if: failure()
