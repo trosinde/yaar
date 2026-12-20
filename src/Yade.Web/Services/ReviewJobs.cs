@@ -162,7 +162,7 @@ public sealed partial class ReviewJobs(IServiceScopeFactory scopes, WorkspaceFac
 
     private static string Version => typeof(ReviewJobs).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Review of pull request {PullRequest} in {Project} failed: {Error}")]
+    [LoggerMessage(Level = Microsoft.Extensions.Logging.LogLevel.Warning, Message = "Review of pull request {PullRequest} in {Project} failed: {Error}")]
     private static partial void LogFailed(ILogger logger, int pullRequest, string project, string error);
 }
 
