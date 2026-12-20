@@ -97,6 +97,7 @@ public sealed class ReportingPagesTests : IDisposable
         var file = Assert.Single(_manager.Shell.Opened);
         Assert.EndsWith(".md", file, StringComparison.Ordinal);
         Assert.Contains("# Quality report · demo", File.ReadAllText(file), StringComparison.Ordinal);
+        Assert.Contains("<h1>Quality report · demo</h1>", File.ReadAllText(Path.ChangeExtension(file, ".html")), StringComparison.Ordinal);
 
         page.Compare = true;
         await page.Loading;
@@ -120,6 +121,11 @@ public sealed class ReportingPagesTests : IDisposable
         Assert.Equal("observe", page.Selected!.Status);
         Assert.True(page.ReleaseCommand.CanExecute(null));
         Assert.StartsWith("From 0 reviews", page.Summary, StringComparison.Ordinal);
+        Assert.Null(page.PendingText);
+
+        await page.CollectCommand.ExecuteAsync(null);
+        await page.Loading;
+        Assert.NotNull(page.Message);
 
         page.GymCommand.Execute(null);
         Assert.IsType<GymPageViewModel>(main.Page);

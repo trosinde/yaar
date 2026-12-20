@@ -137,6 +137,55 @@ public sealed record QualityReport(
         return md.ToString();
     }
 
+    /// <summary>The report as one HTML page for the browser and for printing to PDF (change polish-reporting).</summary>
+    public string ToHtml()
+    {
+        var c = CultureInfo.InvariantCulture;
+        // Only the characters HTML needs; "·" and "–" stay readable (WebUtility.HtmlEncode writes them as entities).
+        static string E(string text) => text.Replace("&", "&amp;", StringComparison.Ordinal).Replace("<", "&lt;", StringComparison.Ordinal)
+            .Replace(">", "&gt;", StringComparison.Ordinal).Replace("\"", "&quot;", StringComparison.Ordinal);
+        var html = new StringBuilder();
+        html.Append("<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>").Append(E("Quality report · " + Project)).Append("</title>\n")
+            .Append("<style>body{font-family:Inter,Segoe UI,sans-serif;margin:32px;color:#1d2024}h1{font-size:22px}h2{font-size:16px;margin-top:24px}")
+            .Append("table{border-collapse:collapse;margin:8px 0}th,td{border:1px solid #c9ccd1;padding:4px 8px;text-align:left;font-size:13px}")
+            .Append("th{background:#eef0f2}.note{color:#5b6068;font-size:13px}code{font-family:JetBrains Mono,Consolas,monospace}</style></head><body>\n");
+        html.Append(c, $"<h1>{E("Quality report · " + Project)}</h1>\n<p class=\"note\">{E(Period.ToString())} · {PullRequests} pull requests · {Reviewed} reviewed · released rules only</p>\n");
+        html.Append("<table><tr><th>PRs with critical or major</th><th>Findings per reviewed PR</th><th>Fixed before merge</th><th>Cost</th></tr>")
+            .Append(c, $"<tr><td>{SevereShare:P0}</td><td>{FindingsPerPullRequest:0.0} (critical {Critical} · major {Major} · minor {Minor})</td><td>{E(FixedText)}</td><td>{CostUsd:0.00} USD</td></tr></table>\n");
+        html.Append("<h2>Pull requests per month by worst finding</h2><table><tr><th>Month</th><th>critical</th><th>major</th><th>minor</th><th>clean</th><th>critical or major</th></tr>");
+        foreach (var m in Months)
+        {
+            html.Append(c, $"<tr><td>{E(m.Month)}{(m.Partial ? "*" : "")}</td><td>{m.Critical}</td><td>{m.Major}</td><td>{m.Minor}</td><td>{m.Clean}</td><td>{m.SevereShare:P0}</td></tr>");
+        }
+
+        html.Append("</table>\n<h2>Findings by level</h2><table>");
+        foreach (var l in Levels)
+        {
+            html.Append(c, $"<tr><td>{E(l.Name)}</td><td>{l.Count}</td></tr>");
+        }
+
+        html.Append("</table>\n<h2>Hotspots by path</h2><table>");
+        foreach (var h in Hotspots)
+        {
+            html.Append(c, $"<tr><td><code>{E(h.Name)}</code></td><td>{h.Count} findings in {h.PullRequests} PRs</td></tr>");
+        }
+
+        html.Append("</table>\n<h2>By rule</h2><table><tr><th>Rule</th><th>Title</th><th>Level</th><th>PRs with finding</th><th>Confirmed</th><th>Fixed before merge</th><th>USD</th></tr>");
+        foreach (var r in Rules)
+        {
+            html.Append(c, $"<tr><td>{E(r.RuleId)}</td><td>{E(r.Title)}</td><td>{E(r.Level)} · {GymClassifyName(r.Severity)}</td><td>{r.PrsWithFinding} / {r.PrsApplicable}</td><td>{(r.Confirmed is { } p ? p.ToString("P0", c) : "–")}</td><td>{E(r.Fixed?.ToString() ?? "–")}</td><td>{r.CostUsd:0.00}</td></tr>");
+        }
+
+        html.Append("</table>\n<h2>Most notable pull requests</h2><table><tr><th>PR</th><th>Title</th><th>State</th><th>critical</th><th>major</th></tr>");
+        foreach (var n in Notable)
+        {
+            html.Append(c, $"<tr><td>#{n.PullRequest}</td><td>{E(n.Title)}</td><td>{(n.Completed ? "merged" : "open")}</td><td>{n.Critical}</td><td>{n.Major}</td></tr>");
+        }
+
+        html.Append("</table>\n<p class=\"note\">YADE · a report only: no comments, no gate.</p>\n</body></html>\n");
+        return html.ToString();
+    }
+
     private static string GymClassifyName(Severity severity) => severity.ToString().ToLowerInvariant();
 }
 
@@ -805,6 +854,11 @@ public sealed class ReportingService(YadeEnvironment environment)
         if (row.Threads is { WontFix: > 0 } threads)
         {
             checks.Add(new(false, string.Create(c, $"{threads.WontFix} threads \"won't fix\" · read them before you decide")));
+        }
+
+        if (row.Threads is { Active: > 0 } open)
+        {
+            checks.Add(new(false, string.Create(c, $"{open.Active} threads still active · read them before you decide")));
         }
 
         return checks;
