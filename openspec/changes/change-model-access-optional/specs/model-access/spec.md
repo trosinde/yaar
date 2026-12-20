@@ -19,4 +19,4 @@ network call. Nothing that needs a model SHALL start without it.
 
 #### Scenario: Model command without access
 - **WHEN** `yade gym measure`, `yade review run` or `yade review pipeline` runs without model access
-- **THEN** it fails before any request and names `yade setup`
+- **THEN** it fails before any model call and before the code is fetched, and says how to set up access

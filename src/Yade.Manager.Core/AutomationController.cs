@@ -213,6 +213,16 @@ public sealed class AutomationController : ObservableObject
             return;
         }
 
+        // The command line may have changed the source or the key since the window opened.
+        _context.Access.Refresh();
+        if (!_context.Access.IsAvailable)
+        {
+            _lastRun = now ?? DateTimeOffset.Now;
+            _context.Log.Info("automation", reason + ": skipped, no model access (" + _context.Access.Reason + ")");
+            LastSummary = "Skipped: no model access.";
+            return;
+        }
+
         _running = true;
         _lastRun = now ?? DateTimeOffset.Now;
         var settings = Settings;

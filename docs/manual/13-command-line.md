@@ -54,7 +54,8 @@ rights are needed. Then, in a terminal in that folder:
 The setup asks five things; **Enter always keeps what is already set**, so you can run it again at any time:
 
 1. **Skills** – copies the YADE skills to `%USERPROFILE%\.agents\skills`.
-2. **Model source** – `1` API key and endpoint, `2` GitHub Copilot, `3` both.
+2. **Model source** – `1` API key and endpoint, `2` GitHub Copilot, `3` both, `4` none for now (reviews and
+   training stay off; commands that need a model stop and say so).
 3. **API key and endpoint** – only for `1` and `3`; the key is stored encrypted.
 4. **Model check** – with GitHub Copilot and nobody signed in, it offers the sign-in with a code in the browser; then
    it lists the models and tests each endpoint model.

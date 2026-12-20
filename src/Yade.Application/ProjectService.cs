@@ -57,6 +57,9 @@ public sealed record RuleRow(
     /// <summary>The last measurement was taken with an older prompt and the rule can be measured again (decision 80).</summary>
     public bool OldPrompt { get; init; }
 
+    /// <summary>The next step calls a model, or makes sense only with a measurement afterwards (decision 87).</summary>
+    public bool NeedsModel => Action is RuleAction.AddCases or RuleAction.Measure or RuleAction.Improve;
+
     /// <summary>The rule waits in training for its next step: measure, improve or release.</summary>
     public bool Waits => Action is RuleAction.Measure or RuleAction.Improve or RuleAction.ReleaseObserve or RuleAction.ReleaseReleased;
 }

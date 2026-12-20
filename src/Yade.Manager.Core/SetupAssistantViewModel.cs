@@ -115,7 +115,7 @@ public sealed class SetupAssistantViewModel : ObservableObject
 
         // The models are listed at once: on this step there is nothing else to do (owner test 19.12.2026: the choice behind
         // a button was not found).
-        if (_step == GymModelsStep && !Settings.GymModels.IsOpen)
+        if (_step == GymModelsStep && !Settings.GymModels.IsOpen && _context.Access.HasSource)
         {
             Settings.GymModels.OpenCommand.Execute(null);
         }

@@ -1,7 +1,9 @@
+using System.ComponentModel.DataAnnotations.Schema;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using Yade.Application;
 
 namespace Yade.Web.Data;
 
@@ -54,6 +56,10 @@ public sealed class WebProject
     public string ModelEndpoint { get; set; } = "";
 
     public string? ProtectedApiKey { get; set; }
+
+    /// <summary>Endpoint and API key are there; without them no review and no measurement starts (decision 87).</summary>
+    [NotMapped]
+    public bool HasModelAccess => ModelAccessRule.OfEndpoint(ModelEndpoint, ProtectedApiKey is not null) == ModelAccessState.Available;
 
     public int PollMinutes { get; set; } = 15;
 

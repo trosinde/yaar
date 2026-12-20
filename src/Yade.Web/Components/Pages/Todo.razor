@@ -26,6 +26,10 @@
     }
     else
     {
+        @if (Project is not null)
+        {
+            <ModelAccessNotice Project="Project" Rights="Rights" />
+        }
         <section class="card">
             <h2>Review</h2>
             @if (_undecided > 0)
@@ -39,7 +43,7 @@
                 <div><a class="btn" href="/review">Open Review</a></div>
             }
             <p class="hint">
-                @(Project is not null && Rights.CanStartReview(Project.Id) ? "As admin of this project you can also start a review by hand there." : "Reviews start by schedule or webhook; you go through their findings.")
+                @(Project is { HasModelAccess: true } && Rights.CanStartReview(Project.Id) ? "As admin of this project you can also start a review by hand there." : "Reviews start by schedule or webhook; you go through their findings.")
             </p>
         </section>
         @if (Rights.CanSeeTrain)

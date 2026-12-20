@@ -17,5 +17,9 @@
                  IsChecked="{Binding Source, Converter={StaticResource EqualsTo}, ConverterParameter={x:Static vm:ModelSourceFormViewModel.BothSources}}">
       <TextBlock><Run Text="Both" FontWeight="SemiBold" /><Run Text=" – the endpoint first, Copilot only when an endpoint call fails" /></TextBlock>
     </RadioButton>
+    <RadioButton GroupName="{Binding RelativeSource={RelativeSource AncestorType=UserControl}, Path=Name}" Margin="0,4"
+                 IsChecked="{Binding Source, Converter={StaticResource EqualsTo}, ConverterParameter={x:Static vm:ModelSourceFormViewModel.NoSource}}">
+      <TextBlock><Run Text="None for now" FontWeight="SemiBold" /><Run Text=" – read rules, results and reports; reviews and training stay off" /></TextBlock>
+    </RadioButton>
   </StackPanel>
 </UserControl>

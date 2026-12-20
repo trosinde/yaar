@@ -10,7 +10,8 @@
   <DockPanel Height="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}, Converter={StaticResource Remaining}, ConverterParameter=24}">
     <StackPanel DockPanel.Dock="Top">
       <DockPanel>
-        <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Run again" Command="{Binding RunAgainCommand}" />
+        <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Run again" Command="{Binding RunAgainCommand}"
+                Visibility="{Binding Access.IsAvailable, Converter={StaticResource Visible}}" />
         <Button Style="{StaticResource Link}" Content="← To do" Command="{Binding ToDoCommand}" HorizontalAlignment="Left" Margin="-4,0,0,0" />
       </DockPanel>
       <views:BusyBar />

@@ -40,6 +40,9 @@ public sealed class ModelCheckViewModel : ObservableObject
 
     public ObservableCollection<ModelCheckRow> Models { get; } = [];
 
+    /// <summary>There is something to check only with a model source (decision 87).</summary>
+    public ModelAccessViewModel Access => _context.Access;
+
     /// <summary>GitHub Copilot is one of the sources; the sign-in is shown only then.</summary>
     public bool UsesCopilot
     {
@@ -107,8 +110,14 @@ public sealed class ModelCheckViewModel : ObservableObject
 
     public void Refresh()
     {
-        UsesCopilot = SetupService.CurrentModelSource(_context.ModelsFile) is { SettingsExist: true, Choice: not ModelSourceFormViewModel.EndpointSource };
+        UsesCopilot = SetupService.CurrentModelSource(_context.ModelsFile) is { SettingsExist: true, Choice: ModelSourceFormViewModel.CopilotSource or ModelSourceFormViewModel.BothSources };
         SignInCommand.Refresh();
+        if (!_context.Access.HasSource)
+        {
+            Show(StepState.Unknown, NeedsAccess);
+            return;
+        }
+
         if (_context.Settings.LastModelCheck is { } last)
         {
             Show(StepState.Done, last);
@@ -118,6 +127,9 @@ public sealed class ModelCheckViewModel : ObservableObject
             Show(StepState.Unknown, "Not checked yet");
         }
     }
+
+    /// <summary>State of the steps that make no sense without a model source.</summary>
+    public const string NeedsAccess = "Needs model access";
 
     private void Show(StepState state, string text)
     {
@@ -152,6 +164,11 @@ public sealed class ModelCheckViewModel : ObservableObject
             return _context.Setup.RunModelCheck(file, showCode);
         });
         SignInCode = null;
+        if (outcome.NeedsCopilotSignIn)
+        {
+            _context.Access.SignedIn(false);
+        }
+
         if (outcome.Check is not { } check)
         {
             _context.Log.Warning("setup", $"model check: {outcome.Problem} {outcome.Hint}");
@@ -170,6 +187,11 @@ public sealed class ModelCheckViewModel : ObservableObject
             {
                 _context.Log.Warning("setup", $"model check: {probe.Model.Id}: {probe.Problem}");
             }
+        }
+
+        if (check.CopilotModels > 0)
+        {
+            _context.Access.SignedIn(true);
         }
 
         var answered = check.Probes.Count(p => p.Problem is null);

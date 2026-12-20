@@ -81,3 +81,11 @@ used up), no network or a time-out – the same model is asked once through GitH
 is the model's answer and is not retried elsewhere. Models only Copilot offers run on Copilot. Costs of calls
 answered by Copilot show as `unknown` unless `models.json` has a price for `copilot/<id>`.
 
+## No model access
+
+API key and GitHub Copilot are optional (decision 87). `ModelAccessRule.Of` in `Yade.Application` is the only place that
+decides whether there is model access: an endpoint that is switched on and has a key, or GitHub Copilot switched on with a
+known sign-in. `yade setup` choice 4 ("none for now") writes `"endpoint": { "enabled": false }` and
+`"copilot": { "enabled": false }`; URL, key variable and prices stay. `YadeEnvironment.OpenModels` refuses before any
+request. With both sources and only one usable, the usable one is taken. YADE Web asks the same rule per project with the
+project's endpoint and key.

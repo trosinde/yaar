@@ -25,6 +25,7 @@
                             <div class="actions"><button type="submit" class="btn primary">Review selected</button></div>
                         }
                     </div>
+                    <ModelAccessNotice Project="Project" Rights="Rights" />
                     @if (_error is not null)
                     {
                         <div class="notice error" role="alert">@_error</div>
@@ -33,7 +34,7 @@
                     {
                         <div class="notice error">@problem</div>
                     }
-                    @if (!_canStart)
+                    @if (!_canStart && Project.HasModelAccess)
                     {
                         <p class="hint">Reviews start by schedule or webhook; you go through their findings. Admins of the project start one by hand.</p>
                     }
@@ -117,7 +118,7 @@
             return;
         }
 
-        _canStart = Rights.CanStartReview(Project.Id);
+        _canStart = Rights.CanStartReview(Project.Id) && Project.HasModelAccess;
         (_rows, _problems) = await Board.OpenAsync(Project);
     }
 
@@ -132,6 +133,12 @@
                 HttpContext.Response.StatusCode = StatusCodes.Status403Forbidden;
             }
 
+            return;
+        }
+
+        if (!Project.HasModelAccess)
+        {
+            _error = Yade.Application.ModelAccessRule.Hint;
             return;
         }
 

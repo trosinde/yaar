@@ -63,7 +63,9 @@ Its settings open next; project admins edit them later under **Admin** › **Set
   give it rights for this project only.
 - **Repositories** – address of the rule repository and its branch, the code repositories one per line.
 - **Model access** – the endpoint and the **API key of this project**. Each project has its own key, so costs are
-  billed per project.
+  billed per project. Both are optional: without them the pages say "No model access: reviews and training are off.", the
+  buttons **Review selected** and **Measure** are not shown, and schedule and webhook start nothing. Rules, findings and
+  reports can be read as before.
 
 Access token and API key are stored encrypted and never shown again; the field says "stored". Type into it only to
 replace the value. **Test connection** checks every repository with the project's token and lists the models with its

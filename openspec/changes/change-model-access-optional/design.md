@@ -22,7 +22,7 @@ the reason. Alternative: each page checks its own – rejected, that is how the 
 
 ### D2: Copilot counts when the sign-in is known
 Asking the Copilot runtime needs a process start, too slow for each page. The result of the last sign-in or model check is
-remembered in `manager.json`; when nothing is known, the manager asks once in the background at the start. Until the answer is there
+remembered in `manager.json`; when nothing is known, or the last answer was no, the manager asks once in the background at the start. Until the answer is there
 the buttons are hidden. An error while asking leaves the last known answer. With endpoint and Copilot, one usable source is enough.
 
 ### D3: "None for now" is stored
@@ -46,10 +46,11 @@ A failing call (401, network) does not hide buttons: the message must stay where
 
 ### D7: The server decides in YADE Web
 Review by hand, measurement, schedule and webhook check the state of the project when they enqueue. The webhook answers with
-success and "no model access", so Azure DevOps does not switch the service hook off, and writes a line to the log.
+success and "no model access", so Azure DevOps does not switch the service hook off.
 
 ### D8: Command line
-Choice `4  none for now` in `yade setup`. `gym measure`, `gym classify`, `review run` and `review pipeline` check first. The pipeline
+Choice `4  none for now` in `yade setup`. The check sits in
+`YadeEnvironment.OpenModels`, which every command that needs a model calls before it fetches code or asks a model. The pipeline
 check fails without access, it never passes silently.
 
 ## Risks / Trade-offs

@@ -18,11 +18,14 @@
             <EditForm Model="Input" method="post" FormName="rule-gym" OnSubmit="SubmitAsync">
                 <div style="display:flex;flex-direction:column;gap:20px">
                     <div class="title-row">
-                        <div><h1>@(_row?.Id ?? Id) @_row?.Title</h1><span class="subtle">@Project.Name · @(_row?.Status ?? "unknown") · next: @(_row?.Next ?? "–")</span></div>
+                        <div><h1>@(_row?.Id ?? Id) @_row?.Title</h1><span class="subtle">@Project.Name · @(_row?.Status ?? "unknown") · next: @(_row is null || (_row.NeedsModel && !Project.HasModelAccess) ? "–" : _row.Next)</span></div>
                         @if (_canChange && _row is not null)
                         {
                             <div class="actions">
-                                <button type="submit" name="Input.Action" value="measure" class="btn" disabled="@Queue.IsMeasuring(Project.Id, _row.Id)">Measure</button>
+                                @if (Project.HasModelAccess)
+                                {
+                                    <button type="submit" name="Input.Action" value="measure" class="btn" disabled="@Queue.IsMeasuring(Project.Id, _row.Id)">Measure</button>
+                                }
                                 @if (_row.Action == Yade.Application.RuleAction.ReleaseObserve)
                                 {
                                     <button type="submit" name="Input.Action" value="observe" class="btn primary">Release as observe</button>
@@ -34,6 +37,7 @@
                             </div>
                         }
                     </div>
+                    <ModelAccessNotice Project="Project" Rights="Rights" />
                     @if (_message is not null)
                     {
                         <div class="notice ok" role="status">@_message</div>
@@ -44,7 +48,7 @@
                     }
                     @if (_table is null)
                     {
-                        <section class="card"><p>No measurement yet.</p><p class="hint">Measure the rule; the result appears here and in the rule folder.</p></section>
+                        <section class="card"><p>No measurement yet.</p><p class="hint">@(Project.HasModelAccess ? "Measure the rule; the result appears here and in the rule folder." : "A measurement needs model access.")</p></section>
                     }
                     else
                     {

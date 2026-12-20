@@ -65,6 +65,9 @@ public sealed class RuleDetailViewModel : BusyViewModel
         Load();
     }
 
+    /// <summary>Whether a model can be called; what needs one is hidden without it (decision 87).</summary>
+    public ModelAccessViewModel Access => _context.Access;
+
     public string RuleId => _ruleId;
 
     /// <summary>The rule could not be read (not found, invalid); the page shows this instead.</summary>

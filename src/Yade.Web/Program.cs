@@ -151,6 +151,12 @@ app.MapPost("/hooks/{name}", async (string name, HttpContext context, WebDb db, 
         return Results.Ok(new { result = "ignored", reason = request.Ignored });
     }
 
+    if (!project.HasModelAccess)
+    {
+        // A success, so Azure DevOps does not switch the service hook off (decision 87).
+        return Results.Ok(new { result = "ignored", reason = "no model access" });
+    }
+
     var workspace = workspaces.Open(project);
     var open = await Task.Run(() => workspace.OpenPullRequests());
     var pullRequest = open.PullRequests.FirstOrDefault(p => p.Repository == request.Repository && p.PullRequest.Id == request.PullRequest);

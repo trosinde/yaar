@@ -144,6 +144,7 @@ public sealed class AreaItemViewModel(AreaEntry entry, bool lineAbove) : Observa
 public sealed class NavItemViewModel(NavEntry entry) : ObservableObject
 {
     private bool _isSelected;
+    private bool _isVisible = true;
     private SetupStepViewModel? _step;
     private string _note = "";
 
@@ -153,6 +154,13 @@ public sealed class NavItemViewModel(NavEntry entry) : ObservableObject
 
     /// <summary>Name for tests: "Nav.gym".</summary>
     public string AutomationId => "Nav." + Entry.Key;
+
+    /// <summary>False hides the entry: "New rules" without model access (decision 87).</summary>
+    public bool IsVisible
+    {
+        get => _isVisible;
+        internal set => Set(ref _isVisible, value);
+    }
 
     /// <summary>A number on the right, for example "33" or "1 running"; empty when there is nothing to say.</summary>
     public string Note

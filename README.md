@@ -94,7 +94,8 @@ manager finds it. Step by step: [Installation and first start](docs/manual/03-in
 
 - **Never more model than a rule needs.** Simple rules run on a cheap model, hard ones on a strong one.
 - **Measured before it comments.** No rule reviews real code before it passed the gym.
-- **Your models.** An API key endpoint in the OpenAI format, your own GitHub Copilot license, or both.
+- **Your models.** An API key endpoint in the OpenAI format, your own GitHub Copilot license, or both – or
+  none for now: rules, results and reports can be read without one.
 - **Nothing behind your back.** YADE never changes code and never posts a comment you did not choose or allow. Keys are
   stored encrypted for your Windows user; nothing of your project ends up in YADE's repository.
 

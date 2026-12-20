@@ -118,6 +118,9 @@ public sealed class AutomationSettingsViewModel : ObservableObject
         Load();
     }
 
+    /// <summary>"Run automation now" needs model access (decision 87).</summary>
+    public ModelAccessViewModel Access => _context.Access;
+
     public bool Scheduled { get => _scheduled; set => Set(ref _scheduled, value); }
 
     /// <summary>"07:10, 13:10".</summary>

@@ -28,6 +28,7 @@
                             </div>
                         }
                     </div>
+                    <ModelAccessNotice Project="Project" Rights="Rights" />
                     @if (_message is not null)
                     {
                         <div class="notice ok" role="status">@_message</div>
@@ -62,7 +63,7 @@
                                             <td>@row.Level</td>
                                             <td class="mono">@(row.Model ?? "–")</td>
                                             <td>@(row.Quality ?? "–")</td>
-                                            <td>@row.Next</td>
+                                            <td>@(Project.HasModelAccess || !row.NeedsModel ? row.Next : "–")</td>
                                             <td style="white-space:nowrap">
                                                 <a class="btn small" href="@($"/train/rule?id={Uri.EscapeDataString(row.Id)}")">Results</a>
                                                 @if (_canChange)
@@ -71,7 +72,7 @@
                                                     {
                                                         <span class="state warn">measuring</span>
                                                     }
-                                                    else
+                                                    else if (Project.HasModelAccess)
                                                     {
                                                         <button type="submit" name="Input.Action" value="@($"measure:{row.Id}")" class="btn small" aria-label="@($"Measure {row.Id}")">Measure</button>
                                                     }

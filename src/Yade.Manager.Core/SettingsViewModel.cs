@@ -160,6 +160,7 @@ public sealed class SettingsViewModel : ObservableObject
         var (sourceState, sourceText) = source switch
         {
             { SettingsExist: false } => (StepState.Missing, "No model source yet"),
+            { Choice: ModelSourceFormViewModel.NoSource } => (StepState.Done, "None for now"),
             { Choice: ModelSourceFormViewModel.CopilotSource } => (StepState.Done, "GitHub Copilot"),
             { Endpoint: null } => (StepState.Missing, "No endpoint yet"),
             _ when !hasKey => (StepState.Missing, "No API key yet"),
@@ -173,9 +174,11 @@ public sealed class SettingsViewModel : ObservableObject
         var found = project is not null && Directory.Exists(project.Rules);
         Steps[2].Show(found ? StepState.Done : StepState.Missing,
             project is null ? "No project yet" : found ? project.Name : $"{project.Name}: rule folder not found");
-        Steps[3].Show(GymModels.Count > 0 ? StepState.Done : StepState.Missing,
+        var modelsMissing = _context.Access.HasSource ? StepState.Missing : StepState.Unknown;
+        Steps[3].Show(GymModels.Count > 0 ? StepState.Done : modelsMissing,
             GymModels.Count switch
             {
+                0 when !_context.Access.HasSource => ModelCheckViewModel.NeedsAccess,
                 0 when !found => "Needs a project",
                 0 => "None chosen yet",
                 1 => "1 gym model",

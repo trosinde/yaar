@@ -25,7 +25,7 @@ public sealed record ManagerSettings(string? LastProject = null, string? LastWor
     IReadOnlyDictionary<string, ReviewFilter>? ReviewFilters = null, AutomationSettings? Automation = null,
     IReadOnlyDictionary<string, string>? CoverageGroups = null, string? OpenCodePath = null, string? LastModelCheck = null,
     OpenCodeWay OpenCodeWay = OpenCodeWay.Automatic, IReadOnlyList<string>? OpenCodeVariables = null,
-    string? LastReviewPage = null, string? LastTrainPage = null)
+    string? LastReviewPage = null, string? LastTrainPage = null, bool? CopilotSignedIn = null)
 {
     public const string FileName = "manager.json";
 
@@ -68,6 +68,7 @@ public sealed class ManagerContext
         Projects = new ProjectService(environment);
         Models = new ModelService(environment);
         Setup = new SetupService(environment);
+        CopilotSignIn = Setup.AskCopilotSignIn;
         Cache = new CacheService(environment);
         Gym = new GymService(environment);
         Train = new TrainService(environment);
@@ -87,6 +88,9 @@ public sealed class ManagerContext
         _settings = ManagerSettings.Load(SettingsFile);
         Assistant.OwnPath = _settings.OpenCodePath;
         Assistant.Way = _settings.OpenCodeWay;
+        Access = new ModelAccessViewModel(this);
+        Waiting.CanTrain = Access.IsAvailable;
+        Access.Changed += (_, _) => Waiting.CanTrain = Access.IsAvailable;
     }
 
     public YadeEnvironment Environment { get; }
@@ -140,6 +144,13 @@ public sealed class ManagerContext
 
     /// <summary>What waits in the current project, for the numbers of the navigation; the pages bring what they read.</summary>
     public WaitingCounts Waiting { get; } = new();
+
+    /// <summary>Whether a model can be called; pages hide what needs one (decision 87).</summary>
+    public ModelAccessViewModel Access { get; }
+
+    /// <summary>Asks whether somebody is signed in to GitHub Copilot on this computer, for the model settings file; tests
+    /// answer without the Copilot runtime.</summary>
+    public Func<string, bool> CopilotSignIn { get; set; }
 
     /// <summary>The diagnostic log, shared with the command line.</summary>
     public DiagnosticLog Log { get; }

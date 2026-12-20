@@ -5,13 +5,16 @@ using Yade.Manager.Core.Mvvm;
 namespace Yade.Manager.Core;
 
 /// <summary>"Model source", the form of the setup assistant's first step and of the settings section (decision 71): GitHub
-/// Copilot, endpoint with key, or both. The settings add the key variable and "Clear key". The key is never shown, only
+/// Copilot, endpoint with key, both, or none for now (decision 87). The settings add the key variable and "Clear key". The key is never shown, only
 /// where it comes from.</summary>
 public sealed class ModelSourceFormViewModel : ObservableObject
 {
     public const int EndpointSource = 1;
     public const int CopilotSource = 2;
     public const int BothSources = 3;
+
+    /// <summary>"None for now": YADE works without model access.</summary>
+    public const int NoSource = SetupService.NoSource;
 
     private readonly ManagerContext _context;
     private (int Source, string Endpoint, string KeyVariable) _stored;
@@ -33,7 +36,7 @@ public sealed class ModelSourceFormViewModel : ObservableObject
         Load();
     }
 
-    /// <summary>1 endpoint with API key, 2 GitHub Copilot only, 3 both.</summary>
+    /// <summary>1 endpoint with API key, 2 GitHub Copilot only, 3 both, 4 none for now.</summary>
     public int Source
     {
         get => _source;
@@ -48,7 +51,7 @@ public sealed class ModelSourceFormViewModel : ObservableObject
     }
 
     /// <summary>Endpoint and key are asked for only then.</summary>
-    public bool UsesEndpoint => _source != CopilotSource;
+    public bool UsesEndpoint => _source is EndpointSource or BothSources;
 
     public string Endpoint
     {
@@ -178,6 +181,8 @@ public sealed class ModelSourceFormViewModel : ObservableObject
         }
 
         RefreshKeyState();
+        _context.Access.Refresh();
+        _context.Access.AskSignIn();
         _context.Log.Info("settings", string.Create(CultureInfo.InvariantCulture, $"model source {_source}, endpoint {(_endpoint.Length > 0 ? _endpoint : "none")}"));
         Saved?.Invoke(this, EventArgs.Empty);
         return true;
@@ -208,6 +213,7 @@ public sealed class ModelSourceFormViewModel : ObservableObject
         Problem = null;
         Message = _context.Models.HasKeyStore && _context.Models.ClearKey(SetupService.KeyVariable(File)) ? "Key removed." : "No stored key.";
         RefreshKeyState();
+        _context.Access.Refresh();
         Saved?.Invoke(this, EventArgs.Empty);
     }
 }

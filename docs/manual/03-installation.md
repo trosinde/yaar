@@ -35,6 +35,8 @@ to open it.
    - **GitHub Copilot** – your own license; YADE signs you in with a code in the browser. Nothing else to configure.
    - **API key and model endpoint** – the key and the address your team gives you.
    - **Both** – the endpoint first, GitHub Copilot only when an endpoint call fails.
+   - **None for now** – no key and no sign-in. You read rules, stored results and reports; the buttons for training and for
+     starting reviews are not shown ([Without model access](11-models.md#without-model-access)).
 
    Not sure? Take GitHub Copilot if you have a license.
    With an endpoint, the fields for its address and the key appear below: the host is enough, for example

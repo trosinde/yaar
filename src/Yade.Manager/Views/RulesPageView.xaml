@@ -7,6 +7,7 @@
     <StackPanel DockPanel.Dock="Top">
       <TextBlock Style="{StaticResource PageTitle}" Text="Rules" />
       <TextBlock Style="{StaticResource Subtle}" Text="{Binding State}" Margin="0,2,0,10" />
+      <views:ModelAccessHint DataContext="{Binding Access}" />
       <WrapPanel Margin="0,0,0,10">
         <!-- Three buttons instead of six (owner test 19.12.2026); Push only while local commits are not pushed. -->
         <Button Content="Refresh" Command="{Binding RefreshAllCommand}" Margin="0,0,8,4"
@@ -18,7 +19,7 @@
         <Button Content="Push" Command="{Binding PushCommand}" Margin="0,0,8,4" Visibility="{Binding CanPush, Converter={StaticResource Visible}}"
                 ToolTip="Pushes the local commits of the rule branch (fast-forward only, never forced)." />
         <Button Style="{StaticResource Primary}" Content="{Binding MeasureUntestedLabel}" Command="{Binding MeasureUntestedCommand}" Margin="0,0,8,4"
-                Visibility="{Binding HasUntested, Converter={StaticResource Visible}}"
+                Visibility="{Binding ShowsMeasureUntested, Converter={StaticResource Visible}}"
                 ToolTip="Measures every rule that has test cases and no measurement yet, or one with an older prompt of YADE, after one question with the number of model calls." />
         <TextBlock Style="{StaticResource Subtle}" Text="All rules with test cases are measured." VerticalAlignment="Center" Margin="0,0,8,4"
                    Visibility="{Binding HasUntested, Converter={StaticResource Visible}, ConverterParameter=invert}" />

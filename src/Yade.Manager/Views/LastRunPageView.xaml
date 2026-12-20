@@ -10,7 +10,7 @@
       <TextBlock Style="{StaticResource PageTitle}" Text="Last run" />
       <StackPanel Orientation="Horizontal" Margin="0,8,0,10">
         <Button Style="{StaticResource Primary}" Content="Go through all findings" Command="{Binding GoThroughCommand}" />
-        <Button Content="Run again" Command="{Binding RunAgainCommand}" Margin="8,0,0,0" />
+        <Button Content="Run again" Command="{Binding RunAgainCommand}" Margin="8,0,0,0" Visibility="{Binding Access.IsAvailable, Converter={StaticResource Visible}}" />
         <Button Content="{Binding AllLabel}" Command="{Binding AllCommand}" Margin="8,0,0,0"
                 ToolTip="Full matrix: every rule and every pull request. Only hits: pull requests and rules with findings." />
       </StackPanel>
