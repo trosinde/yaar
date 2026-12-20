@@ -61,6 +61,7 @@ All under `%LOCALAPPDATA%\yade` unless set otherwise; nothing of it belongs into
 | `gym-runs\` | status of running measurements | `--runs-dir`, `YADE_GYM_RUNS` |
 | `stats\outbox\` | usage notes of reviews, until `yade stats collect` | `--stats`, `YADE_STATS` |
 | `stats\repos\` | small clones of the rule repositories' branch `yade-stats` | `--stats`, `YADE_STATS` |
+| `stats\triage\repos\` | clones of the branch `yade-stats` for the shared decisions on findings | `--stats`, `YADE_STATS` |
 | `logs\yade-<yyyy-MM-dd>.log` | diagnostic log of manager, installer and command line, kept 30 days | `YADE_LOGS` |
 | `manager.json` | settings of the manager: last project and page, automation, reviewer groups | – |
 | `posting.json` | posting per author (Allow, Ask, Block) | – |
@@ -74,8 +75,9 @@ In the **rule repository**:
 | `evaluation/expected-findings.md` | test cases ([gym.md](../gym.md)) |
 | `evaluation/feedback/<rule>/` | test cases from reviews with the reason why a finding was wrong |
 | `evaluation/results/<rule>/<time>.json` | gym results, committed with the release |
-| `yade.json` | gym models, default model, levels, severities, `stats` |
+| `yade.json` | gym models, default model, levels, severities, `stats`, `triage` (`shared`, `lineTolerance`) |
 | branch `yade-stats`: `records/<yyyy>/<MM>/<time>-<id>.json` | usage notes of reviews, one file per review |
+| branch `yade-stats`: `triage/<repository>/pr<N>/<time>-<id>.json` | decisions on findings, one file per decision, with who decided |
 
 ## Environment variables
 

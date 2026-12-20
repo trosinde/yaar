@@ -93,6 +93,7 @@ public sealed class ReviewBoard(WebDb db, WorkspaceFactory workspaces, ReviewJob
         }
 
         var workspace = _workspaces.Open(project);
+        string? testCase = null;
         try
         {
             switch (decision)
@@ -106,7 +107,7 @@ public sealed class ReviewBoard(WebDb db, WorkspaceFactory workspaces, ReviewJob
                         return "Say why the finding is wrong; without a reason it is not stored.";
                     }
 
-                    await Task.Run(() => workspace.FalsePositive(repository, pullRequest, number, reason.Trim())).ConfigureAwait(false);
+                    testCase = FirstFile(await Task.Run(() => workspace.FalsePositive(repository, pullRequest, number, reason.Trim())).ConfigureAwait(false));
                     break;
                 case "skipped":
                     break;
@@ -129,12 +130,104 @@ public sealed class ReviewBoard(WebDb db, WorkspaceFactory workspaces, ReviewJob
             RuleId = finding.Finding.RuleId,
             Decision = decision,
             Reason = decision == "wrong" ? reason?.Trim() : null,
+            TestCase = testCase,
             By = by,
             At = DateTimeOffset.UtcNow,
         });
         _db.AuditEntries.Add(new AuditEntry { At = DateTimeOffset.UtcNow, Who = by, What = $"{decision} finding {number} of pull request {pullRequest} in {project.Name}" });
         await _db.SaveChangesAsync().ConfigureAwait(false);
         return null;
+    }
+
+    /// <summary>Gives a decided finding a new decision (change add-shared-triage, decision 86), the way the manager does:
+    /// leaving "posted" answers the YADE comment "Withdrawn: …" and closes its thread, leaving "wrong" takes its test case
+    /// back (it leaves the rule repository with the next push). Changing the decision of someone else needs a reason. The
+    /// decision is replaced; the audit keeps the old one. Returns an error, or null and what happened.</summary>
+    public async Task<(string? Error, string? Done)> ChangeAsync(WebProject project, string repository, int pullRequest, int number, string decision,
+        string? reason, string by)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        var found = await FindingsAsync(project, repository, pullRequest).ConfigureAwait(false);
+        if (found is not { } review || review.Findings.FirstOrDefault(f => f.Finding.Number == number) is not { } finding)
+        {
+            return ("This finding is not in the last review any more.", null);
+        }
+
+        if (finding.Decision is not { } before)
+        {
+            return (await DecideAsync(project, repository, pullRequest, number, decision, reason, by).ConfigureAwait(false), null);
+        }
+
+        if (decision is not ("posted" or "wrong" or "skipped"))
+        {
+            return ("Unknown decision.", null);
+        }
+
+        if (before.Decision == decision)
+        {
+            return ($"Finding {number} is {decision} already.", null);
+        }
+
+        var why = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
+        if (why is null && (decision == "wrong" || !string.Equals(before.By, by, StringComparison.Ordinal)))
+        {
+            return (decision == "wrong"
+                ? "Say why the finding is wrong; without a reason it is not stored."
+                : $"Say why you change the decision of {before.By}; without a reason nothing changes.", null);
+        }
+
+        var workspace = _workspaces.Open(project);
+        var done = new List<string>();
+        string? testCase = null;
+        try
+        {
+            if (before.Decision == "posted")
+            {
+                var closed = await Task.Run(() => workspace.Withdraw(repository, pullRequest, number, why)).ConfigureAwait(false);
+                done.Add(closed > 0 ? "Comment withdrawn." : "No YADE comment found to withdraw.");
+            }
+            else if (before.Decision == "wrong" && before.TestCase is { Length: > 0 } added)
+            {
+                done.Add(workspace.TakeBackCase(added)
+                    ? $"Test case {added} taken back; it leaves the rule repository with the next push."
+                    : $"The test case {added} is not in the rule folder any more.");
+            }
+
+            switch (decision)
+            {
+                case "posted":
+                    await Task.Run(() => workspace.Post(repository, pullRequest, [number])).ConfigureAwait(false);
+                    done.Add("Posted.");
+                    break;
+                case "wrong":
+                    testCase = FirstFile(await Task.Run(() => workspace.FalsePositive(repository, pullRequest, number, why!)).ConfigureAwait(false));
+                    done.Add("Test case added.");
+                    break;
+                default:
+                    done.Add("Skipped.");
+                    break;
+            }
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or HttpRequestException or IOException)
+        {
+            return (ex.Message, done.Count > 0 ? string.Join(" ", done) : null);
+        }
+
+        var row = await _db.FindingDecisions.SingleAsync(d => d.Id == before.Id).ConfigureAwait(false);
+        var old = $"{row.Decision} by {row.By}";
+        row.Decision = decision;
+        row.Reason = why;
+        row.TestCase = testCase;
+        row.By = by;
+        row.At = DateTimeOffset.UtcNow;
+        _db.AuditEntries.Add(new AuditEntry
+        {
+            At = DateTimeOffset.UtcNow,
+            Who = by,
+            What = $"changed finding {number} of pull request {pullRequest} in {project.Name} from {old} to {decision}: {why ?? "no reason"}",
+        });
+        await _db.SaveChangesAsync().ConfigureAwait(false);
+        return (null, string.Join(" ", done));
     }
 
     /// <summary>The code repository of an index of the project's list, or null.</summary>
@@ -144,6 +237,9 @@ public sealed class ReviewBoard(WebDb db, WorkspaceFactory workspaces, ReviewJob
         var list = ProjectStore.Lines(project.CodeRepositories);
         return index >= 0 && index < list.Count ? list[index] : null;
     }
+
+    /// <summary>The file of the first test case added, if any.</summary>
+    private static string? FirstFile(IReadOnlyList<AddedCase> added) => added.Count > 0 ? added[0].File : null;
 
     private static int IndexOf(IReadOnlyList<string> list, string value)
     {

@@ -68,6 +68,7 @@ have to open the file:
 | Wiki folder, page address | where the wiki pages are written, and the address review comments link (filled by **Update wiki**; enter it when the wiki lives elsewhere) |
 | Ready for released, noisy | pull requests and precision for the hint "ready for released", and the precision below which a rule counts as noisy |
 | Usage statistics | record which rules applied, and after how many reviews the marks start |
+| Decisions on findings | share decisions with the team through the rule repository, and how many lines a shared decision may be off ([Review](08-review.md#working-on-the-same-pull-requests-as-a-team)) |
 | Levels, severities | ids, labels, definitions and examples (one per line) that the gym uses to propose level and severity |
 
 **Save rule repository settings** checks the file like every command (nothing is saved when a value is wrong), keeps

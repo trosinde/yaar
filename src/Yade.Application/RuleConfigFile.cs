@@ -18,7 +18,8 @@ public sealed record RepositorySettings(
     string WikiFolder, string? WikiPageUrl,
     int MinPullRequests, double MinPrecision, double NoisyPrecision,
     bool StatsEnabled, int MinReviews,
-    IReadOnlyList<LevelSetting> Levels, IReadOnlyList<SeveritySetting> Severities);
+    IReadOnlyList<LevelSetting> Levels, IReadOnlyList<SeveritySetting> Severities,
+    bool ShareDecisions = true, int LineTolerance = 3);
 
 /// <summary>Changes single keys of <c>yade.json</c> in a rule folder and keeps everything else.</summary>
 public static class RuleConfigFile
@@ -40,7 +41,8 @@ public static class RuleConfigFile
                 : new LevelSetting(l.Id, l.Label, "", ""))],
             [.. SeverityIds.Select(id => config.Definitions.Severities.TryGetValue(id, out var d)
                 ? new SeveritySetting(id, d.Text, Lines(d.Examples))
-                : new SeveritySetting(id, "", ""))]);
+                : new SeveritySetting(id, "", ""))],
+            config.Triage.Shared, config.Triage.LineTolerance);
     }
 
     /// <summary>Writes every key of <paramref name="settings"/> into <c>yade.json</c>, keeps all other keys (for example
@@ -86,6 +88,10 @@ public static class RuleConfigFile
         var stats = Child(json, "stats");
         stats["enabled"] = settings.StatsEnabled;
         stats["minReviews"] = settings.MinReviews;
+
+        var triage = Child(json, "triage");
+        triage["shared"] = settings.ShareDecisions;
+        triage["lineTolerance"] = settings.LineTolerance;
 
         json["levels"] = new JsonArray([.. settings.Levels.Select(l => (JsonNode?)Definition(new JsonObject { ["id"] = l.Id.Trim(), ["label"] = l.Label.Trim() }, l.Definition, l.Examples))]);
         json["severities"] = new JsonArray([.. settings.Severities.Select(s => (JsonNode?)Definition(new JsonObject { ["id"] = s.Id }, s.Definition, s.Examples))]);

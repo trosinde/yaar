@@ -24,6 +24,9 @@ public sealed record YadeConfig(IReadOnlyList<RuleLevel> Levels, string? Default
     /// <summary>Thresholds of the hint "ready for released" and of the mark "noisy" (change add-manager-reporting).</summary>
     public ReleaseSettings Release { get; init; } = ReleaseSettings.Default;
 
+    /// <summary>Decisions on findings shared with the team, key <c>triage</c> (change add-shared-triage).</summary>
+    public TriageSettings Triage { get; init; } = TriageSettings.Default;
+
     /// <summary>Wiki pages of the rules, key <c>wiki</c> (change add-rule-wiki, decision 45).</summary>
     public WikiSettings Wiki { get; init; } = WikiSettings.Default;
 
@@ -85,6 +88,7 @@ public sealed record YadeConfig(IReadOnlyList<RuleLevel> Levels, string? Default
                 Definitions = ReadDefinitions(json, errors),
                 Stats = ReadStats(json, errors),
                 Release = ReadRelease(json, errors),
+                Triage = ReadTriage(json, errors),
                 Wiki = ReadWiki(json, errors),
                 Discovery = ReadDiscovery(json, errors),
             };
@@ -266,6 +270,48 @@ public sealed record YadeConfig(IReadOnlyList<RuleLevel> Levels, string? Default
         }
 
         return new StatsSettings(enabled, minReviews);
+    }
+
+    private static TriageSettings ReadTriage(JsonElement json, ICollection<RuleError> errors)
+    {
+        if (!json.TryGetProperty("triage", out var triage) || triage.ValueKind == JsonValueKind.Null)
+        {
+            return TriageSettings.Default;
+        }
+
+        if (triage.ValueKind != JsonValueKind.Object)
+        {
+            errors.Add(new RuleError(FileName, null, "triage: expected an object with shared and lineTolerance"));
+            return TriageSettings.Default;
+        }
+
+        var shared = TriageSettings.Default.Shared;
+        if (triage.TryGetProperty("shared", out var value))
+        {
+            if (value.ValueKind is JsonValueKind.True or JsonValueKind.False)
+            {
+                shared = value.GetBoolean();
+            }
+            else
+            {
+                errors.Add(new RuleError(FileName, null, "triage.shared: expected true or false"));
+            }
+        }
+
+        var tolerance = TriageSettings.Default.LineTolerance;
+        if (triage.TryGetProperty("lineTolerance", out var number))
+        {
+            if (number.ValueKind == JsonValueKind.Number && number.TryGetInt32(out var parsed) && parsed is >= 0 and <= 50)
+            {
+                tolerance = parsed;
+            }
+            else
+            {
+                errors.Add(new RuleError(FileName, null, "triage.lineTolerance: expected a whole number from 0 to 50"));
+            }
+        }
+
+        return new TriageSettings(shared, tolerance);
     }
 
     private static ReleaseSettings ReadRelease(JsonElement json, ICollection<RuleError> errors)
@@ -575,6 +621,13 @@ public sealed record DiscoverySettings(IReadOnlyList<DiscoveryReviewer> Reviewer
 public sealed record StatsSettings(bool Enabled, int MinReviews)
 {
     public static StatsSettings Default { get; } = new(true, 20);
+}
+
+/// <summary>Decisions on findings (change add-shared-triage): <paramref name="Shared"/> stores them for the team on the
+/// branch <c>yade-stats</c>; a shared decision matches a finding at most <paramref name="LineTolerance"/> lines away.</summary>
+public sealed record TriageSettings(bool Shared, int LineTolerance)
+{
+    public static TriageSettings Default { get; } = new(true, 3);
 }
 
 /// <summary>When an observe rule is "ready for released": checked on at least <paramref name="MinPullRequests"/> pull

@@ -102,6 +102,12 @@ public sealed class ReviewService : IDisposable
     public IReadOnlyList<PullRequestThread> Threads(int pullRequest) =>
         _host.ThreadsAsync(pullRequest).GetAwaiter().GetResult();
 
+    /// <summary>Answers a comment thread and closes it (change add-shared-triage, "Changing a decision").</summary>
+    public void Withdraw(int pullRequest, int threadId, string reply) => _host.CloseThreadAsync(pullRequest, threadId, reply).GetAwaiter().GetResult();
+
+    /// <summary>The person signed in to Azure DevOps (change add-shared-triage, design D6); null when the server names none.</summary>
+    public SignedInUser? CurrentUser() => _host.CurrentUserAsync().GetAwaiter().GetResult();
+
     /// <summary>Loads the rules, selects them and reads the pull request.</summary>
     public ReviewPlan Plan(string root, int pullRequest, ReviewSelection selection)
     {

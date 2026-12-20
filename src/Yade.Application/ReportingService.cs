@@ -123,7 +123,8 @@ public sealed record EffectivenessRow(
 
 /// <summary>"Rule effectiveness" (design board): from the reviews and decisions on this computer and, when loaded, the
 /// states of the posted comment threads.</summary>
-public sealed record EffectivenessReport(string Project, DateTimeOffset? Since, int Reviews, IReadOnlyList<EffectivenessRow> Rules, int MinReviews);
+/// <param name="Shared">The decisions of the team count, not only those on this computer (change add-shared-triage).</param>
+public sealed record EffectivenessReport(string Project, DateTimeOffset? Since, int Reviews, IReadOnlyList<EffectivenessRow> Rules, int MinReviews, bool Shared = false);
 
 public sealed record CoverageRow(int PullRequest, string Title, string RuleId, Severity Severity, string Path);
 
@@ -193,6 +194,7 @@ public sealed class ReportingService(YadeEnvironment environment)
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(plan);
         using var workflow = new ReviewWorkflow(environment, project);
+        workflow.Sync();
         var saved = workflow.SavedReviews().ToDictionary(s => s.Review.PullRequest, s => s.Review);
         var rules = RuleLoader.Load(project.Rules).Rules.ToDictionary(r => r.Id, StringComparer.Ordinal);
         var released = rules.Values.Where(r => r.Enabled && r.Status == RuleStatus.Released).Select(r => r.Id).ToHashSet(StringComparer.Ordinal);
@@ -254,6 +256,7 @@ public sealed class ReportingService(YadeEnvironment environment)
     {
         ArgumentNullException.ThrowIfNull(project);
         using var workflow = new ReviewWorkflow(environment, project);
+        workflow.Sync();
         var loaded = RuleLoader.Load(project.Rules);
         var config = loaded.Config;
         var reviews = workflow.SavedReviews().Where(s => since is null || s.Saved >= since).Select(s => s.Review).ToList();
@@ -291,7 +294,7 @@ public sealed class ReportingService(YadeEnvironment environment)
                 return row with { Mark = Mark(row, config.Release, config.Stats.MinReviews) };
             })
             .ToList();
-        return new EffectivenessReport(project.Name, since, reviews.Count, rows, config.Stats.MinReviews);
+        return new EffectivenessReport(project.Name, since, reviews.Count, rows, config.Stats.MinReviews, config.Triage.Shared && workflow.SharingProblem is null);
     }
 
     /// <summary>Readiness of one observe rule for the release question "release anyway?" (decision 16: the hint is no gate).</summary>

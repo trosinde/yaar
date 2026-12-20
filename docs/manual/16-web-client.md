@@ -114,6 +114,10 @@ their last review by severity, how many are decided, and "new commit since" when
 - **Findings.** **Last run** lists every reviewed pull request; **Findings** shows each finding with its place, the code
   and the fix. **Post** writes it as a comment into the pull request (under the project's technical user), **Wrong (false
   positive)** needs a reason and becomes a test case for the gym, **Skip** leaves it. To do counts what nobody decided.
+  **Change decision** under a decided finding gives it a new one, as in the manager ([Review](08-review.md#changing-a-decision)):
+  changing the decision of someone else needs a reason; posted → wrong or skip answers the comment "Withdrawn: …" and
+  closes its thread; wrong → post or skip takes the test case back, which leaves the rule repository with the next
+  **Commit and push**. The decision is replaced; the audit log keeps the old one.
 
 ## Train
 

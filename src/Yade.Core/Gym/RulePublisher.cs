@@ -15,8 +15,11 @@ public sealed class RulePublisher(GitRunner git, string statsFolder)
 
     /// <summary>Copies <paramref name="relativeFiles"/> from <paramref name="root"/> onto a new branch from
     /// <c>origin/&lt;ruleBranch&gt;</c>, commits them with <paramref name="message"/> and pushes the branch. Files that are
-    /// missing locally or already on the rule branch with the same content are left out; null when none is left.</summary>
-    public PublishedBranch? Push(string root, string remoteUrl, string ruleBranch, IReadOnlyList<string> relativeFiles, string message, DateTimeOffset now)
+    /// missing locally or already on the rule branch with the same content are left out; null when none is left.
+    /// <paramref name="removed"/> are deleted on the branch, where they exist (change add-shared-triage: a test case taken
+    /// back).</summary>
+    public PublishedBranch? Push(string root, string remoteUrl, string ruleBranch, IReadOnlyList<string> relativeFiles, string message, DateTimeOffset now,
+        IReadOnlyList<string>? removed = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(root);
         ArgumentException.ThrowIfNullOrWhiteSpace(remoteUrl);
@@ -58,13 +61,32 @@ public sealed class RulePublisher(GitRunner git, string statsFolder)
             added.Add(relative);
         }
 
+        foreach (var relative in (removed ?? Array.Empty<string>()).Select(f => f.Replace('\\', '/')).Distinct(StringComparer.Ordinal))
+        {
+            if (relative.StartsWith('/') || relative.Split('/').Contains(".."))
+            {
+                throw new ArgumentException($"not a path inside the rule folder: {relative}", nameof(removed));
+            }
+
+            if (File.Exists(Path.Join(clone, relative)))
+            {
+                git.Check(clone, "rm", "--quiet", "--", relative);
+                added.Add(relative);
+            }
+        }
+
         if (added.Count == 0)
         {
             return null;
         }
 
         // Line endings: git normalises on add (core.autocrlf), so a file that only differs in line endings is no change.
-        git.Check(clone, ["add", "--", .. added]);
+        var present = added.Where(a => File.Exists(Path.Join(clone, a))).ToList();
+        if (present.Count > 0)
+        {
+            git.Check(clone, ["add", "--", .. present]);
+        }
+
         var staged = git.Run(clone, "diff", "--cached", "--name-only").Output
             .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         if (staged.Length == 0)

@@ -34,6 +34,14 @@
         <TextBox Text="{Binding MinReviews, UpdateSourceTrigger=PropertyChanged}" Width="50" />
       </WrapPanel>
 
+      <TextBlock Style="{StaticResource Label}" Text="Decisions on findings" Margin="0,16,0,4" />
+      <WrapPanel>
+        <CheckBox IsChecked="{Binding ShareDecisions}" Content="Share decisions with the team through the rule repository" Margin="0,0,16,4" VerticalAlignment="Center"
+                  ToolTip="Posted, wrong and skipped findings go to the branch yade-stats with your name, so others see them; no code, no finding text" />
+        <TextBlock Style="{StaticResource Subtle}" Text="Lines a shared decision may be off" VerticalAlignment="Center" Margin="0,0,6,0" />
+        <TextBox Text="{Binding LineTolerance, UpdateSourceTrigger=PropertyChanged}" Width="50" AutomationProperties.Name="Lines a shared decision may be off" />
+      </WrapPanel>
+
       <DockPanel Margin="0,16,0,4">
         <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Add level" Command="{Binding AddLevelCommand}" />
         <TextBlock Style="{StaticResource Label}" Text="Levels (how demanding a rule is)" />

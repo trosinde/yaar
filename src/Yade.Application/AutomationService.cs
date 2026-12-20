@@ -180,6 +180,17 @@ public sealed class AutomationService(YadeEnvironment environment)
             PostingStore.Save(postingFile, policy);
         }
 
+        // The decisions go to the team before a scheduled run ends (change add-shared-triage); what is not shared then goes
+        // with the next run.
+        try
+        {
+            workflow.Sharing.Wait(120_000, cancel);
+        }
+        catch (AggregateException)
+        {
+            // Kept on this computer as "not shared".
+        }
+
         // One push per run, not per pull request (change add-direct-push, design D1).
         var usage = lines.Any(l => !l.Skipped) ? workflow.CollectUsage() : null;
         return new AutomationResult(project.Name, lines, left, posted, blocked, refused, waiting, severe, spent, usage);

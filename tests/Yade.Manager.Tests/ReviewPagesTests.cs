@@ -95,6 +95,37 @@ public sealed class ReviewPagesTests : IDisposable
     }
 
     [Fact]
+    public async Task Findings_decided_before_are_marked_and_the_queue_starts_at_an_open_one()
+    {
+        var (main, azure) = await Reviewed();
+        var workflow = main.Session().Workflow;
+        var first = workflow.Queue([42])[0];
+        workflow.Decide(first, TriageDecision.Skip, null);
+        await workflow.Sharing;
+
+        main.OpenQueue([42]);
+        var queue = Assert.IsType<FindingQueueViewModel>(main.Page);
+        await queue.Loading;
+
+        var decided = Assert.Single(queue.Items, i => i.Decision != "open");
+        Assert.Equal("skipped", decided.Decision);
+        Assert.StartsWith("Skipped by you on ", decided.DecisionDetail, StringComparison.Ordinal);
+        Assert.True(queue.IsDone || queue.Current!.State is null);
+        queue.Selected = decided;
+        Assert.StartsWith("Skipped by you on ", queue.DecisionNote, StringComparison.Ordinal);
+        Assert.False(queue.SkipCommand.CanExecute(null));
+
+        // Change decision (C): P, F and S work again; posting the skipped finding posts it.
+        Assert.True(queue.ChangeCommand.CanExecute(null));
+        queue.ChangeCommand.Execute(null);
+        Assert.True(queue.IsChanging);
+        Assert.True(queue.PostCommand.CanExecute(null));
+        await queue.PostCommand.ExecuteAsync(null);
+        Assert.Equal("posted", decided.Decision);
+        Assert.Contains(azure.Requests, r => r.Method == HttpMethod.Post && r.Path.EndsWith("/threads", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Review_run_brings_the_number_of_findings_without_opening_to_do()
     {
         var (main, _) = await Reviewed();

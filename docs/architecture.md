@@ -101,8 +101,21 @@ reset-admin`). End-to-end tests (`tests/Yade.Web.EndToEnd`, Playwright) run in C
 
 All under `%LOCALAPPDATA%\yade` unless set otherwise by an environment variable; the list is in the
 [reference](manual/15-reference.md#files-and-folders). The rule repository holds the rules, the cases, the gym results,
-`yade.json` (gym models, default model, levels, release thresholds, wiki link) and the branch `yade-stats` with the
-usage records.
+`yade.json` (gym models, default model, levels, release thresholds, wiki link, triage) and the branch `yade-stats` with the
+usage records and the shared decisions on findings.
+
+## Shared decisions on findings
+
+Change `add-shared-triage`. `ReviewWorkflow.Decide` writes the decision to the local file next to the saved review
+(`TriageStore`, now also the outbox) and pushes it in the background through `TriageSharing` into `triage/` of the branch
+`yade-stats` – one file per decision (`TriageRecord`), never changed, through `StatsBranch.Store` with its own clone below
+`stats/triage`. `Sync` pushes what is left and reads the team's decisions at most once a minute. `TriageMatch` gives
+each decision to the nearest finding of the same commit, rule and file within `triage.lineTolerance` lines, and turns YADE
+comments already on the pull request into "posted" (a closed YADE thread counts as withdrawn). `Decide` on a decided
+finding takes the old decision back first: the comment thread is answered and closed (`CloseThreadAsync`), the test case of
+"wrong" (path kept in the record) is deleted and `RulePublisher` publishes the deletion. `Findings` returns every finding with its `TriageState`; `Queue` only
+the open ones. The signed-in person comes from `connectionData` (`AzureDevOpsHost.CurrentUserAsync`). YADE Web keeps its
+decisions in its own database.
 
 ## Diagnostic log
 

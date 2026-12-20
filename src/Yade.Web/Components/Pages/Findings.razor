@@ -65,6 +65,27 @@
                             @if (decision is not null)
                             {
                                 <span class="state @(decision.Decision == "posted" ? "ok" : decision.Decision == "wrong" ? "bad" : "off")" data-testid="decision">@decision.Decision by @decision.By@(decision.Reason is null ? "" : $": {decision.Reason}")</span>
+                                @* Change decision (decision 86): someone else's needs a reason; posted → other withdraws the comment,
+                                   wrong → other takes the test case back. *@
+                                <details class="change-decision">
+                                    <summary>Change decision</summary>
+                                    <div class="decision">
+                                        <label class="field" style="flex:1 1 260px">@(decision.By == Rights.UserName ? "Why? (needed for wrong)" : $"Why do you change the decision of {decision.By}?")<input class="input" name="@($"reason-{finding.Number}")" /></label>
+                                        @if (decision.Decision != "posted")
+                                        {
+                                            <button type="submit" name="Input.Action" value="@($"change-posted:{finding.Number}")" class="btn primary">Post instead</button>
+                                        }
+                                        @if (decision.Decision != "wrong")
+                                        {
+                                            <button type="submit" name="Input.Action" value="@($"change-wrong:{finding.Number}")" class="btn">Wrong instead</button>
+                                        }
+                                        @if (decision.Decision != "skipped")
+                                        {
+                                            <button type="submit" name="Input.Action" value="@($"change-skipped:{finding.Number}")" class="btn">Skip instead</button>
+                                        }
+                                    </div>
+                                    <p class="hint">A posted comment is answered "Withdrawn: …" and closed; a test case of "wrong" is taken back and leaves the rule repository with the next push.</p>
+                                </details>
                             }
                             else
                             {
@@ -139,8 +160,19 @@
             return;
         }
 
-        _error = await Board.DecideAsync(Project, _repository, PullRequest, number, parts[0], FormValues.Get(HttpContext, $"reason-{number}"), Rights.UserName);
-        _message = _error is null ? $"Finding {number}: {parts[0]}." : null;
+        var reason = FormValues.Get(HttpContext, $"reason-{number}");
+        if (parts[0].StartsWith("change-", StringComparison.Ordinal))
+        {
+            var decision = parts[0]["change-".Length..];
+            (_error, var done) = await Board.ChangeAsync(Project, _repository, PullRequest, number, decision, reason, Rights.UserName);
+            _message = _error is null ? $"Finding {number} changed to {decision}. {done}" : null;
+        }
+        else
+        {
+            _error = await Board.DecideAsync(Project, _repository, PullRequest, number, parts[0], reason, Rights.UserName);
+            _message = _error is null ? $"Finding {number}: {parts[0]}." : null;
+        }
+
         await LoadAsync();
     }
 

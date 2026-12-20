@@ -11,6 +11,7 @@ public static class SchemaUpgrade
         ("Projects", "AutoReview", "INTEGER NOT NULL DEFAULT 0"),
         ("Projects", "WebhookActive", "INTEGER NOT NULL DEFAULT 0"),
         ("Projects", "ProtectedWebhookSecret", "TEXT NULL"),
+        ("FindingDecisions", "TestCase", "TEXT NULL"),
     ];
 
     private static readonly (string Table, string Create)[] _tables =
