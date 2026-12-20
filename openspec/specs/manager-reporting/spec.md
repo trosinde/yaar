@@ -207,3 +207,32 @@ name the team of each finding; a file SHALL belong to the team with the longest 
 #### Scenario: Wrong line
 - **WHEN** the teams text has the line "Weighing src/Weighing/"
 - **THEN** nothing is saved and the settings say "write one team per line as name: path, path"
+
+### Requirement: Mine
+The quality report and the review coverage SHALL offer "Mine", which keeps only the pull requests whose author is the person
+signed in to Azure DevOps, and SHALL say whose pull requests are shown. No report SHALL show numbers per other person.
+
+#### Scenario: Own pull requests
+- **WHEN** Ada Example is signed in and ticks "Mine" on the review coverage of a period with two pull requests of hers and one of Ben Example
+- **THEN** the report counts 2 completed pull requests and says "Only pull requests of Ada Example"
+
+#### Scenario: Command line
+- **WHEN** `yade report quality --project demo --mine` runs
+- **THEN** the report covers only the pull requests of the person signed in to Azure DevOps
+
+### Requirement: Report housekeeping
+Rule effectiveness SHALL offer "Collect statistics now" and say how many usage records of this computer are not collected yet;
+the checklist of an observe rule SHALL name comment threads that are still active; the quality report SHALL export an HTML page
+next to the Markdown file.
+
+#### Scenario: Records waiting
+- **WHEN** 3 usage records of this computer are not in the branch `yade-stats`
+- **THEN** rule effectiveness says "3 usage records of this computer not collected yet", and "Collect statistics now" moves them
+
+#### Scenario: Active threads
+- **WHEN** comment threads were read and 2 threads of an observe rule are active
+- **THEN** its checklist shows "2 threads still active · read them before you decide" and "ready for released" is unchanged
+
+#### Scenario: HTML
+- **WHEN** the quality report is exported
+- **THEN** a Markdown file and an HTML page with "Quality report · demo" are written

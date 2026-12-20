@@ -6,7 +6,7 @@ be told apart, and the main specs held only two capabilities. Most open tasks we
 the company network. Gap E of the reconciliation of plan and software (owner, 20.12.2026).
 
 ## What Changes
-- Every merged change is archived in the order it reached `main`; the main specs under `openspec/specs/` now hold all
+- Every merged change is archived in the order it reached `main` (also the changes of wave 1 merged while this pull request was open); the main specs under `openspec/specs/` now hold all
   capabilities, each with a written purpose. `restyle-manager-night-ops` is archived without merging its spec, because its
   `ui-design` spec was written to the main specs directly; `change-navigation-areas` keeps the scenario "Settings" of the shell
   layout. `spike-opencode-server` stays open: it is not done.
