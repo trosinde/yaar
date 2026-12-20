@@ -15,6 +15,10 @@ public sealed record GitResult(int ExitCode, string Output, string Error)
 /// <param name="onCommand">Called with the arguments of every command (without <c>-C</c>); used by tests.</param>
 public sealed class GitRunner(Action<IReadOnlyList<string>>? onCommand = null)
 {
+    /// <summary>Extra environment for every git process, e.g. the access header of one project in YADE Web (change
+    /// add-web-review); empty for the command line and the manager, which use the credential helper.</summary>
+    public IReadOnlyDictionary<string, string> Environment { get; init; } = new Dictionary<string, string>();
+
     /// <summary>Runs <c>git [-C directory] args</c> and returns exit code and output.</summary>
     public GitResult Run(string? directory, params string[] args) => Execute(directory, args, trim: true);
 
@@ -51,6 +55,10 @@ public sealed class GitRunner(Action<IReadOnlyList<string>>? onCommand = null)
 
         // Never wait for a password on the terminal; the credential helper still works.
         start.Environment["GIT_TERMINAL_PROMPT"] = "0";
+        foreach (var (name, value) in Environment)
+        {
+            start.Environment[name] = value;
+        }
 
         Process? process;
         try

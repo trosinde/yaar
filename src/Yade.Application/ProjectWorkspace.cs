@@ -1,0 +1,209 @@
+using System.Text;
+using Yade.Core;
+using Yade.Core.Review;
+
+namespace Yade.Application;
+
+/// <summary>One project of YADE Web as the workflows need it: its folder, its repositories, its own token and API key
+/// (change add-web-review). Nothing comes from the process environment.</summary>
+public sealed record WorkspaceSettings(
+    string Name, string Folder, IReadOnlyList<string> CodeRepositories, string RulesRepository, string RulesBranch,
+    Uri? ModelEndpoint, string Token, string ApiKey);
+
+/// <summary>A pull request of one code repository of the project.</summary>
+public sealed record WorkspacePullRequest(string Repository, PullRequestInfo PullRequest);
+
+/// <summary>A saved review of one pull request: when, which commit, how many findings by severity.</summary>
+public sealed record SavedReviewInfo(string Repository, int PullRequest, string Title, string? Author, string SourceCommit,
+    DateTimeOffset Saved, int Critical, int Major, int Minor, IReadOnlyList<string> Errors);
+
+/// <summary>Result of one review run in the workspace.</summary>
+public sealed record WorkspaceReview(ReviewResult Result, ReviewSaved Saved);
+
+/// <summary>The workflows of one project of YADE Web (change add-web-review, decision 43): rule folder, open pull requests,
+/// review, saved reviews, posting, false positives. Builds its own <see cref="YadeEnvironment"/> with the project's
+/// secrets, so several projects run side by side in one process.</summary>
+public sealed class ProjectWorkspace
+{
+    private readonly WorkspaceSettings _settings;
+    private readonly YadeEnvironment _environment;
+
+    public ProjectWorkspace(WorkspaceSettings settings, HttpMessageHandler? handler = null)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        _settings = settings;
+        Directory.CreateDirectory(settings.Folder);
+        var variables = new Dictionary<string, string?>(StringComparer.Ordinal)
+        {
+            [AzureDevOpsHost.TokenVariable] = settings.Token.Length > 0 ? settings.Token : null,
+            ["YADE_API_KEY"] = settings.ApiKey,
+            ["YADE_MODELS"] = ModelsFile,
+            ["YADE_CACHE"] = Path.Join(settings.Folder, "cache"),
+            ["YADE_REVIEWS"] = Path.Join(settings.Folder, "reviews"),
+            ["YADE_STATS"] = Path.Join(settings.Folder, "stats"),
+        };
+        _environment = new YadeEnvironment(name => variables.GetValueOrDefault(name), null, handler, GitAccess(settings.Token));
+    }
+
+    public string Name => _settings.Name;
+
+    public string RulesFolder => Path.Join(_settings.Folder, "rules");
+
+    public string ModelsFile => Path.Join(_settings.Folder, "models.json");
+
+    public string ReviewsFolder => Path.Join(_settings.Folder, "reviews");
+
+    public IReadOnlyList<string> CodeRepositories => _settings.CodeRepositories;
+
+    /// <summary>The access header for git, so clones and fetches use the project's token (empty without one).</summary>
+    public static IReadOnlyDictionary<string, string> GitAccess(string token)
+    {
+        if (string.IsNullOrEmpty(token))
+        {
+            return new Dictionary<string, string>();
+        }
+
+        var basic = Convert.ToBase64String(Encoding.UTF8.GetBytes(":" + token));
+        return new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["GIT_CONFIG_COUNT"] = "1",
+            ["GIT_CONFIG_KEY_0"] = "http.extraHeader",
+            ["GIT_CONFIG_VALUE_0"] = "Authorization: Basic " + basic,
+        };
+    }
+
+    /// <summary>Clones the rule repository into the project folder or brings the clone up to date.</summary>
+    public string SyncRules()
+    {
+        if (string.IsNullOrWhiteSpace(_settings.RulesRepository))
+        {
+            throw new InvalidOperationException("the project has no rules repository");
+        }
+
+        var rules = new RuleRepository(_environment.Git);
+        var prepared = rules.CloneOrReuse(_settings.RulesRepository, _settings.RulesBranch, RulesFolder);
+        return prepared == "cloned" ? prepared : rules.Sync(RulesFolder, _settings.RulesBranch);
+    }
+
+    /// <summary>Writes the model settings of the project (its endpoint; the key stays in memory).</summary>
+    public void WriteModels()
+    {
+        var endpoint = _settings.ModelEndpoint ?? throw new InvalidOperationException("the project has no model endpoint");
+        SetupService.SetEndpoint(ModelsFile, endpoint.AbsoluteUri);
+    }
+
+    /// <summary>Open pull requests of every code repository; a repository that fails is reported, the others still count.</summary>
+    public (IReadOnlyList<WorkspacePullRequest> PullRequests, IReadOnlyList<string> Problems) OpenPullRequests()
+    {
+        var list = new List<WorkspacePullRequest>();
+        var problems = new List<string>();
+        foreach (var repository in _settings.CodeRepositories)
+        {
+            try
+            {
+                using var review = new ReviewService(_environment, repository);
+                list.AddRange(review.OpenPullRequests(null).Select(pr => new WorkspacePullRequest(repository, pr)));
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+            {
+                problems.Add(Redact($"{repository}: {ex.Message}"));
+            }
+        }
+
+        return (list.OrderByDescending(p => p.PullRequest.Created).ToList(), problems);
+    }
+
+    /// <summary>Reviews one pull request with the active rules (observe and released) and saves the result.</summary>
+    public WorkspaceReview Review(string repository, int pullRequest, string version, IProgress<ReviewProgress>? progress = null, CancellationToken cancel = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(repository);
+        SyncRules();
+        WriteModels();
+        using var review = new ReviewService(_environment, repository);
+        var plan = review.Plan(RulesFolder, pullRequest, new ReviewSelection());
+        var options = new ReviewRunOptions(ModelsFile);
+        var result = review.Run(plan, options, progress, cancel);
+        var saved = review.Save(plan, result, options, version);
+        return new WorkspaceReview(result, saved);
+    }
+
+    /// <summary>The saved review of a pull request, or null when it was never reviewed.</summary>
+    public ReviewResult? Load(string repository, int pullRequest) =>
+        File.Exists(ReviewStore.PathOf(ReviewsFolder, repository, pullRequest)) ? ReviewStore.Load(ReviewsFolder, repository, pullRequest) : null;
+
+    /// <summary>Every saved review of the project's repositories, newest first.</summary>
+    public IReadOnlyList<SavedReviewInfo> SavedReviews()
+    {
+        var list = new List<SavedReviewInfo>();
+        foreach (var repository in _settings.CodeRepositories)
+        {
+            var folder = Path.GetDirectoryName(ReviewStore.PathOf(ReviewsFolder, repository, 1));
+            if (folder is null || !Directory.Exists(folder))
+            {
+                continue;
+            }
+
+            foreach (var file in Directory.EnumerateFiles(folder, "*.json"))
+            {
+                var name = Path.GetFileNameWithoutExtension(file);
+                var digits = string.Concat(name.Reverse().TakeWhile(char.IsDigit).Reverse());
+                if (digits.Length == 0 || !int.TryParse(digits, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var id)
+                    || ReviewStore.PathOf(ReviewsFolder, repository, id) != file)
+                {
+                    continue;
+                }
+
+                try
+                {
+                    var result = ReviewStore.Load(ReviewsFolder, repository, id);
+                    list.Add(new SavedReviewInfo(repository, id, result.Title, result.Author, result.SourceCommit, File.GetLastWriteTimeUtc(file),
+                        result.Findings.Count(f => f.Severity == Severity.Critical),
+                        result.Findings.Count(f => f.Severity == Severity.Major),
+                        result.Findings.Count(f => f.Severity == Severity.Minor),
+                        result.Errors));
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or System.Text.Json.JsonException or IOException)
+                {
+                    // A damaged file is skipped; the next review overwrites it.
+                }
+            }
+        }
+
+        return [.. list.OrderByDescending(r => r.Saved)];
+    }
+
+    /// <summary>Posts the chosen findings as comments in the pull request.</summary>
+    public IReadOnlyList<ReviewFinding> Post(string repository, int pullRequest, IReadOnlyList<int> numbers)
+    {
+        ArgumentNullException.ThrowIfNull(numbers);
+        var posted = new List<ReviewFinding>();
+        using var review = new ReviewService(_environment, repository);
+        review.Apply(pullRequest, [.. numbers.Select(n => n.ToString(System.Globalization.CultureInfo.InvariantCulture))], posted.Add, Directory.Exists(RulesFolder) ? RulesFolder : null);
+        return posted;
+    }
+
+    /// <summary>Records a false positive as a test case in the local rule folder (decision 73); the gym phase pushes it.</summary>
+    public IReadOnlyList<AddedCase> FalsePositive(string repository, int pullRequest, int number, string reason)
+    {
+        using var review = new ReviewService(_environment, repository);
+        return review.FalsePositive(RulesFolder, pullRequest, [number.ToString(System.Globalization.CultureInfo.InvariantCulture)], reason);
+    }
+
+    /// <summary>True when the pull request has no saved review of its current source commit: the scheduled run reviews it.</summary>
+    public bool NeedsReview(WorkspacePullRequest pullRequest)
+    {
+        ArgumentNullException.ThrowIfNull(pullRequest);
+        var saved = Load(pullRequest.Repository, pullRequest.PullRequest.Id);
+        return saved is null || !string.Equals(saved.SourceCommit, pullRequest.PullRequest.SourceCommit, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private string Redact(string message)
+    {
+        foreach (var secret in new[] { _settings.Token, _settings.ApiKey }.Where(s => s.Length > 0))
+        {
+            message = message.Replace(secret, "***", StringComparison.Ordinal);
+        }
+
+        return message;
+    }
+}

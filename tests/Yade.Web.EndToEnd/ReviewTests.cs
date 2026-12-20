@@ -1,0 +1,93 @@
+using System.Text.RegularExpressions;
+using Microsoft.Playwright;
+
+namespace Yade.Web.EndToEnd;
+
+/// <summary>Phase 2 (change add-web-review) in the browser against the fake Azure DevOps and the fake model: an admin of the
+/// project starts a review by hand, the job runs in the container, the finding is posted; a reviewer sees the result,
+/// decides a finding and has no "Review selected".</summary>
+public sealed partial class ReviewTests : IAsyncDisposable
+{
+    private const string Code = "http://fake:8080/tfs/DefaultCollection/Demo/_git/app";
+    private readonly Browser _browser = new();
+
+    public ValueTask DisposeAsync() => _browser.DisposeAsync();
+
+    [Fact]
+    public async Task Admin_starts_a_review_reviewer_goes_through_the_findings()
+    {
+        Browser.RequireStage("review");
+        var admin = await _browser.NewPageAsync();
+        await Browser.SignInAsync(admin, "admin", Browser.AdminPassword);
+        await Assertions.Expect(admin.GetByRole(AriaRole.Heading, new() { Name = "To do", Exact = true })).ToBeVisibleAsync();
+
+        // A project on the fake services.
+        await admin.GotoAsync("/admin/projects");
+        await admin.GetByLabel("Name", new() { Exact = true }).FillAsync("review-demo");
+        await admin.GetByRole(AriaRole.Button, new() { Name = "Add project", Exact = true }).ClickAsync();
+        await Assertions.Expect(admin.GetByRole(AriaRole.Heading, new() { Name = "Settings", Exact = true })).ToBeVisibleAsync();
+        await Assertions.Expect(admin.GetByText("review-demo").First).ToBeVisibleAsync();
+        await admin.GetByLabel("Technical user").FillAsync("svc-yade-review");
+        await admin.GetByLabel("Access token (PAT)").FillAsync("fake-token");
+        await admin.GetByLabel("Rules repository").FillAsync("file:///e2e/rules.git");
+        await admin.GetByLabel("Code repositories").FillAsync(Code);
+        await admin.GetByLabel("Endpoint", new() { Exact = true }).FillAsync("http://fake:8080/v1");
+        await admin.GetByLabel("API key of this project").FillAsync("fake-key");
+        await admin.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
+        await Assertions.Expect(admin.GetByText("Settings saved.")).ToBeVisibleAsync();
+
+        // A reviewer of this project.
+        await admin.GotoAsync("/admin/users/new");
+        await admin.GetByLabel("User name", new() { Exact = true }).FillAsync("vera");
+        await admin.GetByLabel("Display name", new() { Exact = true }).FillAsync("Vera Reviewer");
+        await admin.GetByLabel("Role in review-demo").SelectOptionAsync(new SelectOptionValue { Label = "Reviewer" });
+        await admin.GetByRole(AriaRole.Button, new() { Name = "Create user", Exact = true }).ClickAsync();
+        var vera = (await admin.GetByTestId("one-time-password").InnerTextAsync()).Trim();
+
+        // Review by hand: only admins have the button.
+        await admin.GotoAsync("/project/select?name=review-demo&back=/review");
+        await Assertions.Expect(admin.GetByRole(AriaRole.Heading, new() { Name = "Open pull requests" })).ToBeVisibleAsync();
+        await Assertions.Expect(admin.GetByText("Add order worker")).ToBeVisibleAsync();
+        await admin.GetByLabel("Select 42").CheckAsync();
+        await admin.GetByRole(AriaRole.Button, new() { Name = "Review selected", Exact = true }).ClickAsync();
+        await Assertions.Expect(admin).ToHaveURLAsync(JobsUrl());
+        await Assertions.Expect(admin.GetByTestId("job-state").First).ToHaveTextAsync(Done(), new() { Timeout = 180_000 });
+        if (await admin.GetByTestId("job-state").First.InnerTextAsync() != "done")
+        {
+            Assert.Fail("The review failed: " + await admin.Locator("tbody tr").First.InnerTextAsync());
+        }
+
+        // The finding of the fake model; the admin posts the first one to the fake Azure DevOps.
+        await admin.GotoAsync("/review/findings?repo=0&pr=42");
+        await Assertions.Expect(admin.GetByText("Exception is swallowed.").First).ToBeVisibleAsync();
+        await admin.GetByRole(AriaRole.Button, new() { Name = "Post", Exact = true }).First.ClickAsync();
+        await Assertions.Expect(admin.GetByTestId("decision").First).ToContainTextAsync("posted by admin");
+        await Browser.SignOutAsync(admin);
+
+        // The reviewer sees the result, has no "Review selected", and decides the next finding as wrong with a reason.
+        var reviewer = await _browser.NewPageAsync();
+        await Browser.SignInAsync(reviewer, "vera", vera);
+        await Browser.ChangePasswordAsync(reviewer, vera);
+        await reviewer.GotoAsync("/review");
+        await Assertions.Expect(reviewer.GetByText("Add order worker")).ToBeVisibleAsync();
+        await Assertions.Expect(reviewer.GetByRole(AriaRole.Button, new() { Name = "Review selected" })).ToHaveCountAsync(0);
+        await Assertions.Expect(reviewer.GetByLabel("Select 42")).ToHaveCountAsync(0);
+        await reviewer.GotoAsync("/review/findings?repo=0&pr=42");
+        var open = reviewer.GetByRole(AriaRole.Button, new() { Name = "Wrong (false positive)" });
+        if (await open.CountAsync() > 0)
+        {
+            await reviewer.GetByLabel("Why is it wrong?").First.FillAsync("The test fixture ignores this on purpose.");
+            await open.First.ClickAsync();
+            await Assertions.Expect(reviewer.GetByText("wrong by vera").First).ToBeVisibleAsync();
+        }
+
+        await Assertions.Expect(reviewer.GetByText("posted by admin").First).ToBeVisibleAsync();
+        await Browser.SignOutAsync(reviewer);
+    }
+
+    [GeneratedRegex("/jobs$")]
+    private static partial Regex JobsUrl();
+
+    [GeneratedRegex("^(done|failed)$")]
+    private static partial Regex Done();
+}

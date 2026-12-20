@@ -127,9 +127,14 @@ jobs:
           key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'Directory.Packages.props', 'Directory.Build.props', '**/global.json') }}
           restore-keys: nuget-${{ runner.os }}-
 
+      # Fake Azure DevOps and fake model endpoint next to YADE Web, with bare repositories of synthetic data (add-web-review).
+      - name: Test repositories
+        run: |
+          sh tests/Yade.Web.EndToEnd/make-repos.sh /tmp/yade-e2e | tee -a "$GITHUB_ENV"
+          sudo chown -R 10001:10001 /tmp/yade-e2e
+
       - name: Start YADE Web (fresh volume)
-        working-directory: deploy/web
-        run: docker compose up -d --build --wait --wait-timeout 240
+        run: docker compose -f deploy/web/docker-compose.yml -f tests/Yade.Web.EndToEnd/docker-compose.e2e.yml up -d --build --wait --wait-timeout 240
 
       - name: Certificate before restart
         run: echo | openssl s_client -connect localhost:8443 2>/dev/null | openssl x509 -noout -fingerprint -sha256 | tee /tmp/before.txt
@@ -147,11 +152,17 @@ jobs:
           dotnet test --project tests/Yade.Web.EndToEnd/Yade.Web.EndToEnd.csproj -c Release --no-build
           --report-xunit-trx --results-directory TestResults/first
 
+      - name: End-to-end (review with the fake services)
+        env:
+          YADE_WEB_E2E_STAGE: review
+        run: >
+          dotnet test --project tests/Yade.Web.EndToEnd/Yade.Web.EndToEnd.csproj -c Release --no-build
+          --report-xunit-trx --results-directory TestResults/review
+
       - name: Restart the container
-        working-directory: deploy/web
         run: |
-          docker compose restart
-          docker compose up -d --wait --wait-timeout 120
+          docker compose -f deploy/web/docker-compose.yml -f tests/Yade.Web.EndToEnd/docker-compose.e2e.yml restart yade-web
+          docker compose -f deploy/web/docker-compose.yml -f tests/Yade.Web.EndToEnd/docker-compose.e2e.yml up -d --wait --wait-timeout 120
 
       - name: Same certificate after restart
         run: |
@@ -173,8 +184,7 @@ jobs:
 
       - name: Container log
         if: failure()
-        working-directory: deploy/web
-        run: docker compose logs --no-color
+        run: docker compose -f deploy/web/docker-compose.yml -f tests/Yade.Web.EndToEnd/docker-compose.e2e.yml logs --no-color
 
       - name: Upload test results
         if: always()
