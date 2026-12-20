@@ -1,4 +1,5 @@
 using System.Globalization;
+using Yaar.Core.Models;
 using Yaar.Core.Review;
 using Yaar.Core.Stats;
 
@@ -133,6 +134,80 @@ public sealed class CostReportTests
         Assert.Equal(4m, past.Actual.ExecutionUsd);
         Assert.Equal(new[] { 11, 12 }, past.Months.Select(m => m.Month));
         Assert.Equal(new[] { 2028, 2027, 2026 }, report.Years.Select(y => y.Year));
+    }
+
+    // Change fix-costs-count-every-call: every call counts, unknown is never 0.
+
+    [Fact]
+    public void Price_added_later_prices_old_calls()
+    {
+        // 1000 input and 100 output tokens at 2.00 / 10.00 USD per million: 0.003 USD.
+        var report = CostReport.Build([Review(3, 1, ("DEMO-001", "model-new", null))], [], [], Today,
+            price: model => model == "model-new" ? new ModelPrice(2m, 10m) : null);
+
+        var march = report.RunningYear!.Months.Single(m => m.Month == 3);
+        Assert.Equal(0.003m, march.Cost.ExecutionUsd);
+        Assert.Equal(0, march.Cost.CallsWithoutPrice);
+        Assert.Empty(report.Unpriced);
+        Assert.Null(report.UnpricedText);
+    }
+
+    [Fact]
+    public void Unpriced_calls_are_named_not_zero()
+    {
+        var report = CostReport.Build(
+            [Review(3, 1, ("DEMO-001", "model-a", 1m), ("DEMO-002", "copilot/model-c", null)), Review(3, 2, ("DEMO-002", "copilot/model-c", null))],
+            [Training(3, "DEMO-003", 0m, "vendor/model-x", withoutPrice: 4)], [], Today);
+
+        Assert.Equal(new[] { ("vendor/model-x", 4), ("copilot/model-c", 2) }, report.Unpriced);
+        Assert.StartsWith("6 calls without price: vendor/model-x (4), copilot/model-c (2)", report.UnpricedText, StringComparison.Ordinal);
+        var year = report.RunningYear!.Actual;
+        Assert.Equal("1.00 USD + 6 calls without price", CostText.Of(year.TotalUsd, year.CallsWithoutPrice));
+        Assert.Contains("6 calls without price", report.ToMarkdown("demo"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Observe_rules_cost_money()
+    {
+        var observe = Review(3, 1, ("DEMO-001", "model-a", 2m)) with
+        {
+            Rules = [new UsageEntry("DEMO-001", RuleOutcome.Checked, 0, "model-a", 1000, 100, 2m, "observe"), new UsageEntry("DEMO-002", RuleOutcome.Finding, 1, "model-a", 1000, 100, 1m, "released")],
+        };
+        // Written before the status was kept: the current status counts.
+        var old = Review(3, 2, ("DEMO-003", "model-a", 4m));
+
+        var report = CostReport.Build([observe, old], [], [], Today, status: id => id == "DEMO-003" ? "observe" : null);
+
+        var march = report.RunningYear!.Months.Single(m => m.Month == 3).Cost;
+        Assert.Equal(7m, march.ExecutionUsd);
+        Assert.Equal(6m, march.NotReleasedExecutionUsd);
+        Assert.Equal(1m, march.ReleasedExecutionUsd);
+    }
+
+    [Fact]
+    public void Rule_tests_count_as_execution_but_not_as_reviewed_pull_requests()
+    {
+        var review = Review(3, 1, ("DEMO-001", "model-a", 1m));
+        var test = Review(3, 2, ("DEMO-002", "model-a", 0.5m)) with { Kind = UsageRecord.RuleTestKind };
+
+        var report = CostReport.Build([review, test], [], [], Today);
+
+        var march = report.RunningYear!.Months.Single(m => m.Month == 3);
+        Assert.Equal(1.5m, march.Cost.ExecutionUsd);
+        Assert.Equal(1, march.Cost.ReviewedPullRequests);
+        Assert.Equal(0.5m, march.Rules.Single(r => r.RuleId == "DEMO-002").Cost.ExecutionUsd);
+    }
+
+    [Fact]
+    public void Gym_run_without_cost_is_priced_from_its_tokens()
+    {
+        var runs = CostReport.ParseResult("""
+            {"rule":"DEMO-001","started":"2027-03-05T08:00:00Z","models":[
+              {"model":"model-new","cases":[{"name":"bad","runs":[{"inputTokens":1000,"outputTokens":100},{"inputTokens":1000,"outputTokens":100}]}]}]}
+            """, model => model == "model-new" ? new ModelPrice(2m, 10m) : null);
+
+        var run = Assert.Single(runs!);
+        Assert.Equal((2, 0, 0.006m), (run.Calls, run.CallsWithoutPrice, run.CostUsd));
     }
 
     [Fact]

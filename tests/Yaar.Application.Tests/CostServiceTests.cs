@@ -40,6 +40,25 @@ public sealed class CostServiceTests : IDisposable
         Assert.False(CostService.IsFresh(_fixture.Project, DateTimeOffset.Now));
     }
 
+    [Fact]
+    public void Local_records_without_remote_are_counted_and_named()
+    {
+        // Change fix-costs-count-every-call: a rule folder without remote keeps its costs on this computer.
+        var stats = Path.Join(_fixture.Root, "stats");
+        var now = DateTimeOffset.Now;
+        var record = new Yaar.Core.Stats.UsageRecord("local1", now.AddMinutes(-1), "local", "0.0.0-test",
+            Yaar.Core.Stats.UsageRecord.LocalPrefix + Path.GetFullPath(_fixture.Project.Rules), "abc", ReviewFixture.Repo, 42, "def",
+            [new Yaar.Core.Stats.UsageEntry("DEMO-001", Yaar.Core.Review.RuleOutcome.Checked, 0, "model-a", 1000, 100, 0.25m, "observe")]);
+        new Yaar.Core.Stats.UsageOutbox(stats).Write(record);
+
+        var overview = new CostService(_fixture.Environment()).Overview(_fixture.Project, refresh: false, null, now, stats, null, TestContext.Current.CancellationToken);
+
+        Assert.Equal("The rule folder has no remote 'origin': costs of this computer only.", overview.Warning);
+        var running = overview.Report.RunningYear!.Actual;
+        Assert.Equal(0.25m, running.ExecutionUsd);
+        Assert.Equal(0.25m, running.NotReleasedExecutionUsd);
+    }
+
     private sealed class Steps : IProgress<CostStep>
     {
         public List<CostStep> Seen { get; } = [];

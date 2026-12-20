@@ -230,7 +230,7 @@ public sealed class ReviewWorkflow : IDisposable
 
     private static string Describe(ReviewResult result)
     {
-        var cost = result.CostUsd is { } usd ? " · " + usd.ToString("0.000", CultureInfo.InvariantCulture) + " USD" : "";
+        var cost = result.CostUsd is not null || ReviewCost.Unpriced(result) > 0 || ReviewCost.Priced(result) > 0 ? " · " + ReviewCost.Text(result) : "";
         return result.Errors.Count > 0 ? string.Create(CultureInfo.InvariantCulture, $"{result.Errors.Count} errors{cost}")
             : result.Findings.Count == 0 ? (result.Rules.Count == 0 ? "no rule applies" : "✓ clean") + cost
             : string.Create(CultureInfo.InvariantCulture, $"{result.Findings.Count} findings{cost}");

@@ -34,7 +34,8 @@ public sealed class StatsService(YaarEnvironment environment)
         var folder = UsageOutbox.ResolveFolder(statsFolder, _environment.Variables);
         var outbox = new UsageOutbox(folder);
         var problems = new List<string>();
-        var pending = outbox.Pending(problems);
+        // Records of a rule folder without remote stay on this computer: there is no repository to collect them into.
+        var pending = outbox.Pending(problems).Where(p => !p.Record.RulesRepository.StartsWith(UsageRecord.LocalPrefix, StringComparison.Ordinal)).ToList();
         if (root is not null)
         {
             var url = RemoteOf(root, git);

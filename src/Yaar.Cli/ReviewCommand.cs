@@ -120,7 +120,7 @@ internal static class ReviewCommand
         var gate = review.Gate(root, pr, options.GetValueOrDefault("--category"), failAt, !options.ContainsKey("--no-comments"), run, version);
         var result = gate.Review;
         output.WriteLine(string.Create(CultureInfo.InvariantCulture,
-            $"YAAR pull request check · #{pr} · {result.Rules.Count} released rules · {result.Findings.Count} findings · {result.CostUsd?.ToString("0.000", CultureInfo.InvariantCulture) ?? "?"} USD"));
+            $"YAAR pull request check · #{pr} · {result.Rules.Count} released rules · {result.Findings.Count} findings · {ReviewCost.Text(result)}"));
         foreach (var finding in result.Findings)
         {
             output.WriteLine(Reviewer.Line(finding));
@@ -258,10 +258,10 @@ internal static class ReviewCommand
         switch (saved.Usage)
         {
             case UsageRecording.SwitchedOff:
-                output.WriteLine("Usage statistics: switched off in yaar.json.");
+                output.WriteLine("Usage statistics: switched off in yaar.json; recorded for the cost only.");
                 break;
             case UsageRecording.NoRemote:
-                output.WriteLine("Usage statistics: not recorded, the rule folder has no remote 'origin' to collect them into.");
+                output.WriteLine("Usage statistics: not collected, the rule folder has no remote 'origin'; costs are counted on this computer only.");
                 break;
             case UsageRecording.Recorded:
                 output.WriteLine("Usage statistics: recorded; collect with: yaar stats collect");
@@ -271,7 +271,7 @@ internal static class ReviewCommand
                 break;
         }
 
-        var cost = result.CostUsd is { } c ? c.ToString("0.000", CultureInfo.InvariantCulture) + " USD" : "cost unknown";
+        var cost = ReviewCost.Text(result);
         output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{result.Findings.Count} findings · {cost} · saved {saved.File}"));
         if (rules.All(r => r.Status == RuleStatus.Draft))
         {

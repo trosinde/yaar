@@ -14,6 +14,18 @@ public sealed record CostYearRow(string Year, string Execution, string Training,
 public sealed record CostMonthRow(string Month, string Execution, string Training, string Total, string PullRequests, string PerPullRequest,
     string Created, string Released, string WithoutPrice, MonthCost Source);
 
+/// <summary>A month in the chart (board "Reporting · Costs", change fix-costs-count-every-call): execution and training as
+/// parts of the widest bar (0 to 1), the expected total of the running month as an outline, a mark for calls without price.</summary>
+/// <param name="Value">"143.63 + 21.10 = 164.73 USD", with "→ 380.00 expected" for the running month.</param>
+public sealed record CostBarRow(string Label, string Value, double Execution, double Training, double Expected, bool Unpriced, string Tooltip, MonthCost? Source)
+{
+    /// <summary>True for the forecast of the next month: drawn as outline only.</summary>
+    public bool Forecast => Source is null;
+
+    /// <summary>"+ 15 calls without price" next to the bar, empty when every call has a price.</summary>
+    public string UnpricedText => Source is { Cost.CallsWithoutPrice: > 0 } m ? CostText.Rest(m.Cost.CallsWithoutPrice).Trim() : "";
+}
+
 /// <summary>A rule of the selected month with its models.</summary>
 public sealed record CostRuleRow(string RuleId, string Execution, string Training, string Total, string PullRequests, string Models);
 
@@ -40,6 +52,13 @@ public sealed class CostsPageViewModel : BusyViewModel
         RefreshCommand = new RelayCommand(() => Reload(refresh: true));
         PlanCommand = new RelayCommand(() => Reload(refresh: false));
         ExportCommand = new RelayCommand(Export, () => _overview is not null);
+        SelectBarCommand = new RelayCommand(bar =>
+        {
+            if (bar is CostBarRow { Source: { } month })
+            {
+                SelectedMonth = Months.FirstOrDefault(m => m.Source == month) ?? SelectedMonth;
+            }
+        });
         Reload(refresh: false);
     }
 
@@ -48,6 +67,15 @@ public sealed class CostsPageViewModel : BusyViewModel
     public RelayCommand PlanCommand { get; }
 
     public RelayCommand ExportCommand { get; }
+
+    /// <summary>A click on a bar of the chart selects its month in the tables.</summary>
+    public RelayCommand SelectBarCommand { get; }
+
+    /// <summary>One bar per month of the selected year, oldest first, and the forecast of the next month in the running year.</summary>
+    public ObservableCollection<CostBarRow> Bars { get; } = [];
+
+    /// <summary>"37 calls without price: … – …", or empty when every call has a price.</summary>
+    public string UnpricedText => _overview?.Report.UnpricedText ?? "";
 
     public string? Problem { get => _problem; private set => Set(ref _problem, value); }
 
@@ -147,8 +175,9 @@ public sealed class CostsPageViewModel : BusyViewModel
         var lastFull = running?.Months.LastOrDefault(m => !m.Running);
         Cards =
         [
-            new(string.Create(c, $"{running?.Year ?? report.Today.Year} · cost so far"), Usd(running?.Actual.TotalUsd ?? 0m),
-                $"execution {Amount(running?.Actual.ExecutionUsd ?? 0m)} · training {Amount(running?.Actual.TrainingUsd ?? 0m)}"),
+            new(string.Create(c, $"{running?.Year ?? report.Today.Year} · cost so far"),
+                CostText.Of(running?.Actual.TotalUsd ?? 0m, running?.Actual.CallsWithoutPrice ?? 0),
+                $"execution {Amount(running?.Actual.ExecutionUsd ?? 0m)} (released {Amount(running?.Actual.ReleasedExecutionUsd ?? 0m)} · observe and draft {Amount(running?.Actual.NotReleasedExecutionUsd ?? 0m)}) · training {Amount(running?.Actual.TrainingUsd ?? 0m)}"),
             new(string.Create(c, $"{running?.Year ?? report.Today.Year} · expected total"), running?.Expected is { } e ? Usd(e.TotalUsd) : "–",
                 running?.Rest is { } rest ? $"+ {Amount(rest.TotalUsd)} projected for the rest of the year" : "not enough data yet (14 days)"),
             new(string.Create(c, $"{report.Today.Year + 1} · projection"), next?.Expected is { } n ? Usd(n.TotalUsd) : "–",
@@ -186,14 +215,43 @@ public sealed class CostsPageViewModel : BusyViewModel
         OnPropertyChanged(nameof(DataText));
         OnPropertyChanged(nameof(EstimateText));
         OnPropertyChanged(nameof(NotIncludedText));
+        OnPropertyChanged(nameof(UnpricedText));
         OnPropertyChanged(nameof(HasReport));
         ExportCommand.Refresh();
         SelectedYear = Years.FirstOrDefault(y => y.Source.Running) ?? Years.FirstOrDefault(y => !y.Source.Projected);
         FillMonths();
     }
 
+    private void FillBars()
+    {
+        Bars.Clear();
+        var year = _selectedYear?.Source;
+        var months = year?.Months ?? [];
+        Projection? next = year is { Running: true } && _overview?.Report.NextMonth is { } n && months.Count > 0 && months[^1].Month < 12 ? n : null;
+        var widest = months.Select(m => Math.Max(m.Cost.TotalUsd, m.Expected?.TotalUsd ?? 0m)).Append(next?.TotalUsd ?? 0m).DefaultIfEmpty(0m).Max();
+        double Part(decimal value) => widest <= 0m ? 0d : (double)(value / widest);
+        var c = CultureInfo.InvariantCulture;
+        foreach (var month in months)
+        {
+            var value = string.Create(c, $"{Amount(month.Cost.ExecutionUsd)} + {Amount(month.Cost.TrainingUsd)} = {Usd(month.Cost.TotalUsd)}")
+                + (month.Expected is { } e ? " → " + Amount(e.TotalUsd) + " expected" : "");
+            var tip = string.Create(c, $"{month.Label}: execution {Amount(month.Cost.ExecutionUsd)} USD, training {Amount(month.Cost.TrainingUsd)} USD, {month.Cost.ReviewedPullRequests} reviewed PRs")
+                + CostText.Rest(month.Cost.CallsWithoutPrice);
+            Bars.Add(new CostBarRow(month.Label, value, Part(month.Cost.ExecutionUsd), Part(month.Cost.TrainingUsd),
+                Part(month.Expected?.TotalUsd ?? 0m), month.Cost.CallsWithoutPrice > 0, tip, month));
+        }
+
+        if (next is not null && months.Count > 0)
+        {
+            var label = new DateTime(months[^1].Year, months[^1].Month + 1, 1, 0, 0, 0, DateTimeKind.Unspecified).ToString("MMM yyyy", c) + " (forecast)";
+            Bars.Add(new CostBarRow(label, Amount(next.ExecutionUsd) + " + " + Amount(next.TrainingUsd) + " = " + Usd(next.TotalUsd) + " forecast",
+                0d, 0d, Part(next.TotalUsd), false, "Forecast: mean of the last three full months", null));
+        }
+    }
+
     private void FillMonths()
     {
+        FillBars();
         Months.Clear();
         var c = CultureInfo.InvariantCulture;
         foreach (var month in (_selectedYear?.Source.Months ?? []).AsEnumerable().Reverse())

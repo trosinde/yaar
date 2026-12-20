@@ -250,6 +250,19 @@ public sealed class ReviewOverviewTests
     }
 
     [Fact]
+    public void Header_shows_priced_sum_and_rest()
+    {
+        // One call of a model without price (a GitHub Copilot model) no longer hides the cost of the other calls.
+        RuleRun[] runs = [Run("DEMO-001", RuleOutcome.Checked), new("DEMO-002", RuleOutcome.Checked, 0, "copilot/model-c", 10, 1, null)];
+        var review = Review(41, "Fix login", runs) with { CostUsd = null };
+
+        var (view, _) = ReviewOverview.Build("app", [(41, review)], Rules, null, all: true, Now);
+
+        Assert.Contains("· 0.001 USD + 1 call without price ·", view.Header, StringComparison.Ordinal);
+        Assert.Equal("0.001 + 1 call without price", Assert.Single(view.Tables).Rows[0][^1]);
+    }
+
+    [Fact]
     public void Review_saved_without_runs_is_read_from_skipped_errors_and_findings()
     {
         var review = new ReviewResult(Url, 42, "Old", "refs/heads/f", "s", "b", Url, null, ["DEMO-001", "DEMO-002", "DEMO-003"],
@@ -259,7 +272,7 @@ public sealed class ReviewOverviewTests
 
         var row = Assert.Single(view.Tables).Rows[0];
         Assert.Equal(new[] { "#42", "Old", "", "🟡 1", "–", "×", "🟡 1", "?" }, row);
-        Assert.Contains("· ? USD ·", view.Header, StringComparison.Ordinal);
+        Assert.Contains("· 0.000 USD + 1 call without price ·", view.Header, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -71,6 +71,50 @@ public sealed class UsageStatsTests : IDisposable
     }
 
     [Fact]
+    public void Old_records_parse_with_defaults()
+    {
+        const string json = """
+            {"id":"a1","time":"2026-12-01T08:00:00Z","origin":"local","yaar":"0.0.0-dev","rulesRepository":"https://dev.example.local/org/project/_git/rules",
+             "rulesCommit":"abc","repository":"https://dev.example.local/org/project/_git/app","pullRequest":11,"sourceCommit":"def",
+             "rules":[{"id":"DEMO-001","outcome":"checked","findings":0,"model":"model-a","inputTokens":1000,"outputTokens":100,"costUsd":0.01}]}
+            """;
+
+        var record = UsageRecord.Parse(json, "test");
+
+        Assert.Equal(UsageRecord.ReviewKind, record.Kind);
+        Assert.True(record.CountsForUsage);
+        Assert.Null(Assert.Single(record.Rules).Status);
+    }
+
+    [Fact]
+    public void Entries_keep_the_status_at_run_time_and_cost_only_records_keep_no_outcome()
+    {
+        var review = new ReviewResult("https://dev.example.local/org/project/_git/app", 42, "t", "refs/heads/f", "s1", "b1", "file:///x", "r1",
+            ["DEMO-001"], [], [], [], 0.01m, [new RuleRun("DEMO-001", RuleOutcome.Finding, 2, "model-a", 1000, 100, 0.01m)]);
+
+        var kept = UsageRecord.From(review, "https://dev.example.local/org/project/_git/rules", false, "1.0.0", Start, status: _ => "observe");
+        var costOnly = UsageRecord.From(review, "https://dev.example.local/org/project/_git/rules", false, "1.0.0", Start, UsageRecord.CostOnlyKind);
+
+        Assert.Equal("observe", Assert.Single(UsageRecord.Parse(kept.ToJson(), "test").Rules).Status);
+        var entry = Assert.Single(costOnly.Rules);
+        Assert.Equal((RuleOutcome.Checked, 0, 0.01m), (entry.Outcome, entry.Findings, entry.CostUsd));
+        Assert.False(costOnly.CountsForUsage);
+    }
+
+    [Fact]
+    public void Usage_ignores_cost_only_records()
+    {
+        var review = Record(1, ("DEMO-001", RuleOutcome.Finding, 1));
+        var test = Record(2, ("DEMO-001", RuleOutcome.Checked, 0)) with { Kind = UsageRecord.RuleTestKind };
+        var off = Record(3, ("DEMO-001", RuleOutcome.Checked, 0)) with { Kind = UsageRecord.CostOnlyKind };
+
+        var report = UsageStats.Aggregate([review, test, off], ["DEMO-001"], null, 1);
+
+        Assert.Equal(1, report.ReviewCount);
+        Assert.Equal((1, 1), (report.Rules[0].Reviews, report.Rules[0].WithFinding));
+    }
+
+    [Fact]
     public void Outbox_lists_records_oldest_first_and_reports_broken_files()
     {
         var outbox = new UsageOutbox(Path.Join(_temp.Root, "stats"));

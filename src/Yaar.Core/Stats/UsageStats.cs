@@ -22,15 +22,16 @@ public static class UsageStats
     public const string NeverApplicable = "never applicable";
     public const string NoFinding = "no finding";
 
-    /// <summary>Counts per rule in <paramref name="rulesInReview"/>; records before <paramref name="since"/> are left
-    /// out, a record that appears twice (same id) counts once.</summary>
+    /// <summary>Counts per rule in <paramref name="rulesInReview"/>; records before <paramref name="since"/> and records
+    /// that count for the cost only (single-rule runs, statistics switched off) are left out, a record that appears twice
+    /// (same id) counts once.</summary>
     public static UsageReport Aggregate(
         IEnumerable<UsageRecord> records, IReadOnlyList<string> rulesInReview, DateTimeOffset? since, int minReviews)
     {
         ArgumentNullException.ThrowIfNull(records);
         ArgumentNullException.ThrowIfNull(rulesInReview);
         var counted = records
-            .Where(r => since is null || r.Time >= since)
+            .Where(r => r.CountsForUsage && (since is null || r.Time >= since))
             .DistinctBy(r => r.Id, StringComparer.Ordinal)
             .ToList();
         var inReview = rulesInReview.ToHashSet(StringComparer.Ordinal);

@@ -109,6 +109,7 @@ manager uses the Windows fonts above with the same roles.
 | Gym boxes | filled accent square = did what it should, red outline = ran but did not, grey dashed = skipped, yellow with × = model not reached, thin grey outline = waiting; below the boxes of a case the result in words ("0 of 5", "skipped, gate 1 failed") |
 | Code | `CodeView` (AvalonEdit): `CodeBgBrush`, `MonoFont`, line numbers, hit line in `RedBgBrush`, added lines in `GreenBgBrush`; syntax colours are lightened to 4.5 : 1 on the marked line |
 | Progress | jobs ring in the header, bars in the accent; never a modal wait |
+| Cost chart | one stacked bar per month: execution `AccentBrush`, training `InfoFgBrush`, expected total as an outline in `SubtleTextBrush`, calls without price named in `YellowFgBrush`; a bar is a `Link` button that selects its month (change fix-costs-count-every-call) |
 | Allow / Ask / Block | segmented switch: Allow accent, Ask `MajorBrush`, Block `CriticalBrush`, text `OnAccentBrush` |
 
 The templates of the standard controls are in `Themes/Controls.xaml`. The Windows templates paint light surfaces whatever

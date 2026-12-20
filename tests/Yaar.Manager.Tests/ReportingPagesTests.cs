@@ -19,22 +19,22 @@ public sealed class ReportingPagesTests : IDisposable
     }
 
     [Fact]
-    public async Task Costs_page_says_why_without_a_rule_repository()
+    public async Task Costs_page_without_a_rule_remote_shows_this_computer_only()
     {
         var main = await Main();
         main.Navigate("costs");
         var page = Assert.IsType<CostsPageViewModel>(main.Page);
         await page.Loading;
 
-        Assert.False(page.HasReport);
-        Assert.StartsWith("Rule repository not reachable", page.Problem, StringComparison.Ordinal);
+        Assert.True(page.HasReport);
+        Assert.Equal("The rule folder has no remote 'origin': costs of this computer only.", page.DataText);
         page.PlannedRules = "many";
         page.PlanCommand.Execute(null);
         Assert.StartsWith("Planned rules: a whole number", page.Problem, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task Reading_costs_is_a_job_with_its_error_in_the_jobs_list()
+    public async Task Reading_costs_is_a_job_in_the_jobs_list()
     {
         var main = await Main();
         await ((QualityReportViewModel)main.Page).Loading;
@@ -43,14 +43,44 @@ public sealed class ReportingPagesTests : IDisposable
         await page.Loading;
 
         var job = Assert.Single(main.Jobs.Jobs, j => j.Name == "Read costs of demo");
-        Assert.Equal("failed", job.Status);
-        Assert.Equal(page.Problem, job.Error);
+        Assert.Equal("done", job.Status);
+        Assert.Null(page.Problem);
         Assert.True(job.CanStop);
         Assert.False(page.IsBusy);
 
         main.Navigate("todo");
         job.OpenCommand.Execute(null);
         Assert.IsType<CostsPageViewModel>(main.Page);
+    }
+
+    [Fact]
+    public async Task Costs_chart_has_a_bar_per_month_and_a_click_selects_the_month()
+    {
+        // Change fix-costs-count-every-call: execution and training per month, calls without price named, never 0.
+        var main = await Main();
+        await ((QualityReportViewModel)main.Page).Loading;
+        var rules = Path.GetFullPath(Path.Join(_manager.Root, "rules-demo"));
+        var outbox = new Yaar.Core.Stats.UsageOutbox(_manager.Variables["YAAR_STATS"]!);
+        var now = DateTimeOffset.Now;
+        void Write(string id, decimal? cost, string model) => outbox.Write(new Yaar.Core.Stats.UsageRecord(id, now.AddMinutes(-1), "local", "0.0.0-test",
+            Yaar.Core.Stats.UsageRecord.LocalPrefix + rules, "abc", TestManager.CodeRepository, 42, "def",
+            [new Yaar.Core.Stats.UsageEntry("DEMO-001", Yaar.Core.Review.RuleOutcome.Checked, 0, model, 1000, 100, cost, "observe")]));
+        Write("a", 2m, "model-a");
+        Write("b", null, "copilot/model-c");
+
+        main.Navigate("costs");
+        var page = Assert.IsType<CostsPageViewModel>(main.Page);
+        await page.Loading;
+
+        var bar = Assert.Single(page.Bars);
+        Assert.Equal(1d, bar.Execution);
+        Assert.Equal(0d, bar.Training);
+        Assert.Equal("+ 1 call without price", bar.UnpricedText);
+        Assert.StartsWith("2.00 USD + 1 call without price", page.Cards[0].Value, StringComparison.Ordinal);
+        Assert.StartsWith("1 call without price: copilot/model-c (1)", page.UnpricedText, StringComparison.Ordinal);
+        page.SelectedMonth = null;
+        page.SelectBarCommand.Execute(bar);
+        Assert.Same(bar.Source, page.SelectedMonth!.Source);
     }
 
     [Fact]

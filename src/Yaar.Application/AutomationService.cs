@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Yaar.Core;
+using Yaar.Core.Review;
 
 namespace Yaar.Application;
 
@@ -131,7 +132,7 @@ public sealed class AutomationService(YaarEnvironment environment)
             lines.Add(line);
             if (!line.Skipped)
             {
-                spent += workflow.SavedReview(pr.Id)?.CostUsd ?? 0m;
+                spent += workflow.SavedReview(pr.Id) is { } saved ? ReviewCost.Priced(saved) : 0m;
             }
         }
 

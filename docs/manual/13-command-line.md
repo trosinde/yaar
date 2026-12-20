@@ -178,7 +178,9 @@ one question and shows the overview.
 ## Usage statistics
 
 Every review over several rules notes per rule whether it was applicable, checked without finding, found something,
-or failed – with tokens and cost, never code or finding text.
+or failed – with tokens, cost and the status of the rule, never code or finding text. A single-rule run (`--rule`) and a
+review with statistics switched off in `yaar.json` are noted for the cost only, so they count in **Reporting › Costs**
+but not in `show`. Without a remote `origin` the notes stay on this computer.
 
 ```text
 yaar stats collect --project demo     move the notes into the rule repository, branch yaar-stats

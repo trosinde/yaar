@@ -3,6 +3,7 @@ using System.Text;
 using Yaar.Core;
 using Yaar.Core.Docs;
 using Yaar.Core.Review;
+using Yaar.Core.Stats;
 
 namespace Yaar.Application;
 
@@ -74,6 +75,12 @@ public sealed record QualityReport(
 {
     public double SevereShare => Reviewed == 0 ? 0 : (double)WithSevere / Reviewed;
 
+    /// <summary>Calls of the reviewed pull requests without a price; <see cref="CostUsd"/> is the priced part.</summary>
+    public int CostUnpriced { get; init; }
+
+    /// <summary>"4.21 USD" or "4.21 USD + 3 calls without price".</summary>
+    public string CostText => Yaar.Core.Stats.CostText.Of(CostUsd, CostUnpriced);
+
     public double FindingsPerPullRequest => Reviewed == 0 ? 0 : (double)(Critical + Major + Minor) / Reviewed;
 
     /// <summary>Findings and pull requests per team of <c>reporting.teams</c>, files of no team as "no team"; empty
@@ -94,7 +101,7 @@ public sealed record QualityReport(
         var c = CultureInfo.InvariantCulture;
         var md = new StringBuilder();
         md.Append(c, $"# Quality report · {Project}\n\n{Period} · {PullRequests} pull requests · {Reviewed} reviewed · released rules only\n\n");
-        md.Append(c, $"| PRs with critical or major | Findings per reviewed PR | Fixed before merge | Cost |\n|---|---|---|---|\n| {SevereShare:P0} | {FindingsPerPullRequest:0.0} (critical {Critical} · major {Major} · minor {Minor}) | {FixedText} | {CostUsd:0.00} USD{(NotDone > 0 ? $" · {NotDone} runs not done" : "")} |\n\n");
+        md.Append(c, $"| PRs with critical or major | Findings per reviewed PR | Fixed before merge | Cost |\n|---|---|---|---|\n| {SevereShare:P0} | {FindingsPerPullRequest:0.0} (critical {Critical} · major {Major} · minor {Minor}) | {FixedText} | {CostText}{(NotDone > 0 ? $" · {NotDone} runs not done" : "")} |\n\n");
         md.Append("## Pull requests per month by worst finding\n\n| Month | critical | major | minor | clean | critical or major |\n|---|---|---|---|---|---|\n");
         foreach (var m in Months)
         {
@@ -151,7 +158,7 @@ public sealed record QualityReport(
             .Append("th{background:#eef0f2}.note{color:#5b6068;font-size:13px}code{font-family:JetBrains Mono,Consolas,monospace}</style></head><body>\n");
         html.Append(c, $"<h1>{E("Quality report · " + Project)}</h1>\n<p class=\"note\">{E(Period.ToString())} · {PullRequests} pull requests · {Reviewed} reviewed · released rules only</p>\n");
         html.Append("<table><tr><th>PRs with critical or major</th><th>Findings per reviewed PR</th><th>Fixed before merge</th><th>Cost</th></tr>")
-            .Append(c, $"<tr><td>{SevereShare:P0}</td><td>{FindingsPerPullRequest:0.0} (critical {Critical} · major {Major} · minor {Minor})</td><td>{E(FixedText)}</td><td>{CostUsd:0.00} USD</td></tr></table>\n");
+            .Append(c, $"<tr><td>{SevereShare:P0}</td><td>{FindingsPerPullRequest:0.0} (critical {Critical} · major {Major} · minor {Minor})</td><td>{E(FixedText)}</td><td>{E(CostText)}</td></tr></table>\n");
         html.Append("<h2>Pull requests per month by worst finding</h2><table><tr><th>Month</th><th>critical</th><th>major</th><th>minor</th><th>clean</th><th>critical or major</th></tr>");
         foreach (var m in Months)
         {
@@ -271,7 +278,7 @@ public sealed record QualityComparison(QualityReport Before, IReadOnlyList<RuleT
 
 /// <summary>The two numbers on To do (change add-todo-report-tiles): the share of reviewed pull requests with critical or
 /// major findings of released rules in the last 8 weeks and in the 8 weeks before, and what reviews cost today.</summary>
-public sealed record ReviewPulse(double? Severe, double? SevereBefore, int Reviewed, decimal TodayUsd, int TodayCalls)
+public sealed record ReviewPulse(double? Severe, double? SevereBefore, int Reviewed, decimal TodayUsd, int TodayCalls, int TodayUnpriced = 0)
 {
     /// <summary>"23 %", or "–" without a reviewed pull request.</summary>
     public string SevereText => Severe is { } s ? s.ToString("P0", CultureInfo.InvariantCulture) : "–";
@@ -298,7 +305,7 @@ public sealed record ReviewPulse(double? Severe, double? SevereBefore, int Revie
         }
     }
 
-    public string TodayText => TodayUsd.ToString("0.00", CultureInfo.InvariantCulture) + " USD";
+    public string TodayText => CostText.Of(TodayUsd, TodayUnpriced);
 
     public string TodayNote => TodayCalls == 1 ? "1 model call in reviews" : string.Create(CultureInfo.InvariantCulture, $"{TodayCalls} model calls in reviews");
 }
@@ -559,9 +566,10 @@ public sealed class ReportingService(YaarEnvironment environment)
         return new QualityReport(project.Name, plan.Period, plan.PullRequests.Count, reviewed.Count,
             all.Count(x => x.f.Severity == Severity.Critical), all.Count(x => x.f.Severity == Severity.Major), all.Count(x => x.f.Severity == Severity.Minor),
             reviewed.Count(r => r.Findings.Any(f => f.Severity is Severity.Critical or Severity.Major)),
-            reviewed.Sum(r => r.Review.CostUsd ?? 0m), reviewed.Count(r => r.Review.Errors.Count > 0),
+            reviewed.Sum(r => ReviewCost.Priced(r.Review)), reviewed.Count(r => r.Review.Errors.Count > 0),
             months, levels, hotspots, byRule, notable)
         {
+            CostUnpriced = reviewed.Sum(r => ReviewCost.Unpriced(r.Review)),
             Teams = byTeam,
             Fixed = fixedBefore,
         };
@@ -594,8 +602,9 @@ public sealed class ReportingService(YaarEnvironment environment)
         var earlier = saved.Where(s => s.Saved > before && s.Saved <= start).ToList();
         var today = saved.Where(s => s.Saved.ToOffset(now.Offset).Date == now.Date).ToList();
         return new ReviewPulse(Share(recent, Severe), Share(earlier, Severe), recent.Count,
-            today.Sum(s => s.Review.CostUsd ?? 0m),
-            today.Sum(s => s.Review.Runs?.Count(r => r.Outcome != RuleOutcome.NotApplicable) ?? 0));
+            today.Sum(s => ReviewCost.Priced(s.Review)),
+            today.Sum(s => s.Review.Runs?.Count(r => r.Outcome != RuleOutcome.NotApplicable) ?? 0),
+            today.Sum(s => ReviewCost.Unpriced(s.Review)));
     }
 
     /// <summary>The period of the same length directly before <paramref name="period"/>.</summary>
