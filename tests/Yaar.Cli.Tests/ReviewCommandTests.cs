@@ -204,6 +204,19 @@ public sealed class ReviewCommandTests : IDisposable
     }
 
     [Fact]
+    public void Report_quality_with_observe_counts_observe_rules()
+    {
+        // Change fix-quality-report-rule-scope.
+        UseKnownModelForDemo003();
+        Assert.Equal(0, Run("run", _rules, "--pr", "42").ExitCode);
+
+        var (code, markdown) = Report("quality", _rules, "--open-prs", "--with-observe");
+
+        Assert.Equal(0, code);
+        Assert.Contains("reviewed · released and observe rules", markdown, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Report_refuses_wrong_options()
     {
         Assert.Equal((1, "error: --format expects md or json"), First(Report("quality", _rules, "--format", "csv")));
