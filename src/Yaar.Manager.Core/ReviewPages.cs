@@ -507,7 +507,7 @@ public sealed class RunReviewViewModel : BusyViewModel
         try
         {
             return (open: _session.Workflow.PullRequests().Select(r => r.PullRequest).ToList(),
-                categories: RuleLoader.Load(_session.Project.Rules).Rules.Select(r => r.Category).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList(),
+                categories: ProjectService.Categories(_session.Project.Rules),
                 problem: Loaded.None);
         }
         catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or IOException or ArgumentException or TaskCanceledException)
@@ -549,7 +549,7 @@ public sealed class RunReviewViewModel : BusyViewModel
         [.. _open.Where(p => !_onlySelected || _selected!.Contains(p.Id))];
 
     private int Unchanged(IEnumerable<PullRequestInfo> targets) =>
-        targets.Count(p => _session.Workflow.SavedReview(p.Id) is { } saved && saved.SourceCommit.Equals(p.SourceCommit, StringComparison.OrdinalIgnoreCase));
+        targets.Count(p => ReviewSchedule.IsCurrent(_session.Workflow.SavedReview(p.Id), p));
 
     private void Estimate()
     {

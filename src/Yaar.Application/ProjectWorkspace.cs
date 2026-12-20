@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text;
 using Yaar.Core;
+using Yaar.Core.Cache;
 using Yaar.Core.Gym;
 using Yaar.Core.Review;
 
@@ -44,7 +45,11 @@ public sealed class ProjectWorkspace
     private readonly WorkspaceSettings _settings;
     private readonly YaarEnvironment _environment;
 
-    public ProjectWorkspace(WorkspaceSettings settings, HttpMessageHandler? handler = null)
+    /// <summary>The workspace of one project; creates its folder.</summary>
+    /// <param name="settings">Project, folder and secrets.</param>
+    /// <param name="handler">HTTP handler for tests; null uses the network.</param>
+    /// <param name="cancel">Stops git when the job is stopped.</param>
+    public ProjectWorkspace(WorkspaceSettings settings, HttpMessageHandler? handler = null, CancellationToken cancel = default)
     {
         ArgumentNullException.ThrowIfNull(settings);
         _settings = settings;
@@ -57,6 +62,7 @@ public sealed class ProjectWorkspace
             ["YAAR_CACHE"] = Path.Join(settings.Folder, "cache"),
             ["YAAR_REVIEWS"] = Path.Join(settings.Folder, "reviews"),
             ["YAAR_STATS"] = Path.Join(settings.Folder, "stats"),
+            [GitRunner.TimeoutVariable] = Environment.GetEnvironmentVariable(GitRunner.TimeoutVariable),
         };
         var git = new Dictionary<string, string>(GitAccess(settings.Token), StringComparer.Ordinal)
         {
@@ -65,7 +71,7 @@ public sealed class ProjectWorkspace
             ["GIT_COMMITTER_NAME"] = "YAAR Web",
             ["GIT_COMMITTER_EMAIL"] = "yaar-web@localhost",
         };
-        _environment = new YaarEnvironment(name => variables.GetValueOrDefault(name), null, handler, git);
+        _environment = new YaarEnvironment(name => variables.GetValueOrDefault(name), null, handler, git, cancel);
     }
 
     public string Name => _settings.Name;
@@ -107,6 +113,7 @@ public sealed class ProjectWorkspace
 
         lock (RulesGate)
         {
+            File.WriteAllText(FetchMark, "");
             var rules = new RuleRepository(_environment.Git);
             if (Directory.Exists(Path.Join(RulesFolder, ".git")))
             {
@@ -120,6 +127,60 @@ public sealed class ProjectWorkspace
 
             var prepared = rules.CloneOrReuse(_settings.RulesRepository, _settings.RulesBranch, RulesFolder);
             return prepared == "cloned" ? prepared : rules.SyncKeepingLocal(RulesFolder, _settings.RulesBranch);
+        }
+    }
+
+    /// <summary>Keeps the repository cache of the project small (change fix-cache-limits), with the limits of the command line: copies not
+    /// used for 7 days go, then the least recently used until it is below 10 GB.</summary>
+    public PruneResult PruneCache() => new CacheService(_environment).Prune(null, TimeSpan.FromDays(7), 10L * 1024 * 1024 * 1024);
+
+    private const string DeletedPrefix = ".deleted-";
+
+    /// <summary>Deletes the folder of a deleted project: rules, reviews, cache, statistics. It is renamed first, so a new project of the same
+    /// name never finds old files; what cannot be deleted yet is left for <see cref="RemoveDeleted"/>.</summary>
+    /// <returns>False when the folder could not even be renamed, because it is in use.</returns>
+    public static bool Delete(string folder)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(folder);
+        if (!Directory.Exists(folder))
+        {
+            return true;
+        }
+
+        Team.Keys.Where(k => k.Rules == Path.Join(folder, "rules")).ToList().ForEach(k => Team.TryRemove(k, out _));
+        var parent = Path.GetDirectoryName(Path.GetFullPath(folder))!;
+        try
+        {
+            Directory.Move(folder, Path.Join(parent, DeletedPrefix + Guid.NewGuid().ToString("N")));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+
+        RemoveDeleted(parent);
+        return true;
+    }
+
+    /// <summary>Removes the folders of deleted projects below <paramref name="projects"/> that were in use when they were deleted. Only
+    /// folders <see cref="Delete"/> renamed; a folder without a project is never touched.</summary>
+    public static void RemoveDeleted(string projects)
+    {
+        if (!Directory.Exists(projects))
+        {
+            return;
+        }
+
+        foreach (var folder in Directory.EnumerateDirectories(projects, DeletedPrefix + "*").ToList())
+        {
+            try
+            {
+                CacheMaintenance.DeleteFolder(folder);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Still in use; the next day tries again.
+            }
         }
     }
 
@@ -192,40 +253,50 @@ public sealed class ProjectWorkspace
         var tolerance = FindingDecisions.ToleranceOf(RulesFolder);
         foreach (var repository in _settings.CodeRepositories)
         {
-            var folder = Path.GetDirectoryName(ReviewStore.PathOf(ReviewsFolder, repository, 1));
-            if (folder is null || !Directory.Exists(folder))
-            {
-                continue;
-            }
-
-            foreach (var file in Directory.EnumerateFiles(folder, "*.json"))
-            {
-                var name = Path.GetFileNameWithoutExtension(file);
-                var digits = string.Concat(name.Reverse().TakeWhile(char.IsDigit).Reverse());
-                if (digits.Length == 0 || !int.TryParse(digits, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var id)
-                    || ReviewStore.PathOf(ReviewsFolder, repository, id) != file)
-                {
-                    continue;
-                }
-
-                try
-                {
-                    var result = ReviewStore.Load(ReviewsFolder, repository, id);
-                    list.Add(new SavedReviewInfo(repository, id, result.Title, result.Author, result.SourceCommit, File.GetLastWriteTimeUtc(file),
-                        result.Findings.Count(f => f.Severity == Severity.Critical),
-                        result.Findings.Count(f => f.Severity == Severity.Major),
-                        result.Findings.Count(f => f.Severity == Severity.Minor),
-                        result.Errors,
-                        decisions is null ? 0 : TriageMatch.Assign(result.SourceCommit, result.Findings, decisions(repository, id), tolerance).Count));
-                }
-                catch (Exception ex) when (ex is InvalidOperationException or System.Text.Json.JsonException or IOException)
-                {
-                    // A damaged file is skipped; the next review overwrites it.
-                }
-            }
+            list.AddRange(ReviewStore.Latest(ReviewsFolder, repository).Select(r => new SavedReviewInfo(repository, r.Review.PullRequest, r.Review.Title,
+                r.Review.Author, r.Review.SourceCommit, r.Saved,
+                r.Review.Findings.Count(f => f.Severity == Severity.Critical),
+                r.Review.Findings.Count(f => f.Severity == Severity.Major),
+                r.Review.Findings.Count(f => f.Severity == Severity.Minor),
+                r.Review.Errors,
+                decisions is null ? 0 : TriageMatch.Assign(r.Review.SourceCommit, r.Review.Findings, decisions(repository, r.Review.PullRequest), tolerance).Count)));
         }
 
         return [.. list.OrderByDescending(r => r.Saved)];
+    }
+
+    /// <summary>What the team decided, by rule folder and repository, as of the last <see cref="SyncDecisions"/>: pages read it without asking a
+    /// server.</summary>
+    private static readonly ConcurrentDictionary<(string Rules, string Repository), IReadOnlyDictionary<int, IReadOnlyList<TriageEntry>>> Team = new();
+
+    /// <summary>The decisions of the team on a pull request, made in a manager or on another server (change share-web-decisions).</summary>
+    public IReadOnlyList<TriageEntry> TeamDecisions(string repository, int pullRequest) =>
+        Team.TryGetValue((RulesFolder, repository), out var known) && known.TryGetValue(pullRequest, out var list) ? list : [];
+
+    /// <summary>Puts <paramref name="own"/> decisions on the branch <c>yaar-stats</c>, in the format of the manager, and reads those of the
+    /// team. False when the project does not share them: no rules yet, or <c>triage.shared</c> is false. For the background: it asks the
+    /// rule repository.</summary>
+    /// <exception cref="InvalidOperationException">The rule repository did not answer or refused; nothing is lost, the caller tries
+    /// again.</exception>
+    public bool SyncDecisions(string repository, IReadOnlyList<(int PullRequest, TriageEntry Entry)> own)
+    {
+        ArgumentNullException.ThrowIfNull(own);
+        var sharing = new TriageSharing(_environment, RulesFolder);
+        if (sharing.Remote() is not { } remote)
+        {
+            Team.TryRemove((RulesFolder, repository), out _);
+            return false;
+        }
+
+        if (own.Count > 0)
+        {
+            sharing.Push(remote, [.. own.Select(o => TriageRecord.From(repository, o.PullRequest, o.Entry))]);
+        }
+
+        Team[(RulesFolder, repository)] = sharing.Read(remote, repository)
+            .GroupBy(d => d.PullRequest)
+            .ToDictionary<IGrouping<int, TriageRecord>, int, IReadOnlyList<TriageEntry>>(g => g.Key, g => [.. g.Select(d => d.ToEntry())]);
+        return true;
     }
 
     /// <summary>The findings of the saved review with what counts for each (<see cref="FindingDecisions.Items"/>), or null when
@@ -274,8 +345,7 @@ public sealed class ProjectWorkspace
     public bool NeedsReview(WorkspacePullRequest pullRequest)
     {
         ArgumentNullException.ThrowIfNull(pullRequest);
-        var saved = Load(pullRequest.Repository, pullRequest.PullRequest.Id);
-        return saved is null || !string.Equals(saved.SourceCommit, pullRequest.PullRequest.SourceCommit, StringComparison.OrdinalIgnoreCase);
+        return !ReviewSchedule.IsCurrent(Load(pullRequest.Repository, pullRequest.PullRequest.Id), pullRequest.PullRequest);
     }
 
     /// <summary>Clones the rule repository when there is no clone yet; an existing clone stays as it is (local commits
@@ -335,9 +405,37 @@ public sealed class ProjectWorkspace
         }
     }
 
-    /// <summary>The rule folder against its branch: ahead (commits to push), behind, local changes.</summary>
+    /// <summary>The rule folder against its branch as of <see cref="RulesFetched"/>: ahead (commits to push), behind, local changes. Asks
+    /// no server, so a page can show it (change change-web-jobs).</summary>
     public RuleFolderState? RulesState() =>
-        Directory.Exists(Path.Join(RulesFolder, ".git")) ? new RuleRepository(_environment.Git).State(RulesFolder, _settings.RulesBranch, fetch: true) : null;
+        HasRules ? new RuleRepository(_environment.Git).State(RulesFolder, _settings.RulesBranch, fetch: false) : null;
+
+    /// <summary>The rule repository was cloned.</summary>
+    public bool HasRules => Directory.Exists(Path.Join(RulesFolder, ".git"));
+
+    /// <summary>When the server was last asked for new rules, or null.</summary>
+    public DateTimeOffset? RulesFetched => File.Exists(FetchMark) ? File.GetLastWriteTimeUtc(FetchMark) : null;
+
+    private string FetchMark => Path.Join(_settings.Folder, "rules-fetched");
+
+    /// <summary>Asks the server for new rules without changing the rule folder; the first time it clones. For a job: it can take
+    /// long.</summary>
+    public void FetchRules()
+    {
+        lock (RulesGate)
+        {
+            if (!HasRules)
+            {
+                SyncRules();
+            }
+            else if (new RuleRepository(_environment.Git).State(RulesFolder, _settings.RulesBranch, fetch: true)?.FetchProblem is { } problem)
+            {
+                throw new InvalidOperationException(problem);
+            }
+
+            File.WriteAllText(FetchMark, "");
+        }
+    }
 
     /// <summary>Files changed in the rule folder and not committed yet (pull request cases of "Wrong").</summary>
     public IReadOnlyList<string> RulesChanges()

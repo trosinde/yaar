@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.Json;
 using Yaar.Core;
 using Yaar.Core.Review;
 
@@ -62,7 +61,6 @@ public sealed class ReviewWorkflow : IDisposable
     private readonly YaarEnvironment _environment;
     private readonly TriageSharing _sharing;
     private readonly FindingDecisions _decisions;
-    private readonly Lock _local = new();
     private readonly Lock _sharedGate = new();
     private readonly Lock _shareGate = new();
     private Dictionary<int, List<TriageEntry>> _shared = [];
@@ -88,13 +86,8 @@ public sealed class ReviewWorkflow : IDisposable
     {
         public IReadOnlyList<TriageEntry> Load(int pullRequest) => workflow.Decisions(pullRequest);
 
-        public void Record(int pullRequest, TriageEntry entry, TriageEntry? replaced)
-        {
-            lock (workflow._local)
-            {
-                TriageStore.Record(workflow.Reviews, workflow._project.Repository, pullRequest, entry);
-            }
-        }
+        public void Record(int pullRequest, TriageEntry entry, TriageEntry? replaced) =>
+            TriageStore.Record(workflow.Reviews, workflow._project.Repository, pullRequest, entry);
     }
 
     public string Reviews => _service.Reviews;
@@ -122,7 +115,7 @@ public sealed class ReviewWorkflow : IDisposable
 
         var decided = TriageMatch.Assign(review.SourceCommit, review.Findings, Decisions(pr.Id), tolerance);
         var undecided = review.Findings.Count(f => !decided.ContainsKey(f.Number));
-        return new PullRequestRow(pr, review, !pr.SourceCommit.Equals(review.SourceCommit, StringComparison.OrdinalIgnoreCase),
+        return new PullRequestRow(pr, review, !ReviewSchedule.IsCurrent(review, pr),
             review.Findings.Count, undecided);
     }
 
@@ -178,7 +171,7 @@ public sealed class ReviewWorkflow : IDisposable
         {
             cancel.ThrowIfCancellationRequested();
             ReviewRunLine line;
-            if (skipUnchanged && SavedReview(pr.Id) is { } saved && saved.SourceCommit.Equals(pr.SourceCommit, StringComparison.OrdinalIgnoreCase))
+            if (skipUnchanged && ReviewSchedule.IsCurrent(SavedReview(pr.Id), pr))
             {
                 line = new ReviewRunLine(pr.Id, pr.Title, "unchanged, result kept", true, false);
             }
@@ -331,11 +324,8 @@ public sealed class ReviewWorkflow : IDisposable
             return 0;
         }
 
-        lock (_local)
-        {
-            return TriageStore.PullRequests(Reviews, _project.Repository)
-                .Sum(pr => TriageStore.Load(Reviews, _project.Repository, pr).Count(e => !e.Shared));
-        }
+        return TriageStore.PullRequests(Reviews, _project.Repository)
+            .Sum(pr => TriageStore.Load(Reviews, _project.Repository, pr).Count(e => !e.Shared));
     }
 
     /// <summary>The sharing that runs after the last decision; tests and the scheduled run wait for it.</summary>
@@ -438,30 +428,20 @@ public sealed class ReviewWorkflow : IDisposable
     {
         foreach (var pr in TriageStore.PullRequests(Reviews, _project.Repository))
         {
-            List<TriageEntry> pending;
-            lock (_local)
+            if (TriageStore.Load(Reviews, _project.Repository, pr).All(e => e.Shared))
             {
-                var entries = TriageStore.Load(Reviews, _project.Repository, pr);
-                if (entries.All(e => e.Shared))
-                {
-                    continue;
-                }
-
-                var me = Me();
-                var complete = entries
-                    .Select(e => e.Shared ? e : e with { Id = e.Id ?? TriageRecord.NewId(), By = e.By ?? me.Name, ById = e.ById ?? me.Id })
-                    .ToList();
-                TriageStore.Save(Reviews, _project.Repository, pr, complete);
-                pending = [.. complete.Where(e => !e.Shared)];
+                continue;
             }
+
+            var me = Me();
+            List<TriageEntry> pending = [.. TriageStore.Update(Reviews, _project.Repository, pr, entries =>
+                [.. entries.Select(e => e.Shared ? e : e with { Id = e.Id ?? TriageRecord.NewId(), By = e.By ?? me.Name, ById = e.ById ?? me.Id })])
+                .Where(e => !e.Shared)];
 
             _sharing.Push(remote, [.. pending.Select(e => TriageRecord.From(_project.Repository, pr, e))]);
             var pushed = pending.Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
-            lock (_local)
-            {
-                var now = TriageStore.Load(Reviews, _project.Repository, pr);
-                TriageStore.Save(Reviews, _project.Repository, pr, [.. now.Select(e => e.Id is not null && pushed.Contains(e.Id) ? e with { Shared = true } : e)]);
-            }
+            TriageStore.Update(Reviews, _project.Repository, pr, now =>
+                [.. now.Select(e => e.Id is not null && pushed.Contains(e.Id) ? e with { Shared = true } : e)]);
         }
     }
 
@@ -492,44 +472,14 @@ public sealed class ReviewWorkflow : IDisposable
     public IReadOnlyList<PullRequestThread> Threads(int pullRequest) => _service.Threads(pullRequest);
 
     /// <summary>All saved reviews of the project's repository with the time they were saved.</summary>
-    public IReadOnlyList<(ReviewResult Review, DateTimeOffset Saved)> SavedReviews()
-    {
-        var list = new List<(ReviewResult, DateTimeOffset)>();
-        if (!Directory.Exists(Reviews))
-        {
-            return list;
-        }
-
-        var prefix = Path.GetFileName(ReviewStore.PathOf(Reviews, _project.Repository, 0)).Replace("pr0.json", "pr", StringComparison.Ordinal);
-        foreach (var file in Directory.EnumerateFiles(Reviews, prefix + "*.json"))
-        {
-            var number = Path.GetFileNameWithoutExtension(file)[prefix.Length..];
-            if (int.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out var pr))
-            {
-                try
-                {
-                    list.Add((_service.Load(pr), File.GetLastWriteTimeUtc(file)));
-                }
-                catch (Exception ex) when (ex is InvalidOperationException or IOException or JsonException)
-                {
-                    // A broken file is left out of the reports.
-                }
-            }
-        }
-
-        return list;
-    }
+    public IReadOnlyList<(ReviewResult Review, DateTimeOffset Saved)> SavedReviews() => ReviewStore.Latest(Reviews, _project.Repository);
 
     /// <summary>The decisions on a pull request: those made on this computer and those of the team on the branch
     /// <c>yaar-stats</c> (read by <see cref="Sync"/>); per finding and commit only the newest of each person, line for
     /// line, so a report does not count a decision twice.</summary>
     public IReadOnlyList<TriageEntry> Decisions(int pullRequest)
     {
-        IReadOnlyList<TriageEntry> local;
-        lock (_local)
-        {
-            local = TriageStore.Load(Reviews, _project.Repository, pullRequest);
-        }
+        var local = TriageStore.Load(Reviews, _project.Repository, pullRequest);
 
         List<TriageEntry> shared;
         lock (_sharedGate)
@@ -537,10 +487,7 @@ public sealed class ReviewWorkflow : IDisposable
             shared = _shared.TryGetValue(pullRequest, out var list) ? list : [];
         }
 
-        var ids = local.Select(e => e.Id).OfType<string>().ToHashSet(StringComparer.Ordinal);
-        return [.. local.Concat(shared.Where(e => e.Id is null || !ids.Contains(e.Id)))
-            .GroupBy(e => (Commit: e.SourceCommit.ToUpperInvariant(), e.RuleId, e.File, e.Line, e.Occurrence, Person: (e.ById ?? e.By ?? "").ToUpperInvariant()))
-            .Select(g => g.MaxBy(e => e.At)!)];
+        return TriageMatch.Merge(local, shared);
     }
 
     /// <summary>A problem the rule did not find becomes a bad case of the pull request.</summary>

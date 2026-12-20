@@ -2,6 +2,7 @@
 @attribute [Authorize]
 @inherits WebPage
 @inject ReviewBoard Board
+@inject DecisionSharing Sharing
 @* Review · go through findings: each finding with its place and fix; Post, Wrong (with a reason) or Skip. Every person of
    the project decides, reviewers included (decision 81). *@
 
@@ -25,6 +26,10 @@
             @if (_message is not null)
             {
                 <div class="notice ok" role="status">@_message</div>
+            }
+            @if (Sharing.ProblemOf(Project.Id) is { } notShared)
+            {
+                <p class="hint">Decisions count on this server; they are not shared with the team yet: @notShared</p>
             }
             @foreach (var problem in _review.Errors)
             {

@@ -46,7 +46,7 @@
                 @(Project is { HasModelAccess: true } && Rights.CanStartReview(Project.Id) ? "As admin of this project you can also start a review by hand there." : "Reviews start by schedule or webhook; you go through their findings.")
             </p>
         </section>
-        @if (Rights.CanSeeTrain)
+        @if (Project is not null && Rights.CanSeeTrain(Project.Id))
         {
             <section class="card">
                 <h2>Train</h2>

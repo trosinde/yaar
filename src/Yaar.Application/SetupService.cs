@@ -114,7 +114,7 @@ public sealed class SetupService(YaarEnvironment environment)
         }
 
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
-        File.WriteAllText(file, json.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+        SharedFile.WriteText(file, json.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
     }
 
     /// <summary>The endpoint URL of the settings file, also while the endpoint is switched off, or null.</summary>
@@ -174,7 +174,7 @@ public sealed class SetupService(YaarEnvironment environment)
         var normalized = ModelSettings.Normalize(uri);
         json["baseUrl"] = normalized;
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
-        File.WriteAllText(file, json.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+        SharedFile.WriteText(file, json.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
         return normalized;
     }
 
@@ -194,7 +194,7 @@ public sealed class SetupService(YaarEnvironment environment)
         };
         json["apiKeyEnv"] = trimmed;
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
-        File.WriteAllText(file, json.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+        SharedFile.WriteText(file, json.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
         return trimmed;
     }
 

@@ -27,12 +27,14 @@ public class ProjectSettingsInput
 public sealed record ConnectionReport(IReadOnlyList<RepositoryConnection> Repositories, ModelConnection? Models);
 
 /// <summary>Projects of the server and the rights of the person asking (design D3, D4, D6).</summary>
-public sealed partial class ProjectStore(WebDb db, UserManager<WebUser> users, SecretBox secrets, ConnectionCheckService checks)
+public sealed partial class ProjectStore(WebDb db, UserManager<WebUser> users, SecretBox secrets, ConnectionCheckService checks, WebPaths paths, ReviewJobs jobs)
 {
     private readonly WebDb _db = db ?? throw new ArgumentNullException(nameof(db));
     private readonly UserManager<WebUser> _users = users ?? throw new ArgumentNullException(nameof(users));
     private readonly SecretBox _secrets = secrets ?? throw new ArgumentNullException(nameof(secrets));
     private readonly ConnectionCheckService _checks = checks ?? throw new ArgumentNullException(nameof(checks));
+    private readonly WebPaths _paths = paths ?? throw new ArgumentNullException(nameof(paths));
+    private readonly ReviewJobs _jobs = jobs ?? throw new ArgumentNullException(nameof(jobs));
 
     /// <summary>The rights of a signed-in principal, read from the database on every request.</summary>
     public async Task<Permissions> PermissionsOfAsync(ClaimsPrincipal principal)
@@ -71,6 +73,12 @@ public sealed partial class ProjectStore(WebDb db, UserManager<WebUser> users, S
         if (await _db.Projects.AnyAsync(p => p.Name == name).ConfigureAwait(false))
         {
             return (null, $"A project {name} exists already.");
+        }
+
+        // Nothing of a deleted project with the same name may show up in the new one.
+        if (!ProjectWorkspace.Delete(_paths.ProjectFolder(name)))
+        {
+            return (null, $"Files of a deleted project {name} are still in use; try again in a minute.");
         }
 
         var project = new WebProject { Name = name, CreatedAt = DateTimeOffset.UtcNow };
@@ -122,8 +130,10 @@ public sealed partial class ProjectStore(WebDb db, UserManager<WebUser> users, S
     public async Task DeleteAsync(WebProject project, string by)
     {
         ArgumentNullException.ThrowIfNull(project);
+        _jobs.StopAll(project.Id, by);
         _db.Projects.Remove(project);
         await _db.SaveChangesAsync().ConfigureAwait(false);
+        ProjectWorkspace.Delete(_paths.ProjectFolder(project.Name));
         await AuditAsync(by, $"deleted project {project.Name}").ConfigureAwait(false);
     }
 

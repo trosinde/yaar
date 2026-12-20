@@ -16,6 +16,8 @@ public static class SchemaUpgrade
         ("FindingDecisions", "Line", "INTEGER NULL"),
         ("FindingDecisions", "Occurrence", "INTEGER NOT NULL DEFAULT 0"),
         ("FindingDecisions", "HasPlace", "INTEGER NOT NULL DEFAULT 0"),
+        ("FindingDecisions", "SharedId", "TEXT NULL"),
+        ("FindingDecisions", "Shared", "INTEGER NOT NULL DEFAULT 0"),
     ];
 
     /// <summary>Run after the columns are there. Decisions were unique by the finding's number before change
@@ -43,6 +45,21 @@ public static class SchemaUpgrade
                 "By" TEXT NOT NULL,
                 "At" TEXT NOT NULL,
                 CONSTRAINT "FK_FindingDecisions_Projects_ProjectId" FOREIGN KEY ("ProjectId") REFERENCES "Projects" ("Id") ON DELETE CASCADE);
+            """),
+        ("StoredJobs", """
+            CREATE TABLE "StoredJobs" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_StoredJobs" PRIMARY KEY AUTOINCREMENT,
+                "ProjectId" INTEGER NOT NULL,
+                "Kind" TEXT NOT NULL,
+                "RuleId" TEXT NULL,
+                "Repository" TEXT NOT NULL,
+                "PullRequest" INTEGER NOT NULL,
+                "Title" TEXT NOT NULL,
+                "Trigger" TEXT NOT NULL,
+                "StartedBy" TEXT NOT NULL,
+                "Queued" TEXT NOT NULL,
+                "Running" INTEGER NOT NULL,
+                CONSTRAINT "FK_StoredJobs_Projects_ProjectId" FOREIGN KEY ("ProjectId") REFERENCES "Projects" ("Id") ON DELETE CASCADE);
             """),
     ];
 

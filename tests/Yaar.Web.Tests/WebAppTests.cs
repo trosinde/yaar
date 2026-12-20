@@ -142,6 +142,107 @@ public sealed class WebAppTests : IDisposable
         Assert.True(project.HasModelAccess);
     }
 
+    /// <summary>A queue of its own that is not started: every job stays where the test puts it.</summary>
+    private ReviewJobs Jobs() => new(_factory.Services.GetRequiredService<IServiceScopeFactory>(),
+        _factory.Services.GetRequiredService<WorkspaceFactory>(), Microsoft.Extensions.Logging.Abstractions.NullLogger<ReviewJobs>.Instance);
+
+    private static async Task<Yaar.Web.Data.WebProject> ProjectAsync(IServiceScope scope, string name)
+    {
+        var store = scope.ServiceProvider.GetRequiredService<ProjectStore>();
+        var (project, _) = await store.CreateAsync(name, "test");
+        await store.SaveAsync(project!, new ProjectSettingsInput { ModelEndpoint = "https://llm.example.local/v1", NewApiKey = "synthetic-test-key" }, "test");
+        return project!;
+    }
+
+    [Fact]
+    public async Task One_job_per_project_runs_and_a_busy_project_stops_no_other()
+    {
+        using var scope = _factory.Services.CreateScope();
+        using var jobs = Jobs();
+        var first = await ProjectAsync(scope, "first");
+        var second = await ProjectAsync(scope, "second");
+        jobs.EnqueueGym(first, "DEMO-001", "test");
+        jobs.EnqueueGym(first, "DEMO-002", "test");
+        jobs.EnqueueGym(second, "DEMO-001", "test");
+
+        Assert.Equal("first", jobs.Next()!.Project);
+        Assert.Equal("second", jobs.Next()!.Project);
+        Assert.Null(jobs.Next());
+    }
+
+    [Fact]
+    public async Task After_a_restart_waiting_jobs_wait_again_and_the_interrupted_one_is_named()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var project = await ProjectAsync(scope, "demo");
+        var db = scope.ServiceProvider.GetRequiredService<Yaar.Web.Data.WebDb>();
+        using (var before = Jobs())
+        {
+            before.EnqueueGym(project, "DEMO-001", "test");
+            before.EnqueueGym(project, "DEMO-002", "test");
+            var stopped = before.EnqueueGym(project, "DEMO-003", "test");
+            before.Stop(stopped.Id, "test");
+        }
+
+        db.StoredJobs.OrderBy(j => j.Id).First().Running = true; // killed in the middle of the first
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        using var after = Jobs();
+        after.Restore();
+
+        Assert.Equal(new[] { "waiting", "failed" }, after.All.Select(j => j.State));
+        Assert.Equal("The server stopped in the middle of this job. Start it again.", after.All[1].Error);
+        Assert.Equal("DEMO-002", after.Next()!.RuleId);
+    }
+
+    [Fact]
+    public async Task A_job_that_waits_is_stopped_once_and_the_pull_request_can_be_started_again()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var store = scope.ServiceProvider.GetRequiredService<ProjectStore>();
+        var (project, _) = await store.CreateAsync("demo", "test");
+        await store.SaveAsync(project!, new ProjectSettingsInput { ModelEndpoint = "https://llm.example.local/v1", NewApiKey = "synthetic-test-key" }, "test");
+        using var jobs = Jobs();
+        var first = jobs.Enqueue(project!, "https://dev.example.local/tfs/Coll/Demo/_git/app", 42, "Add order worker", ReviewTrigger.Hand, "test");
+
+        Assert.True(jobs.Stop(first.Id, "admin"));
+        Assert.False(jobs.Stop(first.Id, "admin"));
+
+        Assert.Equal("stopped", first.State);
+        Assert.Equal("stopped by admin", first.Step);
+        Assert.NotSame(first, jobs.Enqueue(project!, "https://dev.example.local/tfs/Coll/Demo/_git/app", 42, "Add order worker", ReviewTrigger.Hand, "test"));
+    }
+
+    /// <summary>A database context serves one thread. The review pages work on others while the frame of the page uses the context of the
+    /// request, so their service must not even get it.</summary>
+    [Fact]
+    public void The_review_pages_never_share_the_database_context_of_the_request()
+    {
+        var needs = typeof(ReviewBoard).GetConstructors().Single().GetParameters().Select(p => p.ParameterType).ToList();
+
+        Assert.DoesNotContain(typeof(Yaar.Web.Data.WebDb), needs);
+        using var scope = _factory.Services.CreateScope();
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<ReviewBoard>());
+    }
+
+    [Fact]
+    public async Task A_deleted_project_leaves_no_files_for_the_next_one_of_the_same_name()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var store = scope.ServiceProvider.GetRequiredService<ProjectStore>();
+        var folder = scope.ServiceProvider.GetRequiredService<WebPaths>().ProjectFolder("demo");
+        var (project, _) = await store.CreateAsync("demo", "test");
+        Directory.CreateDirectory(Path.Join(folder, "reviews"));
+        await File.WriteAllTextAsync(Path.Join(folder, "reviews", "old.json"), "{}", TestContext.Current.CancellationToken);
+
+        await store.DeleteAsync(project!, "test");
+
+        Assert.False(Directory.Exists(folder));
+        var (again, error) = await store.CreateAsync("demo", "test");
+        Assert.NotNull(again);
+        Assert.Null(error);
+        Assert.False(Directory.Exists(folder));
+    }
+
     [Fact]
     public async Task Webhook_without_an_api_key_answers_success_and_queues_nothing()
     {

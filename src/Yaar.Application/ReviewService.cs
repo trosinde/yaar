@@ -362,7 +362,7 @@ public sealed class ReviewService : IDisposable
     {
         var linked = WikiLinks(findings, rulesRoot, address);
         var pr = _host.GetAsync(review.PullRequest).GetAwaiter().GetResult();
-        if (!pr.SourceCommit.Equals(review.SourceCommit, StringComparison.OrdinalIgnoreCase))
+        if (!ReviewSchedule.IsCurrent(review, pr))
         {
             throw new InvalidOperationException($"pull request changed since the review (now {pr.SourceCommit[..12]}); run yaar review run again");
         }

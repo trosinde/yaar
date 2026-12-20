@@ -46,8 +46,11 @@ The working copy is read only by convention: YAAR never writes into it.
 `yaar cache prune`:
 
 1. removes worktrees not used for `--older-than` days (default 7),
-2. then, above `--max-size` GB (default 10), the least recently used worktrees,
-3. then clones without worktrees that were not used for 30 days.
+2. then clones without worktrees that were not used for 30 days,
+3. then, above `--max-size` GB (default 10), the least recently used worktrees, and when that is not enough the least recently
+   used clones; the next review clones again.
+
+YAAR Web does this once a day for every project, with the same limits.
 
 A worktree in use is never removed. An in-use marker of a process that no longer runs is ignored.
 

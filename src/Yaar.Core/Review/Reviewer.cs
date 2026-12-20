@@ -299,7 +299,7 @@ public static class ReviewStore
         var file = PathOf(folder, result.RepositoryUrl, result.PullRequest);
         Directory.CreateDirectory(folder);
         var json = JsonSerializer.Serialize(result, Options);
-        File.WriteAllText(file, json);
+        SharedFile.WriteText(file, json);
         SaveHistory(folder, result, json);
         return file;
     }
@@ -331,6 +331,23 @@ public static class ReviewStore
         return [.. found.OrderBy(f => f.Saved).Select(f => f.Review)];
     }
 
+    /// <summary>The latest review of every pull request of a repository with the time it was saved; a damaged file is left out, the next
+    /// review writes it again.</summary>
+    public static IReadOnlyList<(ReviewResult Review, DateTimeOffset Saved)> Latest(string folder, string repositoryUrl)
+    {
+        if (!Directory.Exists(folder))
+        {
+            return [];
+        }
+
+        var prefix = CacheLayout.Key(new Uri(repositoryUrl)) + "-pr";
+        return [.. Directory.EnumerateFiles(folder, prefix + "*.json")
+            .Where(f => int.TryParse(Path.GetFileNameWithoutExtension(f)[prefix.Length..], NumberStyles.None, CultureInfo.InvariantCulture, out _))
+            .Select(f => (Review: Read(f), Saved: (DateTimeOffset)File.GetLastWriteTimeUtc(f)))
+            .Where(r => r.Review is not null)
+            .Select(r => (r.Review!, r.Saved))];
+    }
+
     private static void SaveHistory(string folder, ReviewResult result, string json)
     {
         var name = new string(result.SourceCommit.Where(char.IsAsciiLetterOrDigit).ToArray());
@@ -341,7 +358,7 @@ public static class ReviewStore
 
         var history = HistoryFolderOf(folder, result.RepositoryUrl, result.PullRequest);
         Directory.CreateDirectory(history);
-        File.WriteAllText(Path.Join(history, name + ".json"), json);
+        SharedFile.WriteText(Path.Join(history, name + ".json"), json);
         foreach (var old in new DirectoryInfo(history).EnumerateFiles("*.json").OrderByDescending(f => f.LastWriteTimeUtc).Skip(HistoryLimit))
         {
             old.Delete();
@@ -352,7 +369,7 @@ public static class ReviewStore
     {
         try
         {
-            return JsonSerializer.Deserialize<ReviewResult>(File.ReadAllText(file), Options);
+            return JsonSerializer.Deserialize<ReviewResult>(SharedFile.ReadText(file), Options);
         }
         catch (Exception ex) when (ex is JsonException or IOException)
         {
@@ -372,7 +389,7 @@ public static class ReviewStore
 
         try
         {
-            return JsonSerializer.Deserialize<ReviewResult>(File.ReadAllText(file), Options)
+            return JsonSerializer.Deserialize<ReviewResult>(SharedFile.ReadText(file), Options)
                 ?? throw new JsonException("empty file");
         }
         catch (JsonException ex)

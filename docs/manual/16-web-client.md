@@ -77,7 +77,8 @@ Its settings open next; project admins edit them later under **Admin** › **Set
 
 Access token and API key are stored encrypted and never shown again; the field says "stored". Type into it only to
 replace the value. **Test connection** checks every repository with the project's token and lists the models with its
-key. Only server admins delete a project; the rules stay in the rule repository.
+key. Only server admins delete a project. That stops its jobs and removes its members, secrets, reviews, decisions and files from the
+server; the rules stay in the rule repository, releases not pushed yet are lost.
 
 ![Admin › Settings of the project demo: Azure DevOps with the technical user and the stored access token, the repositories, model access with the stored API key, new pull requests and webhook](images/web-project-settings.png)
 
@@ -111,11 +112,16 @@ their last review by severity, how many are decided, and "new commit since" when
 - **Scheduled reviews.** Under **Admin** › **Settings** › **New pull requests**, a project admin switches on "Review new
   pull requests and new commits automatically" and sets how often YAAR looks. A pull request whose current commit was
   reviewed already is skipped.
-- **Jobs.** Reviews run in the container one after the other, also when you close the browser. **Jobs** shows who or what
-  started each one, its state and its step.
+- **Jobs.** Reviews run in the container, also when you close the browser: one after the other in each project, up to three
+  projects at once, so a project whose server does not answer holds up no other. What waits goes on after a restart of the
+  server; a job the server was stopped in is shown as failed, start it again. **Jobs** shows who or what started each one, its
+  state and its step. Admins of the project end one with **Stop**; it can be started again at once.
 - **Findings.** **Last run** lists every reviewed pull request; **Findings** shows each finding with its place, the code
   and the fix. **Post** writes it as a comment into the pull request (under the project's technical user), **Wrong (false
   positive)** needs a reason and becomes a test case for the gym, **Skip** leaves it. To do counts what nobody decided.
+  Decisions are shared with the managers of the team, in both directions and within about a minute, through the rule repository
+  ([Review](08-review.md)); `"triage": { "shared": false }` in `yaar.json` keeps them on the server. The technical user needs the right
+  to push the branch `yaar-stats`. Without it the decisions count on the server, and **Findings** says why they are not shared.
   **Change decision** under a decided finding gives it a new one, as in the manager ([Review](08-review.md#changing-a-decision)):
   changing the decision of someone else needs a reason; posted → wrong or skip answers the comment "Withdrawn: …" and
   closes its thread; wrong → post or skip takes the test case back, which leaves the rule repository with the next
@@ -126,7 +132,8 @@ their last review by severity, how many are decided, and "new commit since" when
 
 ## Train
 
-**Train** is for project admins and server admins; reviewers do not see it.
+**Train** is for project admins and server admins; reviewers do not see it. The role in the chosen project counts: an admin of one
+project who is a reviewer in another has no Train there.
 
 - **Rules** lists the rules of the project with status, level, model, quality and the next step. **Measure** runs the gym
   for the rule as a job (see **Jobs**); **Results** opens its gym page.
@@ -135,7 +142,9 @@ their last review by severity, how many are decided, and "new commit since" when
 - **Rule folder** on the page Rules says how many commits wait and which files changed – releases and the cases of
   "Wrong". Nothing reaches the rule repository until you click **Commit and push**. In Azure DevOps that opens a pull
   request into the rule branch that completes by itself; when a policy waits for a reviewer, the page names it. **Update
-  rules** fetches what others published and keeps what waits on this server.
+  rules** fetches what others published and keeps what waits on this server. The line **Rule folder** says how many commits the
+  rule branch is ahead and when YAAR looked; opening the page looks again in the background when that is more than five minutes
+  ago.
 - When the rule branch and this server changed the same place of a rule, nothing is changed and the page names the file.
   **Take the rule branch** gives this server the rules of the branch; what it had stays in a branch of the rule folder.
   Reviews go on meanwhile with the rules this server has and say so in their result.

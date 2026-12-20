@@ -38,6 +38,7 @@ public sealed class SchemaUpgradeTests : IDisposable
         {
             await db.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
             await db.Database.ExecuteSqlRawAsync("DROP TABLE \"FindingDecisions\"", TestContext.Current.CancellationToken);
+            await db.Database.ExecuteSqlRawAsync("DROP TABLE \"StoredJobs\"", TestContext.Current.CancellationToken);
             await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"Projects\" DROP COLUMN \"AutoReview\"", TestContext.Current.CancellationToken);
         }
 
@@ -48,6 +49,7 @@ public sealed class SchemaUpgradeTests : IDisposable
             db.Projects.Add(new WebProject { Name = "demo", AutoReview = true, CreatedAt = DateTimeOffset.UtcNow });
             await db.SaveChangesAsync(TestContext.Current.CancellationToken);
             db.FindingDecisions.Add(new FindingDecision { ProjectId = db.Projects.Single().Id, Repository = "r", PullRequest = 42, SourceCommit = "c", Number = 1, RuleId = "DEMO-001", File = "src/A.cs", Line = 11, HasPlace = true, Decision = "posted", TestCase = "feedback/DEMO-001/pr42-0000aaaa.md", By = "test", At = DateTimeOffset.UtcNow });
+            db.StoredJobs.Add(new StoredJob { ProjectId = db.Projects.Single().Id, Kind = "gym", RuleId = "DEMO-001", Title = "Measure DEMO-001", Trigger = "Hand", StartedBy = "test", Queued = DateTimeOffset.UtcNow });
             await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
@@ -69,7 +71,7 @@ public sealed class SchemaUpgradeTests : IDisposable
         {
             await db.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
             await db.Database.ExecuteSqlRawAsync("DROP INDEX \"" + WebDb.DecisionIndex + "\"", TestContext.Current.CancellationToken);
-            foreach (var column in new[] { "File", "Line", "Occurrence", "HasPlace" })
+            foreach (var column in new[] { "File", "Line", "Occurrence", "HasPlace", "SharedId", "Shared" })
             {
 #pragma warning disable EF1002 // Fixed names of this test.
                 await db.Database.ExecuteSqlRawAsync($"ALTER TABLE \"FindingDecisions\" DROP COLUMN \"{column}\"", TestContext.Current.CancellationToken);
@@ -99,7 +101,7 @@ public sealed class SchemaUpgradeTests : IDisposable
             Assert.Equal(0, await DecisionPlaces.FillAsync(db, workspaces, NullLogger.Instance));
 
             var project = await db.Projects.SingleAsync(TestContext.Current.CancellationToken);
-            var store = new DbTriageStore(db, project, repository, 1);
+            var store = new DbTriageStore(db, project, repository, 1, _ => []);
             var entry = Assert.Single(store.Load(42));
             Assert.Equal(("DEMO-001", "src/A.cs", 11, "vera"), (entry.RuleId, entry.File, entry.Line!.Value, entry.By));
 

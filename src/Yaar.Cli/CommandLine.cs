@@ -133,7 +133,7 @@ internal static class CommandLine
             return 1;
         }
 
-        var result = RuleLoader.Load(root);
+        var result = ProjectService.Validate(root);
         foreach (var rule in result.Rules.OrderBy(r => r.Id, StringComparer.Ordinal))
         {
             output.WriteLine(string.Join("  ", rule.Id, Name(rule.Status), rule.Level, Name(rule.Severity), rule.Model));

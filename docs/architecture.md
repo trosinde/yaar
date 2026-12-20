@@ -27,6 +27,9 @@ How YAAR is built inside. For using YAAR, read the [user manual](manual/index.md
   and is tested without Windows; `Yaar.Manager` holds the WPF views, the tray icon and the Windows parts (task
   scheduler, autostart, single instance, updates with Velopack).
 
+`ArchitectureTests` checks the layers in every pull request: references, infrastructure, shared data read past the application
+layer, and the list of files a client may write itself.
+
 Manager and command line share the same files, so what one sets up the other sees; the manager reads them again when
 its window is activated.
 
@@ -110,6 +113,9 @@ All under `%LOCALAPPDATA%\yaar` unless set otherwise by an environment variable;
 `yaar.json` (gym models, default model, levels, release thresholds, wiki link, triage) and the branch `yaar-stats` with the
 usage records and the shared decisions on findings.
 
+Several programs use them at once, so every shared file is read, written and locked through `SharedFile` (`Yaar.Core`, change
+`lock-shared-files`): written next to the file and put in place in one step, changed under a lock in the folder `locks`.
+
 ## Shared decisions on findings
 
 Deciding is one workflow for every client, `FindingDecisions` (change `unify-finding-decisions`, decision 97): it looks at the
@@ -128,7 +134,9 @@ comments already on the pull request into "posted" (a closed YAAR thread counts 
 finding takes the old decision back first: the comment thread is answered and closed (`CloseThreadAsync`), the test case of
 "wrong" (path kept in the record) is deleted and `RulePublisher` publishes the deletion. `Findings` returns every finding with its `TriageState`; `Queue` only
 the open ones. The signed-in person comes from `connectionData` (`AzureDevOpsHost.CurrentUserAsync`). YAAR Web keeps its
-decisions in its own database; `DecisionPlaces` gives rows from the time of numbers the place of their finding at the start.
+decisions in its own database and shares them the same way (change `share-web-decisions`): `DecisionSharing` pushes new rows and reads the
+team's decisions in the background, pages read what it found last, and `TriageMatch.Merge` joins both for every client.
+`DecisionPlaces` gives rows from the time of numbers the place of their finding at the start.
 
 ## Diagnostic log
 

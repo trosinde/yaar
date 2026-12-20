@@ -96,7 +96,7 @@
     protected override async Task OnPageAsync()
     {
         Input ??= new GymInput();
-        if (Project is null || !Rights.CanSeeTrain || !Rights.CanSeeProject(Project.Id))
+        if (Project is null || !Rights.CanSeeTrain(Project.Id))
         {
             Refuse();
             return;
@@ -109,6 +109,12 @@
     private async Task LoadAsync(WebProject project)
     {
         var workspace = Workspaces.Open(project);
+        if (!workspace.HasRules)
+        {
+            Navigation.NavigateTo("/train", forceLoad: true); // fetches the rules as a job
+            return;
+        }
+
         try
         {
             var overview = await Task.Run(() => workspace.Rules());

@@ -16,14 +16,20 @@ public sealed class YaarEnvironment
     /// <param name="keyStore">The credential store, or null where there is none (not Windows).</param>
     /// <param name="handler">HTTP handler for tests; null uses the network.</param>
     /// <param name="gitEnvironment">Extra environment for git, e.g. the access header of one project (YAAR Web).</param>
+    /// <param name="cancel">Stops git, e.g. when a job of YAAR Web is stopped.</param>
     public YaarEnvironment(Func<string, string?> variables, IKeyStore? keyStore = null, HttpMessageHandler? handler = null,
-        IReadOnlyDictionary<string, string>? gitEnvironment = null)
+        IReadOnlyDictionary<string, string>? gitEnvironment = null, CancellationToken cancel = default)
     {
         ArgumentNullException.ThrowIfNull(variables);
         Variables = variables;
         KeyStore = keyStore;
         _handler = handler;
-        Git = new GitRunner { Environment = gitEnvironment ?? new Dictionary<string, string>() };
+        Git = new GitRunner
+        {
+            Environment = gitEnvironment ?? new Dictionary<string, string>(),
+            Timeout = GitRunner.ReadTimeout(variables(GitRunner.TimeoutVariable)),
+            Cancel = cancel,
+        };
     }
 
     /// <summary>The environment of the current process and user, with the Windows credential store where available.</summary>

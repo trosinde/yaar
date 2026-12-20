@@ -75,6 +75,25 @@ public sealed class WebRulePublishTests : IDisposable
         Assert.Equal((1, 0), (workspace.RulesState()!.Ahead, workspace.RulesState()!.Behind));
     }
 
+    /// <summary>Change change-web-jobs: the page shows what the server has and asks nobody; a job asks.</summary>
+    [Fact]
+    public void The_state_changes_only_when_a_job_asked_the_server()
+    {
+        var workspace = Workspace(new Uri(_bare).AbsoluteUri);
+        Assert.False(workspace.HasRules);
+        Assert.Null(workspace.RulesFetched);
+        workspace.FetchRules();
+        Assert.True(workspace.HasRules);
+        Assert.NotNull(workspace.RulesFetched);
+        OthersPush("evaluation/other.md", _ => "others\n");
+
+        Assert.Equal(0, workspace.RulesState()!.Behind);
+        workspace.FetchRules();
+
+        Assert.Equal(1, workspace.RulesState()!.Behind);
+        Assert.False(File.Exists(Path.Join(WebRules, "evaluation", "other.md")));
+    }
+
     [Fact]
     public void Push_after_somebody_else_pushed_goes_through()
     {
@@ -213,5 +232,36 @@ public sealed class WebRulePublishTests : IDisposable
 
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
         }
+    }
+
+    /// <summary>Change share-web-decisions: the branch <c>yaar-stats</c> joins the decisions of YAAR Web and of the managers.</summary>
+    [Fact]
+    public void Decisions_of_the_server_and_of_a_manager_meet_on_the_branch()
+    {
+        var web = Workspace(new Uri(_bare).AbsoluteUri);
+        web.SyncRules();
+        var byVera = new TriageEntry(new string('a', 40), "DEMO-001", "src/Demo/OrderWorker.cs", 11, TriageDecision.Skip, "Generated code", DateTimeOffset.UtcNow,
+            "vera", null, TriageRecord.NewId());
+        var manager = new TriageSharing(new YaarEnvironment(_ => null), _fixture.Rules, Path.Join(_fixture.Root, "manager-stats"));
+        var remote = manager.Remote()!;
+        var byCarla = byVera with { RuleId = "DEMO-003", Decision = TriageDecision.Wrong, By = "Carla Reviewer", Id = TriageRecord.NewId() };
+        manager.Push(remote, [TriageRecord.From(ReviewFixture.Repo, 42, byCarla)]);
+
+        Assert.True(web.SyncDecisions(ReviewFixture.Repo, [(42, byVera)]));
+
+        Assert.Equal(new[] { "Carla Reviewer", "vera" }, web.TeamDecisions(ReviewFixture.Repo, 42).Select(d => d.By).Order(StringComparer.Ordinal));
+        Assert.Equal(new[] { "Carla Reviewer", "vera" }, manager.Read(remote, ReviewFixture.Repo).Select(d => d.By).Order(StringComparer.Ordinal));
+        Assert.Single(TriageMatch.Merge([byVera], web.TeamDecisions(ReviewFixture.Repo, 42)), d => d.By == "vera");
+    }
+
+    [Fact]
+    public void Decisions_stay_on_the_server_when_the_rules_say_so()
+    {
+        OthersPush("yaar.json", text => text.Length > 0 && text.TrimEnd().EndsWith('}') ? text.TrimEnd()[..^1] + ", \"triage\": { \"shared\": false } }" : "{ \"triage\": { \"shared\": false } }");
+        var web = Workspace(new Uri(_bare).AbsoluteUri);
+        web.SyncRules();
+
+        Assert.False(web.SyncDecisions(ReviewFixture.Repo, []));
+        Assert.Empty(web.TeamDecisions(ReviewFixture.Repo, 42));
     }
 }

@@ -59,8 +59,9 @@ public sealed class Permissions
     /// webhook reviews (owner decision 19.12.2026).</summary>
     public bool CanStartReview(int projectId) => IsServerAdmin || IsProjectAdmin(projectId);
 
-    /// <summary>The area Train: rules, gym, release. Not for reviewers.</summary>
-    public bool CanSeeTrain => IsServerAdmin || _roles.ContainsValue(ProjectRole.ProjectAdmin);
+    /// <summary>The area Train of a project: rules, gym, release. Only for its admins, also when the person is admin of another project
+    /// (change fix-web-train-rights).</summary>
+    public bool CanSeeTrain(int projectId) => IsServerAdmin || IsProjectAdmin(projectId);
 
     /// <summary>The Admin entry of the activity bar.</summary>
     public bool CanSeeAdmin => IsServerAdmin || _roles.ContainsValue(ProjectRole.ProjectAdmin);
