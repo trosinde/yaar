@@ -1,0 +1,12 @@
+@* Side bar of the area Reporting (change add-web-reporting), apart from the daily work (decision 49). *@
+<nav class="side" aria-label="Reporting">
+    <h2>Reporting</h2>
+    <a class="side-item @(Active == "quality" ? "on" : "")" href="/reporting/quality">Quality</a>
+    <a class="side-item @(Active == "effectiveness" ? "on" : "")" href="/reporting/effectiveness">Rule effectiveness</a>
+    <a class="side-item @(Active == "coverage" ? "on" : "")" href="/reporting/coverage">Coverage</a>
+</nav>
+
+@code {
+    [Parameter]
+    public string Active { get; set; } = "";
+}

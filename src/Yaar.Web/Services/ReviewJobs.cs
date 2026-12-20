@@ -114,6 +114,18 @@ public sealed partial class ReviewJobs(IServiceScopeFactory scopes, WorkspaceFac
         return Add(j => j.RuleId == ruleId, project, "gym", ruleId, "", 0, "Measure " + ruleId, ReviewTrigger.Hand, by);
     }
 
+    /// <summary>Queues the reviews the quality report of a code repository still needs (change add-web-reporting): one job that
+    /// plans again when it runs and reviews what the rules of the scope do not cover. The period and options travel in
+    /// <see cref="WebJob.RuleId"/>, so the job survives a restart.</summary>
+    public WebJob EnqueueQuality(WebProject project, string repository, QualityJob options, int pullRequests, string by)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(options);
+        RequireModelAccess(project);
+        var title = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Quality report: review {pullRequests} pull request(s)");
+        return Add(j => j.Repository == repository, project, "quality", options.ToString(), repository, 0, title, ReviewTrigger.Hand, by);
+    }
+
     /// <summary>Queues a look at the rule repository: the first clone, or what is new on the branch. Asks no model.</summary>
     public WebJob EnqueueRules(WebProject project, string by)
     {
@@ -368,6 +380,22 @@ public sealed partial class ReviewJobs(IServiceScopeFactory scopes, WorkspaceFac
                 return;
             }
 
+            if (job.Kind == "quality")
+            {
+                var options = QualityJob.Parse(job.RuleId ?? "");
+                var index = workspace.CodeRepositories.ToList().IndexOf(job.Repository);
+                var steps = new Progress<ReviewStep>(s => job.Step = string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                    $"pull request {s.Index + 1} of {s.Count} · {s.Text}"));
+                var lines = await Task.Run(() =>
+                {
+                    var plan = workspace.PlanQuality(index, options.Period, options.IncludeOpen, options.Scope);
+                    return workspace.RunQuality(index, plan, Version, steps, cancel);
+                }, cancel).ConfigureAwait(false);
+                job.State = "done";
+                job.Step = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"done · {lines.Count} pull request(s)");
+                return;
+            }
+
             var progress = new Progress<ReviewProgress>(p => job.Step = p.Phase == ReviewPhase.Fetching
                 ? "fetching the pull request"
                 : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"rule {p.Done} of {p.Total}{(p.RuleId is null ? "" : " · " + p.RuleId)}"));
@@ -427,6 +455,8 @@ public sealed partial class ReviewJobs(IServiceScopeFactory scopes, WorkspaceFac
             Who = job.StoppedBy ?? job.StartedBy,
             What = job.Kind == "gym"
                 ? $"measured {job.RuleId} in {job.Project}: {job.State}"
+                : job.Kind == "quality"
+                ? $"reviews for the quality report in {job.Project}: {job.State}"
                 : $"review of pull request {job.PullRequest} in {job.Project} ({job.Trigger.ToString().ToLowerInvariant()}): {job.State}",
         });
         await db.SaveChangesAsync(CancellationToken.None).ConfigureAwait(false);
@@ -544,5 +574,30 @@ public sealed class ReviewScheduler(IServiceScopeFactory scopes, WorkspaceFactor
         }
 
         return queued;
+    }
+}
+
+/// <summary>Period and options of a quality-report job (change add-web-reporting), kept as text in the job's rule field.</summary>
+public sealed record QualityJob(ReportPeriod Period, bool IncludeOpen, QualityScope? Scope)
+{
+    public override string ToString() => string.Join('|',
+        Period.From.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+        Period.To.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+        IncludeOpen ? "open" : "completed",
+        Scope switch { QualityScope.Released => "released", QualityScope.ReleasedAndObserve => "observe", _ => "default" });
+
+    /// <summary>The options of <see cref="ToString"/>; throws on anything else.</summary>
+    public static QualityJob Parse(string text)
+    {
+        var parts = (text ?? "").Split('|');
+        if (parts.Length != 4
+            || !DateOnly.TryParseExact(parts[0], "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var from)
+            || !DateOnly.TryParseExact(parts[1], "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var to))
+        {
+            throw new InvalidOperationException("the options of the quality report job are not readable");
+        }
+
+        QualityScope? scope = parts[3] switch { "released" => QualityScope.Released, "observe" => QualityScope.ReleasedAndObserve, _ => null };
+        return new QualityJob(new ReportPeriod(from, to), parts[2] == "open", scope);
     }
 }
