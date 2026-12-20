@@ -63,6 +63,7 @@ Status 2026-12-17: changes 0–4 are merged. Changes 1, 3 and 4 wait for the own
 | 13j | `fix-web-train-rights` | YAAR Web: Train only in the projects a person administers (decision 102) | 13c | `PermissionsTests`, end-to-end tests | in progress |
 | 13k | `extend-architecture-tests` | Clients read shared data only through the application layer and write only their own files, checked in every pull request (decision 103) | 13e | `ArchitectureTests` | in progress |
 | 13l | `unify-review-schedule` | One answer to "reviewed already?" and "is it due?" for every client (decision 104) | 13e | `ReviewScheduleTests`, `ArchitectureTests` | in progress |
+| 13m | `change-web-jobs` | YAAR Web: queue per project, jobs survive a restart, Train opens without asking the rule repository (decision 105) | 13g | `WebAppTests`, `SchemaUpgradeTests`, end-to-end tests | in progress |
 | 12 | `spike-opencode-server` | Spike, no product code: can the manager hand a prompt to the installed OpenCode, show progress and answer its questions; afterwards `add-opencode-server-settings` and `add-gym-assistant` (prompt field on the gym card) | 11b | report `docs/spikes/opencode-server.md` with go or no-go | planned |
 
 Rules for every change: English only, no project data (synthetic data under `demo/` only), every task states

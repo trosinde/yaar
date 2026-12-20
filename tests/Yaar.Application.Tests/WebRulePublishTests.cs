@@ -75,6 +75,25 @@ public sealed class WebRulePublishTests : IDisposable
         Assert.Equal((1, 0), (workspace.RulesState()!.Ahead, workspace.RulesState()!.Behind));
     }
 
+    /// <summary>Change change-web-jobs: the page shows what the server has and asks nobody; a job asks.</summary>
+    [Fact]
+    public void The_state_changes_only_when_a_job_asked_the_server()
+    {
+        var workspace = Workspace(new Uri(_bare).AbsoluteUri);
+        Assert.False(workspace.HasRules);
+        Assert.Null(workspace.RulesFetched);
+        workspace.FetchRules();
+        Assert.True(workspace.HasRules);
+        Assert.NotNull(workspace.RulesFetched);
+        OthersPush("evaluation/other.md", _ => "others\n");
+
+        Assert.Equal(0, workspace.RulesState()!.Behind);
+        workspace.FetchRules();
+
+        Assert.Equal(1, workspace.RulesState()!.Behind);
+        Assert.False(File.Exists(Path.Join(WebRules, "evaluation", "other.md")));
+    }
+
     [Fact]
     public void Push_after_somebody_else_pushed_goes_through()
     {

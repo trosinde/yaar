@@ -16,6 +16,10 @@
         }
         else
         {
+            @if (_fetching)
+            {
+                <HeadContent><meta http-equiv="refresh" content="3" /></HeadContent>
+            }
             <EditForm Model="Input" method="post" FormName="train" OnSubmit="SubmitAsync">
                 <div style="display:flex;flex-direction:column;gap:20px">
                     <div class="title-row">
@@ -107,6 +111,7 @@
     private string _state = "";
     private bool _toPush;
     private bool _conflict;
+    private bool _fetching;
     private bool _canChange;
     private string? _message;
     private string? _error;
@@ -130,6 +135,22 @@
     private async Task LoadAsync(WebProject project)
     {
         var workspace = Workspaces.Open(project);
+        // The page shows what the server has and lets a job ask for news: a repository that does not answer must not hold the page.
+        var last = Queue.LastRules(project.Id);
+        if (Yaar.Application.ReviewSchedule.IsDue(workspace.RulesFetched, DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5))
+            && (last is null || (!last.Active && Yaar.Application.ReviewSchedule.IsDue(last.Finished, DateTimeOffset.UtcNow, TimeSpan.FromMinutes(1)))))
+        {
+            last = Queue.EnqueueRules(project, Rights.UserName);
+        }
+
+        if (!workspace.HasRules)
+        {
+            _fetching = last is { Active: true };
+            _state = _fetching ? "The rules are being fetched for the first time …" : "No rules yet.";
+            _error ??= last?.Error;
+            return;
+        }
+
         try
         {
             var overview = await Task.Run(() => workspace.Rules());
@@ -138,9 +159,9 @@
             var state = await Task.Run(() => workspace.RulesState());
             _changes = workspace.RulesChanges();
             _toPush = (state?.Ahead ?? 0) > 0 || _changes.Count > 0;
-            _state = state is null
-                ? "No clone yet."
-                : $"{(state.Ahead ?? 0)} commit(s) to push, {(state.Behind ?? 0)} behind, {_changes.Count} changed file(s)" + (state.FetchProblem is null ? "" : $" · {state.FetchProblem}");
+            var asked = workspace.RulesFetched?.ToLocalTime().ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+            _state = $"{(state?.Ahead ?? 0)} commit(s) to push, {(state?.Behind ?? 0)} behind{(asked is null ? "" : " at " + asked)}, {_changes.Count} changed file(s)"
+                + (last is { Active: true } ? " · asking the server for news" : last?.Error is { } problem ? $" · {problem}" : "");
         }
         catch (Exception ex) when (ex is InvalidOperationException or IOException or ArgumentException)
         {

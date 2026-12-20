@@ -11,7 +11,7 @@
         {
             <HeadContent><meta http-equiv="refresh" content="3" /></HeadContent>
         }
-        <div class="title-row"><div><h1>Jobs</h1><span class="subtle">@_jobs.Count(j => j.Active) running or waiting · runs on in the container when you close the browser</span></div></div>
+        <div class="title-row"><div><h1>Jobs</h1><span class="subtle">@_jobs.Count(j => j.Active) running or waiting · one per project at a time · goes on when you close the browser and after a restart of the server</span></div></div>
         @if (_message is not null) { <div class="notice" role="status">@_message</div> }
         <EditForm Model="Input" method="post" FormName="jobs" OnSubmit="Stop">
         <section class="card flush" aria-label="Jobs">
@@ -22,11 +22,11 @@
                         @foreach (var job in _jobs)
                         {
                             <tr>
-                                <th scope="row">@(job.Kind == "gym" ? job.Title : $"Review #{job.PullRequest} {job.Title}")<div class="hint">@job.Project · @job.Queued.ToLocalTime().ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture)</div></th>
+                                <th scope="row">@(job.Kind != "review" ? job.Title : $"Review #{job.PullRequest} {job.Title}")<div class="hint">@job.Project · @job.Queued.ToLocalTime().ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture)</div></th>
                                 <td>@(job.Trigger switch { ReviewTrigger.Schedule => "schedule", ReviewTrigger.Webhook => "webhook", _ => job.StartedBy })</td>
                                 <td><span class="state @(job.State switch { "done" => "ok", "failed" => "bad", "running" => "warn", _ => "off" })" data-testid="job-state">@job.State</span></td>
                                 <td>@job.Step@if (job.Error is not null) { <div class="hint">@job.Error</div> }</td>
-                                <td class="mono">@(job.State == "done" ? job.Findings.ToString(System.Globalization.CultureInfo.InvariantCulture) : "–")</td>
+                                <td class="mono">@(job.State == "done" && job.Kind == "review" ? job.Findings.ToString(System.Globalization.CultureInfo.InvariantCulture) : "–")</td>
                                 <td>
                                     @if (job.Active && job.StoppedBy is null && Rights.CanStartReview(job.ProjectId))
                                     {

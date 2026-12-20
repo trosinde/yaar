@@ -113,6 +113,7 @@ public sealed class ProjectWorkspace
 
         lock (RulesGate)
         {
+            File.WriteAllText(FetchMark, "");
             var rules = new RuleRepository(_environment.Git);
             if (Directory.Exists(Path.Join(RulesFolder, ".git")))
             {
@@ -369,9 +370,37 @@ public sealed class ProjectWorkspace
         }
     }
 
-    /// <summary>The rule folder against its branch: ahead (commits to push), behind, local changes.</summary>
+    /// <summary>The rule folder against its branch as of <see cref="RulesFetched"/>: ahead (commits to push), behind, local changes. Asks
+    /// no server, so a page can show it (change change-web-jobs).</summary>
     public RuleFolderState? RulesState() =>
-        Directory.Exists(Path.Join(RulesFolder, ".git")) ? new RuleRepository(_environment.Git).State(RulesFolder, _settings.RulesBranch, fetch: true) : null;
+        HasRules ? new RuleRepository(_environment.Git).State(RulesFolder, _settings.RulesBranch, fetch: false) : null;
+
+    /// <summary>The rule repository was cloned.</summary>
+    public bool HasRules => Directory.Exists(Path.Join(RulesFolder, ".git"));
+
+    /// <summary>When the server was last asked for new rules, or null.</summary>
+    public DateTimeOffset? RulesFetched => File.Exists(FetchMark) ? File.GetLastWriteTimeUtc(FetchMark) : null;
+
+    private string FetchMark => Path.Join(_settings.Folder, "rules-fetched");
+
+    /// <summary>Asks the server for new rules without changing the rule folder; the first time it clones. For a job: it can take
+    /// long.</summary>
+    public void FetchRules()
+    {
+        lock (RulesGate)
+        {
+            if (!HasRules)
+            {
+                SyncRules();
+            }
+            else if (new RuleRepository(_environment.Git).State(RulesFolder, _settings.RulesBranch, fetch: true)?.FetchProblem is { } problem)
+            {
+                throw new InvalidOperationException(problem);
+            }
+
+            File.WriteAllText(FetchMark, "");
+        }
+    }
 
     /// <summary>Files changed in the rule folder and not committed yet (pull request cases of "Wrong").</summary>
     public IReadOnlyList<string> RulesChanges()
