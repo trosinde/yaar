@@ -62,4 +62,27 @@ public sealed class RepositorySettingsTests : IDisposable
         Assert.StartsWith("Not saved: ", ex.Message, StringComparison.Ordinal);
         Assert.Equal("{ \"defaultModel\": \"model-a\" }", File.ReadAllText(Path.Join(_temp, "yade.json")));
     }
+    [Fact]
+    public void Teams_are_saved_as_reporting_teams_and_removed_when_empty()
+    {
+        var settings = RuleConfigFile.Settings(_temp) with { Teams = "Weighing: src/Weighing, \\src\\Tare\\\n\nLims:src/Lims/" };
+
+        RuleConfigFile.Save(_temp, settings);
+
+        var teams = RuleConfigFile.Load(_temp).Reporting.Teams;
+        Assert.Equal(new[] { "Weighing", "Lims" }, teams.Select(t => t.Name));
+        Assert.Equal(new[] { "src/Weighing/", "src/Tare/" }, teams[0].Paths);
+        Assert.Equal("Weighing: src/Weighing/, src/Tare/\nLims: src/Lims/", RuleConfigFile.Settings(_temp).Teams);
+
+        RuleConfigFile.Save(_temp, RuleConfigFile.Settings(_temp) with { Teams = "" });
+        Assert.Empty(RuleConfigFile.Load(_temp).Reporting.Teams);
+        Assert.DoesNotContain("reporting", File.ReadAllText(Path.Join(_temp, "yade.json")), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("Weighing src/Weighing/", "Teams: \"Weighing src/Weighing/\" – write one team per line as name: path, path (e.g. Weighing: src/Weighing/).")]
+    [InlineData("Weighing:", "Teams: \"Weighing:\" – write one team per line as name: path, path (e.g. Weighing: src/Weighing/).")]
+    [InlineData("A: x/\na: y/", "Teams: the name \"a\" is used twice.")]
+    public void Wrong_teams_say_what_is_wrong(string text, string message) =>
+        Assert.Equal(message, Assert.Throws<ArgumentException>(() => RuleConfigFile.ParseTeams(text)).Message);
 }

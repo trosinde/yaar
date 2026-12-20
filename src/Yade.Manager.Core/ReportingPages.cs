@@ -133,6 +133,7 @@ public sealed class QualityReportViewModel : ReportPageViewModel
 {
     private readonly ITrainNavigator _navigator;
     private bool _includeOpen = true;
+    private string _groupBy = "path";
     private QualityPlan? _plan;
     private QualityReport? _report;
     private string? _message;
@@ -148,6 +149,28 @@ public sealed class QualityReportViewModel : ReportPageViewModel
 
     public bool IncludeOpen { get => _includeOpen; set => Set(ref _includeOpen, value); }
 
+    /// <summary>"Group by": path or team; team only when <c>reporting.teams</c> has teams (change add-report-grouping).</summary>
+    public static IReadOnlyList<string> GroupOptions { get; } = ["path", "team"];
+
+    public string GroupBy
+    {
+        get => _groupBy;
+        set
+        {
+            if (Set(ref _groupBy, value == "team" ? "team" : "path"))
+            {
+                OnPropertyChanged(nameof(Groups));
+                OnPropertyChanged(nameof(GroupTitle));
+            }
+        }
+    }
+
+    public bool HasTeams => _report is { Teams.Count: > 0 };
+
+    public string GroupTitle => _groupBy == "team" && HasTeams ? "Findings by team" : "Hotspots by path";
+
+    public IReadOnlyList<CountRow> Groups => _report is not { } r ? [] : _groupBy == "team" && r.Teams.Count > 0 ? r.Teams : r.Hotspots;
+
     public QualityReport? Report
     {
         get => _report;
@@ -158,6 +181,9 @@ public sealed class QualityReportViewModel : ReportPageViewModel
             OnPropertyChanged(nameof(Months));
             OnPropertyChanged(nameof(Levels));
             OnPropertyChanged(nameof(Cards));
+            OnPropertyChanged(nameof(HasTeams));
+            OnPropertyChanged(nameof(Groups));
+            OnPropertyChanged(nameof(GroupTitle));
             ExportCommand.Refresh();
         }
     }
