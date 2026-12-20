@@ -97,6 +97,14 @@ public sealed class ReportingPagesTests : IDisposable
         var file = Assert.Single(_manager.Shell.Opened);
         Assert.EndsWith(".md", file, StringComparison.Ordinal);
         Assert.Contains("# Quality report · demo", File.ReadAllText(file), StringComparison.Ordinal);
+
+        page.Compare = true;
+        await page.Loading;
+        Assert.StartsWith("Compared with ", page.ComparisonText, StringComparison.Ordinal);
+        Assert.Contains(" · no reviewed PR in ", page.Cards[0].Note, StringComparison.Ordinal);
+        Assert.Contains(page.Report!.Rules, r => r.Trend == "new");
+        page.ExportCommand.Execute(null);
+        Assert.Contains("## Compared with ", File.ReadAllText(_manager.Shell.Opened[^1]), StringComparison.Ordinal);
     }
 
     [Fact]
