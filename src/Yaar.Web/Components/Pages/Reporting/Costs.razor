@@ -40,7 +40,7 @@
                 }
                 @if (_overview?.Report is { } report)
                 {
-                    var year = report.Years.FirstOrDefault(y => y.Year == _year) ?? report.Years.FirstOrDefault(y => y.Running) ?? report.Years.FirstOrDefault();
+                    var year = report.Years.FirstOrDefault(y => y.Year == _year) ?? report.Years.FirstOrDefault(y => y.Running) ?? (report.Years.Count > 0 ? report.Years[0] : null);
                     <section class="card" aria-label="Cost per month" data-testid="cost-chart">
                         <h2>Cost per month</h2>
                         @if (year is null || year.Months.Count == 0)
@@ -84,7 +84,7 @@
                     </section>
                     @if (year is not null)
                     {
-                        var month = year.Months.FirstOrDefault(m => m.Month == _month) ?? year.Months.FirstOrDefault(m => m.Running) ?? year.Months.LastOrDefault();
+                        var month = year.Months.FirstOrDefault(m => m.Month == _month) ?? year.Months.FirstOrDefault(m => m.Running) ?? (year.Months.Count > 0 ? year.Months[^1] : null);
                         <section class="card flush" aria-label="Months">
                             <h2>@($"Months of {year.Year}")</h2>
                             <div class="scroll">
