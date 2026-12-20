@@ -9,23 +9,30 @@ reads again with the other filters.
 
 ## Quality report
 
-Where does pull request quality stand against the **released** rules?
+Where does pull request quality stand against the rules in scope? **Rules** in the filter row chooses **released** (what
+the pipeline gate would say) or **released and observe** (where the project stands before rules are released). A
+project without any released rule starts with released and observe and says so; observe findings are never posted.
+Choosing **released** there shows no number at all, never a misleading 0 %.
 
 ![The quality report: 18 % of the pull requests with critical or major, 0.4 findings per reviewed pull request, cost of the report, pull requests per month by worst finding, findings by level, hotspots by path](images/quality-report.png)
 
 Completed pull requests count by their close date, open ones by creation ("with open pull requests"). **Mine** keeps only
 your own pull requests – those of the person signed in to Azure DevOps – so authors can look at their own work; the
 report never names other people. The plan above
-the cards says how many pull requests the period has and how many are reviewed. **Review n new PRs · ≈ …** asks once
-and reviews those without a saved review at their current commit – completed ones with the released rules, open ones
-with observe and released, so their observe findings still reach "Go through findings". Unchanged pull requests are
-skipped, so a stopped run continues next time. Nothing is posted.
+the cards says how many pull requests the period has and how many are reviewed – the same number as in the cards: a pull
+request counts once its saved review at the current commit ran every rule in scope. Reviews of a review run are reused,
+so they are never paid twice. Pull requests reviewed only at an older commit are named and left out. **Review n new PRs ·
+≈ …** asks once and reviews the pull requests not covered yet – completed ones with the rules in scope, open ones with
+observe and released, so their observe findings still reach "Go through findings". A stopped run continues next time.
+Nothing is posted.
 
 The report shows:
 
 - the share of pull requests with critical or major findings, findings per reviewed pull request, **fixed before merge**
   and the cost,
 - pull requests per month by their worst finding (red critical, yellow major, grey minor, green clean),
+- with observe in scope: how many findings come from observe rules, and "observe" next to such rules and pull requests;
+  an empty section says why (no finding of the rules in scope, or no rule in scope),
 - findings by level – L1 and L2 can be left to YAAR; L3 and L4 show where architects are still needed,
 - hotspots by folder – or, with teams in the project settings, **Group by** team: findings and pull requests per team
   (files of no team as "no team") –, a table by rule with the share of findings you confirmed, and the most notable
