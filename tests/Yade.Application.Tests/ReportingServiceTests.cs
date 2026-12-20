@@ -42,6 +42,7 @@ public sealed class ReportingServiceTests : IDisposable
         Assert.Equal("src/Demo/", Assert.Single(report.Hotspots).Name);
         Assert.Equal(3, report.Levels.Sum(l => l.Count));
         Assert.Contains("# Quality report · demo", report.ToMarkdown(), StringComparison.Ordinal);
+        Assert.Contains("<h1>Quality report · demo</h1>", report.ToHtml(), StringComparison.Ordinal);
         Assert.Equal(0, report.Fixed.PullRequests);
         Assert.Equal("no completed PR was reviewed at an earlier commit", report.FixedText);
     }

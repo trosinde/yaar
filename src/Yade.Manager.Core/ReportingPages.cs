@@ -392,8 +392,10 @@ public sealed class QualityReportViewModel : ReportPageViewModel
         Directory.CreateDirectory(folder);
         var file = Path.Join(folder, $"{Project.Name}-quality-{_report!.Period.From:yyyy-MM-dd}-{_report.Period.To:yyyy-MM-dd}.md".Replace(' ', '-'));
         File.WriteAllText(file, _report.ToMarkdown() + (_comparison?.ToMarkdown(_report) ?? ""));
-        Context.Log.Info("report", "exported " + file);
-        Message = "Exported: " + file;
+        var html = Path.ChangeExtension(file, ".html");
+        File.WriteAllText(html, _report.ToHtml());
+        Context.Log.Info("report", "exported " + file + " and " + html);
+        Message = "Exported: " + file + " and .html (print it to PDF from the browser)";
         Context.Shell.OpenUrl(file);
     }
 
@@ -435,6 +437,8 @@ public sealed class EffectivenessViewModel : ReportPageViewModel
     private readonly ITrainNavigator _navigator;
     private EffectivenessRowViewModel? _selected;
     private string _summary = "";
+    private string? _message;
+    private int _pending;
 
     public EffectivenessViewModel(ManagerContext context, Project project, ITrainNavigator navigator, Action? open = null) : base(context, project, 60, open)
     {
@@ -442,6 +446,7 @@ public sealed class EffectivenessViewModel : ReportPageViewModel
         ThreadsCommand = new RelayCommand(() => Load(threads: true));
         ReleaseCommand = new RelayCommand(() => _navigator.OpenRule(_selected!.Row.RuleId, release: true), () => _selected is { Row.Status: RuleStatus.Observe });
         GymCommand = new RelayCommand(() => _navigator.Measure([_selected!.Row.RuleId]), () => _selected is not null);
+        CollectCommand = new AsyncCommand(CollectAsync, () => !IsBusy);
         Reload();
     }
 
@@ -465,6 +470,12 @@ public sealed class EffectivenessViewModel : ReportPageViewModel
     public string Summary { get => _summary; private set => Set(ref _summary, value); }
 
     public RelayCommand ThreadsCommand { get; }
+
+    /// <summary>"Collect statistics now": the usage records of this computer into the branch yade-stats (as
+    /// <c>yade stats collect</c>), then the report again (change polish-reporting).</summary>
+    public AsyncCommand CollectCommand { get; }
+
+    public string? Message { get => _message; private set => Set(ref _message, value); }
 
     public RelayCommand ReleaseCommand { get; }
 
@@ -493,11 +504,14 @@ public sealed class EffectivenessViewModel : ReportPageViewModel
             return;
         }
 
+        var stats = Context.Stats;
         Loading = LoadLatest("Reading saved reviews and decisions …", (EffectivenessReport? report, string? problem) () =>
         {
             try
             {
-                return (reporting.Effectiveness(project, period.Start), null);
+                var report = reporting.Effectiveness(project, period.Start);
+                _pending = stats.Pending(project.Rules, null);
+                return (report, null);
             }
             catch (Exception ex) when (Expected(ex))
             {
@@ -507,8 +521,40 @@ public sealed class EffectivenessViewModel : ReportPageViewModel
         }, loaded => Apply(loaded.report, loaded.problem));
     }
 
+    /// <summary>"3 usage records of this computer not collected yet", or null when all are collected.</summary>
+    public string? PendingText => _pending switch
+    {
+        0 => null,
+        1 => "1 usage record of this computer not collected yet",
+        var n => string.Create(CultureInfo.InvariantCulture, $"{n} usage records of this computer not collected yet"),
+    };
+
+    private async Task CollectAsync()
+    {
+        var stats = Context.Stats;
+        var project = Project;
+        try
+        {
+            var result = await Context.Jobs.Run("Collect usage statistics of " + project.Name, (step, _) =>
+            {
+                step.Report("into the branch yade-stats of the rule repository …");
+                return stats.Collect(project.Rules, null);
+            }).ConfigureAwait(true);
+            Message = result.Failed
+                ? "Not collected: " + string.Join("; ", result.Problems.Concat(result.Repositories.Select(r => r.Error).OfType<string>()))
+                : string.Create(CultureInfo.InvariantCulture, $"Collected: {result.Repositories.Sum(r => r.Stored)} usage records stored.");
+        }
+        catch (Exception ex) when (Expected(ex))
+        {
+            Message = "Not collected: " + ex.Message;
+        }
+
+        Reload();
+    }
+
     private void Apply(EffectivenessReport? report, string? problem)
     {
+        OnPropertyChanged(nameof(PendingText));
         var keep = _selected?.Row.RuleId;
         Rows.Clear();
         foreach (var row in report?.Rules ?? [])
