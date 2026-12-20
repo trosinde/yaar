@@ -295,7 +295,7 @@ public sealed class ProjectWorkspace
 
         Team[(RulesFolder, repository)] = sharing.Read(remote, repository)
             .GroupBy(d => d.PullRequest)
-            .ToDictionary(g => g.Key, g => (IReadOnlyList<TriageEntry>)[.. g.Select(d => d.ToEntry())]);
+            .ToDictionary<IGrouping<int, TriageRecord>, int, IReadOnlyList<TriageEntry>>(g => g.Key, g => [.. g.Select(d => d.ToEntry())]);
         return true;
     }
 
