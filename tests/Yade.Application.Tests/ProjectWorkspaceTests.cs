@@ -1,4 +1,5 @@
 using System.Text;
+using Yade.Core;
 
 namespace Yade.Application.Tests;
 
@@ -62,6 +63,26 @@ public sealed class ProjectWorkspaceTests : IDisposable
         Assert.Empty(pullRequests);
         var problem = Assert.Single(problems);
         Assert.DoesNotContain("project-token", problem, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Measures_releases_and_pushes_a_rule()
+    {
+        var bare = _fixture.RulesWithRemote();
+        using var routing = new ReviewFixture.Routing(_fixture.Azure);
+        var workspace = Workspace(routing, new Uri(bare).AbsoluteUri);
+        Assert.Contains(workspace.Rules().Rows, r => r.Id == "DEMO-001");
+
+        var measured = workspace.Measure("DEMO-001", cancel: TestContext.Current.CancellationToken);
+
+        Assert.NotEmpty(measured.Models);
+        Assert.NotNull(workspace.GymResults("DEMO-001").Table);
+        var outcome = workspace.Release("DEMO-001", RuleStatus.Observe);
+        Assert.True(outcome.Committed, outcome.Message);
+        Assert.True(workspace.RulesState()!.Ahead > 0);
+        workspace.Push("test");
+        Assert.Equal(0, workspace.RulesState()!.Ahead);
+        Assert.Empty(workspace.RulesChanges());
     }
 
     [Fact]

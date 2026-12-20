@@ -159,6 +159,13 @@ jobs:
           dotnet test --project tests/Yade.Web.EndToEnd/Yade.Web.EndToEnd.csproj -c Release --no-build
           --report-xunit-trx --results-directory TestResults/review
 
+      - name: End-to-end (gym with the fake model)
+        env:
+          YADE_WEB_E2E_STAGE: gym
+        run: >
+          dotnet test --project tests/Yade.Web.EndToEnd/Yade.Web.EndToEnd.csproj -c Release --no-build
+          --report-xunit-trx --results-directory TestResults/gym
+
       - name: Restart the container
         run: |
           docker compose -f deploy/web/docker-compose.yml -f tests/Yade.Web.EndToEnd/docker-compose.e2e.yml restart yade-web

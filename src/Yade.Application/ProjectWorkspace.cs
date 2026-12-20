@@ -1,5 +1,6 @@
 using System.Text;
 using Yade.Core;
+using Yade.Core.Gym;
 using Yade.Core.Review;
 
 namespace Yade.Application;
@@ -42,7 +43,14 @@ public sealed class ProjectWorkspace
             ["YADE_REVIEWS"] = Path.Join(settings.Folder, "reviews"),
             ["YADE_STATS"] = Path.Join(settings.Folder, "stats"),
         };
-        _environment = new YadeEnvironment(name => variables.GetValueOrDefault(name), null, handler, GitAccess(settings.Token));
+        var git = new Dictionary<string, string>(GitAccess(settings.Token), StringComparer.Ordinal)
+        {
+            ["GIT_AUTHOR_NAME"] = "YADE Web",
+            ["GIT_AUTHOR_EMAIL"] = "yade-web@localhost",
+            ["GIT_COMMITTER_NAME"] = "YADE Web",
+            ["GIT_COMMITTER_EMAIL"] = "yade-web@localhost",
+        };
+        _environment = new YadeEnvironment(name => variables.GetValueOrDefault(name), null, handler, git);
     }
 
     public string Name => _settings.Name;
@@ -195,6 +203,86 @@ public sealed class ProjectWorkspace
         ArgumentNullException.ThrowIfNull(pullRequest);
         var saved = Load(pullRequest.Repository, pullRequest.PullRequest.Id);
         return saved is null || !string.Equals(saved.SourceCommit, pullRequest.PullRequest.SourceCommit, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Clones the rule repository when there is no clone yet; an existing clone stays as it is (local commits
+    /// and cases are kept until they are pushed).</summary>
+    public void EnsureRules()
+    {
+        if (!Directory.Exists(Path.Join(RulesFolder, ".git")))
+        {
+            SyncRules();
+        }
+    }
+
+    /// <summary>The rules with their next step (change add-web-gym).</summary>
+    public RulesOverview Rules()
+    {
+        EnsureRules();
+        return ProjectService.Overview(RulesFolder, activeOnly: false);
+    }
+
+    /// <summary>Measures one rule in the gym with the gym models of <c>yade.json</c> and saves the result in the rule
+    /// folder.</summary>
+    public MeasureResult Measure(string ruleId, IProgress<GymEvent>? progress = null, CancellationToken cancel = default)
+    {
+        EnsureRules();
+        WriteModels();
+        var gym = new GymService(_environment);
+        var prepared = gym.Prepare(new GymMeasureRequest(RulesFolder, ruleId, ModelsFile: ModelsFile, RunsFolder: Path.Join(_settings.Folder, "gym-runs")));
+        using var measurement = prepared.Measurement
+            ?? throw new InvalidOperationException(string.Join("; ", new[] { prepared.Error }.Concat(prepared.Problems).Where(p => !string.IsNullOrWhiteSpace(p))));
+        var result = gym.Run(measurement, progress, cancel);
+        GymService.SaveResult(measurement, result);
+        return result;
+    }
+
+    /// <summary>The stored gym results of a rule.</summary>
+    public GymShowResult GymResults(string ruleId)
+    {
+        EnsureRules();
+        if (File.Exists(ModelsFile) is false && _settings.ModelEndpoint is not null)
+        {
+            WriteModels();
+        }
+
+        return new GymService(_environment).Show(RulesFolder, ruleId, list: false, File.Exists(ModelsFile) ? ModelsFile : null);
+    }
+
+    /// <summary>Releases a rule as observe or released with a commit in the local rule folder; <see cref="Push"/> sends it.</summary>
+    public ReleaseOutcome Release(string ruleId, RuleStatus status)
+    {
+        EnsureRules();
+        return new GymService(_environment).Release(RulesFolder, ruleId, status, null, null, null, commit: true);
+    }
+
+    /// <summary>The rule folder against its branch: ahead (commits to push), behind, local changes.</summary>
+    public RuleFolderState? RulesState() =>
+        Directory.Exists(Path.Join(RulesFolder, ".git")) ? new RuleRepository(_environment.Git).State(RulesFolder, _settings.RulesBranch, fetch: true) : null;
+
+    /// <summary>Files changed in the rule folder and not committed yet (pull request cases of "Wrong").</summary>
+    public IReadOnlyList<string> RulesChanges()
+    {
+        if (!Directory.Exists(Path.Join(RulesFolder, ".git")))
+        {
+            return [];
+        }
+
+        var status = _environment.Git.Run(RulesFolder, "status", "--porcelain");
+        return status.Succeeded ? [.. status.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)] : [];
+    }
+
+    /// <summary>Commits the local changes of the rule folder (if any) and pushes the branch to the rule repository.</summary>
+    public string Push(string by)
+    {
+        EnsureRules();
+        if (RulesChanges().Count > 0)
+        {
+            _environment.Git.Check(RulesFolder, "add", "--all");
+            _environment.Git.Check(RulesFolder, "commit", "--quiet", "-m", $"YADE Web: cases and changes from {by}");
+        }
+
+        return new RuleRepository(_environment.Git).Push(RulesFolder, _settings.RulesBranch);
     }
 
     private string Redact(string message)
