@@ -81,6 +81,7 @@ public sealed class ToDoPageViewModel : BusyViewModel
     private string? _problem;
     private int _undecided;
     private bool _loaded;
+    private ReviewPulse? _pulse;
 
     public ToDoPageViewModel(ManagerContext context, ReviewSession session, IReviewNavigator review, ITrainNavigator train)
     {
@@ -97,6 +98,7 @@ public sealed class ToDoPageViewModel : BusyViewModel
         OpenRuleCommand = new RelayCommand(r => _train.OpenRule(((WaitingRule)r!).RuleId), r => r is WaitingRule);
         OpenReviewCommand = new RelayCommand(() => _review.OpenPullRequests());
         OpenTrainCommand = new RelayCommand(() => _train.OpenRules());
+        OpenReportingCommand = new RelayCommand(() => _review.OpenQualityReport());
         Reload();
     }
 
@@ -161,13 +163,30 @@ public sealed class ToDoPageViewModel : BusyViewModel
 
     public RelayCommand OpenTrainCommand { get; }
 
+    /// <summary>"Open reporting" at the tile with the critical and major share.</summary>
+    public RelayCommand OpenReportingCommand { get; }
+
+    /// <summary>The numbers of the two tiles (change add-todo-report-tiles); null until read or when not readable.</summary>
+    public ReviewPulse? Pulse
+    {
+        get => _pulse;
+        private set
+        {
+            Set(ref _pulse, value);
+            OnPropertyChanged(nameof(HasPulse));
+        }
+    }
+
+    public bool HasPulse => _pulse is not null && ShowsReview;
+
     public void Reload() => Loading = LoadLatest("Reading pull requests and rules …", () =>
     {
         var (rows, problem) = WaitingCounts.ReadPullRequests(_context, _session);
-        return (rows, rules: WaitingCounts.ReadRules(_session), ready: _session.Readiness(), problem);
+        return (rows, rules: WaitingCounts.ReadRules(_session), ready: _session.Readiness(), pulse: _session.Pulse(), problem);
     }, loaded =>
     {
         _loaded = true;
+        Pulse = loaded.pulse;
         Problem = loaded.problem;
         if (loaded.rows is not null)
         {
