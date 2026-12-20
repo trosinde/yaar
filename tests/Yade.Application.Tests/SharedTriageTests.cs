@@ -154,7 +154,7 @@ public sealed class SharedTriageTests : IDisposable
     }
 
     [Fact]
-    public void Switched_off_decisions_stay_on_the_computer()
+    public async Task Switched_off_decisions_stay_on_the_computer()
     {
         var bare = _fixture.RulesWithRemote();
         RuleConfigFile.Save(_fixture.Rules, RuleConfigFile.Settings(_fixture.Rules) with { ShareDecisions = false });
@@ -162,7 +162,7 @@ public sealed class SharedTriageTests : IDisposable
         workflow.Run([Assert.Single(workflow.PullRequests()).PullRequest], ReviewFixture.DemoRule, skipUnchanged: false, "0.0.0-test", cancel: TestContext.Current.CancellationToken);
 
         workflow.Decide(Assert.Single(workflow.Queue([42])), TriageDecision.Skip, null);
-        workflow.Sharing.Wait(TestContext.Current.CancellationToken);
+        await workflow.Sharing;
 
         Assert.Equal(0, workflow.NotShared());
         Assert.False(_git.Run(bare, "rev-parse", "--verify", "yade-stats").Succeeded);
