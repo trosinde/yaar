@@ -341,17 +341,11 @@ public static class ReviewStore
         }
 
         var prefix = CacheLayout.Key(new Uri(repositoryUrl)) + "-pr";
-        var list = new List<(ReviewResult, DateTimeOffset)>();
-        foreach (var file in Directory.EnumerateFiles(folder, prefix + "*.json"))
-        {
-            if (int.TryParse(Path.GetFileNameWithoutExtension(file)[prefix.Length..], NumberStyles.None, CultureInfo.InvariantCulture, out _)
-                && Read(file) is { } review)
-            {
-                list.Add((review, File.GetLastWriteTimeUtc(file)));
-            }
-        }
-
-        return list;
+        return [.. Directory.EnumerateFiles(folder, prefix + "*.json")
+            .Where(f => int.TryParse(Path.GetFileNameWithoutExtension(f)[prefix.Length..], NumberStyles.None, CultureInfo.InvariantCulture, out _))
+            .Select(f => (Review: Read(f), Saved: (DateTimeOffset)File.GetLastWriteTimeUtc(f)))
+            .Where(r => r.Review is not null)
+            .Select(r => (r.Review!, r.Saved))];
     }
 
     private static void SaveHistory(string folder, ReviewResult result, string json)
