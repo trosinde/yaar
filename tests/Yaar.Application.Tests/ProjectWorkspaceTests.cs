@@ -40,6 +40,43 @@ public sealed class ProjectWorkspaceTests : IDisposable
     }
 
     [Fact]
+    public void Estimates_and_today_come_from_the_projects_own_reviews()
+    {
+        var bare = _fixture.RulesWithRemote();
+        using var routing = new ReviewFixture.Routing(_fixture.Azure);
+        var workspace = Workspace(routing, new Uri(bare).AbsoluteUri);
+        workspace.Review(ReviewFixture.Repo, 42, "test", cancel: TestContext.Current.CancellationToken);
+
+        // Change add-web-cost-estimate: rules × pull requests, the gym by cases × models × runs, today's reviews.
+        var review = workspace.EstimateReview(2);
+        Assert.True(review.Calls > 0);
+        Assert.Equal(0, review.Calls % 2);
+        var rule = workspace.Rules().Rows[0].Id;
+        Assert.True(workspace.EstimateMeasure([rule]).Calls >= 0);
+        Assert.Throws<ArgumentException>(() => workspace.EstimateMeasure(["NO-SUCH-RULE"]));
+        var today = workspace.Today(DateTimeOffset.Now);
+        Assert.True(today.TodayCalls > 0);
+    }
+
+    [Fact]
+    public void Reports_of_a_code_repository_come_from_its_saved_reviews()
+    {
+        var bare = _fixture.RulesWithRemote();
+        using var routing = new ReviewFixture.Routing(_fixture.Azure);
+        var workspace = Workspace(routing, new Uri(bare).AbsoluteUri);
+        workspace.Review(ReviewFixture.Repo, 42, "test", cancel: TestContext.Current.CancellationToken);
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        var period = new ReportPeriod(today.AddDays(-90), today);
+
+        // Change add-web-reporting: the same services as the manager and the command line, one code repository at a time.
+        var plan = workspace.PlanQuality(0, period, includeOpen: true, QualityScope.ReleasedAndObserve);
+        var report = workspace.Quality(0, plan, today);
+        Assert.Equal("demo", report.Project);
+        Assert.NotNull(workspace.CompareQuality(0, report, includeOpen: true, today));
+        Assert.Throws<ArgumentOutOfRangeException>(() => workspace.Quality(1, plan, today));
+    }
+
+    [Fact]
     public void A_new_commit_needs_a_new_review()
     {
         var bare = _fixture.RulesWithRemote();

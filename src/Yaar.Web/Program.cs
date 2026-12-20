@@ -19,7 +19,8 @@ builder.Services.AddSingleton(_ => new CertificateStore(paths.Tls, WebPaths.Host
 builder.Services.AddSingleton<SetupState>();
 builder.Services.AddSingleton(new ConnectionCheckService());
 builder.Services.AddSingleton<SecretBox>();
-builder.Services.AddDbContext<WebDb>(options => options.UseSqlite($"Data Source={paths.Database}"));
+builder.Services.AddSingleton<Confirmations>();
+builder.Services.AddDbContext<WebDb>(options => options.UseSqlite(WebDb.ConnectionString(paths.Database)));
 builder.Services.AddDataProtection().SetApplicationName("Yaar.Web").PersistKeysToFileSystem(new DirectoryInfo(paths.Keys));
 
 builder.Services
@@ -122,6 +123,51 @@ app.MapGet("/project/select", (string name, string? back, HttpContext context) =
         MaxAge = TimeSpan.FromDays(365),
     });
     return Results.LocalRedirect(back is { Length: > 0 } && back.StartsWith('/') && !back.StartsWith("//", StringComparison.Ordinal) ? back : "/");
+}).RequireAuthorization();
+
+// Downloads of the quality report (change add-web-reporting): the chosen project of the person, the options of the page, saved
+// reviews only, so a download costs nothing.
+app.MapGet("/reporting/quality/export", async (HttpContext context, ProjectStore store, WorkspaceFactory workspaces, string? format,
+    string? from, string? to, string? open, string? scope, string? compare, string? group, string? repo) =>
+{
+    var rights = await store.PermissionsOfAsync(context.User);
+    if (CurrentProject.Pick(context, rights.Visible(await store.AllAsync())) is not { } project)
+    {
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    }
+
+    var workspace = workspaces.Open(project);
+    if (workspace.CodeRepositories.Count == 0)
+    {
+        return Results.NotFound();
+    }
+
+    var today = DateOnly.FromDateTime(DateTime.Now);
+    var query = ReportQuery.Read(from, to, open, scope, compare, group, repo, today, workspace.CodeRepositories.Count);
+    var report = await Task.Run(() => workspace.Quality(query.Repository,
+        workspace.PlanQuality(query.Repository, query.Period, query.IncludeOpen, query.Scope), today));
+    var html = format == "html";
+    var name = string.Create(System.Globalization.CultureInfo.InvariantCulture,
+        $"yaar-quality-{project.Name}-{query.Period.From:yyyy-MM-dd}-{query.Period.To:yyyy-MM-dd}.{(html ? "html" : "md")}");
+    return Results.File(System.Text.Encoding.UTF8.GetBytes(html ? report.ToHtml() : report.ToMarkdown()),
+        html ? "text/html; charset=utf-8" : "text/markdown; charset=utf-8", name);
+}).RequireAuthorization();
+
+// Downloads of the cost overview (change add-web-costs): admins of the chosen project and server admins only.
+app.MapGet("/reporting/costs/export", async (HttpContext context, ProjectStore store, WorkspaceFactory workspaces, string? format, string? planned) =>
+{
+    var rights = await store.PermissionsOfAsync(context.User);
+    if (CurrentProject.Pick(context, rights.Visible(await store.AllAsync())) is not { } project || !rights.CanSeeCosts(project.Id))
+    {
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    }
+
+    int? rules = int.TryParse(planned, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n) && n <= 10_000 ? n : null;
+    var overview = await Task.Run(() => workspaces.Open(project).Costs(false, rules, DateTimeOffset.Now));
+    var csv = format == "csv";
+    var name = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"yaar-costs-{project.Name}.{(csv ? "csv" : "md")}");
+    return Results.File(System.Text.Encoding.UTF8.GetBytes(csv ? overview.Report.ToCsv() : overview.Report.ToMarkdown(project.Name)),
+        csv ? "text/csv; charset=utf-8" : "text/markdown; charset=utf-8", name);
 }).RequireAuthorization();
 
 // Service hook of Azure DevOps Server per project (change add-web-webhook): checks the project's secret, reads only the

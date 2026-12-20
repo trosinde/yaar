@@ -3,6 +3,7 @@
 @inherits WebPage
 @inject WorkspaceFactory Workspaces
 @inject ReviewJobs Queue
+@inject Confirmations Confirm
 @* Train · gym of one rule: the stored result table (models × cases, runs, cost) and the release buttons, as in the manager. *@
 
 <Shell Area="train" Title="@($"Gym {Id}")">
@@ -38,6 +39,19 @@
                         }
                     </div>
                     <ModelAccessNotice Project="Project" Rights="Rights" />
+                    @if (_estimate is not null)
+                    {
+                        <section class="card" aria-label="Confirm the measurement" data-testid="confirm">
+                            <h2>@($"Measure {_measureRule}?")</h2>
+                            <p data-testid="estimate">@_estimate.Text</p>
+                            @if (_estimate.BasisText is { } basis)
+                            {
+                                <p class="hint">@basis</p>
+                            }
+                            <input type="hidden" name="Input.Token" value="@_token" />
+                            <div class="actions"><button type="submit" name="Input.Action" value="@($"start-measure:{_measureRule}")" class="btn primary">Start</button><a class="btn" href="@($"/train/rule?id={Uri.EscapeDataString(Id)}")">Cancel</a></div>
+                        </section>
+                    }
                     @if (_message is not null)
                     {
                         <div class="notice ok" role="status">@_message</div>
@@ -86,6 +100,9 @@
     private bool _canChange;
     private string? _message;
     private string? _error;
+    private Yaar.Application.CostEstimate? _estimate;
+    private string _token = "";
+    private string _measureRule = "";
 
     [SupplyParameterFromQuery(Name = "id")]
     private string Id { get; set; } = "";
@@ -143,12 +160,18 @@
         var workspace = Workspaces.Open(Project);
         try
         {
-            switch (Input.Action)
+            // "start-measure:<rule>" confirms the shown estimate; the rule is the one of this page, never the posted text.
+            var action = Input.Action.StartsWith("start-measure:", StringComparison.Ordinal) ? "start-measure" : Input.Action;
+            switch (action)
             {
                 case "measure":
-                    Queue.EnqueueGym(Project, _row.Id, Rights.UserName);
-                    Navigation.NavigateTo("/jobs", forceLoad: true);
-                    return;
+                case "start-measure":
+                    if (Project.HasModelAccess && Measure(Project, _row.Id, start: action == "start-measure"))
+                    {
+                        return;
+                    }
+
+                    break;
                 case "observe":
                 case "released":
                     var status = Input.Action == "observe" ? Yaar.Core.RuleStatus.Observe : Yaar.Core.RuleStatus.Released;
@@ -165,8 +188,28 @@
         await LoadAsync(Project);
     }
 
+    /// <summary>Shows the estimate of measuring <paramref name="rule"/>, or queues it when the shown estimate was confirmed
+    /// (change add-web-cost-estimate). True when the page moved on to Jobs.</summary>
+    private bool Measure(WebProject project, string rule, bool start)
+    {
+        string[] selection = [rule];
+        if (start && Confirm.Verify(Input.Token, project.Id, "gym", selection, Rights.UserId))
+        {
+            Queue.EnqueueGym(project, rule, Rights.UserName);
+            Navigation.NavigateTo("/jobs", forceLoad: true);
+            return true;
+        }
+
+        _measureRule = rule;
+        _estimate = Workspaces.Open(project).EstimateMeasure(selection);
+        _token = Confirm.Sign(project.Id, "gym", selection, Rights.UserId);
+        return false;
+    }
+
     private sealed class GymInput
     {
         public string Action { get; set; } = "";
+
+        public string Token { get; set; } = "";
     }
 }

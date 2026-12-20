@@ -74,4 +74,17 @@ public sealed class PermissionsTests
     [InlineData("Owner", null)]
     public void Posted_roles_are_read_strictly(string value, ProjectRole? expected) =>
         Assert.Equal(expected, FormValues.Parse(value));
+
+    [Fact]
+    public void Costs_only_for_admins_of_the_project_and_server_admins()
+    {
+        var reviewer = Of(false, (1, ProjectRole.Reviewer));
+        var admin = Of(false, (1, ProjectRole.ProjectAdmin), (2, ProjectRole.Reviewer));
+        var server = Of(true);
+
+        Assert.False(reviewer.CanSeeCosts(1));
+        Assert.True(admin.CanSeeCosts(1));
+        Assert.False(admin.CanSeeCosts(2));
+        Assert.True(server.CanSeeCosts(2));
+    }
 }

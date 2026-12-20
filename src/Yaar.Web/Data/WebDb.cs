@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations.Schema;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Yaar.Application;
@@ -223,13 +224,63 @@ public sealed class WebDb(DbContextOptions<WebDb> options) : IdentityDbContext<W
     /// <summary>The Identity role name of the server admins.</summary>
     public const string ServerAdminRole = "ServerAdmin";
 
+    /// <summary>How long a command waits for a database another connection is writing to (change fix-web-sqlite-concurrency).</summary>
+    public const int BusySeconds = 30;
+
+    /// <summary>The one connection string of the database file (change fix-web-sqlite-concurrency, design D2): a busy database
+    /// is retried for <see cref="BusySeconds"/>, connections are pooled.</summary>
+    public static string ConnectionString(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        return new SqliteConnectionStringBuilder { DataSource = path, DefaultTimeout = BusySeconds, Pooling = true }.ToString();
+    }
+
+    /// <summary>Creates or upgrades the schema and switches the file to the write-ahead log, so reading never waits for a
+    /// write (change fix-web-sqlite-concurrency, design D1). The mode is kept in the file, also for <c>reset-admin</c>.</summary>
+    public static async Task PrepareAsync(WebDb db)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        await db.Database.EnsureCreatedAsync().ConfigureAwait(false);
+        await SchemaUpgrade.ApplyAsync(db).ConfigureAwait(false);
+        await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;").ConfigureAwait(false);
+    }
+
+    /// <summary>The journal mode of the open database, lower case ("wal").</summary>
+    public static async Task<string> JournalModeAsync(WebDb db)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        var connection = db.Database.GetDbConnection();
+        var opened = connection.State != System.Data.ConnectionState.Open;
+        if (opened)
+        {
+            await connection.OpenAsync().ConfigureAwait(false);
+        }
+
+        try
+        {
+            var command = connection.CreateCommand();
+            await using (command.ConfigureAwait(false))
+            {
+                command.CommandText = "PRAGMA journal_mode;";
+                return (Convert.ToString(await command.ExecuteScalarAsync().ConfigureAwait(false), System.Globalization.CultureInfo.InvariantCulture) ?? "")
+                    .ToLowerInvariant();
+            }
+        }
+        finally
+        {
+            if (opened)
+            {
+                await connection.CloseAsync().ConfigureAwait(false);
+            }
+        }
+    }
+
     /// <summary>Creates the schema and the server admin role if missing.</summary>
     public static async Task InitializeAsync(WebDb db, RoleManager<IdentityRole> roles)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(roles);
-        await db.Database.EnsureCreatedAsync().ConfigureAwait(false);
-        await SchemaUpgrade.ApplyAsync(db).ConfigureAwait(false);
+        await PrepareAsync(db).ConfigureAwait(false);
         if (!await roles.RoleExistsAsync(ServerAdminRole).ConfigureAwait(false))
         {
             await roles.CreateAsync(new IdentityRole(ServerAdminRole)).ConfigureAwait(false);

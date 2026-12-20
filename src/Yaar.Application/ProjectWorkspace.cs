@@ -358,6 +358,119 @@ public sealed class ProjectWorkspace
         }
     }
 
+    /// <summary>One code repository of the project as the reports take it (change add-web-reporting): its saved reviews, the
+    /// project's rule folder and rule repository.</summary>
+    private Project ReportProject(int repository)
+    {
+        if (repository < 0 || repository >= _settings.CodeRepositories.Count)
+        {
+            throw new ArgumentOutOfRangeException(nameof(repository), "no such code repository in the project");
+        }
+
+        return new Project(Name, _settings.CodeRepositories[repository], RulesFolder, null, _settings.RulesRepository, _settings.RulesBranch);
+    }
+
+    /// <summary>The pull requests of the period and which of them the rules of the scope do not cover yet; costs nothing.</summary>
+    public QualityPlan PlanQuality(int repository, ReportPeriod period, bool includeOpen, QualityScope? scope)
+    {
+        EnsureRules();
+        return new ReportingService(_environment).PlanQuality(ReportProject(repository), period, includeOpen, scope);
+    }
+
+    /// <summary>The quality report over the saved reviews of the plan; costs nothing.</summary>
+    public QualityReport Quality(int repository, QualityPlan plan, DateOnly today) =>
+        new ReportingService(_environment).Quality(ReportProject(repository), plan, today);
+
+    /// <summary>The report against the period of the same length before, from saved reviews only.</summary>
+    public QualityComparison CompareQuality(int repository, QualityReport now, bool includeOpen, DateOnly today) =>
+        new ReportingService(_environment).Compare(ReportProject(repository), now, includeOpen, today);
+
+    /// <summary>Reviews the pull requests of the plan that its scope does not cover yet; this costs money.</summary>
+    public IReadOnlyList<ReviewRunLine> RunQuality(int repository, QualityPlan plan, string version, IProgress<ReviewStep>? steps = null,
+        CancellationToken cancel = default)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        EnsureRules();
+        WriteModels();
+        return new ReportingService(_environment).RunQuality(ReportProject(repository), plan, new ReviewRunOptions().Parallel, version, steps, cancel);
+    }
+
+    /// <summary>Rule effectiveness from the shared statistics; <paramref name="threads"/> asks Azure DevOps for the comment threads.</summary>
+    public EffectivenessReport Effectiveness(int repository, bool threads, CancellationToken cancel = default)
+    {
+        EnsureRules();
+        return new ReportingService(_environment).Effectiveness(ReportProject(repository), null, threads, cancel);
+    }
+
+    /// <summary>Review coverage of the completed pull requests of the period.</summary>
+    public CoverageReport Coverage(int repository, ReportPeriod period, string? group, DateOnly today)
+    {
+        EnsureRules();
+        return new ReportingService(_environment).Coverage(ReportProject(repository), period, group, today);
+    }
+
+    /// <summary>The cost overview of the project's rule repository (change add-web-costs): execution and training per month and
+    /// year, projections, rule development; <paramref name="refresh"/> reads the rule repository again.</summary>
+    public CostOverview Costs(bool refresh, int? plannedRules, DateTimeOffset now)
+    {
+        EnsureRules();
+        var project = new Project(Name, _settings.CodeRepositories.FirstOrDefault() ?? _settings.RulesRepository, RulesFolder, null,
+            _settings.RulesRepository, _settings.RulesBranch);
+        return new CostService(_environment).Overview(project, refresh, plannedRules, now, Path.Join(_settings.Folder, "stats"));
+    }
+
+    /// <summary>The address of the rule repository, as the cost sum compares projects.</summary>
+    public string RulesRepository => _settings.RulesRepository;
+
+    /// <summary>The rule runs of every saved review of the project: the basis of its estimates.</summary>
+    private IEnumerable<RuleRun> EarlierRuns() => _settings.CodeRepositories
+        .SelectMany(repository => ReviewStore.Latest(ReviewsFolder, repository))
+        .SelectMany(saved => saved.Review.Runs ?? []);
+
+    /// <summary>What a review of <paramref name="pullRequests"/> pull requests with the active rules may cost (change
+    /// add-web-cost-estimate): rules × pull requests calls, priced with the mean of the project's earlier calls.</summary>
+    public CostEstimate EstimateReview(int pullRequests)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(pullRequests);
+        var rules = HasRules ? Reviewer.Select(RuleLoader.Load(RulesFolder).Rules, null, null).Count : 0;
+        return CostEstimate.FromMean(rules * pullRequests, EarlierRuns());
+    }
+
+    /// <summary>What measuring <paramref name="ruleIds"/> in the gym may cost (change add-web-cost-estimate): cases × gym
+    /// models × runs per rule, priced per model with the price list and the mean tokens of the project's earlier calls.</summary>
+    public CostEstimate EstimateMeasure(IReadOnlyList<string> ruleIds)
+    {
+        ArgumentNullException.ThrowIfNull(ruleIds);
+        EnsureRules();
+        var loaded = RuleLoader.Load(RulesFolder);
+        var expected = ExpectedFindings.Load(RulesFolder);
+        var calls = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var id in ruleIds.Distinct(StringComparer.Ordinal))
+        {
+            var rule = loaded.Rules.FirstOrDefault(r => r.Id == id) ?? throw new ArgumentException($"rule '{id}' not found");
+            var cases = expected.For(id).Count;
+            foreach (var model in GymMeasure.SelectModels(rule, loaded.Config.Gym, null))
+            {
+                calls[model] = calls.GetValueOrDefault(model) + (cases * GymMeasure.DefaultRuns);
+            }
+        }
+
+        IReadOnlyDictionary<string, Yaar.Core.Models.ModelPrice> prices = File.Exists(ModelsFile)
+            ? Yaar.Core.Models.ModelSettings.Load(ModelsFile).Prices
+            : new Dictionary<string, Yaar.Core.Models.ModelPrice>(StringComparer.Ordinal);
+        return CostEstimate.ForModels(calls, EarlierRuns(), prices);
+    }
+
+    /// <summary>Cost and model calls of today's reviews of the project, for To do (change add-web-cost-estimate).</summary>
+    public ReviewPulse Today(DateTimeOffset now)
+    {
+        IReadOnlySet<string> released = HasRules
+            ? RuleLoader.Load(RulesFolder).Rules.Where(r => r.Enabled && r.Status == RuleStatus.Released).Select(r => r.Id).ToHashSet(StringComparer.Ordinal)
+            : new HashSet<string>(StringComparer.Ordinal);
+        List<(ReviewResult Review, DateTimeOffset Saved)> saved = [.. _settings.CodeRepositories.SelectMany(repository => ReviewStore.Latest(ReviewsFolder, repository))];
+        return ReportingService.Pulse(saved, released, now);
+    }
+
     /// <summary>The rules with their next step (change add-web-gym).</summary>
     public RulesOverview Rules()
     {

@@ -1,0 +1,155 @@
+@page "/reporting/coverage"
+@attribute [Authorize]
+@inherits WebPage
+@using System.Globalization
+@using Yaar.Application
+@inject WorkspaceFactory Workspaces
+@* Reporting › Coverage (change add-web-reporting): how many completed pull requests had a review of the reviewer group,
+   and which were merged without one although YAAR found critical or major. No numbers per person. *@
+
+<Shell Area="reporting" Title="Review coverage">
+    <Side><ReportingSide Active="coverage" ShowCosts="@(Project is not null && Rights.CanSeeCosts(Project.Id))" /></Side>
+    <ChildContent>
+        @if (!Allowed)
+        {
+            <h1>No access</h1>
+            <p>@Refusal</p>
+        }
+        else if (Project is null)
+        {
+            <h1>Review coverage</h1>
+            <p class="hint">No project yet.</p>
+        }
+        else
+        {
+            <div style="display:flex;flex-direction:column;gap:20px">
+                <div class="title-row"><div><h1>Review coverage</h1><span class="subtle">@Project.Name · @_query.Period · reviewer group: @(_group ?? "anyone but the author")</span></div></div>
+                <form method="get" action="/reporting/coverage" class="card" aria-label="Options">
+                    <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end">
+                        <label class="field">From<input class="input" type="date" name="from" value="@_query.Period.From.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" /></label>
+                        <label class="field">To<input class="input" type="date" name="to" value="@_query.Period.To.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" /></label>
+                        @if (_report is { Groups.Count: > 0 } withGroups)
+                        {
+                            <label class="field">Reviewer group
+                                <select class="input" name="reviewers">
+                                    <option value="" selected="@(_group is null)">anyone but the author</option>
+                                    @foreach (var name in withGroups.Groups)
+                                    {
+                                        <option value="@name" selected="@(name == _group)">@name</option>
+                                    }
+                                </select>
+                            </label>
+                        }
+                        @if (_repositories.Count > 1)
+                        {
+                            <label class="field">Repository
+                                <select class="input" name="repo">
+                                    @for (var i = 0; i < _repositories.Count; i++)
+                                    {
+                                        var index = i;
+                                        <option value="@index" selected="@(index == _query.Repository)">@_repositories[index]</option>
+                                    }
+                                </select>
+                            </label>
+                        }
+                        <button type="submit" class="btn">Apply</button>
+                    </div>
+                </form>
+                @if (_error is not null)
+                {
+                    <div class="notice error" role="alert">@_error</div>
+                }
+                @if (_report is { } r)
+                {
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px" data-testid="coverage-cards">
+                        <section class="card"><span class="hint">Completed pull requests</span><span class="stat">@r.Completed</span><span class="hint">@($"{r.ReviewedByYaar} reviewed by YAAR")</span></section>
+                        <section class="card"><span class="hint">With a review of the group</span><span class="stat">@r.GroupShare.ToString("P0", CultureInfo.InvariantCulture)</span><span class="hint">@($"{r.WithGroupReview} of {r.Completed}")</span></section>
+                        <section class="card"><span class="hint">Without, YAAR found critical or major</span><span class="stat">@r.WithoutReviewPullRequests</span><span class="hint">pull requests</span></section>
+                    </div>
+                    <section class="card flush" aria-label="Per month">
+                        <h2>Who looked at the pull requests, per month</h2>
+                        <table class="list">
+                            <thead><tr><th scope="col">Month</th><th scope="col">With a review of the group</th><th scope="col">YAAR only</th></tr></thead>
+                            <tbody>
+                                @foreach (var m in r.Months)
+                                {
+                                    <tr><td class="mono">@(m.Month + (m.Partial ? "*" : ""))</td><td>@m.WithReview</td><td>@m.YaarOnly</td></tr>
+                                }
+                            </tbody>
+                        </table>
+                    </section>
+                    <section class="card flush" aria-label="Merged without a review">
+                        <h2>Merged without a review of the group, YAAR found critical or major</h2>
+                        <table class="list">
+                            <thead><tr><th scope="col">Pull request</th><th scope="col">Title</th><th scope="col">Rule</th><th scope="col">Severity</th><th scope="col">Path</th>@if (r.Teams.Count > 0) { <th scope="col">Team</th> }</tr></thead>
+                            <tbody>
+                                @foreach (var row in r.WithoutReview)
+                                {
+                                    <tr>
+                                        <td class="mono">@($"#{row.PullRequest}")</td>
+                                        <td>@row.Title</td>
+                                        <td class="mono">@row.RuleId</td>
+                                        <td><span class="@($"sev {row.Severity.ToString().ToLowerInvariant()}")"><i></i>@row.Severity.ToString().ToLowerInvariant()</span></td>
+                                        <td class="mono">@row.Path</td>
+                                        @if (r.Teams.Count > 0)
+                                        {
+                                            <td>@(row.Team ?? "")</td>
+                                        }
+                                    </tr>
+                                }
+                                @if (r.WithoutReview.Count == 0)
+                                {
+                                    <tr><td colspan="6">None in this period.</td></tr>
+                                }
+                            </tbody>
+                        </table>
+                    </section>
+                }
+            </div>
+        }
+    </ChildContent>
+</Shell>
+
+@code {
+    private ReportQuery _query = ReportQuery.Read(null, null, null, null, null, null, null, DateOnly.FromDateTime(DateTime.Now), 1);
+    private IReadOnlyList<string> _repositories = [];
+    private CoverageReport? _report;
+    private string? _group;
+    private string? _error;
+
+    [SupplyParameterFromQuery(Name = "from")] private string? From { get; set; }
+    [SupplyParameterFromQuery(Name = "to")] private string? To { get; set; }
+    [SupplyParameterFromQuery(Name = "reviewers")] private string? Reviewers { get; set; }
+    [SupplyParameterFromQuery(Name = "repo")] private string? Repo { get; set; }
+
+    protected override async Task OnPageAsync()
+    {
+        if (Project is null)
+        {
+            return;
+        }
+
+        var workspace = Workspaces.Open(Project);
+        _repositories = workspace.CodeRepositories;
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        _query = ReportQuery.Read(From, To, null, null, null, null, Repo, today, _repositories.Count);
+        if (_repositories.Count == 0)
+        {
+            _error = "The project has no code repository yet.";
+            return;
+        }
+
+        var query = _query;
+        var asked = string.IsNullOrWhiteSpace(Reviewers) ? null : Reviewers.Trim();
+        try
+        {
+            _report = await Task.Run(() => workspace.Coverage(query.Repository, query.Period, asked, today));
+            // Only a group the report knows: never a name from the address shown back unchecked.
+            _group = asked is not null && _report.Groups.Contains(asked, StringComparer.Ordinal) ? asked : null;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or ArgumentException or HttpRequestException)
+        {
+            _error = ex.Message;
+        }
+    }
+}

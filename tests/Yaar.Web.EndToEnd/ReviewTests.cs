@@ -60,12 +60,40 @@ public sealed partial class ReviewTests : IAsyncDisposable
         await Assertions.Expect(admin.GetByText("Add order worker")).ToBeVisibleAsync();
         await admin.GetByLabel("Select 42").CheckAsync();
         await admin.GetByRole(AriaRole.Button, new() { Name = "Review selected", Exact = true }).ClickAsync();
+
+        // First the estimate (change add-web-cost-estimate): nothing is queued before "Start".
+        await Assertions.Expect(admin.GetByRole(AriaRole.Heading, new() { Name = "Review 1 pull request?" })).ToBeVisibleAsync();
+        await Assertions.Expect(admin.GetByTestId("estimate")).ToContainTextAsync("model call");
+        await Assertions.Expect(admin).Not.ToHaveURLAsync(JobsUrl());
+        await admin.GetByRole(AriaRole.Button, new() { Name = "Start", Exact = true }).ClickAsync();
         await Assertions.Expect(admin).ToHaveURLAsync(JobsUrl());
         await Assertions.Expect(admin.GetByTestId("job-state").First).ToHaveTextAsync(Done(), new() { Timeout = 180_000 });
         if (await admin.GetByTestId("job-state").First.InnerTextAsync() != "done")
         {
             Assert.Fail("The review failed: " + await admin.Locator("tbody tr").First.InnerTextAsync());
         }
+
+        // Today's cost on To do, for the admin of the project only.
+        await admin.GotoAsync("/");
+        await Assertions.Expect(admin.GetByTestId("today")).ToContainTextAsync("model calls in reviews");
+
+        // Reporting in the browser (change add-web-reporting): the quality report over the saved review, with open pull
+        // requests, and its download; reading costs nothing.
+        await admin.GotoAsync("/reporting/quality?open=1&scope=observe");
+        await Assertions.Expect(admin.GetByRole(AriaRole.Heading, new() { Name = "Quality report", Exact = true })).ToBeVisibleAsync();
+        await Assertions.Expect(admin.GetByTestId("quality-cards")).ToContainTextAsync("PRs with critical or major");
+        await Assertions.Expect(admin.GetByTestId("quality-rules")).ToBeVisibleAsync();
+        var download = await admin.Context.APIRequest.GetAsync("/reporting/quality/export?format=html&open=1&scope=observe");
+        Assert.Equal(200, download.Status);
+        Assert.Contains("Quality report", await download.TextAsync(), StringComparison.Ordinal);
+        await admin.GotoAsync("/reporting/effectiveness");
+        await Assertions.Expect(admin.GetByRole(AriaRole.Button, new() { Name = "Collect statistics now" })).ToBeVisibleAsync();
+        await admin.GotoAsync("/reporting/coverage");
+        await Assertions.Expect(admin.GetByRole(AriaRole.Heading, new() { Name = "Review coverage", Exact = true })).ToBeVisibleAsync();
+        await admin.GotoAsync("/reporting/costs");
+        await Assertions.Expect(admin.GetByRole(AriaRole.Heading, new() { Name = "Costs", Exact = true })).ToBeVisibleAsync();
+        await admin.GotoAsync("/admin/costs");
+        await Assertions.Expect(admin.GetByTestId("server-costs-sum")).ToBeVisibleAsync();
 
         // The finding of the fake model; the admin posts the first one to the fake Azure DevOps.
         await admin.GotoAsync("/review/findings?repo=0&pr=42");
@@ -78,6 +106,20 @@ public sealed partial class ReviewTests : IAsyncDisposable
         var reviewer = await _browser.NewPageAsync();
         await Browser.SignInAsync(reviewer, "vera", vera);
         await Browser.ChangePasswordAsync(reviewer, vera);
+        await reviewer.GotoAsync("/");
+        await Assertions.Expect(reviewer.GetByRole(AriaRole.Heading, new() { Name = "To do", Exact = true })).ToBeVisibleAsync();
+        await Assertions.Expect(reviewer.GetByTestId("today")).ToHaveCountAsync(0);
+        await reviewer.GotoAsync("/reporting/quality?open=1&scope=observe");
+        await Assertions.Expect(reviewer.GetByTestId("quality-rules")).ToBeVisibleAsync();
+        await Assertions.Expect(reviewer.GetByRole(AriaRole.Button, new() { Name = "Start", Exact = true })).ToHaveCountAsync(0);
+        await reviewer.GotoAsync("/reporting/effectiveness");
+        await Assertions.Expect(reviewer.GetByRole(AriaRole.Heading, new() { Name = "Rule effectiveness", Exact = true })).ToBeVisibleAsync();
+        await Assertions.Expect(reviewer.GetByRole(AriaRole.Button, new() { Name = "Collect statistics now" })).ToHaveCountAsync(0);
+        await Assertions.Expect(reviewer.GetByRole(AriaRole.Link, new() { Name = "Costs", Exact = true })).ToHaveCountAsync(0);
+        var costs = await reviewer.GotoAsync("/reporting/costs");
+        Assert.Equal(403, costs!.Status);
+        var costFile = await reviewer.Context.APIRequest.GetAsync("/reporting/costs/export?format=csv");
+        Assert.Equal(403, costFile.Status);
         await reviewer.GotoAsync("/review");
         await Assertions.Expect(reviewer.GetByText("Add order worker")).ToBeVisibleAsync();
         await Assertions.Expect(reviewer.GetByRole(AriaRole.Button, new() { Name = "Review selected" })).ToHaveCountAsync(0);
