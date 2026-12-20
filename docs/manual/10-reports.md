@@ -36,7 +36,15 @@ in several commits counts once. The card says on how many pull requests the numb
 same column. A pull request reviewed only once does not count, so the number needs reviews while pull requests are open.
 YADE keeps one review per commit and pull request, at most 20.
 
-**Export Markdown** writes the report as a Markdown file and opens it – for a mail or a wiki page.
+**Compare periods** also reads the period of the same length directly before – from the saved reviews only, nothing is
+reviewed for it. The cards then say how the share with critical or major changed ("▼ 9 pts against 2026-09-01 –
+2026-11-30") and the findings per pull request before; the table by rule gets the column **Trend**: the share of
+applicable pull requests with a finding before and now ("▼ 31 → 12 %", "new" when the rule had none before). Below the
+monthly chart, **Rule changes in the period** lists the commits of the rule repository that changed a rule, so a drop
+can be read next to the change that caused it.
+
+**Export Markdown** writes the report as a Markdown file and opens it – for a mail or a wiki page; with a comparison it
+is part of the file.
 
 ## Rule effectiveness
 
