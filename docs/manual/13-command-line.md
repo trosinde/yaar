@@ -207,7 +207,8 @@ Without `--from` and `--to` a report covers the last 90 days; `--format json` gi
 `--out` writes a file instead of the screen. The quality report reads only the saved reviews and says how many pull
 requests it left out because they have no review at their current commit. `--review-new` reviews them first, like
 **Review n new PRs** in the manager: without `--yes` it only shows what that costs. `--open-prs` takes the open pull
-requests of the period too.
+requests of the period too. `--mine` (quality and coverage) keeps only the pull requests of the person signed in to
+Azure DevOps.
 
 ## Skills
 
