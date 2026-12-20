@@ -40,6 +40,9 @@ public sealed record CountRow(string Name, int Count, int PullRequests = 0);
 
 public sealed record QualityRuleRow(string RuleId, string Title, string Level, Severity Severity, int PrsWithFinding, int PrsApplicable, double? Confirmed, decimal CostUsd)
 {
+    /// <summary>"▼ 31 → 12 %" against the period before; null without a comparison (change add-report-period-compare).</summary>
+    public string? Trend { get; init; }
+
     /// <summary>Findings of the rule in earlier commits and how many were gone at the merge; null without history.</summary>
     public FixedCount? Fixed { get; init; }
 }
@@ -135,6 +138,86 @@ public sealed record QualityReport(
     }
 
     private static string GymClassifyName(Severity severity) => severity.ToString().ToLowerInvariant();
+}
+
+/// <summary>Share of applicable pull requests with a finding of a rule, before and in the period.</summary>
+public sealed record RuleTrend(string RuleId, double? Before, double? Now)
+{
+    /// <summary>"▼ 31 → 12 %", "▲ 8 → 19 %", "= 10 %", "new" or "–".</summary>
+    public override string ToString()
+    {
+        var c = CultureInfo.InvariantCulture;
+        if (Now is not { } now)
+        {
+            return "–";
+        }
+
+        if (Before is not { } before)
+        {
+            return "new";
+        }
+
+        var (b, n) = ((int)Math.Round(before * 100), (int)Math.Round(now * 100));
+        return b == n ? string.Create(c, $"= {n} %") : string.Create(c, $"{(n < b ? "▼" : "▲")} {b} → {n} %");
+    }
+}
+
+/// <summary>A commit of the rule repository that changed a rule (marker of the monthly chart).</summary>
+public sealed record RuleChange(DateOnly Day, string RuleId, string Subject);
+
+/// <summary>The quality report against the period before (change add-report-period-compare).</summary>
+public sealed record QualityComparison(QualityReport Before, IReadOnlyList<RuleTrend> Trends, IReadOnlyList<RuleChange> Changes)
+{
+    /// <summary>Change of the share of pull requests with critical or major, in percentage points.</summary>
+    public static int Points(QualityReport now, QualityReport before)
+    {
+        ArgumentNullException.ThrowIfNull(now);
+        ArgumentNullException.ThrowIfNull(before);
+        return (int)Math.Round((now.SevereShare - before.SevereShare) * 100);
+    }
+
+    /// <summary>"▼ 9 pts since 2026-09-01 – 2026-11-30", or "no reviewed PR before" when the period before has none.</summary>
+    public string SevereText(QualityReport now)
+    {
+        ArgumentNullException.ThrowIfNull(now);
+        if (Before.Reviewed == 0)
+        {
+            return "no reviewed PR in " + Before.Period;
+        }
+
+        var points = Points(now, Before);
+        return string.Create(CultureInfo.InvariantCulture, $"{(points < 0 ? "▼" : points > 0 ? "▲" : "=")} {Math.Abs(points)} pts against {Before.Period}");
+    }
+
+    public string? TrendOf(string ruleId) => Trends.FirstOrDefault(t => t.RuleId == ruleId)?.ToString();
+
+    /// <summary>The comparison as Markdown, appended to the export of the report.</summary>
+    public string ToMarkdown(QualityReport now)
+    {
+        ArgumentNullException.ThrowIfNull(now);
+        var c = CultureInfo.InvariantCulture;
+        var md = new StringBuilder();
+        md.Append(c, $"\n## Compared with {Before.Period}\n\n| | {Before.Period} | {now.Period} |\n|---|---|---|\n");
+        md.Append(c, $"| PRs with critical or major | {Before.SevereShare:P0} | {now.SevereShare:P0} ({SevereText(now)}) |\n");
+        md.Append(c, $"| Findings per reviewed PR | {Before.FindingsPerPullRequest:0.0} | {now.FindingsPerPullRequest:0.0} |\n");
+        md.Append(c, $"| Reviewed pull requests | {Before.Reviewed} | {now.Reviewed} |\n\n");
+        md.Append("| Rule | Trend |\n|---|---|\n");
+        foreach (var t in Trends)
+        {
+            md.Append(c, $"| {t.RuleId} | {t} |\n");
+        }
+
+        if (Changes.Count > 0)
+        {
+            md.Append("\n## Rule changes in the period\n\n");
+            foreach (var change in Changes)
+            {
+                md.Append(c, $"- {change.Day:yyyy-MM-dd} {change.RuleId}: {change.Subject}\n");
+            }
+        }
+
+        return md.ToString();
+    }
 }
 
 /// <summary>Counts of the comment threads YADE posted for a rule.</summary>
@@ -376,6 +459,77 @@ public sealed class ReportingService(YadeEnvironment environment)
             Teams = byTeam,
             Fixed = fixedBefore,
         };
+    }
+
+    /// <summary>The period of the same length directly before <paramref name="period"/>.</summary>
+    public static ReportPeriod Before(ReportPeriod period)
+    {
+        ArgumentNullException.ThrowIfNull(period);
+        var days = period.To.DayNumber - period.From.DayNumber;
+        var to = period.From.AddDays(-1);
+        return new ReportPeriod(to.AddDays(-days), to);
+    }
+
+    /// <summary>The quality report of the period before <paramref name="now"/>'s, from the saved reviews only (nothing is
+    /// reviewed), the trend per rule and the commits of the rule repository that changed a rule in the period.</summary>
+    public QualityComparison Compare(Project project, QualityReport now, bool includeOpen, DateOnly today)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(now);
+        var before = Quality(project, PlanQuality(project, Before(now.Period), includeOpen), today);
+        return new QualityComparison(before, Trends(now, before), RuleChanges(project, now.Period));
+    }
+
+    /// <summary>Trend per rule of <paramref name="now"/>: share of applicable pull requests with a finding, before and now.</summary>
+    public static IReadOnlyList<RuleTrend> Trends(QualityReport now, QualityReport before)
+    {
+        ArgumentNullException.ThrowIfNull(now);
+        ArgumentNullException.ThrowIfNull(before);
+        static double? Share(QualityRuleRow? row) => row is { PrsApplicable: > 0 } r ? (double)r.PrsWithFinding / r.PrsApplicable : null;
+        return [.. now.Rules.Select(r => new RuleTrend(r.RuleId, Share(before.Rules.FirstOrDefault(b => b.RuleId == r.RuleId)), Share(r)))];
+    }
+
+    /// <summary>Commits of the rule repository in <paramref name="period"/> that changed a rule file, newest first; empty
+    /// when the rule folder is no git work tree.</summary>
+    public IReadOnlyList<RuleChange> RuleChanges(Project project, ReportPeriod period)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(period);
+        if (!Directory.Exists(project.Rules))
+        {
+            return [];
+        }
+
+        var byPath = RuleLoader.Load(project.Rules).Rules.ToDictionary(r => r.RelativePath, r => r.Id, StringComparer.OrdinalIgnoreCase);
+        var log = environment.Git.Run(project.Rules, "log", "--no-merges", "--format=@%cs%x09%s", "--name-only",
+            "--since=" + period.From.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            "--until=" + period.To.AddDays(1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), "--", "rules");
+        return log.Succeeded ? ParseRuleChanges(log.Output, byPath) : [];
+    }
+
+    /// <summary>Reads <c>git log --format=@%cs%x09%s --name-only</c>: one change per commit and rule.</summary>
+    public static IReadOnlyList<RuleChange> ParseRuleChanges(string log, IReadOnlyDictionary<string, string> rulesByPath)
+    {
+        ArgumentNullException.ThrowIfNull(log);
+        ArgumentNullException.ThrowIfNull(rulesByPath);
+        var changes = new List<RuleChange>();
+        (DateOnly Day, string Subject)? commit = null;
+        foreach (var raw in log.Split('\n'))
+        {
+            var line = raw.TrimEnd('\r');
+            if (line.StartsWith('@') && line.IndexOf('\t', StringComparison.Ordinal) is var tab and > 0
+                && DateOnly.TryParseExact(line[1..tab], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))
+            {
+                commit = (day, line[(tab + 1)..]);
+            }
+            else if (commit is { } c && line.Length > 0 && rulesByPath.TryGetValue(line.Replace('\\', '/'), out var id)
+                && !changes.Any(x => x.Day == c.Day && x.RuleId == id && x.Subject == c.Subject))
+            {
+                changes.Add(new RuleChange(c.Day, id, c.Subject));
+            }
+        }
+
+        return changes;
     }
 
     /// <summary>Counts the findings of the earlier reviews of each pull request (other source commits than the final
