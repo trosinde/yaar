@@ -41,7 +41,8 @@ applicable pull requests with a finding before and now ("▼ 31 → 12 %", "new"
 monthly chart, **Rule changes in the period** lists the commits of the rule repository that changed a rule, so a drop
 can be read next to the change that caused it.
 
-**Export Markdown** writes the report as a Markdown file and opens it – for a mail or a wiki page; with a comparison it
+**Export Markdown and HTML** writes the report as a Markdown file and as an HTML page next to it and opens the Markdown
+file – for a mail or a wiki page; open the HTML page in the browser and print it to get a PDF; with a comparison it
 is part of the file.
 
 ## Rule effectiveness
@@ -52,7 +53,10 @@ Which rules earn their tokens on real pull requests?
 
 Per rule in review: reviews, how often it was applicable (a changed file matched the files it applies to), findings,
 your decisions (posted / wrong / skipped) with the **precision** posted ÷ (posted + wrong), and the cost. **Read comment
-threads** adds the state of the posted comments in Azure DevOps (fixed, won't fix, active).
+threads** adds the state of the posted comments in Azure DevOps (fixed, won't fix, active); threads that are still
+active or "won't fix" appear in the checklist of an observe rule as a hint to read them before you decide. **Collect
+statistics now** moves the usage records of this computer into the rule repository's branch `yade-stats` (as
+`yade stats collect`); the line below the filters says how many are not collected yet.
 
 | Mark | When |
 |---|---|

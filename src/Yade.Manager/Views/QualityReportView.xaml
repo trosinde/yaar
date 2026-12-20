@@ -19,7 +19,8 @@
         <TextBlock Text="{Binding PlanText}" VerticalAlignment="Center" Margin="16,0,0,0" Style="{StaticResource Subtle}" />
         <Button Style="{StaticResource Primary}" Content="{Binding ReviewNewLabel}" Command="{Binding ReviewNewCommand}" Margin="16,0,0,0"
                 Visibility="{Binding Access.IsAvailable, Converter={StaticResource Visible}}" />
-        <Button Content="Export Markdown" Command="{Binding ExportCommand}" Margin="8,0,0,0" />
+        <Button Content="Export Markdown and HTML" Command="{Binding ExportCommand}" Margin="8,0,0,0"
+                ToolTip="Writes the report as Markdown and as an HTML page; print the page to PDF from the browser" />
       </WrapPanel>
     </Border>
     <views:BusyBar />

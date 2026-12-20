@@ -66,6 +66,19 @@ public sealed class StatsService(YadeEnvironment environment)
         return new StatsCollectResult(problems, collected, folder);
     }
 
+    /// <summary>Usage records of reviews on this computer for the rule repository of <paramref name="root"/> that are not
+    /// collected into the branch <c>yade-stats</c> yet (change polish-reporting).</summary>
+    public int Pending(string root, string? statsFolder)
+    {
+        if (!Directory.Exists(root) || _environment.Git.Run(root, "remote", "get-url", "origin") is not { Succeeded: true, Output.Length: > 0 } remote)
+        {
+            return 0;
+        }
+
+        var folder = UsageOutbox.ResolveFolder(statsFolder, _environment.Variables);
+        return new UsageOutbox(folder).Pending(null).Count(p => p.Record.RulesRepository == remote.Output);
+    }
+
     /// <summary>One row per rule in review, from the branch <c>yade-stats</c> and the records not collected yet
     /// (design D5).</summary>
     public StatsReport Show(string root, DateTimeOffset? since, string? statsFolder)
