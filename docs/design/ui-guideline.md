@@ -169,7 +169,8 @@ Benutzerverwaltung".
 
 | File | Board |
 |---|---|
-| `Components/Layout/Shell.razor` | web shell: activity bar To do, Review, Train, Reporting, Admin, Account; side bar of the area; header with project, search, jobs and the signed-in person with role; status bar |
+| `Components/Layout/Shell.razor` | web shell: activity bar To do, Review, Train, Reporting, Admin, Account; side bar of the area; header with project, search, jobs and the signed-in person with role; status bar, for server admins with "Update: <version>" as text in the accent colour when a newer release exists (change add-web-update-notice) |
+| `Components/Layout/CommandBlock.razor` | a command to copy: title, the command in a code block, button "Copy" |
 | `Components/Pages/Setup.razor` | Zugang · erster Start, erster Server-Admin, Zertifikat erzeugt |
 | `Components/Pages/Login.razor` | Zugang · Anmelden |
 | `Components/Pages/Todo.razor` | To do (board "To do" of "YAAR Navigation"), blocks Review and Train |
@@ -182,7 +183,7 @@ Benutzerverwaltung".
 | `Components/Pages/Reporting.razor` | Reporting (content later) |
 | `Components/Pages/Account/MyAccount.razor` | Arbeiten · Mein Konto |
 | `Components/Pages/Account/ChangePassword.razor` | Arbeiten · Mein Konto, change password |
-| `Components/Pages/Admin/ServerOverview.razor` | Server-Admin · Server und Last je Projekt |
+| `Components/Pages/Admin/ServerOverview.razor` | Server-Admin · Server und Last je Projekt; card "Update available" in the existing card style with version, date, release notes and the update commands (change add-web-update-notice), the state of the update check below the container |
 | `Components/Pages/Admin/UsersList.razor` | Server-Admin · Alle Benutzer |
 | `Components/Pages/Admin/UserNew.razor` | Server-Admin · Benutzer anlegen |
 | `Components/Pages/Admin/UserEdit.razor` | Server-Admin · Alle Benutzer, one user |

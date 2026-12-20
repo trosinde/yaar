@@ -5,6 +5,9 @@ services:
   yaar-web:
     depends_on:
       - fake
+    environment:
+      # Update notice against the fake releases (change add-web-update-notice).
+      YAAR_UPDATE_REPOSITORY: http://fake:8080/repos/trosinde/yaar
     volumes:
       - ${YAAR_E2E_REPOS:-/tmp/yaar-e2e}:/e2e
 

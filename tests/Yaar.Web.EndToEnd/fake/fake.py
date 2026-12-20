@@ -4,7 +4,8 @@ Synthetic data only, the same as the tests of the application layer (ReviewFixtu
 worker" whose code swallows an exception, and a model that finds it. The code repository is a bare git repository the
 CI job creates and mounts into the YAAR container at /e2e; SOURCE_COMMIT and TARGET_COMMIT name its two commits.
 Posted comments are kept and listed at GET /fake/comments; they come back as threads, can be answered and closed
-(change add-shared-triage: a changed decision withdraws its comment).
+(change add-shared-triage: a changed decision withdraws its comment). GET /repos/trosinde/yaar/releases answers as the
+GitHub REST API for the update notice.
 """
 
 import json
@@ -15,6 +16,17 @@ SOURCE = os.environ.get("SOURCE_COMMIT", "")
 TARGET = os.environ.get("TARGET_COMMIT", "")
 CLONE = os.environ.get("CLONE_URL", "file:///e2e/code.git")
 COMMENTS = []
+# Fake releases of GitHub for the update notice (change add-web-update-notice): a draft and a release without YAAR Web are
+# skipped, 0.1.0-rc14 is offered to the test image (version 0.0.0-dev, a prerelease).
+RELEASES = [
+    {"tag_name": "v9.0.0", "draft": True, "published_at": None, "html_url": "https://github.com/trosinde/yaar/releases",
+     "assets": [{"name": "yaar-web-9.0.0-compose.yml"}]},
+    {"tag_name": "v8.0.0", "draft": False, "published_at": "2026-12-21T08:00:00Z",
+     "html_url": "https://github.com/trosinde/yaar/releases", "assets": [{"name": "SHA256SUMS.txt"}]},
+    {"tag_name": "v0.1.0-rc14", "draft": False, "published_at": "2026-12-21T08:00:00Z",
+     "html_url": "https://github.com/trosinde/yaar/releases/tag/v0.1.0-rc14",
+     "assets": [{"name": "yaar-web-0.1.0-rc14-compose.yml"}, {"name": "SHA256SUMS.txt"}]},
+]
 
 
 def pull_request(number):
@@ -92,6 +104,8 @@ class Handler(BaseHTTPRequestHandler):
         query = self.path.partition("?")[2]
         if path == "/health":
             return self._json(200, {"ok": True})
+        if path == "/repos/trosinde/yaar/releases":
+            return self._json(200, RELEASES)
         if path == "/fake/comments":
             return self._json(200, {"value": COMMENTS})
         if path.startswith("/v1/models") or path.endswith("/models"):

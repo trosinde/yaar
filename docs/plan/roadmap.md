@@ -73,6 +73,7 @@ Status 2026-12-17: changes 0–4 are merged. Changes 1, 3 and 4 wait for the own
 | 14b | `add-github-publish` | Gym results, releases and wiki pages through pull requests on GitHub | 14a | test repository | idea |
 | 14c | `add-github-webhook` | YAAR Web: webhook of GitHub; template for GitHub Actions | 14a | end-to-end test | idea |
 | 15 | `publish-web-image` | Every release brings YAAR Web: image in the registry of GitHub and as a file, Compose file that names exactly this image | 13d, 13p | end-to-end job starts the filled Compose file and the loaded image; owner starts YAAR Web from a pre-release | merged |
+| 15a | `add-web-update-notice` | YAAR Web: notice of a newer release for server admins with the backup and update commands to copy (decision 113) | 15 | `UpdateCheckTests`, `UpdateCommandsTests`, `WebAppTests`, end-to-end test with fake releases | in progress |
 
 Rules for every change: English only, no project data (synthetic data under `demo/` only), every task states
 how it is verified, tests run in CI (`Build and test (Windows)`).

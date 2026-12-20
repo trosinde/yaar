@@ -85,8 +85,8 @@ manager finds it. Step by step: [Installation and first start](docs/manual/03-in
 - **In the build pipeline** – released rules on every pull request: [chapter 14](docs/manual/14-pipeline.md)
 - **In the browser** – YAAR Web for several projects in one Docker container, with roles for server admins, project
   admins and reviewers. Every release brings it: the image `ghcr.io/trosinde/yaar-web:<version>`, a Compose file that
-  names exactly this image, and the image as a file for servers without access to `ghcr.io`:
-  [chapter 16](docs/manual/16-web-client.md)
+  names exactly this image, and the image as a file for servers without access to `ghcr.io`. Server admins see when a
+  newer release exists, with the backup and update commands to copy: [chapter 16](docs/manual/16-web-client.md)
 - **Something does not work** – [Updates, log and troubleshooting](docs/manual/12-troubleshooting.md)
 - **Write rules** – [rule format](docs/rules.md) · **test cases and gates** – [gym](docs/gym.md)
 - **How it works inside** – [Architecture](docs/architecture.md) · all documents: [docs/README.md](docs/README.md)

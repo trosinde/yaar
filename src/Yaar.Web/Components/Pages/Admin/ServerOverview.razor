@@ -4,6 +4,7 @@
 @inject WebDb Db
 @inject CertificateStore Certificate
 @inject WebPaths Paths
+@inject UpdateNotice Updates
 @* Board "Server-Admin · Server und Last je Projekt"; load figures come with the review phase. *@
 
 <Shell Area="admin" Title="Server">
@@ -37,6 +38,30 @@
                 </table>
             </div>
         </section>
+        @if (Updates.Available is { } update)
+        {
+            <section class="card" aria-label="Update available">
+                <h2>Update available</h2>
+                <dl class="facts">
+                    <dt>Version</dt><dd class="mono">@update.Version</dd>
+                    <dt>Running</dt><dd class="mono">@UpdateNotice.Running</dd>
+                    <dt>Released</dt><dd class="mono">@(update.Published?.ToString("dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture) ?? "–")</dd>
+                    <dt>Release notes</dt><dd><a href="@update.Notes" target="_blank" rel="noopener">@update.Tag</a></dd>
+                </dl>
+                <p class="hint">YAAR Web does not update itself. Run these commands on the Docker host, in the folder of the Compose file:</p>
+                @foreach (var step in UpdateCommands.Steps(UpdateNotice.Running, update))
+                {
+                    <CommandBlock Title="@step.Title" Command="@step.Command" />
+                }
+                <div class="side-group" style="padding:0">Without access to ghcr.io</div>
+                @foreach (var step in UpdateCommands.WithoutRegistry(update))
+                {
+                    <CommandBlock Title="@step.Title" Command="@step.Command" />
+                }
+                <p class="hint">Then start the new version as above.</p>
+                <p class="hint">@CheckLine</p>
+            </section>
+        }
         <div class="row">
             <section class="card">
                 <h2>Container</h2>
@@ -47,6 +72,16 @@
                     <dt>Database</dt><dd class="mono">@_databaseSize</dd>
                     <dt>Certificate</dt><dd>@(Certificate.SelfSigned ? "self-signed" : "signed") · valid until <span class="mono">@Certificate.Current.NotAfter.ToString("dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture)</span></dd>
                 </dl>
+                <p class="hint" data-testid="update-check">
+                    @if (Updates.Available is null)
+                    {
+                        @CheckLine
+                    }
+                    @if (Updates.Enabled && Updates.State.Failed)
+                    {
+                        <text> </text><a href="@UpdateCheck.ReleasesPage" target="_blank" rel="noopener">Releases</a>
+                    }
+                </p>
                 @if (_admins < 2)
                 {
                     <div class="notice info">Add a second server admin, so somebody can always get in.</div>
@@ -75,6 +110,11 @@
     private int _users;
     private int _admins;
     private string _databaseSize = "";
+
+    private string CheckLine => !Updates.Enabled ? "Update check is off."
+        : Updates.State.Failed ? "Could not check for updates – see the releases."
+        : Updates.State.Checked is { } at ? "Checked " + at.ToLocalTime().ToString("dd.MM.yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture) + "."
+        : "Not checked for updates yet.";
 
     private static string Stored(bool stored) => stored ? "stored" : "missing";
 

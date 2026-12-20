@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using Yaar.Application;
 using Yaar.Web.Services;
 
 namespace Yaar.Web.Tests;
@@ -15,7 +16,7 @@ public sealed class WebAppTests : IDisposable
 
     public WebAppTests()
     {
-        _factory = _base.WithWebHostBuilder(b => b.UseSetting(WebPaths.DataVariable, _data));
+        _factory = _base.WithWebHostBuilder(b => b.UseSetting(WebPaths.DataVariable, _data).UseSetting(UpdateCheck.SwitchVariable, "false"));
     }
 
     public void Dispose()
@@ -37,6 +38,51 @@ public sealed class WebAppTests : IDisposable
         BaseAddress = new Uri("https://localhost"),
         AllowAutoRedirect = false,
     });
+
+    [Fact]
+    public async Task Update_check_against_a_fake_release_server_survives_a_restart()
+    {
+        using var server = new System.Net.HttpListener();
+        var port = FreePort();
+        server.Prefixes.Add($"http://127.0.0.1:{port}/");
+        server.Start();
+        var answering = Task.Run(async () =>
+        {
+            var context = await server.GetContextAsync();
+            var body = """[{"tag_name":"v99.0.0-rc1","draft":false,"published_at":"2026-12-21T08:00:00Z","html_url":"https://example.local/r","assets":[{"name":"yaar-web-99.0.0-rc1-compose.yml"}]}]"""u8.ToArray();
+            context.Response.ContentType = "application/json";
+            await context.Response.OutputStream.WriteAsync(body);
+            context.Response.Close();
+            return context.Request.Url!.PathAndQuery;
+        }, TestContext.Current.CancellationToken);
+        var repository = $"http://127.0.0.1:{port}/repos/trosinde/yaar";
+
+        using (var first = _base.WithWebHostBuilder(b => b.UseSetting(WebPaths.DataVariable, _data).UseSetting(UpdateCheck.RepositoryVariable, repository)))
+        {
+            var notice = first.Services.GetRequiredService<UpdateNotice>();
+            await notice.CheckAsync(TestContext.Current.CancellationToken);
+            Assert.StartsWith("/repos/trosinde/yaar/releases", await answering, StringComparison.Ordinal);
+            Assert.Equal("99.0.0-rc1", notice.Available?.Version);
+        }
+
+        using var restarted = _base.WithWebHostBuilder(b => b.UseSetting(WebPaths.DataVariable, _data).UseSetting(UpdateCheck.RepositoryVariable, repository));
+        var again = restarted.Services.GetRequiredService<UpdateNotice>();
+        Assert.Equal("99.0.0-rc1", again.Available?.Version);
+        Assert.NotNull(again.State.Checked);
+    }
+
+    [Fact]
+    public void Update_check_is_off_with_the_switch()
+    {
+        Assert.False(_factory.Services.GetRequiredService<UpdateNotice>().Enabled);
+    }
+
+    private static int FreePort()
+    {
+        using var socket = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+        socket.Start();
+        return ((IPEndPoint)socket.LocalEndpoint).Port;
+    }
 
     [Fact]
     public async Task Health_answers_without_sign_in()

@@ -1,7 +1,7 @@
 # Proposal: add-web-update-notice
 
-**Status: planned.** Nothing is built yet; the owner implements it on his computer. Independent of wave 2; needs
-`publish-web-image` (merged, decision 108).
+**Status: implemented** on this branch (decision 113); the owner check on his computer is open. Independent of wave 2;
+needs `publish-web-image` (merged, decision 108).
 
 ## Why
 YAAR Web does not know that a newer release exists. Whoever runs it has to watch the releases on GitHub by hand, and an

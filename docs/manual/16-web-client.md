@@ -17,7 +17,9 @@ What the host needs:
 - **Network**: the browsers of the users reach the host by HTTPS on the chosen port. The Azure DevOps Server lies in the
   same network and can reach the host for the webhooks. The host fetches the image from `ghcr.io` (or you bring it as a
   file, see below). The container itself reaches the Azure DevOps Server (git and REST) and the model endpoint of your
-  API key.
+  API key. It may reach `api.github.com` for the update notice: once a day it asks for a newer release, which tells
+  GitHub the address of your server. `YAAR_UPDATE_CHECK=false` in `.env` switches that off; without the connection
+  nothing else changes.
 - **Backup** of the Docker volume `yaar_yaar-data`, taken while YAAR Web is stopped: it holds the database (with its
   write-ahead log `yaar.db-wal`), the keys and the certificate. Without the keys the stored access tokens and API keys
   cannot be read any more.
@@ -66,6 +68,12 @@ When the host cannot reach `ghcr.io`, bring the image as a file:
 
 An update keeps users, projects, keys and the certificate: they are in the volume `yaar_yaar-data`, also when YAAR Web
 ran from the source code before.
+
+When a newer release exists, server admins see **Update: <version>** in the status bar and the card **Update available**
+on **Admin** › **Server**, with the release notes and these steps as commands to copy, filled with both versions. YAAR
+Web never updates itself. Below the card, **Admin** › **Server** says when it last checked, "Could not check for updates –
+see the releases" when GitHub did not answer, or "Update check is off". A prerelease is offered only while a prerelease
+runs.
 
 1. Download the Compose file of the new release (and, without access to `ghcr.io`, its image file; load it and set the
    new version in `YAAR_WEB_IMAGE`).

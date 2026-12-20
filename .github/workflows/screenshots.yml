@@ -114,6 +114,8 @@ jobs:
           $env:YAAR_WEB_DATA = Join-Path $env:RUNNER_TEMP 'yaar-web-data'
           $env:YAAR_WEB_HOSTNAME = 'yaar.example.local'
           $env:YAAR_WEB_PORT = '8443'
+          # The pictures show no update notice (change add-web-update-notice).
+          $env:YAAR_UPDATE_CHECK = 'false'
           $app = Join-Path $env:RUNNER_TEMP 'yaar-web-app'
           Start-Process dotnet -ArgumentList 'Yaar.Web.dll' -WorkingDirectory $app `
             -RedirectStandardOutput (Join-Path $env:RUNNER_TEMP 'web.log') -RedirectStandardError (Join-Path $env:RUNNER_TEMP 'web.err')
