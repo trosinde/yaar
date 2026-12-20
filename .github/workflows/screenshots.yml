@@ -150,12 +150,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: screenshots
           path: docs
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: screenshots-web
           path: docs/manual/images
@@ -191,12 +191,12 @@ jobs:
         with:
           token: ${{ secrets.SCREENSHOTS_TOKEN || github.token }}
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: screenshots
           path: docs
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: screenshots-web
           path: docs/manual/images
