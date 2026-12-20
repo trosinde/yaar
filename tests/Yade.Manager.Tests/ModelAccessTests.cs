@@ -163,6 +163,8 @@ public sealed class ModelAccessTests : IDisposable
         var azure = _manager.WithReview();
         _manager.Variables.Remove("YADE_API_KEY");
         var main = await Main();
+        await main.Counting; // the numbers and the first page ask Azure DevOps on their own
+        await ((main.Page as BusyViewModel)?.Loading ?? Task.CompletedTask);
         var before = azure.Requests.Count;
 
         await main.Automation.RunAsync("by hand");
