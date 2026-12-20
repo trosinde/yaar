@@ -29,7 +29,7 @@ public sealed class SchemaUpgradeTests : IDisposable
         }
     }
 
-    private WebDb Open() => new(new DbContextOptionsBuilder<WebDb>().UseSqlite($"Data Source={_file}").Options);
+    private WebDb Open() => new(new DbContextOptionsBuilder<WebDb>().UseSqlite(WebDb.ConnectionString(_file)).Options);
 
     [Fact]
     public async Task A_phase_one_database_gets_the_new_table_and_column()
