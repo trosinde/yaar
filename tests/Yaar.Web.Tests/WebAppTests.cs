@@ -162,6 +162,18 @@ public sealed class WebAppTests : IDisposable
         Assert.NotSame(first, jobs.Enqueue(project!, "https://dev.example.local/tfs/Coll/Demo/_git/app", 42, "Add order worker", ReviewTrigger.Hand, "test"));
     }
 
+    /// <summary>A database context serves one thread. The review pages work on others while the frame of the page uses the context of the
+    /// request, so their service must not even get it.</summary>
+    [Fact]
+    public void The_review_pages_never_share_the_database_context_of_the_request()
+    {
+        var needs = typeof(ReviewBoard).GetConstructors().Single().GetParameters().Select(p => p.ParameterType).ToList();
+
+        Assert.DoesNotContain(typeof(Yaar.Web.Data.WebDb), needs);
+        using var scope = _factory.Services.CreateScope();
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<ReviewBoard>());
+    }
+
     [Fact]
     public async Task Webhook_without_an_api_key_answers_success_and_queues_nothing()
     {
