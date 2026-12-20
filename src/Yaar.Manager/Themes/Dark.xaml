@@ -33,7 +33,7 @@
   <SolidColorBrush x:Key="CodeBgBrush" Color="#1F2226" />
   <SolidColorBrush x:Key="ScrimBrush" Color="#B3121417" />
   <SolidColorBrush x:Key="CriticalBrush" Color="#FF7575" />
-  <SolidColorBrush x:Key="MajorBrush" Color="#FFA94D" />
+  <SolidColorBrush x:Key="MajorBrush" Color="#FFD43B" />
   <SolidColorBrush x:Key="MinorBrush" Color="#A0A8B5" />
-  <SolidColorBrush x:Key="CleanBrush" Color="#C6F36B" />
+  <SolidColorBrush x:Key="CleanBrush" Color="#51CF66" />
 </ResourceDictionary>
