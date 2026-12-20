@@ -9,7 +9,7 @@ public sealed class WebhookTests
     private static readonly string[] _repositories = ["https://dev.example.local/tfs/Coll/Demo/_git/app", "https://dev.example.local/tfs/Coll/Demo/_git/lib"];
 
     private static string Event(string type, string status = "active", string remote = "https://dev.example.local/tfs/Coll/Demo/_git/app", string name = "app") =>
-        $$"""{"eventType":"{{type}}","resource":{"pullRequestId":42,"title":"Add order worker","status":"{{status}}","repository":{"name":"{{name}}","remoteUrl":"{{remote}}"}}}""";
+        $$$"""{"eventType":"{{{type}}}","resource":{"pullRequestId":42,"title":"Add order worker","status":"{{{status}}}","repository":{"name":"{{{name}}}","remoteUrl":"{{{remote}}}"}}}""";
 
     [Fact]
     public void Pull_request_created_or_updated_names_repository_and_id()

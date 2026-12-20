@@ -30,11 +30,11 @@ public sealed class WebhookTests : IAsyncDisposable
         Assert.DoesNotContain(secret, await admin.ContentAsync(), StringComparison.Ordinal);
 
         var wrong = await admin.APIRequest.PostAsync("/hooks/review-demo", new() { Headers = new Dictionary<string, string> { ["X-YADE-Secret"] = "wrong" }, DataString = Event });
-        Assert.Equal(401, wrong.Status);
+        Assert.True(wrong.Status == 401, $"wrong secret: {wrong.Status} {await wrong.TextAsync()}");
         var unknown = await admin.APIRequest.PostAsync("/hooks/no-such-project", new() { Headers = new Dictionary<string, string> { ["X-YADE-Secret"] = secret }, DataString = Event });
-        Assert.Equal(404, unknown.Status);
+        Assert.True(unknown.Status == 404, $"unknown project: {unknown.Status} {await unknown.TextAsync()}");
         var hook = await admin.APIRequest.PostAsync("/hooks/review-demo", new() { Headers = new Dictionary<string, string> { ["X-YADE-Secret"] = secret }, DataString = Event });
-        Assert.Equal(200, hook.Status);
+        Assert.True(hook.Status == 200, $"webhook: {hook.Status} {await hook.TextAsync()}");
         Assert.Contains("unchanged", await hook.TextAsync(), StringComparison.Ordinal);
 
         // Certificate: signing request with the server's key, signed by a test CA, imported, used without a restart.
