@@ -173,10 +173,18 @@ internal sealed class TestManager : IDisposable
         return folder;
     }
 
-    /// <summary>Deletes the data folder. Pages load in the background (git, file reads); a load that is still running
-    /// can hold a file for a moment on Windows, so the delete tries again for a few seconds.</summary>
+    /// <summary>Deletes the data folder. Pages load in the background (git, file reads). A load that is still running holds the lock of the
+    /// repository cache; it ends first, which takes a while on a busy build agent. Deleting under it would only make it start over. After that
+    /// a file can be held for a moment on Windows, so the delete tries again for a few seconds.</summary>
     public void Dispose()
     {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        while (Directory.Exists(Root) && watch.Elapsed < TimeSpan.FromSeconds(60)
+            && Directory.EnumerateFiles(Root, "*.lock", SearchOption.AllDirectories).Any(IsHeld))
+        {
+            Thread.Sleep(100);
+        }
+
         for (var attempt = 0; Directory.Exists(Root); attempt++)
         {
             try
@@ -193,6 +201,23 @@ internal sealed class TestManager : IDisposable
             {
                 Thread.Sleep(100);
             }
+        }
+    }
+
+    private static bool IsHeld(string lockFile)
+    {
+        try
+        {
+            using var free = new FileStream(lockFile, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            return false;
+        }
+        catch (FileNotFoundException)
+        {
+            return false;
+        }
+        catch (IOException)
+        {
+            return true;
         }
     }
 
