@@ -37,7 +37,7 @@ public sealed class CertificateStore : IDisposable
             Created = true;
         }
 
-        _current = X509CertificateLoader.LoadPkcs12FromFile(file, password: null);
+        _current = X509CertificateLoader.LoadPkcs12FromFile(file, password: null, X509KeyStorageFlags.Exportable);
         _context = SslStreamCertificateContext.Create(_current, LoadChain(Path.Join(folder, ChainFileName)), offline: true);
     }
 
@@ -142,7 +142,7 @@ public sealed class CertificateStore : IDisposable
             File.WriteAllBytes(file + ".new", withKey.Export(X509ContentType.Pkcs12));
             File.Move(file + ".new", file, overwrite: true);
             File.WriteAllText(Path.Join(_folder, ChainFileName), string.Concat(chainCertificates.Select(c => c.ExportCertificatePem() + "\n")));
-            var next = X509CertificateLoader.LoadPkcs12FromFile(file, password: null);
+            var next = X509CertificateLoader.LoadPkcs12FromFile(file, password: null, X509KeyStorageFlags.Exportable);
             var context = SslStreamCertificateContext.Create(next, chainCertificates, offline: true);
             lock (_lock)
             {
