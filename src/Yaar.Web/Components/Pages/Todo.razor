@@ -2,6 +2,7 @@
 @attribute [Authorize]
 @inherits WebPage
 @inject ReviewBoard Board
+@inject WorkspaceFactory Workspaces
 @* To do as in the manager (decision 79): one block for Review and one for Train. Content comes with add-web-review and
    add-web-gym; phase 1 shows where it will be and what the person can already do. *@
 
@@ -29,6 +30,14 @@
         @if (Project is not null)
         {
             <ModelAccessNotice Project="Project" Rights="Rights" />
+        }
+        @if (_today is not null)
+        {
+            <section class="card" aria-label="Today" data-testid="today">
+                <h2>Today</h2>
+                <p>@_today.TodayText · @_today.TodayNote</p>
+                <p class="hint">Reviews of this project today, paid with its API key. Only admins of the project see this.</p>
+            </section>
         }
         <section class="card">
             <h2>Review</h2>
@@ -60,12 +69,19 @@
 
 @code {
     private int _undecided;
+    private Yaar.Application.ReviewPulse? _today;
 
     protected override async Task OnPageAsync()
     {
         if (Project is not null)
         {
             _undecided = await Board.UndecidedAsync(Project);
+            if (Rights.CanEditProject(Project.Id))
+            {
+                // Money only for the admins of the project (change add-web-cost-estimate).
+                var project = Project;
+                _today = await Task.Run(() => Workspaces.Open(project).Today(DateTimeOffset.Now));
+            }
         }
     }
 }

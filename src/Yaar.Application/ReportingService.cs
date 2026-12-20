@@ -522,8 +522,8 @@ public sealed class ReportingService(YaarEnvironment environment)
 
         var fresh = list.Where(p => !saved.TryGetValue(p.PullRequest.Id, out var r) || !Covers(r, p, inScope)).ToList();
         var estimate = workflow.Estimate(Selection(chosen), fresh.Count);
-        var costs = saved.Values.SelectMany(r => r.Runs ?? []).Where(r => r.CostUsd is not null && r.Outcome != RuleOutcome.NotApplicable).Select(r => r.CostUsd!.Value).ToList();
-        decimal? usd = costs.Count == 0 || estimate.Calls == 0 ? null : costs.Average() * estimate.Calls;
+        // The same estimate as before a review in YAAR Web (change add-web-cost-estimate).
+        var usd = CostEstimate.FromMean(estimate.Calls, saved.Values.SelectMany(r => r.Runs ?? [])).Usd;
         return new QualityPlan(period, list, fresh, estimate.Calls, usd, chosen, hasReleased, inScope, older);
     }
 
