@@ -7,4 +7,4 @@
 - [x] 2.1 Decision row with the next free number. Verify: docs check in CI.
 
 ## 3. Release
-- [ ] 3.1 Delete the draft of `v0.1.0-rc11`, tag `v0.1.0-rc12`. Verify: job `web-image` green, release no longer a draft.
+- [x] 3.1 Delete the draft of `v0.1.0-rc11`, tag `v0.1.0-rc12`. Verify: job `web-image` green, release no longer a draft.
