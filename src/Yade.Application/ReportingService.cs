@@ -175,7 +175,32 @@ public sealed record EffectivenessRow(
 /// <summary>"Rule effectiveness" (design board): from the reviews and decisions on this computer and, when loaded, the
 /// states of the posted comment threads.</summary>
 /// <param name="Shared">The decisions of the team count, not only those on this computer (change add-shared-triage).</param>
-public sealed record EffectivenessReport(string Project, DateTimeOffset? Since, int Reviews, IReadOnlyList<EffectivenessRow> Rules, int MinReviews, bool Shared = false);
+public sealed record EffectivenessReport(string Project, DateTimeOffset? Since, int Reviews, IReadOnlyList<EffectivenessRow> Rules, int MinReviews, bool Shared = false)
+{
+    /// <summary>The report as Markdown (change add-report-cli).</summary>
+    public string ToMarkdown()
+    {
+        var c = CultureInfo.InvariantCulture;
+        var md = new StringBuilder();
+        md.Append(c, $"# Rule effectiveness · {Project}\n\n{(Since is { } since ? "since " + since.ToString("yyyy-MM-dd", c) : "all saved reviews")} · {Reviews} reviews · decisions {(Shared ? "of the team" : "of this computer")}\n\n");
+        md.Append("| Rule | Status | Reviews | Applicable | Findings | Posted | Wrong | Skipped | Precision | Threads | USD | Mark |\n|---|---|---|---|---|---|---|---|---|---|---|---|\n");
+        foreach (var r in Rules)
+        {
+            md.Append(c, $"| {r.RuleId} | {r.Status.ToString().ToLowerInvariant()} | {r.Reviews} | {r.Applicable} | {r.Findings} | {r.Posted} | {r.Wrong} | {r.Skipped} | {(r.Precision is { } p ? p.ToString("P0", c) : "–")} | {(r.Threads?.ToString() is { Length: > 0 } t ? t : "–")} | {r.CostUsd:0.00} | {r.Mark ?? ""} |\n");
+        }
+
+        foreach (var r in Rules.Where(r => r.Status == RuleStatus.Observe && r.Readiness.Count > 0))
+        {
+            md.Append(c, $"\n## {r.RuleId} · {r.ReadinessText}\n\n");
+            foreach (var check in r.Readiness)
+            {
+                md.Append(c, $"- [{(check.Met ? "x" : " ")}] {check.Text}\n");
+            }
+        }
+
+        return md.ToString();
+    }
+}
 
 public sealed record CoverageRow(int PullRequest, string Title, string RuleId, Severity Severity, string Path);
 
@@ -193,6 +218,28 @@ public sealed record CoverageReport(
     public IReadOnlyList<string> Groups { get; init; } = [];
 
     public int WithoutReviewPullRequests => WithoutReview.Select(r => r.PullRequest).Distinct().Count();
+
+    /// <summary>The report as Markdown (change add-report-cli).</summary>
+    public string ToMarkdown()
+    {
+        var c = CultureInfo.InvariantCulture;
+        var md = new StringBuilder();
+        md.Append(c, $"# Review coverage · {Project}\n\n{Period} · reviewer group: {Group ?? "anyone but the author"}\n\n");
+        md.Append(c, $"| Completed pull requests | Reviewed by YADE | With a review of the group | Without, YADE found critical or major |\n|---|---|---|---|\n| {Completed} | {ReviewedByYade} | {GroupShare:P0} ({WithGroupReview}) | {WithoutReviewPullRequests} |\n\n");
+        md.Append("## Per month\n\n| Month | with a review of the group | YADE only |\n|---|---|---|\n");
+        foreach (var m in Months)
+        {
+            md.Append(c, $"| {m.Month}{(m.Partial ? "*" : "")} | {m.WithReview} | {m.YadeOnly} |\n");
+        }
+
+        md.Append("\n## Merged without a review of the group, YADE found critical or major\n\n| PR | Title | Rule | Severity | Path |\n|---|---|---|---|---|\n");
+        foreach (var r in WithoutReview)
+        {
+            md.Append(c, $"| #{r.PullRequest} | {r.Title} | {r.RuleId} | {r.Severity.ToString().ToLowerInvariant()} | `{r.Path}` |\n");
+        }
+
+        return md.ToString();
+    }
 }
 
 /// <summary>The three reports of the manager's "Reporting" area (change add-manager-reporting). Logic only here; the
