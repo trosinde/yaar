@@ -21,6 +21,11 @@ public sealed partial class GymTests : IAsyncDisposable
         await Assertions.Expect(admin.GetByRole(AriaRole.Heading, new() { Name = "Rules", Exact = true })).ToBeVisibleAsync();
         await Assertions.Expect(admin.GetByText("DEMO-001").First).ToBeVisibleAsync();
 
+        // "Measure untested" asks first, with the estimate (change add-web-train-parity); Cancel starts nothing.
+        await admin.GetByRole(AriaRole.Button, new() { Name = "Measure untested" }).ClickAsync();
+        await Assertions.Expect(admin.GetByTestId("estimate")).ToContainTextAsync("model call");
+        await admin.GetByRole(AriaRole.Link, new() { Name = "Cancel", Exact = true }).ClickAsync();
+
         await admin.GetByRole(AriaRole.Button, new() { Name = "Measure DEMO-001" }).ClickAsync();
 
         // First the estimate (change add-web-cost-estimate), then "Start" queues the measurement.
@@ -40,6 +45,8 @@ public sealed partial class GymTests : IAsyncDisposable
         await Assertions.Expect(admin.GetByText("Commit and push on the page Rules sends it to the rule repository.")).ToBeVisibleAsync();
 
         await admin.GotoAsync("/train");
+        await admin.GetByRole(AriaRole.Button, new() { Name = "Write examples" }).ClickAsync();
+        await Assertions.Expect(admin.GetByText("Examples written into")).ToBeVisibleAsync();
         await admin.GetByRole(AriaRole.Button, new() { Name = "Commit and push" }).ClickAsync();
         await Assertions.Expect(admin.GetByText("Pushed:")).ToBeVisibleAsync(new() { Timeout = 60_000 });
         await Assertions.Expect(admin.GetByTestId("rules-state")).ToContainTextAsync("0 commit(s) to push");

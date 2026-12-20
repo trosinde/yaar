@@ -55,6 +55,19 @@
                                 {
                                     <p class="hint">@(check.Met ? "✓" : "○") @check.Text</p>
                                 }
+                                @if (_canAct)
+                                {
+                                    <div class="actions">
+                                        @if (rule.Ready)
+                                        {
+                                            <button type="submit" name="Input.Action" value="@($"release:{rule.RuleId}")" class="btn primary">Release as released</button>
+                                        }
+                                        @if (Project.HasModelAccess)
+                                        {
+                                            <a class="btn" href="@($"/train/rule?id={Uri.EscapeDataString(rule.RuleId)}&measure=1")">Back to gym</a>
+                                        }
+                                    </div>
+                                }
                             </section>
                         }
                         <section class="card flush" aria-label="Rules">
@@ -165,6 +178,26 @@
         else if (Input.Action == "threads")
         {
             await LoadAsync(project, threads: true);
+        }
+        else if (Input.Action.StartsWith("release:", StringComparison.Ordinal))
+        {
+            // Only a rule of the report that is ready for released, by its id as the statistics name it (change add-web-train-parity).
+            await LoadAsync(project, threads: false);
+            var asked = Input.Action["release:".Length..];
+            if (_report?.Rules.FirstOrDefault(r => r.RuleId == asked && r.Ready) is { } rule)
+            {
+                try
+                {
+                    var outcome = await Task.Run(() => Workspaces.Open(project).Release(rule.RuleId, Yaar.Core.RuleStatus.Released));
+                    _message = $"{rule.RuleId}: {outcome.Message} Commit and push on the page Rules sends it to the rule repository.";
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or IOException or ArgumentException)
+                {
+                    _error = ex.Message;
+                }
+
+                await LoadAsync(project, threads: false);
+            }
         }
     }
 

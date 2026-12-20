@@ -1,3 +1,4 @@
+using System.Globalization;
 using Yaar.Core;
 using Yaar.Core.Gym;
 
@@ -33,6 +34,16 @@ public sealed class TrainService(YaarEnvironment environment)
                 var models = GymMeasure.SelectModels(rule, loaded.Config.Gym, null).Count;
                 return new UntestedRule(r.Id, r.Title, expected.For(r.Id).Count * models * runs, r.OldPrompt);
             })];
+    }
+
+    /// <summary>The question before "Measure untested", the same in the manager and in YAAR Web (change add-web-train-parity).</summary>
+    public static string UntestedQuestion(IReadOnlyList<UntestedRule> rules)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        var again = rules.Count(r => r.Again);
+        return (again == 0 ? "" : string.Create(CultureInfo.InvariantCulture, $"{again} of these rules {(again == 1 ? "was" : "were")} measured with an older prompt of YAAR.\n\n"))
+            + string.Create(CultureInfo.InvariantCulture,
+            $"Measure {rules.Count} rules ({string.Join(", ", rules.Select(r => r.RuleId))}) with up to {rules.Sum(r => r.Calls)} model calls?");
     }
 
     /// <summary>Rule, its text, its cases, its overview row and the levels of <c>yaar.json</c>; throws when the rule is
