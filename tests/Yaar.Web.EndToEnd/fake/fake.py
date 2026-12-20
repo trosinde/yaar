@@ -66,6 +66,11 @@ def model_answer(body):
 
 
 class Handler(BaseHTTPRequestHandler):
+    # Connections stay open like those of a real server. With the default HTTP/1.0 the server closes after every answer, and a
+    # request sent into that moment is lost: one change of a decision in five failed.
+    protocol_version = "HTTP/1.1"
+    disable_nagle_algorithm = True
+
     def _json(self, status, payload):
         data = json.dumps(payload).encode("utf-8")
         self.send_response(status)
