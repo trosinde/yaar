@@ -133,8 +133,10 @@ public sealed class QualityReportViewModel : ReportPageViewModel
 {
     private readonly ITrainNavigator _navigator;
     private bool _includeOpen = true;
+    private bool _compare;
     private QualityPlan? _plan;
     private QualityReport? _report;
+    private QualityComparison? _comparison;
     private string? _message;
 
     public QualityReportViewModel(ManagerContext context, Project project, ITrainNavigator navigator, Action? open = null) : base(context, project, 90, open)
@@ -147,6 +149,32 @@ public sealed class QualityReportViewModel : ReportPageViewModel
     }
 
     public bool IncludeOpen { get => _includeOpen; set => Set(ref _includeOpen, value); }
+
+    /// <summary>"Compare periods": the report also reads the period of the same length before (saved reviews only) and
+    /// shows the change per card and the trend per rule (change add-report-period-compare).</summary>
+    public bool Compare
+    {
+        get => _compare;
+        set
+        {
+            if (Set(ref _compare, value))
+            {
+                Reload();
+            }
+        }
+    }
+
+    public QualityComparison? Comparison { get => _comparison; private set => Set(ref _comparison, value); }
+
+    /// <summary>"Compared with 2026-09-01 – 2026-11-30 · saved reviews only", or null without a comparison.</summary>
+    public string? ComparisonText => _comparison is { } c ? "Compared with " + c.Before.Period + " · saved reviews only" : null;
+
+    /// <summary>Commits of the rule repository that changed a rule in the period: "2026-12-03 · DEMO-001 · Narrow applies_to".</summary>
+    public IReadOnlyList<string> RuleChanges => _comparison is { } c
+        ? [.. c.Changes.Select(x => string.Create(CultureInfo.InvariantCulture, $"{x.Day:yyyy-MM-dd} · {x.RuleId} · {x.Subject}"))]
+        : [];
+
+    public bool HasRuleChanges => RuleChanges.Count > 0;
 
     public QualityReport? Report
     {
@@ -177,8 +205,10 @@ public sealed class QualityReportViewModel : ReportPageViewModel
     /// <summary>The four cards: share with critical or major, findings per PR, cost, not done.</summary>
     public IReadOnlyList<ReportCard> Cards => _report is not { } r ? [] :
     [
-        new("PRs with critical or major", r.SevereShare.ToString("P0", CultureInfo.InvariantCulture), string.Create(CultureInfo.InvariantCulture, $"{r.WithSevere} of {r.Reviewed} reviewed")),
-        new("Findings per reviewed PR", r.FindingsPerPullRequest.ToString("0.0", CultureInfo.InvariantCulture), string.Create(CultureInfo.InvariantCulture, $"critical {r.Critical} · major {r.Major} · minor {r.Minor}")),
+        new("PRs with critical or major", r.SevereShare.ToString("P0", CultureInfo.InvariantCulture), string.Create(CultureInfo.InvariantCulture, $"{r.WithSevere} of {r.Reviewed} reviewed")
+            + (_comparison is { } c ? " · " + c.SevereText(r) : "")),
+        new("Findings per reviewed PR", r.FindingsPerPullRequest.ToString("0.0", CultureInfo.InvariantCulture), string.Create(CultureInfo.InvariantCulture, $"critical {r.Critical} · major {r.Major} · minor {r.Minor}")
+            + (_comparison is { Before.Reviewed: > 0 } b ? string.Create(CultureInfo.InvariantCulture, $" · before {b.Before.FindingsPerPullRequest:0.0}") : "")),
         new("Fixed before merge", r.Fixed.Total.Share is { } share ? share.ToString("P0", CultureInfo.InvariantCulture) : "–",
             r.Fixed.Total.Share is null ? "no completed PR was reviewed at an earlier commit"
                 : string.Create(CultureInfo.InvariantCulture, $"gone in a later commit · {r.Fixed.Total.Gone} of {r.Fixed.Total.Earlier} · {r.Fixed.PullRequests} PRs")),
@@ -231,20 +261,35 @@ public sealed class QualityReportViewModel : ReportPageViewModel
         }
 
         var reporting = Context.Reporting;
-        var (project, includeOpen) = (Project, _includeOpen);
+        var (project, includeOpen, compare) = (Project, _includeOpen, _compare);
         Loading = LoadAsJob(Context.Jobs, "Read quality report of " + project.Name, (step, cancel) =>
         {
             step.Report("reading the pull requests of the period …");
             var plan = reporting.PlanQuality(project, period, includeOpen);
             cancel.ThrowIfCancellationRequested();
             step.Report("evaluating the saved reviews …");
-            return (plan, report: reporting.Quality(project, plan, Today));
-        }, loaded => Apply(loaded.plan, loaded.report, null), problem => Apply(null, null, problem), canStop: true, OpenPage);
+            var report = reporting.Quality(project, plan, Today);
+            QualityComparison? comparison = null;
+            if (compare)
+            {
+                cancel.ThrowIfCancellationRequested();
+                step.Report("reading the period before …");
+                var compared = reporting.Compare(project, report, includeOpen, Today);
+                report = report with { Rules = [.. report.Rules.Select(r => r with { Trend = compared.TrendOf(r.RuleId) })] };
+                comparison = compared;
+            }
+
+            return (plan, report, comparison);
+        }, loaded => Apply(loaded.plan, loaded.report, loaded.comparison, null), problem => Apply(null, null, null, problem), canStop: true, OpenPage);
     }
 
-    private void Apply(QualityPlan? plan, QualityReport? report, string? problem)
+    private void Apply(QualityPlan? plan, QualityReport? report, QualityComparison? comparison, string? problem)
     {
         _plan = plan;
+        Comparison = comparison;
+        OnPropertyChanged(nameof(ComparisonText));
+        OnPropertyChanged(nameof(RuleChanges));
+        OnPropertyChanged(nameof(HasRuleChanges));
         Report = report;
         Problem = problem;
         OnPropertyChanged(nameof(PlanText));
@@ -291,7 +336,7 @@ public sealed class QualityReportViewModel : ReportPageViewModel
         var folder = Path.Join(Path.GetDirectoryName(Context.ProjectsFile) ?? ".", "reports");
         Directory.CreateDirectory(folder);
         var file = Path.Join(folder, $"{Project.Name}-quality-{_report!.Period.From:yyyy-MM-dd}-{_report.Period.To:yyyy-MM-dd}.md".Replace(' ', '-'));
-        File.WriteAllText(file, _report.ToMarkdown());
+        File.WriteAllText(file, _report.ToMarkdown() + (_comparison?.ToMarkdown(_report) ?? ""));
         Context.Log.Info("report", "exported " + file);
         Message = "Exported: " + file;
         Context.Shell.OpenUrl(file);
