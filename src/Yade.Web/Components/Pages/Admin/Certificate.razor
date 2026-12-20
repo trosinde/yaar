@@ -1,7 +1,7 @@
 @page "/admin/certificate"
 @attribute [Authorize(Roles = WebDb.ServerAdminRole)]
 @inherits WebPage
-@inject CertificateStore Store
+@inject CertificateStore Tls
 @* Board "Server-Admin · Zertifikat (Signing-Request, Import)". *@
 
 <Shell Area="admin" Title="Certificate">
@@ -19,16 +19,16 @@
         <section class="card" aria-label="In use now">
             <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px">
                 <h2>In use now</h2>
-                <span class="state @(Store.SelfSigned ? "warn" : "ok")" data-testid="certificate-state">@(Store.SelfSigned ? "self-signed · browsers warn" : "signed")</span>
+                <span class="state @(Tls.SelfSigned ? "warn" : "ok")" data-testid="certificate-state">@(Tls.SelfSigned ? "self-signed · browsers warn" : "signed")</span>
             </div>
             <dl class="facts">
-                <dt>Names</dt><dd class="mono">@string.Join(", ", Store.Names())</dd>
-                <dt>Issuer</dt><dd class="mono">@Store.Current.Issuer</dd>
-                <dt>Valid</dt><dd class="mono">@Store.Current.NotBefore.ToString("dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture) – @Store.Current.NotAfter.ToString("dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture)</dd>
-                <dt>SHA-256</dt><dd class="mono">@Store.Fingerprint</dd>
+                <dt>Names</dt><dd class="mono">@string.Join(", ", Tls.Names())</dd>
+                <dt>Issuer</dt><dd class="mono">@Tls.Current.Issuer</dd>
+                <dt>Valid</dt><dd class="mono">@Tls.Current.NotBefore.ToString("dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture) – @Tls.Current.NotAfter.ToString("dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture)</dd>
+                <dt>SHA-256</dt><dd class="mono">@Tls.Fingerprint</dd>
                 <dt>Key</dt><dd>made in the container, never leaves it</dd>
             </dl>
-            @if (Store.Current.NotAfter < DateTime.Now.AddDays(30))
+            @if (Tls.Current.NotAfter < DateTime.Now.AddDays(30))
             {
                 <div class="notice info">The certificate ends within 30 days. Send a new signing request to IT.</div>
             }
@@ -39,8 +39,8 @@
                 <h2>Signing request for IT</h2>
                 <form method="post" action="/admin/certificate/csr" style="display:flex;flex-direction:column;gap:14px">
                     <AntiforgeryToken />
-                    <label class="field">Host name (common name)<input class="input mono" name="host" value="@(Store.Names().FirstOrDefault() ?? "")" /></label>
-                    <label class="field">Other names, one per line<textarea class="input" name="names">@string.Join("\n", Store.Names().Skip(1).Where(n => n != "localhost"))</textarea></label>
+                    <label class="field">Host name (common name)<input class="input mono" name="host" value="@(Tls.Names().FirstOrDefault() ?? "")" /></label>
+                    <label class="field">Other names, one per line<textarea class="input" name="names">@string.Join("\n", Tls.Names().Skip(1).Where(n => n != "localhost"))</textarea></label>
                     <div class="grid">
                         <label class="field">Organisation<input class="input" name="organisation" /></label>
                         <label class="field">Country<input class="input" name="country" maxlength="2" /></label>
