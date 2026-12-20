@@ -6,6 +6,8 @@ namespace Yade.Manager.Tray;
 public enum TrayCommand
 {
     Open,
+    GoThroughFindings,
+    RunReview,
     ToggleAutostart,
     RunAutomation,
     TogglePause,
@@ -72,6 +74,10 @@ public partial class TrayMenuWindow : Window
     private void OnExit(object sender, RoutedEventArgs e) => Choose(TrayCommand.Exit);
 
     private void OnRunAutomation(object sender, RoutedEventArgs e) => Choose(TrayCommand.RunAutomation);
+
+    private void OnGoThrough(object sender, RoutedEventArgs e) => Choose(TrayCommand.GoThroughFindings);
+
+    private void OnRunReview(object sender, RoutedEventArgs e) => Choose(TrayCommand.RunReview);
 
     private void OnPause(object sender, RoutedEventArgs e) => Choose(TrayCommand.TogglePause);
 }

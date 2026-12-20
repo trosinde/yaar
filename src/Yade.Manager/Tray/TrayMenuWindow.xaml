@@ -62,6 +62,8 @@
             </ItemsControl>
             <Border Style="{StaticResource Sep}" />
             <Button Style="{StaticResource Mi}" Click="OnOpen"><TextBlock Text="Open manager" FontWeight="SemiBold" /></Button>
+            <Button Style="{StaticResource Mi}" Click="OnGoThrough" IsEnabled="{Binding CanGoThrough}"><TextBlock Text="{Binding FindingsLabel}" /></Button>
+            <Button Style="{StaticResource Mi}" Click="OnRunReview" Visibility="{Binding CanRunReview, Converter={StaticResource Visible}}"><TextBlock Text="Run review now" /></Button>
             <Button Style="{StaticResource Mi}" Click="OnRunAutomation"><TextBlock Text="Run automation now" /></Button>
             <Button Style="{StaticResource Mi}" Click="OnPause"><TextBlock Text="{Binding PauseLabel}" /></Button>
             <Button Style="{StaticResource Mi}" Click="OnAutostart">

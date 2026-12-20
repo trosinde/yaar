@@ -596,6 +596,23 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
         return _settings;
     }
 
+    /// <summary>Findings waiting for a decision in the current project (tray "Go through findings (N)").</summary>
+    public int WaitingFindings => Picker.Current is null ? 0 : _context.Waiting.Findings;
+
+    /// <summary>Tray "Go through findings": the queue of the pull requests with findings waiting; To do when the
+    /// numbers are not read yet.</summary>
+    public void GoThroughFindings()
+    {
+        if (_context.Waiting.FindingPullRequests is { Count: > 0 } pullRequests)
+        {
+            OpenQueue(pullRequests);
+        }
+        else
+        {
+            Navigate(NavigationMap.ToDo);
+        }
+    }
+
     /// <summary>Click on a notification: the project of the run, then the queue of its pull requests.</summary>
     public void ShowFindings(string project, IReadOnlyList<int> pullRequests)
     {
