@@ -24,7 +24,7 @@ Work on the branch `change/add-web-cost-estimate`, so plan and code are one pull
 
 ## 3. Docs and records
 - [ ] 3.1 Manual chapter 16: estimate before a review and a measurement, card "Today". Verify: `ManualTests`, docs check in CI.
-- [ ] 3.2 Decision row with the next free number in `docs/decisions.md`; roadmap row `13q add-web-cost-estimate` (after 13p).
+- [ ] 3.2 Decision row with the next free number in `docs/decisions.md`; roadmap row `13r add-web-cost-estimate` (after 13q).
   Verify: docs check in CI.
 - [ ] 3.3 PR description lists "Visible UI changes". Verify: present in the pull request.
 
