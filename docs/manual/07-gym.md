@@ -115,8 +115,9 @@ The release refuses when:
 ## From observe to released – and back
 
 A rule in **observe** runs in every review, but you decide each of its comments. When it held up on real pull
-requests, **Release as released** – no new measurement is needed. The report **Rule effectiveness** tells you when a
-rule is ready, with the thresholds of your team ([chapter 10](10-reports.md#rule-effectiveness)). Released needs a bad
+requests, **Release as released** – no new measurement is needed. **To do**, **Rules**, **Gym** and the rule itself say
+**ready for released** when it is, with the thresholds of your team; the report **Rule effectiveness** shows the details
+([chapter 10](10-reports.md#rule-effectiveness)). Released needs a bad
 and a good example with code in the rule ([chapter 6](06-rules.md#examples-and-wiki)).
 
 If a released rule causes trouble, **Demote to observe** in the rule detail puts it back at once – no measurement, no

@@ -83,7 +83,14 @@
           </DataGridTemplateColumn>
           <DataGridTextColumn Header="Title" Binding="{Binding Row.Title}" Width="*" MinWidth="160" ElementStyle="{StaticResource CellText}" />
           <DataGridTemplateColumn Header="Status" Width="112" SortMemberPath="Row.Status">
-            <DataGridTemplateColumn.CellTemplate><DataTemplate><views:StatusPill Status="{Binding Row.Status}" /></DataTemplate></DataGridTemplateColumn.CellTemplate>
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate>
+                <StackPanel ToolTip="{Binding ReadinessText}" VerticalAlignment="Center">
+                  <views:StatusPill Status="{Binding Row.Status}" HorizontalAlignment="Left" />
+                  <TextBlock Text="ready for released" FontSize="11" Foreground="{DynamicResource GreenFgBrush}" Margin="0,2,0,0" Visibility="{Binding IsReady, Converter={StaticResource Visible}}" />
+                </StackPanel>
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
           </DataGridTemplateColumn>
           <DataGridTextColumn Header="Cases" Binding="{Binding Cases}" Width="70" />
           <DataGridTextColumn Header="Last measurement" Binding="{Binding Measured}" Width="2*" SortMemberPath="Row.Measured" />

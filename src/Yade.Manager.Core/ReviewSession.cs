@@ -48,6 +48,36 @@ public sealed class ReviewSession(ManagerContext context, Project project) : IDi
         }
     }
 
+    /// <summary>The observe rules by id with how ready they are for released (change show-ready-for-released), on a background
+    /// thread. Empty when the reviews cannot be read: the hint is missing then, nothing else.</summary>
+    public IReadOnlyDictionary<string, EffectivenessRow> Readiness()
+    {
+        try
+        {
+            return Directory.Exists(Project.Rules) ? ReportingService.Observed(Workflow, Project) : new Dictionary<string, EffectivenessRow>();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or ArgumentException or UnauthorizedAccessException or HttpRequestException or TaskCanceledException)
+        {
+            context.Log.Warning("rules", "readiness for released not readable", ex);
+            return new Dictionary<string, EffectivenessRow>();
+        }
+    }
+
+    /// <summary>Hands the readiness to the rows of a table; without an observe rule nothing is read.</summary>
+    internal async Task JudgeAsync(IReadOnlyList<RuleRowViewModel> rows)
+    {
+        if (!rows.Any(r => r.Row.Action == RuleAction.ReleaseReleased))
+        {
+            return;
+        }
+
+        var ready = await Task.Run(Readiness).ConfigureAwait(true);
+        foreach (var row in rows)
+        {
+            row.Readiness = ready.GetValueOrDefault(row.Row.Id);
+        }
+    }
+
     private bool _publishing;
     private bool _publishAgain;
 

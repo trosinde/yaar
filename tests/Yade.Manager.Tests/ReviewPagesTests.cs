@@ -94,6 +94,68 @@ public sealed class ReviewPagesTests : IDisposable
         Assert.Equal((Area.Train, "rules"), (main.Area, main.PageKey));
     }
 
+    /// <summary>Change show-ready-for-released: the hint of "Rule effectiveness" also stands where rules are released.</summary>
+    [Fact]
+    public async Task Ready_for_released_is_shown_on_to_do_rules_gym_and_the_rule()
+    {
+        var (main, _) = await Reviewed();
+        main.OpenToDo();
+        var before = (ToDoPageViewModel)main.Page;
+        await before.Loading;
+        var waiting = Assert.Single(before.Rules, r => r.RuleId == "DEMO-003");
+        Assert.False(waiting.IsReady);
+        Assert.StartsWith("not ready for released yet · checked on 1 pull request (10 needed)", waiting.Why, StringComparison.Ordinal);
+
+        var session = main.Session();
+        foreach (var item in session.Workflow.Queue([42]).Where(i => i.Finding.RuleId == "DEMO-003"))
+        {
+            session.Workflow.Decide(item, TriageDecision.Post, null);
+        }
+
+        await session.Workflow.Sharing;
+        var config = Path.Join(session.Project.Rules, "yade.json");
+        var json = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(config))!.AsObject();
+        json["release"] = new System.Text.Json.Nodes.JsonObject { ["minPullRequests"] = 1 };
+        File.WriteAllText(config, json.ToJsonString());
+        foreach (var id in new[] { "DEMO-001", "DEMO-003" })
+        {
+            var folder = Directory.CreateDirectory(Path.Join(session.Project.Rules, "evaluation", "results", id)).FullName;
+            File.WriteAllText(Path.Join(folder, "20261220-070000.json"),
+                $$"""{"rule":"{{id}}","started":"2026-12-20T07:00:00Z","runs":5,"requiredHits":4,"proposal":"model-a","models":[]}""");
+        }
+
+        const string ready = "ready for released · checked on 1 pull request · precision 100 %";
+
+        main.OpenToDo();
+        var todo = (ToDoPageViewModel)main.Page;
+        await todo.Loading;
+        Assert.Equal(("DEMO-003", ready, "Release", true), (todo.Rules[0].RuleId, todo.Rules[0].Why, todo.Rules[0].Action, todo.Rules[0].IsReady));
+        Assert.Equal(before.Rules.Count, todo.Rules.Count);
+
+        main.Navigate("rules");
+        var rules = (RulesPageViewModel)main.Page;
+        await rules.Loading;
+        await rules.Judging;
+        Assert.Equal(new[] { "DEMO-003" }, rules.Rows.Where(r => r.IsReady).Select(r => r.Row.Id));
+        Assert.Equal(ready, rules.Rows.Single(r => r.IsReady).ReadinessText);
+
+        main.OpenRule("DEMO-003");
+        var rule = (RuleDetailViewModel)main.Page;
+        await rule.Loading;
+        await rule.Judging;
+        Assert.Equal((true, ready), (rule.IsReady, rule.ReadinessText));
+        main.OpenRule("DEMO-004");
+        rule = (RuleDetailViewModel)main.Page;
+        await rule.Loading;
+        await rule.Judging;
+        Assert.Null(rule.ReadinessText);
+
+        var gym = main.GymPage();
+        await gym.Loading;
+        await gym.Judging;
+        Assert.Equal(new[] { ("DEMO-001", false), ("DEMO-003", true) }, gym.Measured.Select(r => (r.Row.Id, r.IsReady)));
+    }
+
     [Fact]
     public async Task Findings_decided_before_are_marked_and_the_queue_starts_at_an_open_one()
     {

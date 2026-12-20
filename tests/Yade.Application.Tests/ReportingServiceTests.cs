@@ -94,6 +94,23 @@ public sealed class ReportingServiceTests : IDisposable
         Assert.True(observe.Ready);
         Assert.Equal("ready for released", observe.Mark);
         Assert.Contains(observe.Readiness, c => c.Text.StartsWith("checked on at least 1 pull requests", StringComparison.Ordinal));
+        Assert.Equal("ready for released · checked on 1 pull request · precision 100 %", observe.ReadinessText);
+        Assert.Equal("", released.ReadinessText);
+
+        // The manager reads the same numbers with its open workflow (change show-ready-for-released).
+        using var open = new ReviewWorkflow(_fixture.Environment(), _fixture.Project);
+        var observed = ReportingService.Observed(open, _fixture.Project);
+        Assert.Equal(observe.ReadinessText, observed["DEMO-003"].ReadinessText);
+        Assert.DoesNotContain("DEMO-004", observed.Keys);
+    }
+
+    [Fact]
+    public void An_observe_rule_that_is_not_ready_says_what_is_missing()
+    {
+        using var workflow = new ReviewWorkflow(_fixture.Environment(), _fixture.Project);
+
+        Assert.Equal("not ready for released yet · checked on 0 pull requests (10 needed) · no decision yet (80 % needed)",
+            ReportingService.Observed(workflow, _fixture.Project)["DEMO-003"].ReadinessText);
     }
 
     [Theory]

@@ -18,8 +18,10 @@ public interface ITrainNavigator
 }
 
 /// <summary>A row of the rules page: the overview row, its number and its one next-step button.</summary>
-public sealed class RuleRowViewModel(RuleRow row, int number, bool modelAccess = true)
+public sealed class RuleRowViewModel(RuleRow row, int number, bool modelAccess = true) : ObservableObject
 {
+    private EffectivenessRow? _readiness;
+
     public RuleRow Row { get; } = row;
 
     public int Number { get; } = number;
@@ -36,6 +38,25 @@ public sealed class RuleRowViewModel(RuleRow row, int number, bool modelAccess =
 
     /// <summary>There is a next step; one that needs a model only with model access (decision 87).</summary>
     public bool HasAction => Row.Action != RuleAction.None && (modelAccess || !Row.NeedsModel);
+
+    /// <summary>How ready an observe rule is for released; read after the rows, null until then and for other rules.</summary>
+    public EffectivenessRow? Readiness
+    {
+        get => _readiness;
+        set
+        {
+            if (Set(ref _readiness, value))
+            {
+                OnPropertyChanged(nameof(IsReady));
+                OnPropertyChanged(nameof(ReadinessText));
+            }
+        }
+    }
+
+    /// <summary>"ready for released" is shown below the status (change show-ready-for-released).</summary>
+    public bool IsReady => _readiness?.Ready == true;
+
+    public string? ReadinessText => _readiness?.ReadinessText;
 
     public static string Label(RuleAction action) => action switch
     {
@@ -56,6 +77,7 @@ public sealed class RulesPageViewModel : BusyViewModel
     private readonly ManagerContext _context;
     private readonly Project _project;
     private readonly ITrainNavigator _navigator;
+    private readonly Func<ReviewSession?> _session;
     private List<RuleRowViewModel> _all = [];
     private string _view = Views[0];
     private string _category = All;
@@ -67,13 +89,14 @@ public sealed class RulesPageViewModel : BusyViewModel
     private int _ahead;
     private string _categoriesNote = "";
 
-    public RulesPageViewModel(ManagerContext context, Project project, ITrainNavigator navigator)
+    public RulesPageViewModel(ManagerContext context, Project project, ITrainNavigator navigator, Func<ReviewSession?> session)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(project);
         _context = context;
         _project = project;
         _navigator = navigator;
+        _session = session;
         OpenCommand = new RelayCommand(r => _navigator.OpenRule(((RuleRowViewModel)r!).Row.Id), r => r is RuleRowViewModel);
         ActionCommand = new AsyncCommand(r => ActAsync((RuleRowViewModel)r!), r => r is RuleRowViewModel { HasAction: true });
         SyncCommand = new AsyncCommand(SyncAsync, () => _project.RulesBranch is not null);
@@ -257,7 +280,12 @@ public sealed class RulesPageViewModel : BusyViewModel
         OnPropertyChanged(nameof(ViewLabels));
         OnPropertyChanged(nameof(Counts));
         MeasureUntestedCommand.Refresh();
+        Judging = _session()?.JudgeAsync(_all) ?? Task.CompletedTask;
     });
+
+    /// <summary>Reads how ready the observe rules are, after the rows are shown: it may ask the rule repository for the
+    /// decisions of the team.</summary>
+    public Task Judging { get; private set; } = Task.CompletedTask;
 
     /// <summary>Fetches the rule branch and shows new commits on the server.</summary>
     public async Task RefreshStateAsync(bool fetch)

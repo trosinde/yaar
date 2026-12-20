@@ -119,6 +119,28 @@ public sealed record EffectivenessRow(
     public double? Precision => Posted + Wrong == 0 ? null : (double)Posted / (Posted + Wrong);
 
     public bool Ready => Status == RuleStatus.Observe && Readiness.Count > 0 && Readiness.Take(2).All(r => r.Met);
+
+    /// <summary>What "ready for released" needs for this rule; null for a released one.</summary>
+    public ReleaseThreshold? Threshold { get; init; }
+
+    /// <summary>"ready for released · checked on 12 pull requests · precision 92 %", or how far an observe rule is; empty for
+    /// a released one (change show-ready-for-released).</summary>
+    public string ReadinessText
+    {
+        get
+        {
+            if (Threshold is not { } needed)
+            {
+                return "";
+            }
+
+            var c = CultureInfo.InvariantCulture;
+            var pullRequests = string.Create(c, $"checked on {Applicable} {(Applicable == 1 ? "pull request" : "pull requests")}");
+            return Ready
+                ? string.Create(c, $"ready for released · {pullRequests} · precision {Precision:P0}")
+                : string.Create(c, $"not ready for released yet · {pullRequests} ({needed.MinPullRequests} needed) · {(Precision is { } p ? "precision " + p.ToString("P0", c) : "no decision yet")} ({needed.MinPrecision:P0} needed)");
+        }
+    }
 }
 
 /// <summary>"Rule effectiveness" (design board): from the reviews and decisions on this computer and, when loaded, the
@@ -256,6 +278,22 @@ public sealed class ReportingService(YadeEnvironment environment)
     {
         ArgumentNullException.ThrowIfNull(project);
         using var workflow = new ReviewWorkflow(environment, project);
+        return Effectiveness(workflow, project, since, threads, cancel);
+    }
+
+    /// <summary>The observe rules by id with their readiness over all saved reviews – the numbers of the release question
+    /// (change show-ready-for-released). Uses the open <paramref name="workflow"/>, which reads the decisions of the team at
+    /// most once a minute.</summary>
+    public static IReadOnlyDictionary<string, EffectivenessRow> Observed(ReviewWorkflow workflow, Project project)
+    {
+        ArgumentNullException.ThrowIfNull(workflow);
+        ArgumentNullException.ThrowIfNull(project);
+        return Effectiveness(workflow, project, null, threads: false, CancellationToken.None).Rules
+            .Where(r => r.Status == RuleStatus.Observe).ToDictionary(r => r.RuleId, StringComparer.Ordinal);
+    }
+
+    private static EffectivenessReport Effectiveness(ReviewWorkflow workflow, Project project, DateTimeOffset? since, bool threads, CancellationToken cancel)
+    {
         workflow.Sync();
         var loaded = RuleLoader.Load(project.Rules);
         var config = loaded.Config;
@@ -289,8 +327,12 @@ public sealed class ReportingService(YadeEnvironment environment)
                     mine.Count(d => d.Decision == TriageDecision.Post), mine.Count(d => d.Decision == TriageDecision.Wrong),
                     mine.Count(d => d.Decision == TriageDecision.Skip), runs.Sum(r => r.CostUsd ?? 0m), null, [],
                     states.TryGetValue(rule.Id, out var s) ? Count(s) : null);
-                var readiness = rule.Status == RuleStatus.Observe ? Readiness(row, config.Release.For(rule.Id), rule) : [];
-                row = row with { Readiness = readiness };
+                if (rule.Status == RuleStatus.Observe)
+                {
+                    var threshold = config.Release.For(rule.Id);
+                    row = row with { Readiness = Readiness(row, threshold, rule), Threshold = threshold };
+                }
+
                 return row with { Mark = Mark(row, config.Release, config.Stats.MinReviews) };
             })
             .ToList();

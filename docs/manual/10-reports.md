@@ -46,6 +46,9 @@ threads** adds the state of the posted comments in Azure DevOps (fixed, won't fi
 | works | released, precision high enough |
 | never applicable / no finding | after enough reviews |
 
+"Ready for released" also stands on To do, Rules, Gym and the rule itself. There all saved reviews count, as in the question before a
+release; the report counts the period you chose, so its numbers can be lower.
+
 The panel on the right shows the checklist of the selected observe rule with **Release as released** and **Back to
 gym**. It is a hint, not a gate: releasing a rule that is not ready asks first. The thresholds are your team's, in
 `yade.json` of the rule repository, so everybody decides with the same numbers:
