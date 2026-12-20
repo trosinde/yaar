@@ -128,7 +128,8 @@ public abstract class ReportPageViewModel : BusyViewModel
         ex is InvalidOperationException or HttpRequestException or IOException or ArgumentException or TaskCanceledException;
 }
 
-/// <summary>Reporting › Quality report (design board "Quality report"): released rules only, no comments, no gate.</summary>
+/// <summary>Reporting › Quality report (design board "Quality report"): the rules in scope (released, or released and
+/// observe), no comments, no gate.</summary>
 public sealed class QualityReportViewModel : ReportPageViewModel
 {
     private readonly ITrainNavigator _navigator;
@@ -141,6 +142,7 @@ public sealed class QualityReportViewModel : ReportPageViewModel
     private QualityReport? _report;
     private QualityComparison? _comparison;
     private string? _message;
+    private QualityScope? _scope;
 
     public QualityReportViewModel(ManagerContext context, Project project, ITrainNavigator navigator, Action? open = null) : base(context, project, 90, open)
     {
@@ -152,6 +154,42 @@ public sealed class QualityReportViewModel : ReportPageViewModel
     }
 
     public bool IncludeOpen { get => _includeOpen; set => Set(ref _includeOpen, value); }
+
+    /// <summary>"Rules": released, or released and observe (change fix-quality-report-rule-scope).</summary>
+    public static IReadOnlyList<string> ScopeOptions { get; } = ["released", "released and observe"];
+
+    /// <summary>The scope chosen, or the one the report took (observe too when no rule is released).</summary>
+    public string ScopeChoice
+    {
+        get => _scope is { } scope ? Text(scope) : _plan?.ScopeText ?? ScopeOptions[0];
+        set
+        {
+            var chosen = value == ScopeOptions[1] ? QualityScope.ReleasedAndObserve : QualityScope.Released;
+            if (_scope != chosen)
+            {
+                _scope = chosen;
+                OnPropertyChanged();
+                Reload();
+            }
+        }
+    }
+
+    /// <summary>Why the report counts observe rules, or why it shows no number; null otherwise.</summary>
+    public string? ScopeNotice => _plan switch
+    {
+        { NoRuleInScope: true } => "No released rule in this project. Choose \"released and observe\" or release a rule.",
+        { HasReleased: false, Scope: QualityScope.ReleasedAndObserve } => "No released rule yet – showing observe rules. Observe findings are not posted.",
+        _ => null,
+    };
+
+    /// <summary>Why "Hotspots", "By rule" or "Most notable pull requests" are empty.</summary>
+    public string EmptyText => _report?.EmptyText ?? "";
+
+    public bool GroupsEmpty => _report is not null && Groups.Count == 0;
+
+    public bool NotableEmpty => _report is { Notable.Count: 0 };
+
+    private static string Text(QualityScope scope) => scope == QualityScope.Released ? ScopeOptions[0] : ScopeOptions[1];
 
     /// <summary>"Mine": only the pull requests of the person signed in to Azure DevOps (change add-report-mine).</summary>
     public bool Mine
@@ -230,15 +268,20 @@ public sealed class QualityReportViewModel : ReportPageViewModel
             OnPropertyChanged(nameof(HasTeams));
             OnPropertyChanged(nameof(Groups));
             OnPropertyChanged(nameof(GroupTitle));
+            OnPropertyChanged(nameof(EmptyText));
+            OnPropertyChanged(nameof(GroupsEmpty));
+            OnPropertyChanged(nameof(NotableEmpty));
             ExportCommand.Refresh();
         }
     }
 
     public bool HasReport => _report is not null;
 
-    /// <summary>"136 PRs · 124 reviewed · 12 new since last report".</summary>
+    /// <summary>"136 PRs · 124 reviewed · 12 new · 1 reviewed at an older commit": reviewed means covered by the rules in
+    /// scope at the current commit, as in the cards.</summary>
     public string PlanText => _plan is null ? "" : string.Create(CultureInfo.InvariantCulture,
-        $"{_plan.PullRequests.Count} PRs · {_plan.PullRequests.Count - _plan.New.Count} reviewed · {_plan.New.Count} new");
+        $"{_plan.PullRequests.Count} PRs · {(_plan.NoRuleInScope ? 0 : _plan.Covered)} reviewed · {_plan.New.Count} new")
+        + (_plan.OlderCount > 0 ? string.Create(CultureInfo.InvariantCulture, $" · {_plan.OlderCount} reviewed at an older commit") : "");
 
     /// <summary>"Review 12 new PRs · ≈ 0.31 USD", or the number of model calls without prices.</summary>
     public string ReviewNewLabel => _plan is not { New.Count: > 0 } ? "Nothing new to review"
@@ -247,11 +290,15 @@ public sealed class QualityReportViewModel : ReportPageViewModel
     public string? Message { get => _message; private set => Set(ref _message, value); }
 
     /// <summary>The four cards: share with critical or major, findings per PR, cost, not done.</summary>
-    public IReadOnlyList<ReportCard> Cards => _report is not { } r ? [] :
+    public IReadOnlyList<ReportCard> Cards => _report is not { } r ? [] : r.NoRuleInScope
+        ? [new("PRs with critical or major", "–", "no rule in scope"), new("Findings per reviewed PR", "–", "no rule in scope"),
+           new("Fixed before merge", "–", "no rule in scope"), new("Cost of the report", r.CostText, "nothing reviewed")]
+        :
     [
         new("PRs with critical or major", r.SevereShare.ToString("P0", CultureInfo.InvariantCulture), string.Create(CultureInfo.InvariantCulture, $"{r.WithSevere} of {r.Reviewed} reviewed")
             + (_comparison is { } c ? " · " + c.SevereText(r) : "")),
         new("Findings per reviewed PR", r.FindingsPerPullRequest.ToString("0.0", CultureInfo.InvariantCulture), string.Create(CultureInfo.InvariantCulture, $"critical {r.Critical} · major {r.Major} · minor {r.Minor}")
+            + (r.ObserveFindings > 0 ? string.Create(CultureInfo.InvariantCulture, $" · {r.ObserveFindings} of {r.Critical + r.Major + r.Minor} from observe rules") : "")
             + (_comparison is { Before.Reviewed: > 0 } b ? string.Create(CultureInfo.InvariantCulture, $" · before {b.Before.FindingsPerPullRequest:0.0}") : "")),
         new("Fixed before merge", r.Fixed.Total.Share is { } share ? share.ToString("P0", CultureInfo.InvariantCulture) : "–",
             r.Fixed.Total.Share is null ? "no completed PR was reviewed at an earlier commit"
@@ -306,11 +353,11 @@ public sealed class QualityReportViewModel : ReportPageViewModel
 
         var reporting = Context.Reporting;
         var mine = _mine;
-        var (project, includeOpen, compare) = (Project, _includeOpen, _compare);
+        var (project, includeOpen, compare, scope) = (Project, _includeOpen, _compare, _scope);
         Loading = LoadAsJob(Context.Jobs, "Read quality report of " + project.Name, (step, cancel) =>
         {
             step.Report("reading the pull requests of the period …");
-            var plan = reporting.PlanQuality(project, period, includeOpen);
+            var plan = reporting.PlanQuality(project, period, includeOpen, scope);
             string? me = null;
             if (mine)
             {
@@ -349,6 +396,8 @@ public sealed class QualityReportViewModel : ReportPageViewModel
         Problem = problem;
         OnPropertyChanged(nameof(PlanText));
         OnPropertyChanged(nameof(ReviewNewLabel));
+        OnPropertyChanged(nameof(ScopeChoice));
+        OnPropertyChanged(nameof(ScopeNotice));
         ReviewNewCommand.Refresh();
     }
 
@@ -359,7 +408,7 @@ public sealed class QualityReportViewModel : ReportPageViewModel
     private async Task ReviewNewAsync()
     {
         if (_plan is not { } plan || !Context.Shell.Confirm(string.Create(CultureInfo.InvariantCulture,
-            $"Review {plan.New.Count} pull requests with the released rules? About {Estimate(plan)}. Nothing is posted.")))
+            $"Review {plan.New.Count} pull requests with the {plan.ScopeText} rules? About {Estimate(plan)}. Nothing is posted.")))
         {
             return;
         }
