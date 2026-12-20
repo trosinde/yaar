@@ -107,7 +107,7 @@ public sealed partial class ArchitectureTests
     [InlineData("Yaar.Manager")]
     [InlineData("Yaar.Web")]
     public void Clients_write_only_their_own_files(string project) =>
-        Assert.Empty(LinesIn(project, FileWrite()).Where(l => !OwnFiles.ContainsKey(l[..l.IndexOf(':', StringComparison.Ordinal)])));
+        Assert.DoesNotContain(LinesIn(project, FileWrite()), l => !OwnFiles.ContainsKey(l[..l.IndexOf(':', StringComparison.Ordinal)]));
 
     [Fact]
     public void The_list_of_files_that_write_has_no_dead_entry()
@@ -115,7 +115,7 @@ public sealed partial class ArchitectureTests
         var writing = new[] { "Yaar.Cli", "Yaar.Manager.Core", "Yaar.Manager", "Yaar.Web" }
             .SelectMany(p => LinesIn(p, FileWrite())).Select(l => l[..l.IndexOf(':', StringComparison.Ordinal)]).ToHashSet(StringComparer.Ordinal);
 
-        Assert.Empty(OwnFiles.Keys.Where(f => !writing.Contains(f)));
+        Assert.DoesNotContain(OwnFiles.Keys, f => !writing.Contains(f));
     }
 
     /// <summary>Change unify-review-schedule: "reviewed already?" was answered in seven places. Only <c>ReviewSchedule</c> compares the commit of
@@ -126,7 +126,7 @@ public sealed partial class ArchitectureTests
     [InlineData("Yaar.Manager.Core")]
     [InlineData("Yaar.Web")]
     public void Only_the_schedule_says_whether_a_review_is_current(string project) =>
-        Assert.Empty(LinesIn(project, CommitComparison()).Where(l => !l.StartsWith("ReviewSchedule.cs:", StringComparison.Ordinal)));
+        Assert.DoesNotContain(LinesIn(project, CommitComparison()), l => !l.StartsWith("ReviewSchedule.cs:", StringComparison.Ordinal));
 
     private static List<string> InfrastructureIn(string project) => LinesIn(project, Infrastructure());
 
