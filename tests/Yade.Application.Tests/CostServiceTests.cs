@@ -51,7 +51,7 @@ public sealed class CostServiceTests : IDisposable
             [new Yade.Core.Stats.UsageEntry("DEMO-001", Yade.Core.Review.RuleOutcome.Checked, 0, "model-a", 1000, 100, 0.25m, "observe")]);
         new Yade.Core.Stats.UsageOutbox(stats).Write(record);
 
-        var overview = new CostService(_fixture.Environment()).Overview(_fixture.Project, refresh: false, null, now, stats);
+        var overview = new CostService(_fixture.Environment()).Overview(_fixture.Project, refresh: false, null, now, stats, null, TestContext.Current.CancellationToken);
 
         Assert.Equal("The rule folder has no remote 'origin': costs of this computer only.", overview.Warning);
         var running = overview.Report.RunningYear!.Actual;
