@@ -5,6 +5,32 @@ namespace Yaar.Core;
 /// <summary>State of a rule folder against its branch on the server.</summary>
 public sealed record RuleFolderState(string? Branch, string? Head, int? Ahead, int? Behind, bool Dirty, string? FetchProblem);
 
+/// <summary>The rule folder and its branch changed the same lines; nothing was changed in the folder (change
+/// fix-web-rule-publish).</summary>
+public sealed class RuleConflictException : InvalidOperationException
+{
+    public RuleConflictException()
+    {
+    }
+
+    public RuleConflictException(string message)
+        : base(message)
+    {
+    }
+
+    public RuleConflictException(string message, Exception innerException)
+        : base(message, innerException)
+    {
+    }
+
+    public RuleConflictException(string branch, IReadOnlyList<string> files)
+        : base($"the rule folder and the branch '{branch}' changed the same place{(files.Count == 0 ? "" : ": " + string.Join(", ", files))}") =>
+        Files = files;
+
+    /// <summary>The files both sides changed, as far as git names them.</summary>
+    public IReadOnlyList<string> Files { get; } = [];
+}
+
 /// <summary>A commit that changed a rule file.</summary>
 public sealed record RuleCommit(string Commit, string Date, string Author, string Subject);
 
@@ -129,6 +155,106 @@ public sealed class RuleRepository(GitRunner git)
         return before == after ? $"up to date ({after})" : $"updated {before} -> {after}";
     }
 
+    /// <summary>Brings the folder up to date and keeps its own work on top (change fix-web-rule-publish): changes of tracked files
+    /// are committed, then the commits that are not on the branch are put on its newest state. What the branch has by now
+    /// disappears from them. For the rule folder of YAAR Web, which nobody opens in an editor; <see cref="Sync"/> stays the way for
+    /// the folder of a person. When both sides changed the same place nothing is changed and
+    /// <see cref="RuleConflictException"/> names the files.</summary>
+    public string SyncKeepingLocal(string folder, string branch)
+    {
+        AbortRebase(folder);
+        EnsureBranch(folder, branch);
+        git.Check(folder, "fetch", "--quiet", "origin");
+        var incoming = "origin/" + branch;
+        DropArrivingCopies(folder, incoming);
+        if (git.Run(folder, "status", "--porcelain", "--untracked-files=no").Output.Length > 0)
+        {
+            git.Check(folder, "add", "--update");
+            git.Check(folder, "commit", "--quiet", "-m", "Changes of the rule folder");
+        }
+
+        var before = Head(folder);
+        // Published work that reached the branch is left out, so a later change of the same line is no conflict with it.
+        // Otherwise: without local commits this is a fast-forward, and a commit whose content is on the branch becomes empty and
+        // goes; the mark of what was published moves along.
+        var arrived = PublishedArrived(folder, incoming);
+        var rebase = arrived
+            ? git.Run(folder, "rebase", "--quiet", "--empty=drop", "--onto", incoming, PublishedMark)
+            : git.Run(folder, "rebase", "--quiet", "--empty=drop", "--update-refs", incoming);
+        if (!rebase.Succeeded)
+        {
+            var files = git.Run(folder, "diff", "--name-only", "--diff-filter=U").Output
+                .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            AbortRebase(folder);
+            throw files.Length > 0 ? new RuleConflictException(branch, files)
+                : new RuleConflictException($"the rule folder could not be put on '{branch}': " + FirstLine(rebase.Error.Length > 0 ? rebase.Error : rebase.Output));
+        }
+
+        if (arrived)
+        {
+            git.Run(folder, "branch", "--quiet", "-D", PublishedMark);
+        }
+
+        var after = Head(folder);
+        return before == after ? $"up to date ({after})" : $"updated {before} -> {after}";
+    }
+
+    private const string PublishedMark = "yaar-published";
+
+    /// <summary>Remembers the state of the folder that was published through a pull request, until it is on the branch.</summary>
+    public void MarkPublished(string folder) => git.Check(folder, "branch", "--force", PublishedMark);
+
+    /// <summary>True when everything published last is on the branch with the same content.</summary>
+    private bool PublishedArrived(string folder, string incoming)
+    {
+        if (!git.Run(folder, "merge-base", "--is-ancestor", "refs/heads/" + PublishedMark, "HEAD").Succeeded)
+        {
+            return false;
+        }
+
+        var files = git.Run(folder, "-c", "core.quotepath=false", "diff", "--name-only", "--no-renames", incoming + "..." + PublishedMark);
+        return files.Succeeded && (files.Output.Length == 0
+            || git.Run(folder, ["diff", "--quiet", incoming, PublishedMark, "--", .. files.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)]).Succeeded);
+    }
+
+    /// <summary>Ends a rebase that a stopped process left behind; the folder is as before it.</summary>
+    private void AbortRebase(string folder)
+    {
+        if (Directory.Exists(Path.Join(folder, ".git", "rebase-merge")) || Directory.Exists(Path.Join(folder, ".git", "rebase-apply")))
+        {
+            git.Check(folder, "rebase", "--abort");
+        }
+    }
+
+    /// <summary>The files in which HEAD differs from the state of the branch it stands on: new or changed ones, and deleted
+    /// ones (change fix-web-rule-publish).</summary>
+    public (IReadOnlyList<string> Changed, IReadOnlyList<string> Deleted) OwnFiles(string folder, string branch)
+    {
+        IReadOnlyList<string> Files(string filter) =>
+            git.Check(folder, "-c", "core.quotepath=false", "diff", "--name-only", "--no-renames", "--diff-filter=" + filter, "origin/" + branch + "...HEAD")
+                .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return (Files("d"), Files("D"));
+    }
+
+    /// <summary>Gives the folder the state of the branch. Its own work is kept in a local branch, whose name is returned
+    /// (change fix-web-rule-publish).</summary>
+    public string TakeBranch(string folder, string branch, DateTimeOffset now)
+    {
+        AbortRebase(folder);
+        git.Check(folder, "fetch", "--quiet", "origin");
+        git.Check(folder, "add", "--all");
+        if (!git.Run(folder, "diff", "--cached", "--quiet").Succeeded)
+        {
+            git.Check(folder, "commit", "--quiet", "-m", "Changes of the rule folder");
+        }
+
+        var kept = "yaar-kept/" + now.UtcDateTime.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture);
+        git.Check(folder, "branch", "--force", kept);
+        git.Check(folder, "reset", "--hard", "--quiet", "origin/" + branch);
+        git.Run(folder, "branch", "--quiet", "-D", PublishedMark);
+        return kept;
+    }
+
     /// <summary>A gym result or a released rule that YAAR published through a pull request is still in the folder as an
     /// untracked or changed file; once the rule branch brings the same content, the local copy is dropped so the
     /// fast-forward is not stopped by it (change add-direct-push, design D5). Every other change stays and still stops
@@ -230,7 +356,8 @@ public sealed class RuleRepository(GitRunner git)
             .Select(parts => new RuleCommit(parts[0], parts[1], parts[2], parts[3].Trim()))];
     }
 
-    private static bool SameUrl(string a, string b) =>
+    /// <summary>The same repository address, whatever its case and a slash at the end.</summary>
+    public static bool SameUrl(string a, string b) =>
         string.Equals(a.Trim().TrimEnd('/'), b.Trim().TrimEnd('/'), StringComparison.OrdinalIgnoreCase);
 
     private static string FirstLine(string text) => text.Split('\n')[0].Trim();
