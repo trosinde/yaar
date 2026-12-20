@@ -146,7 +146,7 @@ public sealed class WebAppTests : IDisposable
     private ReviewJobs Jobs() => new(_factory.Services.GetRequiredService<IServiceScopeFactory>(),
         _factory.Services.GetRequiredService<WorkspaceFactory>(), Microsoft.Extensions.Logging.Abstractions.NullLogger<ReviewJobs>.Instance);
 
-    private async Task<Yaar.Web.Data.WebProject> ProjectAsync(IServiceScope scope, string name)
+    private static async Task<Yaar.Web.Data.WebProject> ProjectAsync(IServiceScope scope, string name)
     {
         var store = scope.ServiceProvider.GetRequiredService<ProjectStore>();
         var (project, _) = await store.CreateAsync(name, "test");
