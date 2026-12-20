@@ -1,0 +1,175 @@
+@page "/reporting/effectiveness"
+@attribute [Authorize]
+@inherits WebPage
+@using System.Globalization
+@using Yaar.Application
+@inject WorkspaceFactory Workspaces
+@* Reporting › Rule effectiveness (change add-web-reporting): which rules earn their tokens on real pull requests, from the
+   shared statistics; the readiness of observe rules for released. Asking Azure DevOps or collecting statistics is for
+   admins of the project, because it uses the project's token. *@
+
+<Shell Area="reporting" Title="Rule effectiveness">
+    <Side><ReportingSide Active="effectiveness" /></Side>
+    <ChildContent>
+        @if (!Allowed)
+        {
+            <h1>No access</h1>
+            <p>@Refusal</p>
+        }
+        else if (Project is null)
+        {
+            <h1>Rule effectiveness</h1>
+            <p class="hint">No project yet.</p>
+        }
+        else
+        {
+            <EditForm Model="Input" method="post" FormName="effectiveness" OnSubmit="SubmitAsync">
+                <div style="display:flex;flex-direction:column;gap:20px">
+                    <div class="title-row">
+                        <div><h1>Rule effectiveness</h1><span class="subtle">@Project.Name · @(_report is null ? "" : $"{_report.Reviews} reviews · decisions {(_report.Shared ? "of the team" : "of this server")}")</span></div>
+                        @if (_canAct)
+                        {
+                            <div class="actions">
+                                <button type="submit" name="Input.Action" value="threads" class="btn">Read comment threads</button>
+                                <button type="submit" name="Input.Action" value="collect" class="btn">Collect statistics now</button>
+                            </div>
+                        }
+                    </div>
+                    @if (_message is not null)
+                    {
+                        <div class="notice ok" role="status">@_message</div>
+                    }
+                    @if (_error is not null)
+                    {
+                        <div class="notice error" role="alert">@_error</div>
+                    }
+                    @if (_report is { } r)
+                    {
+                        @foreach (var rule in r.Rules.Where(x => x.Status == Yaar.Core.RuleStatus.Observe && x.Readiness.Count > 0))
+                        {
+                            <section class="card" aria-label="@($"From observe to released {rule.RuleId}")">
+                                <span class="hint">FROM OBSERVE TO RELEASED</span>
+                                <h2><span class="mono subtle">@rule.RuleId</span> @rule.Title</h2>
+                                <p class="@(rule.Ready ? "state ok" : "state warn")">@rule.ReadinessText</p>
+                                @foreach (var check in rule.Readiness)
+                                {
+                                    <p class="hint">@(check.Met ? "✓" : "○") @check.Text</p>
+                                }
+                            </section>
+                        }
+                        <section class="card flush" aria-label="Rules">
+                            <div class="scroll">
+                                <table class="list" data-testid="effectiveness">
+                                    <thead><tr><th scope="col">Rule</th><th scope="col">Status</th><th scope="col">Reviews</th><th scope="col">Applicable</th><th scope="col">Findings</th><th scope="col">Decisions</th><th scope="col">Precision</th><th scope="col">In Azure DevOps</th><th scope="col">USD</th><th scope="col">Mark</th></tr></thead>
+                                    <tbody>
+                                        @foreach (var rule in r.Rules)
+                                        {
+                                            <tr>
+                                                <th scope="row"><span class="mono subtle">@rule.RuleId</span> @rule.Title</th>
+                                                <td>@(rule.Status == Yaar.Core.RuleStatus.Released ? "released" : "observe")</td>
+                                                <td>@rule.Reviews</td>
+                                                <td>@(rule.Reviews == 0 ? "–" : ((double)rule.Applicable / rule.Reviews).ToString("P0", CultureInfo.InvariantCulture))</td>
+                                                <td>@rule.Findings</td>
+                                                <td class="mono">@($"{rule.Posted} / {rule.Wrong} / {rule.Skipped}")</td>
+                                                <td>@(rule.Precision is { } p ? p.ToString("P0", CultureInfo.InvariantCulture) : "–")</td>
+                                                <td>@(rule.Threads?.ToString() is { Length: > 0 } t ? t : "–")</td>
+                                                <td class="mono">@rule.CostUsd.ToString("0.00", CultureInfo.InvariantCulture)</td>
+                                                <td>@(rule.Mark ?? "")</td>
+                                            </tr>
+                                        }
+                                        @if (r.Rules.Count == 0)
+                                        {
+                                            <tr><td colspan="10">No statistics yet: they come with the reviews and are collected once a day.</td></tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        </section>
+                        <p class="hint">Applicable: a changed file matched applies_to · Decisions: post / wrong / skip · Precision: posted of posted and wrong · Thresholds for "ready for released" live in yaar.json of the rule repository.</p>
+                    }
+                </div>
+            </EditForm>
+        }
+    </ChildContent>
+</Shell>
+
+@code {
+    private EffectivenessReport? _report;
+    private bool _canAct;
+    private string? _message;
+    private string? _error;
+
+    [SupplyParameterFromQuery(Name = "repo")] private string? Repo { get; set; }
+
+    [SupplyParameterFromForm]
+    private EffectivenessInput Input { get; set; } = default!;
+
+    private int Repository(ProjectWorkspace workspace) =>
+        ReportQuery.Read(null, null, null, null, null, null, Repo, DateOnly.FromDateTime(DateTime.Now), workspace.CodeRepositories.Count).Repository;
+
+    protected override async Task OnPageAsync()
+    {
+        Input ??= new EffectivenessInput();
+        if (Project is null)
+        {
+            return;
+        }
+
+        _canAct = Rights.CanEditProject(Project.Id);
+        await LoadAsync(Project, threads: false);
+    }
+
+    private async Task LoadAsync(WebProject project, bool threads)
+    {
+        var workspace = Workspaces.Open(project);
+        if (workspace.CodeRepositories.Count == 0)
+        {
+            _error = "The project has no code repository yet.";
+            return;
+        }
+
+        var repository = Repository(workspace);
+        try
+        {
+            _report = await Task.Run(() => workspace.Effectiveness(repository, threads));
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or ArgumentException or HttpRequestException)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (Project is null || !Rights.CanEditProject(Project.Id))
+        {
+            Refuse();
+            return;
+        }
+
+        var project = Project;
+        if (Input.Action == "collect")
+        {
+            try
+            {
+                var result = await Task.Run(() => Workspaces.Open(project).CollectStats());
+                _message = result.Failed ? "Statistics collected with problems: " + string.Join("; ", result.Problems) : "Statistics collected.";
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or IOException or ArgumentException or HttpRequestException)
+            {
+                _error = ex.Message;
+            }
+
+            await LoadAsync(project, threads: false);
+        }
+        else if (Input.Action == "threads")
+        {
+            await LoadAsync(project, threads: true);
+        }
+    }
+
+    private sealed class EffectivenessInput
+    {
+        public string Action { get; set; } = "";
+    }
+}

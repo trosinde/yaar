@@ -84,7 +84,7 @@ manager finds it. Step by step: [Installation and first start](docs/manual/03-in
   [chapter 13](docs/manual/13-command-line.md)
 - **In the build pipeline** – released rules on every pull request: [chapter 14](docs/manual/14-pipeline.md)
 - **In the browser** – YAAR Web for several projects in one Docker container, with roles for server admins, project
-  admins and reviewers. Every release brings it: the image `ghcr.io/trosinde/yaar-web:<version>`, a Compose file that
+  admins and reviewers, and the reports of the manager. Every release brings it: the image `ghcr.io/trosinde/yaar-web:<version>`, a Compose file that
   names exactly this image, and the image as a file for servers without access to `ghcr.io`. Server admins see when a
   newer release exists, with the backup and update commands to copy: [chapter 16](docs/manual/16-web-client.md)
 - **Something does not work** – [Updates, log and troubleshooting](docs/manual/12-troubleshooting.md)
@@ -121,7 +121,7 @@ Done:
   them into candidates, write the chosen ones as draft rules with test cases and measure them in the gym
 
 In progress: **YAAR Web** – the web client in a Docker container: sign-in, roles, users, projects, reviews, gym,
-webhooks and a certificate signed by IT.
+reporting, webhooks and a certificate signed by IT.
 
 Next: new rules from free text and architecture documents. Details: [roadmap](docs/plan/roadmap.md).
 

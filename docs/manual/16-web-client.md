@@ -5,7 +5,7 @@ company network, or on your own computer to try it. It looks and works like the 
 is different: running the container, signing in, roles, users and projects.
 
 You sign in, see the projects you have a role in, go through the findings of reviews, and project admins train the
-rules. Reporting follows later; improving a rule with an AI assistant stays in the manager.
+rules. Everybody with a role reads the reports of the project; improving a rule with an AI assistant stays in the manager.
 
 ## Run the container
 
@@ -120,6 +120,7 @@ Everybody else signs in with user name and password:
 |---|---|---|---|
 | Sees | every project | projects with a role | projects with a role |
 | To do, Review, Reporting | yes | yes | yes |
+| Review new pull requests for the quality report, read comment threads, collect statistics | yes | own projects | no |
 | Start a review by hand | yes | own projects | no |
 | Go through findings, post comments | yes | yes | yes |
 | Train: rules, gym, release | yes | own projects | no |
@@ -226,6 +227,24 @@ project who is a reviewer in another has no Train there.
   Reviews go on meanwhile with the rules this server has and say so in their result.
 - Improving a rule with an AI assistant and new rules from review comments stay in the YAAR Manager.
 
+## Reporting
+
+**Reporting** has the reports of the manager ([Reports](10-reports.md)) for the chosen project, from the same numbers as
+`yaar report`. Everybody with a role in the project reads them; reading costs nothing, because the reports count the
+saved reviews only. A project with several code repositories shows one at a time (**Repository**).
+
+- **Quality** – the quality report: period (the last 90 days unless you change it), **Rules** released or released and
+  observe, **with open pull requests**, **Compare periods**, **Group by** path or team when the project has teams. The
+  options are in the address, so a link shows the same report. **Download Markdown** and **Download HTML** give the report
+  as a file; for a PDF print the HTML from the browser. When pull requests of the period have no review with the rules in
+  scope, admins of the project see **Review N new pull requests**: YAAR shows the estimate, **Start** queues one job, and
+  the report counts them when it is done. Reviewers see how many are missing.
+- **Rule effectiveness** – per rule reviews, applicable, findings, decisions, precision and cost, and for observe rules
+  the checklist "From observe to released". Admins of the project also have **Read comment threads** (asks Azure DevOps)
+  and **Collect statistics now** (YAAR Web collects them once a day anyway).
+- **Coverage** – completed pull requests with a review of the reviewer group, per month, and those merged without one
+  although YAAR found critical or major. No report shows numbers per person; "Mine" stays in the manager.
+
 ## Webhook
 
 On the server, new pull requests are reviewed without a click when Azure DevOps calls YAAR:
@@ -264,5 +283,5 @@ locked for 15 minutes.
 
 ## What comes next
 
-- Reporting in the browser.
+- Costs and rule development in the browser (today in the manager and with `yaar report costs`).
 - Sign-in with the company account (single sign-on); roles stay in YAAR.

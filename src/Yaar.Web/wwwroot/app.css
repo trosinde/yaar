@@ -115,3 +115,15 @@ dl.facts dd { margin: 0; word-break: break-all; }
 .command { display: flex; flex-direction: column; gap: 6px; }
 .command-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; }
 .decision { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+
+/* Reporting (change add-web-reporting): cards with one number, bars of the months and levels. */
+.stat { font-family: var(--HeadingFont); font-size: 28px; font-weight: 600; color: var(--TextBrush); }
+.bars { display: flex; flex-direction: column; gap: 8px; }
+.bar-row { display: grid; grid-template-columns: 96px minmax(0, 1fr) 120px; gap: 12px; align-items: center; font-size: 13px; }
+.bar { display: flex; height: 10px; border-radius: 2px; background: var(--RowBorderBrush); overflow: hidden; }
+.bar i { display: block; height: 100%; }
+.bar i.critical { background: var(--CriticalBrush); }
+.bar i.major { background: var(--MajorBrush); }
+.bar i.minor { background: var(--MinorBrush); }
+.bar i.clean { background: var(--CleanBrush); }
+.bar i.accent { background: var(--AccentBrush); }
