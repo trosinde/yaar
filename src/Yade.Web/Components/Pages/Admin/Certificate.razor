@@ -1,0 +1,75 @@
+@page "/admin/certificate"
+@attribute [Authorize(Roles = WebDb.ServerAdminRole)]
+@inherits WebPage
+@inject CertificateStore Store
+@* Board "Server-Admin · Zertifikat (Signing-Request, Import)". *@
+
+<Shell Area="admin" Title="Certificate">
+    <Side><AdminSide Permissions="Rights" Project="Project" Active="cert" /></Side>
+    <ChildContent>
+        <div class="title-row"><div><h1>Certificate</h1><span class="subtle">HTTPS of this server</span></div></div>
+        @if (Imported)
+        {
+            <div class="notice ok" role="status">The signed certificate is in use. Open sessions stay signed in.</div>
+        }
+        @if (!string.IsNullOrEmpty(Problem))
+        {
+            <div class="notice error" role="alert">@Problem</div>
+        }
+        <section class="card" aria-label="In use now">
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px">
+                <h2>In use now</h2>
+                <span class="state @(Store.SelfSigned ? "warn" : "ok")" data-testid="certificate-state">@(Store.SelfSigned ? "self-signed · browsers warn" : "signed")</span>
+            </div>
+            <dl class="facts">
+                <dt>Names</dt><dd class="mono">@string.Join(", ", Store.Names())</dd>
+                <dt>Issuer</dt><dd class="mono">@Store.Current.Issuer</dd>
+                <dt>Valid</dt><dd class="mono">@Store.Current.NotBefore.ToString("dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture) – @Store.Current.NotAfter.ToString("dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture)</dd>
+                <dt>SHA-256</dt><dd class="mono">@Store.Fingerprint</dd>
+                <dt>Key</dt><dd>made in the container, never leaves it</dd>
+            </dl>
+            @if (Store.Current.NotAfter < DateTime.Now.AddDays(30))
+            {
+                <div class="notice info">The certificate ends within 30 days. Send a new signing request to IT.</div>
+            }
+        </section>
+        <div class="row">
+            <section class="card" aria-label="Signing request">
+                <div class="side-group" style="padding:0">Step 1</div>
+                <h2>Signing request for IT</h2>
+                <form method="post" action="/admin/certificate/csr" style="display:flex;flex-direction:column;gap:14px">
+                    <AntiforgeryToken />
+                    <label class="field">Host name (common name)<input class="input mono" name="host" value="@(Store.Names().FirstOrDefault() ?? "")" /></label>
+                    <label class="field">Other names, one per line<textarea class="input" name="names">@string.Join("\n", Store.Names().Skip(1).Where(n => n != "localhost"))</textarea></label>
+                    <div class="grid">
+                        <label class="field">Organisation<input class="input" name="organisation" /></label>
+                        <label class="field">Country<input class="input" name="country" maxlength="2" /></label>
+                    </div>
+                    <div><button type="submit" class="btn primary">Download signing request (.csr)</button></div>
+                </form>
+                <p class="hint">Uses the key of this server. Send the file to IT; nothing else is needed from this server.</p>
+            </section>
+            <section class="card" aria-label="Import">
+                <div class="side-group" style="padding:0">Step 2</div>
+                <h2>Import the signed certificate</h2>
+                <form method="post" action="/admin/certificate/import" enctype="multipart/form-data" style="display:flex;flex-direction:column;gap:14px">
+                    <AntiforgeryToken />
+                    <label class="field">Signed certificate (.cer, .crt, .pem)<input class="input" type="file" name="certificate" accept=".cer,.crt,.pem,.der" /></label>
+                    <label class="field">Chain of IT, optional (.pem)<input class="input" type="file" name="chain" accept=".cer,.crt,.pem,.der" /></label>
+                    <div><button type="submit" class="btn primary">Switch to this certificate</button></div>
+                </form>
+                <p class="hint">YADE checks that the certificate belongs to this server's key and is valid, then uses it at once, without a restart.</p>
+            </section>
+        </div>
+    </ChildContent>
+</Shell>
+
+@code {
+    [SupplyParameterFromQuery(Name = "imported")]
+    private int ImportedFlag { get; set; }
+
+    [SupplyParameterFromQuery(Name = "problem")]
+    private string? Problem { get; set; }
+
+    private bool Imported => ImportedFlag == 1;
+}

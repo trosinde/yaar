@@ -101,7 +101,19 @@
                         <h2>New pull requests</h2>
                         <label class="check"><InputCheckbox @bind-Value="Input.AutoReview" /><span>Review new pull requests and new commits automatically<span class="hint" style="display:block">Every review costs money. Reviewers see the results; they start no review themselves.</span></span></label>
                         <label class="field" style="max-width:260px">Look for them every (minutes)<InputNumber class="input" @bind-Value="Input.PollMinutes" /></label>
-                        <p class="hint">The webhook address with its own secret comes with the webhook phase.</p>
+                        <h2 style="margin-top:8px">Webhook</h2>
+                        <label class="field">Address for the Azure DevOps service hook<input class="input mono" readonly value="@WebhookReceiver.Address(HttpContext!.Request, Project)" aria-label="Webhook address" /></label>
+                        <label class="check"><InputCheckbox @bind-Value="Input.WebhookActive" /><span>Webhook active<span class="hint" style="display:block">Needs a secret. Reviews from the webhook skip pull requests whose current commit was reviewed already.</span></span></label>
+                        <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
+                            <span class="hint">Secret · @Stored(Project.ProtectedWebhookSecret)</span>
+                            <button type="submit" name="Input.Action" value="secret" class="btn">New secret</button>
+                        </div>
+                        @if (_secret is not null)
+                        {
+                            <p>Secret, shown only now:</p>
+                            <div><span class="secret" data-testid="webhook-secret">@_secret</span></div>
+                        }
+                        <p class="hint">In Azure DevOps: Project settings › Service hooks › Web Hooks, events "Pull request created" and "Pull request updated", the address above, and the secret as HTTP header <span class="mono">X-YADE-Secret: &lt;secret&gt;</span> (or as basic-auth password).</p>
                     </section>
                     @if (Rights.CanDeleteProjects)
                     {
@@ -124,6 +136,7 @@
     private string? _message;
     private string? _error;
     private ConnectionReport? _report;
+    private string? _secret;
 
     [SupplyParameterFromForm]
     private SettingsForm Input { get; set; } = default!;
@@ -149,6 +162,7 @@
                 ModelEndpoint = Project.ModelEndpoint,
                 PollMinutes = Project.PollMinutes,
                 AutoReview = Project.AutoReview,
+                WebhookActive = Project.WebhookActive,
             };
         }
 
@@ -181,6 +195,11 @@
             return;
         }
 
+        if (Input.Action == "secret")
+        {
+            _secret = await Store.NewWebhookSecretAsync(Project, Rights.UserName);
+        }
+
         await Store.SaveAsync(Project, Input, Rights.UserName);
         Input.NewToken = "";
         Input.NewApiKey = "";
@@ -188,7 +207,7 @@
         {
             _report = await Task.Run(() => Store.TestConnection(Project));
         }
-        else
+        else if (Input.Action != "secret")
         {
             _message = "Settings saved.";
         }

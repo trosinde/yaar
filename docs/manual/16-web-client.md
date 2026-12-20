@@ -15,7 +15,7 @@ What the host needs:
 - **A fixed host name** in the company network, for example `yade.example.local`. The certificate is made for this
   name; if it changes, the certificate has to be made again.
 - **Network**: the browsers of the users reach the host by HTTPS on the chosen port. The Azure DevOps Server lies in the
-  same network and can reach the host (for the webhooks of a later phase). The container itself reaches the Azure
+  same network and can reach the host for the webhooks. The container itself reaches the Azure
   DevOps Server (git and REST) and the model endpoint of your API key.
 - **Backup** of the Docker volume `yade-data`: it holds the database, the keys and the certificate. Without the keys the
   stored access tokens and API keys cannot be read any more.
@@ -26,8 +26,8 @@ Start it from a copy of the repository:
    port. Never put a token or a key into `.env`.
 2. Run `docker compose up -d --build` in `deploy/web`.
 3. Open `https://<host name>:<port>`. The browser warns once about the certificate: at the first start YADE made its
-   own key and a self-signed certificate. On a server, IT signs it later (certificate page, comes with the webhook
-   phase); the key never leaves the container.
+   own key and a self-signed certificate. On a server, let IT sign it (see "Certificate"); the key never leaves the
+   container.
 
 `docker compose ps` shows whether the container is healthy; it answers on `/health`.
 
@@ -110,6 +110,30 @@ their last review by severity, how many are decided, and "new commit since" when
   pushed.
 - Improving a rule with an AI assistant and new rules from review comments stay in the YADE Manager.
 
+## Webhook
+
+On the server, new pull requests are reviewed without a click when Azure DevOps calls YADE:
+
+1. Under **Admin** › **Settings** › **New pull requests**, click **New secret**. YADE shows the secret once; copy it.
+2. Tick **Webhook active** and **Save**.
+3. In Azure DevOps: **Project settings** › **Service hooks** › **Web Hooks**, once for "Pull request created" and once
+   for "Pull request updated". URL: the address shown in the settings (`https://<host name>:<port>/hooks/<project>`).
+   HTTP header: `X-YADE-Secret: <secret>` (or the secret as basic-auth password).
+
+YADE reads only the number and the repository of the pull request from the call, fetches the pull request itself and
+reviews it when its current commit was not reviewed yet. A new secret makes the old one invalid at once.
+
+## Certificate
+
+**Admin** › **Certificate** (server admins) shows the certificate in use. To get one that browsers trust:
+
+1. Check the host name and the other names, then **Download signing request (.csr)**. It is made with the key of this
+   server; send the file to IT.
+2. When IT sends the signed certificate and its chain, choose both files and click **Switch to this certificate**. YADE
+   checks that the certificate belongs to this server's key and is valid, and uses it at once, without a restart.
+
+30 days before the certificate ends, the page says so: send a new signing request.
+
 ## Forgotten password
 
 Ask your project admin or a server admin for a one-time password. If the last server admin cannot sign in any more,
@@ -122,5 +146,5 @@ locked for 15 minutes.
 
 ## What comes next
 
-- Webhook per project and the certificate page with signing request and import.
-- Later: sign-in with the company account (single sign-on); roles stay in YADE.
+- Reporting in the browser.
+- Sign-in with the company account (single sign-on); roles stay in YADE.

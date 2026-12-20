@@ -136,9 +136,6 @@ jobs:
       - name: Start YADE Web (fresh volume)
         run: docker compose -f deploy/web/docker-compose.yml -f tests/Yade.Web.EndToEnd/docker-compose.e2e.yml up -d --build --wait --wait-timeout 240
 
-      - name: Certificate before restart
-        run: echo | openssl s_client -connect localhost:8443 2>/dev/null | openssl x509 -noout -fingerprint -sha256 | tee /tmp/before.txt
-
       - name: Build end-to-end tests
         run: dotnet build tests/Yade.Web.EndToEnd/Yade.Web.EndToEnd.csproj -c Release
 
@@ -166,6 +163,16 @@ jobs:
           dotnet test --project tests/Yade.Web.EndToEnd/Yade.Web.EndToEnd.csproj -c Release --no-build
           --report-xunit-trx --results-directory TestResults/gym
 
+      - name: End-to-end (webhook and certificate)
+        env:
+          YADE_WEB_E2E_STAGE: webhook
+        run: >
+          dotnet test --project tests/Yade.Web.EndToEnd/Yade.Web.EndToEnd.csproj -c Release --no-build
+          --report-xunit-trx --results-directory TestResults/webhook
+
+      - name: Certificate before restart (the imported one)
+        run: echo | openssl s_client -connect localhost:8443 2>/dev/null | openssl x509 -noout -fingerprint -sha256 -issuer | tee /tmp/before.txt
+
       - name: Restart the container
         run: |
           docker compose -f deploy/web/docker-compose.yml -f tests/Yade.Web.EndToEnd/docker-compose.e2e.yml restart yade-web
@@ -173,7 +180,8 @@ jobs:
 
       - name: Same certificate after restart
         run: |
-          echo | openssl s_client -connect localhost:8443 2>/dev/null | openssl x509 -noout -fingerprint -sha256 | tee /tmp/after.txt
+          echo | openssl s_client -connect localhost:8443 2>/dev/null | openssl x509 -noout -fingerprint -sha256 -issuer | tee /tmp/after.txt
+          grep -q "YADE Test CA" /tmp/after.txt
           diff /tmp/before.txt /tmp/after.txt
 
       - name: End-to-end (after restart)

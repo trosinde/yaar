@@ -9,6 +9,8 @@ public static class SchemaUpgrade
     private static readonly (string Table, string Column, string Definition)[] _columns =
     [
         ("Projects", "AutoReview", "INTEGER NOT NULL DEFAULT 0"),
+        ("Projects", "WebhookActive", "INTEGER NOT NULL DEFAULT 0"),
+        ("Projects", "ProtectedWebhookSecret", "TEXT NULL"),
     ];
 
     private static readonly (string Table, string Create)[] _tables =

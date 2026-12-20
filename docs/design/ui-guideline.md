@@ -185,6 +185,7 @@ Benutzerverwaltung".
 | `Components/Pages/Admin/UserEdit.razor` | Server-Admin · Alle Benutzer, one user |
 | `Components/Pages/Admin/ProjectsList.razor` | Server-Admin · Projects |
 | `Components/Pages/Admin/ProjectSettings.razor` | Projekt-Admin · Projekt-Settings (Azure DevOps, API-Key, Webhook) |
+| `Components/Pages/Admin/Certificate.razor` | Server-Admin · Zertifikat (Signing-Request, Import) |
 | `Components/Pages/Admin/Members.razor` | Projekt-Admin · Mitglieder des eigenen Projekts |
 | `Components/Pages/Denied.razor` | no access |
 | `Components/Pages/NotFound.razor` | page not found |
