@@ -414,7 +414,7 @@ public sealed class ProjectWorkspace
     public CostOverview Costs(bool refresh, int? plannedRules, DateTimeOffset now)
     {
         EnsureRules();
-        var project = new Project(Name, _settings.CodeRepositories.FirstOrDefault() ?? _settings.RulesRepository, RulesFolder, null,
+        var project = new Project(Name, _settings.CodeRepositories.Count > 0 ? _settings.CodeRepositories[0] : _settings.RulesRepository, RulesFolder, null,
             _settings.RulesRepository, _settings.RulesBranch);
         return new CostService(_environment).Overview(project, refresh, plannedRules, now, Path.Join(_settings.Folder, "stats"));
     }
