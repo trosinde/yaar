@@ -110,11 +110,42 @@ public sealed class GitRunner(Action<IReadOnlyList<string>>? onCommand = null)
                 throw new InvalidOperationException("git could not be started");
             }
 
+            using var limit = new CancellationTokenSource(Timeout);
+            using var stop = CancellationTokenSource.CreateLinkedTokenSource(limit.Token,
+                NetworkCommands.Contains(CommandOf(args)) ? Cancel : CancellationToken.None);
+            var ended = false;
+            using var onStop = stop.Token.Register(() =>
+            {
+                ended = true;
+                End(process);
+            });
+
+            // The output is read on this thread: many commands at once would otherwise wait for free threads of the pool. A command
+            // that is ended closes its output, so the read returns.
             var error = process.StandardError.ReadToEndAsync();
-            var output = process.StandardOutput.ReadToEndAsync();
-            Wait(process, args);
-            var text = output.GetAwaiter().GetResult();
-            return new GitResult(process.ExitCode, trim ? text.Trim() : text, error.GetAwaiter().GetResult().Trim());
+            var output = process.StandardOutput.ReadToEnd();
+            process.WaitForExit();
+            if (ended && process.ExitCode != 0)
+            {
+                Cancel.ThrowIfCancellationRequested();
+                throw new InvalidOperationException(string.Create(CultureInfo.InvariantCulture,
+                    $"git {string.Join(' ', args)} was ended after {Timeout.TotalMinutes:0.##} minutes; {TimeoutVariable} sets another limit"));
+            }
+
+            return new GitResult(process.ExitCode, trim ? output.Trim() : output, error.GetAwaiter().GetResult().Trim());
+        }
+    }
+
+    /// <summary>Ends the command and its child processes, which wait for the server.</summary>
+    private static void End(Process process)
+    {
+        try
+        {
+            process.Kill(entireProcessTree: true);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or AggregateException)
+        {
+            // It, or one of its children, ended by itself at this moment.
         }
     }
 
@@ -134,26 +165,6 @@ public sealed class GitRunner(Action<IReadOnlyList<string>>? onCommand = null)
         }
 
         return "";
-    }
-
-    /// <summary>Waits for the end of the command; ends it with its child processes at the time limit or on a stop.</summary>
-    private void Wait(Process process, string[] args)
-    {
-        using var limit = new CancellationTokenSource(Timeout);
-        using var stop = CancellationTokenSource.CreateLinkedTokenSource(limit.Token,
-            NetworkCommands.Contains(CommandOf(args)) ? Cancel : CancellationToken.None);
-        try
-        {
-            process.WaitForExitAsync(stop.Token).GetAwaiter().GetResult();
-        }
-        catch (OperationCanceledException)
-        {
-            process.Kill(entireProcessTree: true);
-            process.WaitForExit();
-            Cancel.ThrowIfCancellationRequested();
-            throw new InvalidOperationException(string.Create(CultureInfo.InvariantCulture,
-                $"git {string.Join(' ', args)} was ended after {Timeout.TotalMinutes:0.##} minutes; {TimeoutVariable} sets another limit"));
-        }
     }
 
     /// <summary>Like <see cref="Run"/>; throws when git fails. Returns the output.</summary>
