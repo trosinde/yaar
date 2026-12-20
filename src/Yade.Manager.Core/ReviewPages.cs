@@ -989,6 +989,7 @@ public sealed class FindingQueueViewModel : BusyViewModel
     private string _missedFile = "";
     private string _missedLine = "";
     private string? _sharingNote;
+    private bool _changing;
 
     public FindingQueueViewModel(ManagerContext context, ReviewSession session, IReadOnlyList<int> pullRequests, IReviewNavigator review, ITrainNavigator train)
     {
@@ -1005,6 +1006,7 @@ public sealed class FindingQueueViewModel : BusyViewModel
         CancelWrongCommand = new RelayCommand(StopExplaining);
         SkipCommand = new AsyncCommand(() => DecideAsync(TriageDecision.Skip), () => Current is not null && !IsDecided);
         BackCommand = new RelayCommand(() => Move(_index - 1), () => _index > 0);
+        ChangeCommand = new RelayCommand(StartChange, () => Current is not null && _decided.Contains(_index) && !_changing);
         NextCommand = new RelayCommand(() => Move(_index + 1), () => _index < _items.Count - 1);
         MeasureAgainCommand = new RelayCommand(() => _train.Measure([_wrongRule!]), () => _wrongRule is not null);
         OpenInAzureCommand = new RelayCommand(() => _context.Shell.OpenUrl(_session.Workflow.Url(Current!.Review.PullRequest, Current.Finding.File)), () => Current is not null);
@@ -1079,7 +1081,16 @@ public sealed class FindingQueueViewModel : BusyViewModel
     /// <summary>"(the file is not in the pull request)" when there is no code to show.</summary>
     public string? CodeNote => _excerpt is { NotInPullRequest: true } ? "The file is not in the pull request." : null;
 
-    public bool IsDecided => _decided.Contains(_index);
+    /// <summary>The current finding is decided and not being changed (change add-shared-triage).</summary>
+    public bool IsDecided => _decided.Contains(_index) && !_changing;
+
+    /// <summary>The current decided finding gets a new decision: P, F and S work again (key C).</summary>
+    public bool IsChanging => _changing;
+
+    /// <summary>The label of the reason: needed when the decision of someone else is changed.</summary>
+    public string ReasonLabel => _changing && Current?.State is { ByOther: true, Latest.By: { Length: > 0 } by }
+        ? "Reason (needed to change the decision of " + by + ")"
+        : "Reason to post or skip (optional)";
 
     public bool IsDone => _items.Count > 0 && _decided.Count == _items.Count;
 
@@ -1217,6 +1228,9 @@ public sealed class FindingQueueViewModel : BusyViewModel
 
     public AsyncCommand PostCommand { get; }
 
+    /// <summary>Change the decision of the current finding (key C).</summary>
+    public RelayCommand ChangeCommand { get; }
+
     /// <summary>Asks why the finding is wrong; <see cref="SaveWrongCommand"/> stores it.</summary>
     public RelayCommand WrongCommand { get; }
 
@@ -1240,15 +1254,55 @@ public sealed class FindingQueueViewModel : BusyViewModel
 
     public AsyncCommand MissedCommand { get; }
 
+    private void StartChange()
+    {
+        _changing = true;
+        Message = Current?.State is { ByOther: true } other
+            ? other.Note + " Choose the new decision and give a reason."
+            : "Choose the new decision.";
+        Refresh();
+    }
+
     private async Task DecideAsync(TriageDecision decision)
     {
         var item = Current!;
-        var reason = decision == TriageDecision.Wrong ? _wrongReason.Trim() : _reason.Length > 0 ? _reason : null;
+        var reason = decision == TriageDecision.Wrong ? _wrongReason.Trim() : _reason.Trim().Length > 0 ? _reason.Trim() : null;
+        var changing = _changing;
+        var before = item.State?.Latest.Decision;
+        if (changing && item.State is { ByOther: true } other)
+        {
+            if (string.IsNullOrWhiteSpace(reason))
+            {
+                Message = "Give a reason to change the decision of " + (other.Latest.By ?? "someone else") + ".";
+                return;
+            }
+
+            if (!_context.Shell.Confirm(other.Note + " Change to " + Word(decision) + "?"))
+            {
+                return;
+            }
+        }
+
         var text = await _context.Jobs.Run($"{decision} finding {item.Finding.Number} of #{item.Review.PullRequest}",
             (_, _) => _session.Workflow.Decide(item, decision, reason));
-        _context.Log.Info("triage", $"#{item.Review.PullRequest} {item.Finding.RuleId} {Location}: {decision}{(reason is null ? "" : " (" + reason + ")")}");
-        _decided.Add(_index);
-        _context.Waiting.Decided(_session.Project.Name);
+        _context.Log.Info("triage", $"#{item.Review.PullRequest} {item.Finding.RuleId} {Location}: {decision}{(reason is null ? "" : " (" + reason + ")")}{(changing ? " (changed)" : "")}");
+        if (!changing)
+        {
+            _decided.Add(_index);
+            _context.Waiting.Decided(_session.Project.Name);
+        }
+
+        _changing = false;
+        _items[_index] = item with
+        {
+            State = new TriageState(new TriageEntry(item.Review.SourceCommit, item.Finding.RuleId, item.Finding.File, item.Finding.Line, decision, reason,
+                DateTimeOffset.UtcNow), false, false),
+        };
+        if (before == TriageDecision.Wrong && decision != TriageDecision.Wrong)
+        {
+            PublishFeedback();
+        }
+
         if (_index < Items.Count)
         {
             Items[_index].Decision = decision switch
@@ -1282,6 +1336,13 @@ public sealed class FindingQueueViewModel : BusyViewModel
             Refresh();
         }
     }
+
+    private static string Word(TriageDecision decision) => decision switch
+    {
+        TriageDecision.Post => "posted",
+        TriageDecision.Wrong => "wrong",
+        _ => "skipped",
+    };
 
     /// <summary>Waits in the background for the decisions to reach the rule repository and says what is left on this
     /// computer.</summary>
@@ -1384,6 +1445,7 @@ public sealed class FindingQueueViewModel : BusyViewModel
     private void Move(int index)
     {
         _index = Math.Clamp(index, 0, Math.Max(0, _items.Count - 1));
+        _changing = false;
         _excerpt = null;
         StopExplaining();
         Refresh();
@@ -1419,7 +1481,7 @@ public sealed class FindingQueueViewModel : BusyViewModel
         foreach (var name in new[] { nameof(Current), nameof(IsDecided), nameof(IsDone), nameof(Position), nameof(PullRequest), nameof(Rule),
             nameof(Location), nameof(OpenInAzureLabel), nameof(WikiLabel), nameof(WikiNote), nameof(FindingMessage), nameof(Fix), nameof(ObserveNote), nameof(Code), nameof(Comment),
             nameof(Selected), nameof(FindingMarkdown), nameof(CodeText), nameof(CodeFirstLine), nameof(CodeMarkedLine), nameof(CodeFile),
-            nameof(HasCode), nameof(CodeNote), nameof(DecisionNote) })
+            nameof(HasCode), nameof(CodeNote), nameof(DecisionNote), nameof(IsChanging), nameof(ReasonLabel) })
         {
             OnPropertyChanged(name);
         }
@@ -1430,6 +1492,7 @@ public sealed class FindingQueueViewModel : BusyViewModel
         }
 
         WrongCommand.Refresh();
+        ChangeCommand.Refresh();
         BackCommand.Refresh();
         NextCommand.Refresh();
         OpenInAzureCommand.Refresh();

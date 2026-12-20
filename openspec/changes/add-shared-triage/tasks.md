@@ -17,6 +17,11 @@
 - [x] 1.7 Manager: findings page lists all findings, state with name and tooltip, note on the decided finding, note for
   decisions not shared yet; rule repository settings "Decisions on findings". Verify:
   `ReviewPagesTests.Findings_decided_before_are_marked_and_the_queue_starts_at_an_open_one`, `SetupAndSettingsTests`.
+- [x] 1.7a Changing a decision: `Decide` on a decided finding withdraws the comment (`CloseThreadAsync`), takes back the test
+  case (`case` in the record, `RulePublisher` deletions, `PublishService.DeletedFeedbackFiles`), needs a reason for someone
+  else's; manager "Change decision" (C), editable reason, confirmation. Verify:
+  `SharedTriageTests.Changing_a_posted_finding_withdraws_the_comment_and_needs_a_reason_for_someone_elses`,
+  `Changing_a_wrong_finding_takes_the_test_case_back`, `ReviewPagesTests.Findings_decided_before_are_marked_and_the_queue_starts_at_an_open_one`.
 - [x] 1.8 UI guideline: no new screen; column State as template column with token styles. Verify: `DesignGuidelineTests`.
 - [x] 1.9 Docs: manual chapters 05, 08, 10, 15, `docs/architecture.md`, concept, roadmap 11i, decision 83. Verify:
   `build/check-docs.py`.

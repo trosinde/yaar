@@ -45,6 +45,7 @@ public partial class FindingQueueView : UserControl
             Key.P => vm.PostCommand,
             Key.F => vm.WrongCommand,
             Key.S => vm.SkipCommand,
+            Key.C => vm.ChangeCommand,
             Key.K => vm.BackCommand,
             Key.J => vm.NextCommand,
             Key.O => vm.OpenInAzureCommand,

@@ -73,7 +73,9 @@ public sealed class ReviewSession(ManagerContext context, Project project) : IDi
                 {
                     step.Report("publishing the test cases …");
                     var files = context.Publish.FeedbackFiles(Project.Rules);
-                    return context.Publish.Publish(Project, files, "yade review feedback: " + (files.Count == 1 ? "1 test case" : files.Count + " test cases"),
+                    var removed = context.Publish.DeletedFeedbackFiles(Project.Rules);
+                    var count = files.Count + removed.Count;
+                    return context.Publish.Publish(Project, files, removed, "yade review feedback: " + (count == 1 ? "1 test case" : count + " test cases"),
                         "Test cases from reviews, with the reason why a finding was wrong. Opened by YADE; completes by itself.", cancel: token);
                 }, canStop: true);
                 var text = outcome.Describe("Test case", "Test cases");

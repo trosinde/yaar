@@ -97,7 +97,7 @@ public sealed class ReviewPagesTests : IDisposable
     [Fact]
     public async Task Findings_decided_before_are_marked_and_the_queue_starts_at_an_open_one()
     {
-        var (main, _) = await Reviewed();
+        var (main, azure) = await Reviewed();
         var workflow = main.Session().Workflow;
         var first = workflow.Queue([42])[0];
         workflow.Decide(first, TriageDecision.Skip, null);
@@ -114,6 +114,15 @@ public sealed class ReviewPagesTests : IDisposable
         queue.Selected = decided;
         Assert.StartsWith("Skipped by you on ", queue.DecisionNote, StringComparison.Ordinal);
         Assert.False(queue.SkipCommand.CanExecute(null));
+
+        // Change decision (C): P, F and S work again; posting the skipped finding posts it.
+        Assert.True(queue.ChangeCommand.CanExecute(null));
+        queue.ChangeCommand.Execute(null);
+        Assert.True(queue.IsChanging);
+        Assert.True(queue.PostCommand.CanExecute(null));
+        await queue.PostCommand.ExecuteAsync(null);
+        Assert.Equal("posted", decided.Decision);
+        Assert.Contains(azure.Requests, r => r.Method == HttpMethod.Post && r.Path.EndsWith("/threads", StringComparison.Ordinal));
     }
 
     [Fact]

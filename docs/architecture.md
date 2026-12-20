@@ -111,7 +111,9 @@ Change `add-shared-triage`. `ReviewWorkflow.Decide` writes the decision to the l
 `yade-stats` – one file per decision (`TriageRecord`), never changed, through `StatsBranch.Store` with its own clone below
 `stats/triage`. `Sync` pushes what is left and reads the team's decisions at most once a minute. `TriageMatch` gives
 each decision to the nearest finding of the same commit, rule and file within `triage.lineTolerance` lines, and turns YADE
-comments already on the pull request into "posted". `Findings` returns every finding with its `TriageState`; `Queue` only
+comments already on the pull request into "posted" (a closed YADE thread counts as withdrawn). `Decide` on a decided
+finding takes the old decision back first: the comment thread is answered and closed (`CloseThreadAsync`), the test case of
+"wrong" (path kept in the record) is deleted and `RulePublisher` publishes the deletion. `Findings` returns every finding with its `TriageState`; `Queue` only
 the open ones. The signed-in person comes from `connectionData` (`AzureDevOpsHost.CurrentUserAsync`). YADE Web keeps its
 decisions in its own database.
 

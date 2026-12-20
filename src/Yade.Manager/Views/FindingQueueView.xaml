@@ -112,13 +112,16 @@
         </Border>
         <StackPanel Visibility="{Binding IsExplaining, Converter={StaticResource Visible}, ConverterParameter=invert}">
           <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-            <TextBlock Style="{StaticResource Label}" Text="Reason to post or skip (optional)" VerticalAlignment="Center" Margin="0,0,8,0" />
-            <ComboBox ItemsSource="{x:Static vm:FindingQueueViewModel.Reasons}" SelectedItem="{Binding Reason, Mode=TwoWay}" Width="280" IsTabStop="False" AutomationProperties.Name="Reason" />
+            <TextBlock Style="{StaticResource Label}" Text="{Binding ReasonLabel}" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <!-- Editable: changing someone else's decision needs a reason of one's own (change add-shared-triage). -->
+            <ComboBox ItemsSource="{x:Static vm:FindingQueueViewModel.Reasons}" IsEditable="True" Text="{Binding Reason, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="280" IsTabStop="False" AutomationProperties.Name="Reason" />
           </StackPanel>
           <WrapPanel>
             <Button Style="{StaticResource Primary}" Content="Post as comment  (P)" Command="{Binding PostCommand}" Margin="0,0,8,4" />
             <Button Content="Wrong (false positive) …  (F)" Command="{Binding WrongCommand}" Margin="0,0,8,4" ToolTip="Asks why and stores the finding with your comment as a good test case" />
             <Button Content="Skip  (S)" Command="{Binding SkipCommand}" Margin="0,0,8,4" />
+            <Button Content="Change decision  (C)" Command="{Binding ChangeCommand}" Margin="0,0,8,4"
+                    ToolTip="Gives a decided finding a new decision: a posted comment is withdrawn, a test case from wrong is taken back" />
           </WrapPanel>
         </StackPanel>
         <TextBlock Text="{Binding Message}" Margin="0,8,0,0" TextWrapping="Wrap" Visibility="{Binding Message, Converter={StaticResource Visible}}" />

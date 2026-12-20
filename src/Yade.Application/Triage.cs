@@ -20,10 +20,11 @@ public enum TriageDecision
 
 /// <summary>One decision: the finding's key (source commit, rule, file, line), the decision, an optional reason and the
 /// time. Never code or finding text (change add-manager-review, design D1). Since change add-shared-triage also who decided
-/// (display name and id), an id of its own and whether it is on the branch <c>yade-stats</c> already.</summary>
+/// (display name and id), an id of its own, whether it is on the branch <c>yade-stats</c> already, and for "wrong" the test
+/// case it added (<paramref name="Case"/>, path in the rule folder), so a changed decision can take it back.</summary>
 public sealed record TriageEntry(
     string SourceCommit, string RuleId, string? File, int? Line, TriageDecision Decision, string? Reason, DateTimeOffset At,
-    string? By = null, string? ById = null, string? Id = null, bool Shared = false)
+    string? By = null, string? ById = null, string? Id = null, bool Shared = false, string? Case = null)
 {
     public bool Matches(string sourceCommit, ReviewFinding finding)
     {
@@ -145,7 +146,7 @@ public static class TriageStore
 /// design D2): ids, place, decision, reason, person and time. No code, no finding text.</summary>
 public sealed record TriageRecord(
     string Id, DateTimeOffset At, string Repository, int PullRequest, string SourceCommit, string RuleId, string? File, int? Line,
-    TriageDecision Decision, string? Reason, string? By, string? ById, string Yade)
+    TriageDecision Decision, string? Reason, string? By, string? ById, string Yade, string? Case = null)
 {
     private static readonly JsonSerializerOptions Options = new()
     {
@@ -167,11 +168,11 @@ public sealed record TriageRecord(
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentException.ThrowIfNullOrWhiteSpace(entry.Id);
         return new TriageRecord(entry.Id, entry.At.ToUniversalTime(), repositoryUrl, pullRequest, entry.SourceCommit, entry.RuleId, entry.File,
-            entry.Line, entry.Decision, entry.Reason, entry.By, entry.ById, Version);
+            entry.Line, entry.Decision, entry.Reason, entry.By, entry.ById, Version, entry.Case);
     }
 
     /// <summary>The decision as the workflow reads it.</summary>
-    public TriageEntry ToEntry() => new(SourceCommit, RuleId, File, Line, Decision, Reason, At, By, ById, Id, Shared: true);
+    public TriageEntry ToEntry() => new(SourceCommit, RuleId, File, Line, Decision, Reason, At, By, ById, Id, Shared: true, Case);
 
     public string ToJson() => JsonSerializer.Serialize(this, Options);
 
@@ -245,14 +246,15 @@ public static partial class TriageMatch
     }
 
     /// <summary>YADE comments already on the pull request as "posted" decisions: a thread with YADE's mark whose first line
-    /// names the rule of one of <paramref name="findings"/>. They hold the commenter and the time of the comment.</summary>
+    /// names the rule of one of <paramref name="findings"/>. They hold the commenter, the time of the comment and the id
+    /// <c>comment-&lt;thread&gt;</c>. A closed thread is a withdrawn comment and counts as none.</summary>
     public static IReadOnlyList<TriageEntry> FromComments(string sourceCommit, IReadOnlyList<PullRequestThread> threads, IReadOnlyList<ReviewFinding> findings)
     {
         ArgumentNullException.ThrowIfNull(threads);
         ArgumentNullException.ThrowIfNull(findings);
         var rules = findings.Select(f => f.RuleId).Distinct(StringComparer.Ordinal).ToList();
         var list = new List<TriageEntry>();
-        foreach (var thread in threads.Where(t => ReviewComments.IsYade(t.FirstComment)))
+        foreach (var thread in threads.Where(t => ReviewComments.IsYade(t.FirstComment) && !t.Status.Equals("closed", StringComparison.OrdinalIgnoreCase)))
         {
             var first = thread.FirstComment.Split('\n', 2)[0];
             var rule = rules.FirstOrDefault(id => NamesRule(first, id));
@@ -265,6 +267,14 @@ public static partial class TriageMatch
         }
 
         return list;
+    }
+
+    /// <summary>The thread of a decision made from a YADE comment (<see cref="FromComments"/>); null for other decisions.</summary>
+    public static int? ThreadOf(TriageEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        return entry.Id is { } id && id.StartsWith("comment-", StringComparison.Ordinal)
+            && int.TryParse(id["comment-".Length..], NumberStyles.None, CultureInfo.InvariantCulture, out var thread) ? thread : null;
     }
 
     /// <summary>What counts for a finding from its decisions; <paramref name="isMe"/> tells the signed-in person's own.</summary>

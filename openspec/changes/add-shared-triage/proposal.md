@@ -30,6 +30,9 @@ the rule repository, like the usage statistics.
   decided, the name ("wrong · Demo Reviewer"); the queue starts at the first open finding and moves over decided ones. The
   chosen decided finding says who decided what and when ("Marked wrong by Demo Reviewer on 2026-12-21 14:02: …"). Different
   decisions of two people are marked "⚠ different decisions". Decisions not shared yet are named below the buttons.
+- A decided finding can get a new decision ("Change decision", key C): someone else's needs a confirmation and a reason;
+  leaving "posted" answers the YADE comment "Withdrawn: <reason>" and closes its thread, leaving "wrong" takes its test
+  case back (deleted and published with the next review feedback).
 - `yade.json` gets `triage.shared` (default true) and `triage.lineTolerance` (default 3); Settings › Project › rule
   repository settings edits both.
 - Reports say "decisions of the team" when shared.

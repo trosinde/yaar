@@ -264,16 +264,33 @@ public sealed class ReviewWorkflow : IDisposable
 
     /// <summary>Posts (after the check that the pull request did not change), turns into a good case, or skips; then
     /// records the decision with the signed-in person and shares it in the background (change add-shared-triage). A finding
-    /// that a YADE comment already covers is not posted again. Returns what happened, for the user.</summary>
+    /// that a YADE comment already covers is not posted again. A finding decided before gets the new decision: a posted
+    /// comment is withdrawn (thread answered "Withdrawn: …" and closed), a test case from "wrong" is taken back; changing
+    /// someone else's decision needs a <paramref name="reason"/>. Returns what happened, for the user.</summary>
     public string Decide(QueueItem item, TriageDecision decision, string? reason)
     {
         ArgumentNullException.ThrowIfNull(item);
         var number = item.Finding.Number.ToString(CultureInfo.InvariantCulture);
         var pr = item.Review.PullRequest;
+        var before = StateOf(item);
+        if (before is not null && before.Latest.Decision == decision)
+        {
+            return decision == TriageDecision.Post
+                ? string.Create(CultureInfo.InvariantCulture, $"Already on pull request {pr}.")
+                : "Already " + before.Word + (before.ByOther && before.Latest.By is { Length: > 0 } by ? " by " + by : "") + ".";
+        }
+
+        if (before is { ByOther: true } && string.IsNullOrWhiteSpace(reason))
+        {
+            throw new ArgumentException("A reason is needed to change a decision of " + (before.Latest.By ?? "someone else") + ".", nameof(reason));
+        }
+
+        var undone = before is null ? "" : Undo(item, before.Latest, reason);
+        string? added = null;
         var text = decision switch
         {
             TriageDecision.Post => PostOne(item, number),
-            TriageDecision.Wrong => WrongOne(pr, number, reason),
+            TriageDecision.Wrong => WrongOne(pr, number, reason, out added),
             _ => "Skipped.",
         };
         var me = Me();
@@ -281,11 +298,55 @@ public sealed class ReviewWorkflow : IDisposable
         {
             TriageStore.Record(Reviews, _project.Repository, pr,
                 new TriageEntry(item.Review.SourceCommit, item.Finding.RuleId, item.Finding.File, item.Finding.Line, decision, reason,
-                    DateTimeOffset.UtcNow, me.Name, me.Id, TriageRecord.NewId()));
+                    DateTimeOffset.UtcNow, me.Name, me.Id, TriageRecord.NewId(), Case: added));
         }
 
         ShareInBackground();
-        return text;
+        return undone.Length > 0 ? undone + " " + text : text;
+    }
+
+    /// <summary>What counts for the finding right now: the decisions on this computer and of the team, and YADE comments on
+    /// the pull request; null while open.</summary>
+    private TriageState? StateOf(QueueItem item)
+    {
+        var decisions = Decisions(item.Review.PullRequest).Concat(Commented(item.Review, item.Review.Findings));
+        var assigned = TriageMatch.Assign(item.Review.SourceCommit, item.Review.Findings, decisions, Tolerance());
+        return assigned.TryGetValue(item.Finding.Number, out var list) ? TriageMatch.State(list, IsMe) : null;
+    }
+
+    /// <summary>Takes back what the decision before did: a posted comment is answered "Withdrawn: …" and closed, the test
+    /// case of "wrong" is deleted from the rule folder (published with the next feedback). Skip leaves nothing to take back.</summary>
+    private string Undo(QueueItem item, TriageEntry before, string? reason)
+    {
+        var pr = item.Review.PullRequest;
+        switch (before.Decision)
+        {
+            case TriageDecision.Post:
+                var threads = Commented(item.Review, item.Review.Findings);
+                var mine = TriageMatch.Assign(item.Review.SourceCommit, item.Review.Findings, threads, Tolerance())
+                    .GetValueOrDefault(item.Finding.Number, []);
+                var ids = mine.Select(TriageMatch.ThreadOf).OfType<int>().Distinct().ToList();
+                var reply = "Withdrawn: " + (string.IsNullOrWhiteSpace(reason) ? "the decision on this finding changed." : reason.Trim())
+                    + "\n\n_YADE · rule " + item.Finding.RuleId + "_";
+                foreach (var id in ids)
+                {
+                    _service.Withdraw(pr, id, reply);
+                }
+
+                return ids.Count > 0 ? "Comment withdrawn." : "No YADE comment found to withdraw.";
+            case TriageDecision.Wrong when before.Case is { Length: > 0 } relative:
+                var file = Path.GetFullPath(Path.Join(_project.Rules, relative));
+                var root = Path.GetFullPath(_project.Rules) + Path.DirectorySeparatorChar;
+                if (!file.StartsWith(root, StringComparison.OrdinalIgnoreCase) || !File.Exists(file))
+                {
+                    return "The test case " + relative + " is not in your rule folder; remove it in the feedback pull request.";
+                }
+
+                File.Delete(file);
+                return "Test case " + relative + " taken back.";
+            default:
+                return "";
+        }
     }
 
     private string PostOne(QueueItem item, string number)
@@ -302,8 +363,17 @@ public sealed class ReviewWorkflow : IDisposable
         return posted == 1 ? string.Create(CultureInfo.InvariantCulture, $"Posted on pull request {pr}.") : "Nothing posted.";
     }
 
-    private string WrongOne(int pr, string number, string? reason) =>
-        _service.FalsePositive(_project.Rules, pr, [number], reason) is [var added, ..] ? $"{added.RuleId}: test case '{added.Name}' added." : "No test case added.";
+    private string WrongOne(int pr, string number, string? reason, out string? added)
+    {
+        if (_service.FalsePositive(_project.Rules, pr, [number], reason) is [var first, ..])
+        {
+            added = first.File;
+            return $"{first.RuleId}: test case '{first.Name}' added.";
+        }
+
+        added = null;
+        return "No test case added.";
+    }
 
     /// <summary>YADE comments on the pull request for <paramref name="findings"/> as "posted" decisions (design D5); none
     /// when Azure DevOps does not answer.</summary>

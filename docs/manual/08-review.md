@@ -106,7 +106,7 @@ and the time. No code and no finding text go there. Everyone who opens the findi
   and the line under the file say when and why: "Marked wrong by Demo Reviewer on 2026-12-21 14:02: The caller logs the
   exception."
 - **Go through** starts at the first open finding and moves over the decided ones; To do and the tray count only the open
-  ones. The buttons are off for a decided finding.
+  ones. The buttons are off for a decided finding until you press **Change decision** (C).
 - A YADE comment that is already on the pull request at the place of a finding counts as posted, also when it came from
   the pipeline. **Post** never posts the same comment twice; it says "Already on pull request 42." instead.
 - Two people who decide the same finding differently: the newer decision counts, the list shows `⚠ different decisions`.
@@ -118,6 +118,19 @@ Your decision counts at once on your computer and is shared in the background. W
 repository the page says "1 decision not shared yet: …"; it goes with the next reading of the pull requests or findings.
 Decisions you made before this version are shared the same way, with your name. Teams that do not want names in the rule
 repository untick **Share decisions with the team** in the project settings; then decisions stay on each computer.
+
+### Changing a decision
+
+Select a decided finding, press **Change decision** (C) and then P, F or S. Changing a decision of someone else asks
+first ("Marked wrong by Demo Reviewer … Change to posted?") and needs a reason. What the old decision did is taken back:
+
+| Before | After | What YADE does |
+|---|---|---|
+| posted | wrong or skip | answers the comment "Withdrawn: <reason>" and closes its thread; the comment is not deleted |
+| wrong | post or skip | deletes the test case that "wrong" added and publishes the deletion with the next review feedback |
+| skipped | post or wrong | posts the comment or adds the test case, as for an open finding |
+
+The old decision stays in the history on `yade-stats`; the newest one counts, also for the precision in the reports.
 
 ## Why a finding is wrong
 

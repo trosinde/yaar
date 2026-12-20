@@ -2,7 +2,8 @@
 
 **Reporting** in the activity bar on the far left opens four read-only reports of the current project. Quality report, rule
 effectiveness and review coverage read the saved reviews on this computer and the decisions of the team (only your own
-when decisions are not shared, see [Review](08-review.md#working-on-the-same-pull-requests-as-a-team)); **Costs** reads the whole
+when decisions are not shared, see [Review](08-review.md#working-on-the-same-pull-requests-as-a-team)); per finding the
+newest decision counts; **Costs** reads the whole
 team's data from the rule repository. Each report has a period: pick the first and the last day in the calendars; the report reads again at once. **Apply**
 reads again with the other filters.
 

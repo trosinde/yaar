@@ -61,6 +61,16 @@ public sealed class PublishService(YadeEnvironment environment)
                 .Where(l => l.Length > 3 && l[3] != '"' && l[0] != 'D' && l[1] != 'D').Select(l => l[3..].Trim())];
     }
 
+    /// <summary>Feedback files deleted in the rule folder (a test case taken back, change add-shared-triage): tracked files
+    /// below <c>feedback/</c> that are gone.</summary>
+    public IReadOnlyList<string> DeletedFeedbackFiles(string root)
+    {
+        var status = _environment.Git.RunUntrimmed(root, "status", "--porcelain", "--", ExpectedFindings.FeedbackFolder);
+        return !status.Succeeded ? []
+            : [.. status.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.TrimEnd('\r'))
+                .Where(l => l.Length > 3 && l[3] != '"' && (l[0] == 'D' || l[1] == 'D')).Select(l => l[3..].Trim())];
+    }
+
     /// <summary>True when the rule folder is a git work tree with a remote <c>origin</c>.</summary>
     public bool HasRemote(string root) =>
         Directory.Exists(root) && _environment.Git.Run(root, "remote", "get-url", "origin") is { Succeeded: true, Output.Length: > 0 };
@@ -68,8 +78,14 @@ public sealed class PublishService(YadeEnvironment environment)
     /// <summary>Puts <paramref name="files"/> (paths below the rule folder) on a branch, opens a pull request into the
     /// project's rule branch and sets it to complete by itself; waits up to <see cref="Wait"/> for it.</summary>
     public PublishOutcome Publish(Project project, IReadOnlyList<string> files, string title, string description, string? statsFolder = null,
-        CancellationToken cancel = default)
+        CancellationToken cancel = default) => Publish(project, files, [], title, description, statsFolder, cancel);
+
+    /// <summary><see cref="Publish(Project, IReadOnlyList{string}, string, string, string?, CancellationToken)"/>, and
+    /// <paramref name="removed"/> are deleted on the branch (change add-shared-triage).</summary>
+    public PublishOutcome Publish(Project project, IReadOnlyList<string> files, IReadOnlyList<string> removed, string title, string description,
+        string? statsFolder = null, CancellationToken cancel = default)
     {
+        ArgumentNullException.ThrowIfNull(removed);
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(files);
         var git = _environment.Git;
@@ -84,7 +100,7 @@ public sealed class PublishService(YadeEnvironment environment)
         PublishedBranch? pushed;
         try
         {
-            pushed = new RulePublisher(git, folder).Push(project.Rules, remote.Output, ruleBranch, files, title, DateTimeOffset.UtcNow);
+            pushed = new RulePublisher(git, folder).Push(project.Rules, remote.Output, ruleBranch, files, title, DateTimeOffset.UtcNow, removed);
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or IOException or UnauthorizedAccessException)
         {

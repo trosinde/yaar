@@ -24,5 +24,11 @@
   seconds, so To do, the pull request list and the findings page read the branch once.
 - **D8 Switch.** `triage.shared: false` keeps decisions on the computer as before, for teams that do not want names in the
   rule repository.
-- **Not part of this change:** deciding a decided finding again (the buttons stay off for decided findings as before), the
-  web client (own database, pull request #101), the command line (it records no decisions).
+- **D9 Changing a decision** (owner, 20.12.2026): "Change decision" (C) on a decided finding. Someone else's decision:
+  confirmation and a reason. Leaving "posted": the YADE thread is answered "Withdrawn: <reason>" and closed
+  (`CloseThreadAsync`: comment, then `PATCH status=closed`), never deleted, so the history stays in the pull request; a
+  closed YADE thread no longer counts as posted. Leaving "wrong": the record keeps the path of its test case
+  (`case`), the file is deleted in the rule folder and `RulePublisher` publishes the deletion with the next feedback. The
+  newest decision counts, also for precision.
+- **Not part of this change:** the web client (own database, pull request #101), the command line (it records no
+  decisions).

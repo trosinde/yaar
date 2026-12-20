@@ -294,6 +294,19 @@ public sealed class AzureDevOpsHost(HttpClient http, AzureDevOpsRepo repo, strin
             .ConfigureAwait(false);
     }
 
+    /// <summary>Answers a comment thread with <paramref name="reply"/> and closes it – how YADE withdraws a comment whose
+    /// decision changed (change add-shared-triage, "Changing a decision").</summary>
+    public async Task CloseThreadAsync(int id, int threadId, string reply, CancellationToken cancellationToken = default)
+    {
+        var comment = new JsonObject { ["parentCommentId"] = 1, ["content"] = reply, ["commentType"] = 1 };
+        await SendAsync(HttpMethod.Post,
+            string.Create(CultureInfo.InvariantCulture, $"pullRequests/{id}/threads/{threadId}/comments?api-version={apiVersion}"), comment, cancellationToken)
+            .ConfigureAwait(false);
+        await SendAsync(HttpMethod.Patch,
+            string.Create(CultureInfo.InvariantCulture, $"pullRequests/{id}/threads/{threadId}?api-version={apiVersion}"), new JsonObject { ["status"] = "closed" },
+            cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>Opens a pull request from <paramref name="sourceBranch"/> into <paramref name="targetBranch"/> with the
     /// label <c>yade</c> (change add-direct-push, design D2).</summary>
     public async Task<CreatedPullRequest> CreatePullRequestAsync(

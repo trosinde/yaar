@@ -182,4 +182,41 @@ public sealed class SharedTriageTests : IDisposable
         Assert.Equal("Already on pull request 42.", workflow.Decide(item with { State = null }, TriageDecision.Post, null));
         Assert.DoesNotContain(_fixture.Azure.Requests, r => r.Method == HttpMethod.Post);
     }
+
+    [Fact]
+    public void Changing_a_posted_finding_withdraws_the_comment_and_needs_a_reason_for_someone_elses()
+    {
+        _fixture.Azure.YadeComment = true;
+        using var workflow = new ReviewWorkflow(_fixture.Environment(), _fixture.Project);
+        workflow.Run([Assert.Single(workflow.PullRequests()).PullRequest], ReviewFixture.DemoRule, skipUnchanged: false, "0.0.0-test", cancel: TestContext.Current.CancellationToken);
+        var item = Assert.Single(workflow.Findings([42]));
+
+        var refused = Assert.Throws<ArgumentException>(() => workflow.Decide(item, TriageDecision.Skip, null));
+        Assert.Contains("Carla Reviewer", refused.Message, StringComparison.Ordinal);
+        Assert.Equal("Comment withdrawn. Skipped.", workflow.Decide(item, TriageDecision.Skip, "Generated code"));
+
+        Assert.Contains(_fixture.Azure.Requests, r => r.Method == HttpMethod.Post && r.Path.EndsWith("/threads/21/comments", StringComparison.Ordinal));
+        Assert.Contains(_fixture.Azure.Requests, r => r.Method == HttpMethod.Patch && r.Path.EndsWith("/threads/21", StringComparison.Ordinal));
+        var now = Assert.Single(workflow.Findings([42])).State!;
+        Assert.Equal(("skipped", false, false), (now.Text, now.ByOther, now.Conflict));
+        Assert.Equal("Already skipped.", workflow.Decide(item, TriageDecision.Skip, null));
+    }
+
+    [Fact]
+    public void Changing_a_wrong_finding_takes_the_test_case_back()
+    {
+        using var workflow = new ReviewWorkflow(_fixture.Environment(), _fixture.Project);
+        workflow.Run([Assert.Single(workflow.PullRequests()).PullRequest], ReviewFixture.DemoRule, skipUnchanged: false, "0.0.0-test", cancel: TestContext.Current.CancellationToken);
+        var item = Assert.Single(workflow.Queue([42]));
+        workflow.Decide(item, TriageDecision.Wrong, "The caller logs it");
+        var added = Assert.Single(workflow.Decisions(42)).Case;
+        Assert.NotNull(added);
+        Assert.True(File.Exists(Path.Join(_fixture.Rules, added)));
+
+        var text = workflow.Decide(Assert.Single(workflow.Findings([42])), TriageDecision.Skip, null);
+
+        Assert.Equal("Test case " + added + " taken back. Skipped.", text);
+        Assert.False(File.Exists(Path.Join(_fixture.Rules, added)));
+        Assert.Equal(TriageDecision.Skip, Assert.Single(workflow.Findings([42])).State!.Latest.Decision);
+    }
 }

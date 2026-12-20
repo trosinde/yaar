@@ -52,3 +52,21 @@ repository") and `triage.lineTolerance` ("Lines a shared decision may be off").
 #### Scenario: Saved
 - **WHEN** the person unticks "Share decisions" and saves
 - **THEN** `yade.json` has `"triage": { "shared": false, "lineTolerance": 3 }`
+
+### Requirement: Changing a decision
+A decided finding SHALL get a new decision with "Change decision" (key C). Changing a decision of someone else SHALL ask
+first and SHALL need a reason. Leaving "posted" SHALL answer the YADE comment "Withdrawn: <reason>" and close its thread;
+leaving "wrong" SHALL delete the test case that "wrong" added and publish the deletion with the next review feedback. The
+new decision SHALL be a new record; the newest SHALL count, also for precision.
+
+#### Scenario: Withdraw a comment
+- **WHEN** Carla Reviewer's YADE comment stands on a finding and another person changes it to skip with the reason "Generated code"
+- **THEN** the thread is answered "Withdrawn: Generated code" and closed, and the finding shows "skipped"
+
+#### Scenario: Reason missing
+- **WHEN** a person changes someone else's decision without a reason
+- **THEN** nothing changes and the page asks for a reason
+
+#### Scenario: Take back a test case
+- **WHEN** a finding marked wrong is changed to skip
+- **THEN** its test case under `feedback/` is deleted and the next review feedback removes it from the rule branch

@@ -152,7 +152,12 @@ internal sealed class ReviewFixture : IDisposable
         /// <summary>A YADE comment of "Carla Reviewer" for DEMO-001 at src/Demo/OrderWorker.cs line 12 (change add-shared-triage).</summary>
         public bool YadeComment { get; set; }
 
-        private const string YadeThreads = """
+        /// <summary>The YADE comment was withdrawn: its thread was closed with a PATCH.</summary>
+        public bool YadeCommentClosed { get; private set; }
+
+        private string YadeThreads => YadeCommentClosed ? YadeThreadsOpen.Replace("\"status\":\"active\"", "\"status\":\"closed\"", StringComparison.Ordinal) : YadeThreadsOpen;
+
+        private const string YadeThreadsOpen = """
             {"value":[
               {"id":21,"status":"active","threadContext":{"filePath":"/src/Demo/OrderWorker.cs","rightFileStart":{"line":12}},"comments":[{"content":"🔴 **[critical | L1] DEMO-001 Swallowed exception**\n\nException is swallowed.\n\n_YADE · rule DEMO-001_","commentType":"text","publishedDate":"2026-12-20T08:00:00Z","author":{"displayName":"Carla Reviewer","uniqueName":"carla@example.local"}}]}
             ]}
@@ -214,6 +219,11 @@ internal sealed class ReviewFixture : IDisposable
 
             var path = request.RequestUri!.AbsolutePath;
             var query = request.RequestUri!.Query;
+            if (request.Method == HttpMethod.Patch && path.EndsWith("/threads/21", StringComparison.Ordinal))
+            {
+                YadeCommentClosed = true;
+            }
+
             var id = int.TryParse(path.Split('/').Reverse().FirstOrDefault(p => p.All(char.IsDigit) && p.Length > 0), out var n) ? n : 42;
             var json = path.EndsWith("/_apis/connectionData", StringComparison.Ordinal)
                     ? (User is null ? "{}" : new JsonObject { ["authenticatedUser"] = new JsonObject { ["id"] = "id-" + User.Replace(' ', '-'), ["providerDisplayName"] = User } }.ToJsonString())
