@@ -94,6 +94,7 @@ In the **rule repository**:
 | `YAAR_COPILOT_TOKEN` | GitHub token for Copilot instead of the stored sign-in |
 | `YAAR_AZDO_TOKEN` | personal access token for Azure DevOps instead of the Windows sign-in |
 | `YAAR_PROJECTS`, `YAAR_MODELS`, `YAAR_CACHE`, `YAAR_REVIEWS`, `YAAR_GYM_RUNS`, `YAAR_STATS`, `YAAR_LOGS` | other places for the files above |
+| `YAAR_GIT_TIMEOUT` | time limit of one git command in minutes, 1 to 1440; 30 when not set. Raise it when the first clone of a very large repository takes longer |
 
 ## Further technical documents
 

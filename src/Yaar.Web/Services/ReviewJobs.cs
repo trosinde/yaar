@@ -16,14 +16,15 @@ public sealed class WorkspaceFactory(WebPaths paths, SecretBox secrets)
     /// <summary>For tests: model and Azure DevOps calls go to this handler instead of the network.</summary>
     public HttpMessageHandler? Handler { get; init; }
 
-    public ProjectWorkspace Open(WebProject project)
+    /// <summary>The workspace of <paramref name="project"/>; git in it stops with <paramref name="cancel"/>.</summary>
+    public ProjectWorkspace Open(WebProject project, CancellationToken cancel = default)
     {
         ArgumentNullException.ThrowIfNull(project);
         var endpoint = Uri.TryCreate(project.ModelEndpoint, UriKind.Absolute, out var uri) ? uri : null;
         return new ProjectWorkspace(
             new WorkspaceSettings(project.Name, Path.Join(_paths.Root, "projects", project.Name), ProjectStore.Lines(project.CodeRepositories),
                 project.RulesRepository, project.RulesBranch, endpoint, _secrets.Unprotect(project.ProtectedToken), _secrets.Unprotect(project.ProtectedApiKey)),
-            Handler);
+            Handler, cancel);
     }
 }
 
@@ -53,11 +54,14 @@ public sealed class WebJob
     public DateTimeOffset? Started { get; set; }
     public DateTimeOffset? Finished { get; set; }
 
-    /// <summary>waiting, running, done, failed.</summary>
+    /// <summary>waiting, running, done, failed, stopped.</summary>
     public string State { get; set; } = "waiting";
     public string Step { get; set; } = "";
     public int Findings { get; set; }
     public string? Error { get; set; }
+
+    /// <summary>Who stopped the job; null when nobody did.</summary>
+    public string? StoppedBy { get; set; }
 
     public bool Active => State is "waiting" or "running";
 }
@@ -70,6 +74,7 @@ public sealed partial class ReviewJobs(IServiceScopeFactory scopes, WorkspaceFac
     private readonly ConcurrentDictionary<int, WebJob> _jobs = new();
     private readonly IServiceScopeFactory _scopes = scopes ?? throw new ArgumentNullException(nameof(scopes));
     private readonly WorkspaceFactory _workspaces = workspaces ?? throw new ArgumentNullException(nameof(workspaces));
+    private readonly ConcurrentDictionary<int, CancellationTokenSource> _stops = new();
     private int _next;
 
     /// <summary>The newest jobs first, at most 50.</summary>
@@ -154,6 +159,34 @@ public sealed partial class ReviewJobs(IServiceScopeFactory scopes, WorkspaceFac
         }
     }
 
+    /// <summary>Stops a job that waits or runs; false when it has ended already. The page checks the right.</summary>
+    public bool Stop(int id, string by)
+    {
+        lock (_jobs)
+        {
+            if (!_jobs.TryGetValue(id, out var job) || !job.Active || job.StoppedBy is not null)
+            {
+                return false;
+            }
+
+            job.StoppedBy = by;
+            if (_stops.TryGetValue(id, out var stop))
+            {
+                job.Step = "stopping";
+                stop.Cancel();
+            }
+            else
+            {
+                // Still in the queue: it ends here, so the same pull request can be started again at once.
+                job.State = "stopped";
+                job.Step = "stopped by " + by;
+                job.Finished = DateTimeOffset.UtcNow;
+            }
+
+            return true;
+        }
+    }
+
     /// <summary>True while a measurement of this rule waits or runs.</summary>
     public bool IsMeasuring(int projectId, string ruleId) =>
         _jobs.Values.Any(j => j.Active && j.ProjectId == projectId && j.Kind == "gym" && j.RuleId == ruleId);
@@ -172,23 +205,35 @@ public sealed partial class ReviewJobs(IServiceScopeFactory scopes, WorkspaceFac
 
     private async Task RunAsync(WebJob job, CancellationToken stoppingToken)
     {
-        job.State = "running";
-        job.Started = DateTimeOffset.UtcNow;
-        job.Step = "fetching the pull request";
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
+        lock (_jobs)
+        {
+            if (!job.Active)
+            {
+                return; // stopped while it waited
+            }
+
+            _stops[job.Id] = stop;
+            job.State = "running";
+            job.Started = DateTimeOffset.UtcNow;
+            job.Step = "fetching the pull request";
+        }
+
+        var cancel = stop.Token;
         using var scope = _scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<WebDb>();
         try
         {
-            var project = await db.Projects.AsNoTracking().FirstOrDefaultAsync(p => p.Id == job.ProjectId, stoppingToken).ConfigureAwait(false)
+            var project = await db.Projects.AsNoTracking().FirstOrDefaultAsync(p => p.Id == job.ProjectId, cancel).ConfigureAwait(false)
                 ?? throw new InvalidOperationException("the project was deleted");
-            var workspace = _workspaces.Open(project);
+            var workspace = _workspaces.Open(project, cancel);
             if (job.Kind == "gym")
             {
                 job.Step = "preparing the cases";
                 var gymProgress = new Progress<GymEvent>(e => job.Step = e is GymRunFinished run
                     ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"run {run.Done} of {run.Total}")
                     : job.Step);
-                var measured = await Task.Run(() => workspace.Measure(job.RuleId!, gymProgress, stoppingToken), stoppingToken).ConfigureAwait(false);
+                var measured = await Task.Run(() => workspace.Measure(job.RuleId!, gymProgress, cancel), cancel).ConfigureAwait(false);
                 job.State = "done";
                 job.Step = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"done · {measured.Models.Count} model(s)");
                 return;
@@ -197,10 +242,15 @@ public sealed partial class ReviewJobs(IServiceScopeFactory scopes, WorkspaceFac
             var progress = new Progress<ReviewProgress>(p => job.Step = p.Phase == ReviewPhase.Fetching
                 ? "fetching the pull request"
                 : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"rule {p.Done} of {p.Total}{(p.RuleId is null ? "" : " · " + p.RuleId)}"));
-            var review = await Task.Run(() => workspace.Review(job.Repository, job.PullRequest, Version, progress, stoppingToken), stoppingToken).ConfigureAwait(false);
+            var review = await Task.Run(() => workspace.Review(job.Repository, job.PullRequest, Version, progress, cancel), cancel).ConfigureAwait(false);
             job.Findings = review.Result.Findings.Count;
             job.State = "done";
             job.Step = review.Result.Errors.Count == 0 ? "done" : $"done with {review.Result.Errors.Count} error(s)";
+        }
+        catch (Exception) when (job.StoppedBy is not null)
+        {
+            job.State = "stopped";
+            job.Step = "stopped by " + job.StoppedBy;
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
         {
@@ -212,10 +262,15 @@ public sealed partial class ReviewJobs(IServiceScopeFactory scopes, WorkspaceFac
         finally
         {
             job.Finished = DateTimeOffset.UtcNow;
+            lock (_jobs)
+            {
+                _stops.TryRemove(job.Id, out _);
+            }
+
             db.AuditEntries.Add(new AuditEntry
             {
                 At = DateTimeOffset.UtcNow,
-                Who = job.StartedBy,
+                Who = job.StoppedBy ?? job.StartedBy,
                 What = job.Kind == "gym"
                     ? $"measured {job.RuleId} in {job.Project}: {job.State}"
                     : $"review of pull request {job.PullRequest} in {job.Project} ({job.Trigger.ToString().ToLowerInvariant()}): {job.State}",
@@ -269,7 +324,7 @@ public sealed class ReviewScheduler(IServiceScopeFactory scopes, WorkspaceFactor
             }
 
             _lastStats[project.Id] = now;
-            var workspace = workspaces.Open(project);
+            var workspace = workspaces.Open(project, cancel);
             if (Directory.Exists(Path.Join(workspace.RulesFolder, ".git")) && Directory.Exists(Path.Join(workspace.ReviewsFolder)))
             {
                 await Task.Run(() => workspace.CollectStats(), cancel).ConfigureAwait(false);
@@ -297,7 +352,7 @@ public sealed class ReviewScheduler(IServiceScopeFactory scopes, WorkspaceFactor
                 continue; // the schedule stays on and works again once a key is stored
             }
 
-            var workspace = workspaces.Open(project);
+            var workspace = workspaces.Open(project, cancel);
             var open = await Task.Run(() => workspace.OpenPullRequests(), cancel).ConfigureAwait(false);
             foreach (var pullRequest in open.PullRequests.Where(p => !jobs.IsActive(project.Id, p.Repository, p.PullRequest.Id) && workspace.NeedsReview(p)))
             {

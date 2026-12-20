@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text;
 using Yaar.Core;
+using Yaar.Core.Cache;
 using Yaar.Core.Gym;
 using Yaar.Core.Review;
 
@@ -44,7 +45,11 @@ public sealed class ProjectWorkspace
     private readonly WorkspaceSettings _settings;
     private readonly YaarEnvironment _environment;
 
-    public ProjectWorkspace(WorkspaceSettings settings, HttpMessageHandler? handler = null)
+    /// <summary>The workspace of one project; creates its folder.</summary>
+    /// <param name="settings">Project, folder and secrets.</param>
+    /// <param name="handler">HTTP handler for tests; null uses the network.</param>
+    /// <param name="cancel">Stops git when the job is stopped.</param>
+    public ProjectWorkspace(WorkspaceSettings settings, HttpMessageHandler? handler = null, CancellationToken cancel = default)
     {
         ArgumentNullException.ThrowIfNull(settings);
         _settings = settings;
@@ -57,6 +62,7 @@ public sealed class ProjectWorkspace
             ["YAAR_CACHE"] = Path.Join(settings.Folder, "cache"),
             ["YAAR_REVIEWS"] = Path.Join(settings.Folder, "reviews"),
             ["YAAR_STATS"] = Path.Join(settings.Folder, "stats"),
+            [GitRunner.TimeoutVariable] = Environment.GetEnvironmentVariable(GitRunner.TimeoutVariable),
         };
         var git = new Dictionary<string, string>(GitAccess(settings.Token), StringComparer.Ordinal)
         {
@@ -65,7 +71,7 @@ public sealed class ProjectWorkspace
             ["GIT_COMMITTER_NAME"] = "YAAR Web",
             ["GIT_COMMITTER_EMAIL"] = "yaar-web@localhost",
         };
-        _environment = new YaarEnvironment(name => variables.GetValueOrDefault(name), null, handler, git);
+        _environment = new YaarEnvironment(name => variables.GetValueOrDefault(name), null, handler, git, cancel);
     }
 
     public string Name => _settings.Name;
