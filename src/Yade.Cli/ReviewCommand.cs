@@ -257,9 +257,6 @@ internal static class ReviewCommand
         var saved = review.Save(plan, result, run, SetupCommand.FullVersion);
         switch (saved.Usage)
         {
-            case UsageRecording.NotCounted:
-                output.WriteLine("Usage statistics: single-rule run, recorded for the cost only.");
-                break;
             case UsageRecording.SwitchedOff:
                 output.WriteLine("Usage statistics: switched off in yade.json; recorded for the cost only.");
                 break;

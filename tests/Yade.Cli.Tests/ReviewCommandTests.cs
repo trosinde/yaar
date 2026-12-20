@@ -247,7 +247,7 @@ public sealed class ReviewCommandTests : IDisposable
 
         var (_, single) = Run("run", _rules, "--pr", "42", "--rule", "DEMO-001", "--stats", stats);
 
-        Assert.Contains("Usage statistics: single-rule run, recorded for the cost only.", single);
+        Assert.DoesNotContain(single, l => l.StartsWith("Usage statistics:", StringComparison.Ordinal));
         var records = new Yade.Core.Stats.UsageOutbox(stats).Pending().Select(p => p.Record).ToList();
         Assert.Equal(2, records.Count);
         var test = Assert.Single(records, r => r.Kind == Yade.Core.Stats.UsageRecord.RuleTestKind);

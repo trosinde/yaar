@@ -159,7 +159,7 @@ public sealed class ReviewService : IDisposable
         var remote = _environment.Git.Run(plan.Root, "remote", "get-url", "origin");
         var hasRemote = remote.Succeeded && remote.Output.Length > 0;
         var repository = hasRemote ? remote.Output : UsageRecord.LocalPrefix + Path.GetFullPath(plan.Root);
-        if (!hasRemote)
+        if (!hasRemote && usage != UsageRecording.NotCounted)
         {
             usage = UsageRecording.NoRemote;
         }
