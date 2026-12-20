@@ -130,7 +130,8 @@ checksums as a draft. The second job `web-image`
 (Linux) builds the image of YAAR Web, starts it on a fresh volume, writes its SBOM and scans it (Grype, high and critical
 with a fix), saves it as `yaar-web-<version>-image.tar.gz` (below 2 GiB), pushes `ghcr.io/trosinde/yaar-web:<version>`,
 writes `yaar-web-<version>-compose.yml` with version and digest (`build/web-compose.sh`), starts the image from that file
-and again from the loaded image file with `--pull never`, uploads the three files, adds them to the checksums, checks
+and again from the loaded image file with `--pull never` (each start is checked by `build/check-web-started.sh`: `/health`
+answers and style sheets and script arrive with content), uploads the three files, adds them to the checksums, checks
 them (`build/check-web-release.sh`) and only then takes the draft flag off (change publish-web-image). When it fails,
 "Re-run failed jobs" continues with the same draft. After the first release the package `yaar-web` has to be made
 public once in its settings on GitHub; until then servers fetch it only after `docker login ghcr.io`.

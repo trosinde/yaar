@@ -217,7 +217,7 @@ jobs:
           export YAAR_WEB_IMAGE=yaar-web:local
           trap 'docker compose -p yaar-offline -f /tmp/yaar-web-compose.yml logs --no-color' ERR
           docker compose -p yaar-offline -f /tmp/yaar-web-compose.yml up -d --pull never --wait --wait-timeout 120
-          curl -fsk https://localhost:8443/health
+          sh build/check-web-started.sh
           docker compose -p yaar-offline -f /tmp/yaar-web-compose.yml down -v
 
       - name: Container log

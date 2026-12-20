@@ -255,7 +255,7 @@ jobs:
           export YAAR_WEB_IMAGE="$IMAGE"
           trap 'docker compose -p yaar-release -f deploy/web/docker-compose.yml logs --no-color' ERR
           docker compose -p yaar-release -f deploy/web/docker-compose.yml up -d --no-build --wait --wait-timeout 180
-          curl -fsk https://localhost:8443/health
+          sh build/check-web-started.sh
           docker compose -p yaar-release -f deploy/web/docker-compose.yml down -v
 
       - name: 3. SBOM of the image (CycloneDX, Alpine packages too)
@@ -303,7 +303,7 @@ jobs:
           docker image ls -q ghcr.io/trosinde/yaar-web | sort -u | xargs -r docker image rm -f
           trap 'docker compose -p yaar-release -f "$compose" logs --no-color' ERR
           docker compose -p yaar-release -f "$compose" up -d --wait --wait-timeout 180
-          curl -fsk https://localhost:8443/health
+          sh build/check-web-started.sh
           docker compose -p yaar-release -f "$compose" down -v
 
       - name: 7. Start from the image file, without the registry
@@ -316,7 +316,7 @@ jobs:
           compose="$OUT/yaar-web-$VERSION-compose.yml"
           trap 'docker compose -p yaar-release -f "$compose" logs --no-color' ERR
           docker compose -p yaar-release -f "$compose" up -d --pull never --wait --wait-timeout 180
-          curl -fsk https://localhost:8443/health
+          sh build/check-web-started.sh
           docker compose -p yaar-release -f "$compose" down -v
 
       - name: 8. Upload, checksums, publish
