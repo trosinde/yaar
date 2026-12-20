@@ -55,17 +55,20 @@ Status 2026-12-17: changes 0–4 are merged. Changes 1, 3 and 4 wait for the own
 | 13b | `add-web-review` | YAAR Web: open pull requests, results of scheduled reviews, start by hand only for admins, jobs in the container, findings with post, wrong, skip (decision 82) | 13a | end-to-end test reviews the demo pull request on the fake services | merged (#101); owner check open |
 | 13c | `add-web-gym` | YAAR Web: rules with next step, measure as job, results, release, commit and push on click (decision 83) | 13b | end-to-end test measures, releases and pushes DEMO-001 | merged (#103); owner check open |
 | 13d | `add-web-webhook` | YAAR Web: webhook per project with secret, certificate page with signing request and import without restart, daily statistics (decision 84) | 13c | end-to-end webhook and certificate import; on the server: new pull request reviewed without a click | merged (#104); owner check open |
-| 13e | `unify-finding-decisions` | One workflow for post, wrong, skip and change in manager, YAAR Web and command line; findings known by place instead of number; nothing posted twice (decision 97) | 13b | `FindingDecisionsTests`, `SchemaUpgradeTests`, end-to-end review test | in progress |
-| 13f | `fix-web-rule-publish` | YAAR Web: rule folder never stuck, "Commit and push" through a pull request, way out of a conflict (decision 98) | 13c | `WebRulePublishTests`, end-to-end gym test | in progress |
-| 13g | `add-git-timeout` | Time limit for every git command, "Stop" for jobs in YAAR Web (decision 99) | 13c | `GitRunnerTests`, `WebAppTests` | in progress |
-| 13h | `lock-shared-files` | Decisions, reviews, settings and statistics clones safe for several programs at once (decision 100) | 11 | `SharedFileTests`, `TriageStoreTests`, `UsageStatsTests` | in progress |
-| 13i | `fix-cache-limits` | Repository cache keeps its size limit, daily clean-up in YAAR Web, deleted projects leave no files (decision 101) | 13c | `CacheMaintenanceTests`, `ProjectFolderTests`, `WebAppTests` | in progress |
-| 13j | `fix-web-train-rights` | YAAR Web: Train only in the projects a person administers (decision 102) | 13c | `PermissionsTests`, end-to-end tests | in progress |
-| 13k | `extend-architecture-tests` | Clients read shared data only through the application layer and write only their own files, checked in every pull request (decision 103) | 13e | `ArchitectureTests` | in progress |
-| 13l | `unify-review-schedule` | One answer to "reviewed already?" and "is it due?" for every client (decision 104) | 13e | `ReviewScheduleTests`, `ArchitectureTests` | in progress |
-| 13m | `change-web-jobs` | YAAR Web: queue per project, jobs survive a restart, Train opens without asking the rule repository (decision 105) | 13g | `WebAppTests`, `SchemaUpgradeTests`, end-to-end tests | in progress |
-| 13n | `share-web-decisions` | Decisions of YAAR Web and of the managers are shared in both directions (decision 106) | 13e | `WebRulePublishTests`, `SchemaUpgradeTests`, end-to-end tests | in progress |
+| 13e | `unify-finding-decisions` | One workflow for post, wrong, skip and change in manager, YAAR Web and command line; findings known by place instead of number; nothing posted twice (decision 97) | 13b | `FindingDecisionsTests`, `SchemaUpgradeTests`, end-to-end review test | merged |
+| 13f | `fix-web-rule-publish` | YAAR Web: rule folder never stuck, "Commit and push" through a pull request, way out of a conflict (decision 98) | 13c | `WebRulePublishTests`, end-to-end gym test | merged |
+| 13g | `add-git-timeout` | Time limit for every git command, "Stop" for jobs in YAAR Web (decision 99) | 13c | `GitRunnerTests`, `WebAppTests` | merged |
+| 13h | `lock-shared-files` | Decisions, reviews, settings and statistics clones safe for several programs at once (decision 100) | 11 | `SharedFileTests`, `TriageStoreTests`, `UsageStatsTests` | merged |
+| 13i | `fix-cache-limits` | Repository cache keeps its size limit, daily clean-up in YAAR Web, deleted projects leave no files (decision 101) | 13c | `CacheMaintenanceTests`, `ProjectFolderTests`, `WebAppTests` | merged |
+| 13j | `fix-web-train-rights` | YAAR Web: Train only in the projects a person administers (decision 102) | 13c | `PermissionsTests`, end-to-end tests | merged |
+| 13k | `extend-architecture-tests` | Clients read shared data only through the application layer and write only their own files, checked in every pull request (decision 103) | 13e | `ArchitectureTests` | merged |
+| 13l | `unify-review-schedule` | One answer to "reviewed already?" and "is it due?" for every client (decision 104) | 13e | `ReviewScheduleTests`, `ArchitectureTests` | merged |
+| 13m | `change-web-jobs` | YAAR Web: queue per project, jobs survive a restart, Train opens without asking the rule repository (decision 105) | 13g | `WebAppTests`, `SchemaUpgradeTests`, end-to-end tests | merged |
+| 13n | `share-web-decisions` | Decisions of YAAR Web and of the managers are shared in both directions (decision 106) | 13e | `WebRulePublishTests`, `SchemaUpgradeTests`, end-to-end tests | merged |
 | 12 | `spike-opencode-server` | Spike, no product code: can the manager hand a prompt to the installed OpenCode, show progress and answer its questions; afterwards `add-opencode-server-settings` and `add-gym-assistant` (prompt field on the gym card) | 11b | report `docs/spikes/opencode-server.md` with go or no-go | planned |
+| 14a | `add-github-host` | Pull requests of GitHub in the manager, the command line and YAAR Web; setup offers Azure DevOps or GitHub and asks for the token | 13e | tests with a fake GitHub; owner's test repository | planned; the owner builds it on his computer |
+| 14b | `add-github-publish` | Gym results, releases and wiki pages through pull requests on GitHub | 14a | test repository | idea |
+| 14c | `add-github-webhook` | YAAR Web: webhook of GitHub; template for GitHub Actions | 14a | end-to-end test | idea |
 
 Rules for every change: English only, no project data (synthetic data under `demo/` only), every task states
 how it is verified, tests run in CI (`Build and test (Windows)`).
