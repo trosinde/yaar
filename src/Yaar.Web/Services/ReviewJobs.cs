@@ -357,19 +357,17 @@ public sealed class ReviewScheduler(IServiceScopeFactory scopes, WorkspaceFactor
         ProjectWorkspace.RemoveDeleted(paths.Projects);
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<WebDb>();
-        foreach (var project in await db.Projects.AsNoTracking().ToListAsync(cancel).ConfigureAwait(false))
+        var projects = await db.Projects.AsNoTracking().ToListAsync(cancel).ConfigureAwait(false);
+        foreach (var project in projects.Where(p => Directory.Exists(paths.ProjectFolder(p.Name))))
         {
-            if (Directory.Exists(paths.ProjectFolder(project.Name)))
+            var workspace = workspaces.Open(project, cancel);
+            try
             {
-                var workspace = workspaces.Open(project, cancel);
-                try
-                {
-                    await Task.Run(() => workspace.PruneCache(), cancel).ConfigureAwait(false);
-                }
-                catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException)
-                {
-                    // One busy cache must not keep the others from being cleaned; the next day tries it again.
-                }
+                await Task.Run(() => workspace.PruneCache(), cancel).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException)
+            {
+                // One busy cache must not keep the others from being cleaned; the next day tries it again.
             }
         }
     }
