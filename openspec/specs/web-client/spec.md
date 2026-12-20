@@ -2,12 +2,12 @@
 
 ## Purpose
 
-YADE Web: the web client for several projects in one container, with accounts, roles, reviews, gym and webhook (decisions 81 to 84). Introduced by `add-web-client`.
+YAAR Web: the web client for several projects in one container, with accounts, roles, reviews, gym and webhook (decisions 81 to 84). Introduced by `add-web-client`.
 
 ## Requirements
 
 ### Requirement: Container
-YADE Web SHALL run as one Docker container started with Docker Compose. All data SHALL live in the volume mounted at
+YAAR Web SHALL run as one Docker container started with Docker Compose. All data SHALL live in the volume mounted at
 `/data`. `/health` SHALL answer without sign-in and without content.
 
 #### Scenario: Start and restart
@@ -15,7 +15,7 @@ YADE Web SHALL run as one Docker container started with Docker Compose. All data
 - **THEN** `/health` answers `ok` and users, projects and the certificate are still there
 
 ### Requirement: HTTPS with its own certificate
-At the first start YADE Web SHALL create a key and a self-signed certificate in `/data/tls` and serve HTTPS with it. A
+At the first start YAAR Web SHALL create a key and a self-signed certificate in `/data/tls` and serve HTTPS with it. A
 later start SHALL reuse them.
 
 #### Scenario: Same certificate after a restart
@@ -37,7 +37,7 @@ server admin. Once a user exists the page SHALL not be reachable.
 ### Requirement: Sign-in and passwords
 Users SHALL sign in with user name and password. After 5 failed attempts the account SHALL be locked for 15 minutes. A
 one-time password set by an admin SHALL be changed at the next sign-in before any other page opens.
-`yade-web reset-admin <user>` SHALL print a one-time password for a server admin.
+`yaar-web reset-admin <user>` SHALL print a one-time password for a server admin.
 
 #### Scenario: One-time password
 - **WHEN** a user signs in with a one-time password
@@ -103,7 +103,7 @@ CI SHALL build the image, start it with Docker Compose and run the end-to-end te
 - **THEN** the check "Web end-to-end (Linux)" runs first start, users, projects, roles and restart against the container
 
 ### Requirement: Reviews in the browser
-YADE Web SHALL show the open pull requests of a project's code repositories with the findings of their last review by
+YAAR Web SHALL show the open pull requests of a project's code repositories with the findings of their last review by
 severity and how many are decided, and SHALL let every member of the project go through the findings with "Post",
 "Wrong (false positive)" with a reason, and "Skip".
 
@@ -175,7 +175,7 @@ pull request's current commit has none. A wrong secret SHALL be answered with 40
 
 ### Requirement: Certificate signed by IT
 Server admins SHALL download a signing request made with the key of the server and SHALL import the signed certificate
-with its chain. YADE SHALL refuse a certificate of another key with "The certificate does not belong to the key of this
+with its chain. YAAR SHALL refuse a certificate of another key with "The certificate does not belong to the key of this
 server. Send the signing request of this server to IT." and SHALL use an accepted one without a restart.
 
 #### Scenario: Import
@@ -183,23 +183,23 @@ server. Send the signing request of this server to IT." and SHALL use an accepte
 - **THEN** the page says "The signed certificate is in use." and HTTPS presents it at once and after a restart
 
 ### Requirement: Usage statistics every day
-YADE Web SHALL collect the usage of the reviews of each project once a day into the branch `yade-stats` of its rule
+YAAR Web SHALL collect the usage of the reviews of each project once a day into the branch `yaar-stats` of its rule
 repository.
 
 #### Scenario: Daily run
 - **WHEN** a day has passed since the last collection of a project with saved reviews
-- **THEN** the usage records are pushed to `yade-stats`
+- **THEN** the usage records are pushed to `yaar-stats`
 
 ### Requirement: Screenshots of the web pages
-The pictures of the pages that only YADE Web has SHALL be rendered by the workflow "Screenshots" from the running YADE
+The pictures of the pages that only YAAR Web has SHALL be rendered by the workflow "Screenshots" from the running YAAR
 Web with synthetic data only, and SHALL be shown in chapter 16 of the manual. Nobody SHALL make them by hand.
 
-#### Scenario: Change of YADE Web merged
-- **WHEN** a change of `src/Yade.Web` is merged into `main`
+#### Scenario: Change of YAAR Web merged
+- **WHEN** a change of `src/Yaar.Web` is merged into `main`
 - **THEN** the workflow renders `web-*.png` again and brings changed pictures to `main` through its pull request
 
 ### Requirement: Projects without an API key
-YADE Web SHALL accept a project without endpoint or API key. For such a project it SHALL show no action that starts a review or a
+YAAR Web SHALL accept a project without endpoint or API key. For such a project it SHALL show no action that starts a review or a
 measurement, and SHALL say "No model access: reviews and training are off." Project and server admins SHALL get a link to the
 project settings, others the text "Ask a project admin." Findings and reports SHALL stay usable.
 

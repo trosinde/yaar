@@ -7,20 +7,20 @@ The reports of the manager on the command line, as Markdown or JSON (decision 90
 ## Requirements
 
 ### Requirement: Reports on the command line
-`yade report quality|effectiveness|coverage|costs` SHALL write the report of the manager's Reporting area for a project as
+`yaar report quality|effectiveness|coverage|costs` SHALL write the report of the manager's Reporting area for a project as
 Markdown, or as JSON (costs: CSV) with `--format`, on the screen or into the file of `--out`.
 
 #### Scenario: Rule effectiveness as Markdown
-- **WHEN** `yade report effectiveness --project demo` runs after a review of pull request 42
+- **WHEN** `yaar report effectiveness --project demo` runs after a review of pull request 42
 - **THEN** it prints "# Rule effectiveness · demo" and a table row per rule in review, and exits 0
 
 #### Scenario: Wrong format
-- **WHEN** `yade report costs --project demo --format json` runs
+- **WHEN** `yaar report costs --project demo --format json` runs
 - **THEN** it prints "error: --format expects md or csv" and exits 1
 
 ### Requirement: Quality report spends money only when asked
-`yade report quality` SHALL review pull requests without a saved review at their current commit only with `--review-new --yes`.
+`yaar report quality` SHALL review pull requests without a saved review at their current commit only with `--review-new --yes`.
 
 #### Scenario: New pull requests without --yes
-- **WHEN** `yade report quality --project demo --review-new` finds 3 pull requests without a review
+- **WHEN** `yaar report quality --project demo --review-new` finds 3 pull requests without a review
 - **THEN** it prints "Reviewing 3 new pull requests costs ≈ … USD. Add --yes to review them." and exits 1 without a model call

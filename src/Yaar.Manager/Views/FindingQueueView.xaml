@@ -1,0 +1,151 @@
+<UserControl x:Class="Yaar.Manager.Views.FindingQueueView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Yaar.Manager.Core;assembly=Yaar.Manager.Core"
+             xmlns:views="clr-namespace:Yaar.Manager.Views" Focusable="True" Loaded="OnLoaded" PreviewKeyDown="OnKey">
+  <!-- As the design board "PRDetail" (owner test 19.12.2026): the list of all findings left, the chosen one right with
+       Previous / Next; message, fix and comment rendered, code with colours and the finding's line.
+       The page fills the window, list and finding scroll on their own: findings differ in length, and a list that moves
+       with the page jumped under the mouse (owner test 19.12.2026). 24 is the margin below every page. -->
+  <DockPanel Height="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}, Converter={StaticResource Remaining}, ConverterParameter=24}">
+    <StackPanel DockPanel.Dock="Top">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Run again" Command="{Binding RunAgainCommand}"
+                Visibility="{Binding Access.IsAvailable, Converter={StaticResource Visible}}" />
+        <Button Style="{StaticResource Link}" Content="← To do" Command="{Binding ToDoCommand}" HorizontalAlignment="Left" Margin="-4,0,0,0" />
+      </DockPanel>
+      <views:BusyBar />
+      <TextBlock Style="{StaticResource PageTitle}" Text="{Binding PullRequest}" Margin="0,6,0,0" TextTrimming="CharacterEllipsis" />
+      <TextBlock Style="{StaticResource Subtle}" Margin="0,2,0,10"><Run Text="Findings · " /><Run Text="{Binding Position, Mode=OneWay}" /><Run Text=" · most severe first · J / K or ↓ / ↑ to move, P / F / S to decide, O opens the pull request, W the rule in the wiki" /></TextBlock>
+    </StackPanel>
+
+    <Grid>
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="360" MinWidth="260" />
+        <ColumnDefinition Width="Auto" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+
+      <!-- List of all findings -->
+      <DataGrid x:Name="List" ItemsSource="{Binding Items}" SelectedItem="{Binding Selected, Mode=TwoWay}" SelectionUnit="FullRow"
+                VirtualizingPanel.ScrollUnit="Pixel" SelectionChanged="OnChosen" VerticalAlignment="Top" AutomationProperties.Name="Findings" RowHeight="NaN">
+        <DataGrid.Columns>
+          <DataGridTemplateColumn Header="Severity" Width="92" SortMemberPath="Severity">
+            <DataGridTemplateColumn.CellTemplate><DataTemplate><TextBlock views:Marks.Text="{Binding Severity}" /></DataTemplate></DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+          <DataGridTemplateColumn Header="Rule · place" Width="*" SortMemberPath="Rule">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate DataType="{x:Type vm:FindingRow}">
+                <StackPanel Margin="4,3" ToolTip="{Binding RuleTitle}">
+                  <TextBlock TextTrimming="CharacterEllipsis"><Run Text="{Binding Rule, Mode=OneWay}" FontWeight="SemiBold" /><Run Text=" · " /><Run Text="{Binding Level, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding PullRequest, Mode=OneWay}" /></TextBlock>
+                  <TextBlock Style="{StaticResource Subtle}" FontSize="12" Text="{Binding Location}" ToolTip="{Binding FilePath}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+          <!-- Who decided, when someone else did (change add-shared-triage); the tooltip says when and why. -->
+          <DataGridTemplateColumn Header="State" Width="110" SortMemberPath="Decision">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate DataType="{x:Type vm:FindingRow}">
+                <TextBlock Text="{Binding Decision}" ToolTip="{Binding DecisionDetail}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="4,0" />
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+        </DataGrid.Columns>
+      </DataGrid>
+
+      <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Stretch" Background="Transparent" />
+
+      <!-- The chosen finding -->
+      <ScrollViewer x:Name="Detail" Grid.Column="2" Margin="10,0,0,0" VerticalScrollBarVisibility="Auto" Focusable="False" AutomationProperties.Name="Finding">
+      <StackPanel Margin="0,0,12,0">
+        <Border Style="{StaticResource Card}" Margin="0,0,0,10" Visibility="{Binding Current, Converter={StaticResource Visible}}">
+          <StackPanel>
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Content="Next ›" Command="{Binding NextCommand}" Margin="8,0,0,0" ToolTip="Next finding (J or ↓)" />
+              <Button DockPanel.Dock="Right" Content="‹ Previous" Command="{Binding BackCommand}" ToolTip="Previous finding (K or ↑)" />
+              <TextBlock Text="{Binding Rule}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
+            </DockPanel>
+            <TextBlock Style="{StaticResource Subtle}" Text="{Binding Location}" Margin="0,6,0,8" />
+            <TextBlock Text="{Binding DecisionNote}" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="{Binding DecisionNote, Converter={StaticResource Visible}}" />
+            <WrapPanel>
+              <Button Content="{Binding WikiLabel}" Command="{Binding OpenWikiCommand}" Margin="0,0,8,8"
+                      ToolTip="Opens the wiki page of the rule in the browser; without a wiki address the rule in the manager" />
+              <Button Content="{Binding OpenInAzureLabel}" Command="{Binding OpenInAzureCommand}" Margin="0,0,0,8"
+                      ToolTip="Opens the pull request in the browser, at the file of this finding" />
+            </WrapPanel>
+            <TextBlock Style="{StaticResource Subtle}" Text="{Binding WikiNote}" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="{Binding WikiNote, Converter={StaticResource Visible}}" />
+            <TextBlock Style="{StaticResource Subtle}" Text="{Binding RulesInReview}" TextWrapping="Wrap" Margin="0,0,0,8" FontSize="12"
+                       AutomationProperties.Name="Rules in this review" Visibility="{Binding RulesInReview, Converter={StaticResource Visible}}" />
+            <views:MarkdownView Markdown="{Binding FindingMarkdown}" />
+            <views:CodeView Code="{Binding CodeText}" FileName="{Binding CodeFile}" FirstLine="{Binding CodeFirstLine}" MarkedLine="{Binding CodeMarkedLine}"
+                            Margin="0,4,0,0" Visibility="{Binding HasCode, Converter={StaticResource Visible}}" />
+            <TextBlock Style="{StaticResource Subtle}" Text="{Binding CodeNote}" Visibility="{Binding CodeNote, Converter={StaticResource Visible}}" />
+            <Expander Header="Comment as it will appear in the pull request" Margin="0,12,0,0" IsExpanded="True">
+              <Border Style="{StaticResource Card}" Margin="0,6,0,0">
+                <StackPanel>
+                  <views:MarkdownView Markdown="{Binding Comment}" />
+                  <Expander Header="Markdown source" Margin="0,6,0,0">
+                    <TextBox Style="{StaticResource Mono}" Text="{Binding Comment, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" IsTabStop="False" Margin="0,4,0,0" />
+                  </Expander>
+                </StackPanel>
+              </Border>
+            </Expander>
+            <TextBlock Text="{Binding ObserveNote}" Style="{StaticResource Subtle}" Margin="0,6,0,0" Visibility="{Binding ObserveNote, Converter={StaticResource Visible}}" />
+          </StackPanel>
+        </Border>
+        <!-- "Wrong" asks why; the comment goes with the test case into the rule repository (change explain-false-positives). -->
+        <Border Style="{StaticResource Card}" Visibility="{Binding IsExplaining, Converter={StaticResource Visible}}">
+          <StackPanel>
+            <TextBlock Style="{StaticResource SectionTitle}" Text="Why is this finding wrong?" Margin="0,0,0,4" />
+            <TextBlock Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,0,0,8"
+                       Text="Your comment is stored with the finding as a good test case in the rule repository. The gym and the AI assistant use it to improve the rule; everyone with access to the repository can read it." />
+            <TextBox x:Name="WrongReason" Text="{Binding WrongReason, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72"
+                     VerticalContentAlignment="Top" AutomationProperties.Name="Why is this finding wrong?" IsVisibleChanged="OnReasonVisible">
+              <TextBox.InputBindings>
+                <KeyBinding Key="Enter" Modifiers="Control" Command="{Binding SaveWrongCommand}" />
+                <KeyBinding Key="Escape" Command="{Binding CancelWrongCommand}" />
+              </TextBox.InputBindings>
+            </TextBox>
+            <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+              <Button Style="{StaticResource Primary}" Content="Save as false positive  (Ctrl+Enter)" Command="{Binding SaveWrongCommand}" />
+              <Button Style="{StaticResource Link}" Content="Cancel  (Esc)" Command="{Binding CancelWrongCommand}" VerticalAlignment="Center" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+        <StackPanel Visibility="{Binding IsExplaining, Converter={StaticResource Visible}, ConverterParameter=invert}">
+          <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+            <TextBlock Style="{StaticResource Label}" Text="{Binding ReasonLabel}" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <!-- Editable: changing someone else's decision needs a reason of one's own (change add-shared-triage). -->
+            <ComboBox ItemsSource="{x:Static vm:FindingQueueViewModel.Reasons}" IsEditable="True" Text="{Binding Reason, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="280" IsTabStop="False" AutomationProperties.Name="Reason" />
+          </StackPanel>
+          <WrapPanel>
+            <Button Style="{StaticResource Primary}" Content="Post as comment  (P)" Command="{Binding PostCommand}" Margin="0,0,8,4" />
+            <Button Content="Wrong (false positive) …  (F)" Command="{Binding WrongCommand}" Margin="0,0,8,4" ToolTip="Asks why and stores the finding with your comment as a good test case" />
+            <Button Content="Skip  (S)" Command="{Binding SkipCommand}" Margin="0,0,8,4" />
+            <Button Content="Change decision  (C)" Command="{Binding ChangeCommand}" Margin="0,0,8,4"
+                    ToolTip="Gives a decided finding a new decision: a posted comment is withdrawn, a test case from wrong is taken back" />
+          </WrapPanel>
+        </StackPanel>
+        <TextBlock Text="{Binding Message}" Margin="0,8,0,0" TextWrapping="Wrap" Visibility="{Binding Message, Converter={StaticResource Visible}}" />
+        <TextBlock Text="{Binding PublishText}" Style="{StaticResource Subtle}" Margin="0,4,0,0" TextWrapping="Wrap" Visibility="{Binding PublishText, Converter={StaticResource Visible}}" />
+        <TextBlock Text="{Binding SharingNote}" Style="{StaticResource Subtle}" Margin="0,4,0,0" TextWrapping="Wrap" Visibility="{Binding SharingNote, Converter={StaticResource Visible}}" />
+        <Button Content="{Binding MeasureAgainLabel}" Command="{Binding MeasureAgainCommand}" HorizontalAlignment="Left" Margin="0,8,0,0"
+                Visibility="{Binding MeasureAgainLabel, Converter={StaticResource Visible}}" />
+
+        <Expander Header="Report a missed problem" Margin="0,16,0,0">
+          <StackPanel Margin="0,8,0,0">
+            <TextBlock Style="{StaticResource Subtle}" Text="A problem the rule did not find becomes a bad test case of this pull request." Margin="0,0,0,8" />
+            <StackPanel Orientation="Horizontal">
+              <TextBox Text="{Binding MissedRule, UpdateSourceTrigger=PropertyChanged}" Width="120" AutomationProperties.Name="Rule id" ToolTip="Rule id, e.g. DEMO-001" />
+              <TextBox Text="{Binding MissedFile, UpdateSourceTrigger=PropertyChanged}" Width="320" Margin="8,0,0,0" AutomationProperties.Name="File" ToolTip="File in the pull request" />
+              <TextBox Text="{Binding MissedLine, UpdateSourceTrigger=PropertyChanged}" Width="70" Margin="8,0,0,0" AutomationProperties.Name="Line" ToolTip="Line (optional)" />
+              <Button Content="Add bad case" Command="{Binding MissedCommand}" Margin="8,0,0,0" />
+            </StackPanel>
+          </StackPanel>
+        </Expander>
+      </StackPanel>
+      </ScrollViewer>
+    </Grid>
+  </DockPanel>
+</UserControl>

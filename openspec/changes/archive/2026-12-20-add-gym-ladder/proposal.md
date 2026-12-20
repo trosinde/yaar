@@ -13,4 +13,4 @@ the expensive ones only when needed, and to stop a model once it cannot pass any
 - `gym measure --all` keeps the old behaviour (all models, all runs).
 
 ## Impact
-`GymMeasure.cs`, `GymReport.cs`, `GymCommand.cs`, `CommandLine.cs`, skill `yade-gym`, `docs/gym.md`, decision 34, tests.
+`GymMeasure.cs`, `GymReport.cs`, `GymCommand.cs`, `CommandLine.cs`, skill `yaar-gym`, `docs/gym.md`, decision 34, tests.

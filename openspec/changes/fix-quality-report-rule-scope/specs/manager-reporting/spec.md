@@ -42,7 +42,7 @@ the scope, its saved review replaced whole. Header and tiles SHALL use this one 
 
 ### Requirement: Quality report rule scope
 The quality report SHALL offer the scope "Rules: released" and "Rules: released and observe" in its filter row, and
-`yade report quality` the option `--with-observe`. The default SHALL be released; when the project has no enabled
+`yaar report quality` the option `--with-observe`. The default SHALL be released; when the project has no enabled
 released rule, the default SHALL be released and observe with a notice. Observe findings SHALL be marked `observe`
 wherever a rule or pull request is listed. A scope without enabled rules SHALL review nothing and show no number.
 
@@ -61,5 +61,5 @@ wherever a rule or pull request is listed. A scope without enabled rules SHALL r
 - **THEN** the findings tile says `30 of 120 from observe rules` and those rules carry `observe` in "By rule"
 
 #### Scenario: Command line
-- **WHEN** `yade report quality --with-observe` runs on a project with observe rules
+- **WHEN** `yaar report quality --with-observe` runs on a project with observe rules
 - **THEN** the Markdown counts the observe findings and names the scope `released and observe` in its title line

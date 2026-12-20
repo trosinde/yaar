@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Team report on the rule repository
-The manager SHALL offer a report "Costs and usage (team)" that reads the branch `yade-stats` and the gym results under
+The manager SHALL offer a report "Costs and usage (team)" that reads the branch `yaar-stats` and the gym results under
 `evaluation/results/` of the rule branch from the rule repository (not the working copy) and shows per rule and per
 month: review runs, applicable, findings, execution cost, training cost and total cost, with a filter for period and
 category. Records of this computer not collected yet SHALL be counted and named in the title.
@@ -23,10 +23,10 @@ category. Records of this computer not collected yet SHALL be counted and named 
 - **THEN** its row shows 0 review runs and the training cost
 
 ### Requirement: Training cost on the command line
-`yade stats show` SHALL add the column `training USD` per rule from the gym results of the rule branch.
+`yaar stats show` SHALL add the column `training USD` per rule from the gym results of the rule branch.
 
 #### Scenario: JSON
-- **WHEN** `yade stats show --json` runs
+- **WHEN** `yaar stats show --json` runs
 - **THEN** every object has `trainingUsd`
 
 ### Requirement: Cost overview for training and rule execution

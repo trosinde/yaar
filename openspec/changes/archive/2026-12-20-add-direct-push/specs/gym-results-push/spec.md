@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Gym results reach the rule branch through a pull request
-When a gym measurement ends, YADE SHALL put its result files on a new branch `yade-gym/<time>-<id>` based on the rule
+When a gym measurement ends, YAAR SHALL put its result files on a new branch `yaar-gym/<time>-<id>` based on the rule
 branch, in a clone of its own, push it, open a pull request into the rule branch and set it to complete automatically
 (squash, delete the source branch). It SHALL NOT commit, push or change anything in the user's rule folder, and SHALL
 NOT bypass branch policies.
@@ -30,11 +30,11 @@ NOT bypass branch policies.
   publishes every result file of the rule that is not on the rule branch yet
 
 #### Scenario: Local only
-- **WHEN** `yade gym measure` runs with `--no-push`
+- **WHEN** `yaar gym measure` runs with `--no-push`
 - **THEN** no branch and no pull request are created
 
 ### Requirement: Releases go the same way
-`yade gym release` and "Release" in the manager SHALL publish the changed rule file and its newest result through a
+`yaar gym release` and "Release" in the manager SHALL publish the changed rule file and its newest result through a
 pull request as above instead of a local commit; `--no-push` keeps today's local commit.
 
 #### Scenario: Release

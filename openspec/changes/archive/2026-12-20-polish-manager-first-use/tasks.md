@@ -23,7 +23,7 @@
 - [x] 3.2 Project form closes after saving and selects the project; "Cancel" instead of "Close form". Verify: `SetupAndSettingsTests` still green.
 - [x] 3.3 Copilot sign-in result stays next to the button. Verify: owner.
 - [x] 3.4 Notifications and repository cache explained. Verify: review in the pull request.
-- [x] 3.5 Choose gym models in the setup assistant (cheapest first), written to `yade.json` like the command line. Verify: `SetupAndSettingsTests.Gym_models_of_the_first_project_are_ticked_and_saved`.
+- [x] 3.5 Choose gym models in the setup assistant (cheapest first), written to `yaar.json` like the command line. Verify: `SetupAndSettingsTests.Gym_models_of_the_first_project_are_ticked_and_saved`.
 - [x] 3.6 Own path for OpenCode when it is still not found. Done by `complete-settings` 1.4 (Settings › Assistant). Verify: as there.
 
 ## 4. Performance

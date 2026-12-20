@@ -15,7 +15,7 @@ the number of errors in rule files. The buttons:
 | **Update wiki** | after one question: write the examples into the rules and one wiki page per rule, commit rule files, wiki folder and link template, push the rule branch; names every rule without examples and why ([below](#examples-and-wiki)) |
 | **Update template** | after one question: bring the rule template in `templates/` to the current rule format and add a section per category to `templates/categories.md`; commit and push ([below](#template-and-categories)) |
 | **Push** | only while local commits of the rule branch are not pushed: push them (fast-forward only, never forced) |
-| **Measure untested (n)** | only when there is something to measure: measure all rules that have test cases and no measurement yet, after one question that names the rules and the most model calls; after an update of YADE that changes its questions to the models the button says **Measure untested and outdated (n)** and takes the rules measured before along ([chapter 7](07-gym.md#measured-with-an-older-prompt)); otherwise the page says "All rules with test cases are measured." |
+| **Measure untested (n)** | only when there is something to measure: measure all rules that have test cases and no measurement yet, after one question that names the rules and the most model calls; after an update of YAAR that changes its questions to the models the button says **Measure untested and outdated (n)** and takes the rules measured before along ([chapter 7](07-gym.md#measured-with-an-older-prompt)); otherwise the page says "All rules with test cases are measured." |
 
 Every button explains itself in a tooltip. **View** above the table chooses **All**, **In review** (rules that run in a
 review) or **Next step open**. **Category**, **Status** and **Level** are filtered in their column headers, as in
@@ -56,7 +56,7 @@ ladder (draft → observe → released → deprecated) and the buttons for this 
 
 | Button | What it does |
 |---|---|
-| Try on a pull request | a hint: in OpenCode the skill `yade-improve` runs this rule alone on one pull request, you judge its findings and mistakes become test cases ([chapter 13](13-command-line.md#improve-a-rule-on-a-pull-request)) |
+| Try on a pull request | a hint: in OpenCode the skill `yaar-improve` runs this rule alone on one pull request, you judge its findings and mistakes become test cases ([chapter 13](13-command-line.md#improve-a-rule-on-a-pull-request)) |
 | **Measure** | measures the rule in the gym |
 | **Improve in OpenCode** | opens OpenCode with the prompt to improve the rule text or its cases |
 | **Release as observe** / **Release as released** | opens the release panel ([chapter 7](07-gym.md#release)) |
@@ -78,15 +78,15 @@ clipboard as well – paste it when it is missing. How to change the way it open
 
 A rule is a Markdown file `rules/<category>/<name>.md` in the rule repository: a short header with id, title, status,
 model, level, severity and the files it applies to, then the sections Objective, Instructions, Pass when, Fail when and
-Do not flag. You write and change the text like any other file – best together with OpenCode and the YADE skills. The
+Do not flag. You write and change the text like any other file – best together with OpenCode and the YAAR skills. The
 full format: [rules.md](../rules.md).
 
 ## Template and categories
 
-The folder `templates/` of the rule repository holds two files that YADE never reads as rules:
+The folder `templates/` of the rule repository holds two files that YAAR never reads as rules:
 
 - **`rule.md`** – the template for a new rule in the current format: every header field with a hint, the levels of
-  `yade.json`, every section. Write your team's own hints between `<!-- own -->` and `<!-- /own -->`; they stay on
+  `yaar.json`, every section. Write your team's own hints between `<!-- own -->` and `<!-- /own -->`; they stay on
   every update. A template you wrote by hand keeps its name and is kept as `<name>.previous.md` before it is replaced.
 - **`categories.md`** – one section per category (folder below `rules/`) with **ID prefix**, **Belongs here**, **Does
   not belong here**, **Typical level** and **Examples**. Write the instructions in any language.
@@ -95,10 +95,10 @@ The folder `templates/` of the rule repository holds two files that YADE never r
 it adds an empty section with the id prefix of its rules; it never changes a section you wrote. Above the table the
 page names every category without instructions.
 
-When you ask OpenCode for a new rule, the skill `yade-new-rule` reads both files, chooses the category whose "Belongs
+When you ask OpenCode for a new rule, the skill `yaar-new-rule` reads both files, chooses the category whose "Belongs
 here" fits, takes the next free id of its prefix and writes the rule in English as a draft; if no category fits, it
-proposes a new one and waits for your yes. Command line: `yade rules template --project demo [--write | --publish]`.
-`yade rules validate` warns when `templates/rule.md` is older than the rule format, so the skills never write from an
+proposes a new one and waits for your yes. Command line: `yaar rules template --project demo [--write | --publish]`.
+`yaar rules validate` warns when `templates/rule.md` is older than the rule format, so the skills never write from an
 outdated template.
 
 ## New rules from review comments
@@ -107,12 +107,12 @@ outdated template.
 
 - **Whose comments** – on opening, the page reads the completed pull requests of the period (**3**, **6** or **12
   months**) and lists everyone who opened a review thread there, alphabetically and without numbers. Tick the people
-  whose comments count; each tick is saved at once in `discovery.reviewers` of `yade.json` (push it with the rule
+  whose comments count; each tick is saved at once in `discovery.reviewers` of `yaar.json` (push it with the rule
   branch). People chosen earlier who wrote nothing in the period show "not found in this period". The filter field,
-  **Select all** and **Clear** help with long lists. YADE's own comments, bots, system threads, short remarks like
+  **Select all** and **Clear** help with long lists. YAAR's own comments, bots, system threads, short remarks like
   "LGTM" and the author's threads in their own pull request never count.
 - **Find candidates in OpenCode** – collects the comments of the chosen people on this computer (no model call, never
-  into a repository, no names) and opens OpenCode with the skill `yade-rule-discovery`. The skill shows what reading
+  into a repository, no names) and opens OpenCode with the skill `yaar-rule-discovery`. The skill shows what reading
   them costs and waits for your yes, then groups the comments into candidates – at least 3 comments in 2 pull requests,
   changeable as `discovery.minComments` and `discovery.minPullRequests` – checks them against your rules and shows one
   table. The candidates you choose become English draft rules with test cases from the comments, measured in the gym;
@@ -123,7 +123,7 @@ Results never show names or counts per person: the people only choose which comm
 
 ## Examples and wiki
 
-Every released rule shows one bad and one good example in its section "Examples"; YADE copies them from the rule's
+Every released rule shows one bad and one good example in its section "Examples"; YAAR copies them from the rule's
 synthetic test cases. The section is documentation only: the model never sees it. A rule can only be released as
 released when it has both examples.
 

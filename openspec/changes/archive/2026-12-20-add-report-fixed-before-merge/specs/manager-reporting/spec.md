@@ -14,7 +14,7 @@ merge" of the table by rule and in the Markdown export.
 - **THEN** the card shows "–" and "no completed PR was reviewed at an earlier commit"
 
 ### Requirement: Review history
-YADE SHALL keep one saved review per pull request and source commit, at most 20 per pull request, besides the latest review.
+YAAR SHALL keep one saved review per pull request and source commit, at most 20 per pull request, besides the latest review.
 
 #### Scenario: Review saved before the history
 - **WHEN** a pull request has only a review saved before this change

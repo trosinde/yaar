@@ -19,4 +19,4 @@ would take the person out of a step that GitHub and the ruleset reserve for one.
 ## Impact
 
 - Capability `user-manual`. `screenshots.yml`, `docs/development.md`, `docs/manual/images/README.md`.
-- Docs: not affected – nothing changes for users of YADE.
+- Docs: not affected – nothing changes for users of YAAR.

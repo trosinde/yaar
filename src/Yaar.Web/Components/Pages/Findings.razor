@@ -1,0 +1,183 @@
+@page "/review/findings"
+@attribute [Authorize]
+@inherits WebPage
+@inject ReviewBoard Board
+@* Review · go through findings: each finding with its place and fix; Post, Wrong (with a reason) or Skip. Every person of
+   the project decides, reviewers included (decision 81). *@
+
+<Shell Area="review" Title="Findings">
+    <Side><ReviewSide Active="last" /></Side>
+    <ChildContent>
+        @if (_review is null || Project is null)
+        {
+            <h1>Findings</h1>
+            <p class="hint">@(_missing ?? "No saved review of this pull request.")</p>
+        }
+        else
+        {
+            <div class="title-row">
+                <div><h1>#@_review.PullRequest @_review.Title</h1><span class="subtle">@_review.Author · @_review.SourceRef.Replace("refs/heads/", "", StringComparison.Ordinal) · @_findings.Count(f => f.Decision is not null) of @_findings.Count decided</span></div>
+            </div>
+            @if (_error is not null)
+            {
+                <div class="notice error" role="alert">@_error</div>
+            }
+            @if (_message is not null)
+            {
+                <div class="notice ok" role="status">@_message</div>
+            }
+            @foreach (var problem in _review.Errors)
+            {
+                <div class="notice error">@problem</div>
+            }
+            @if (_findings.Count == 0)
+            {
+                <section class="card"><p>No findings: the rules found nothing in this pull request.</p></section>
+            }
+            <EditForm Model="Input" method="post" FormName="findings" OnSubmit="DecideAsync">
+                <div style="display:flex;flex-direction:column;gap:20px">
+                    @foreach (var (finding, decision) in _findings)
+                    {
+                        <section class="card finding" aria-label="@($"Finding {finding.Number}")">
+                            <div class="finding-head">
+                                <span class="sev @finding.Severity.ToString().ToLowerInvariant()"><i></i>@finding.Severity.ToString().ToLowerInvariant()</span>
+                                <span class="pill reviewer">@finding.Level</span>
+                                <span class="mono">@finding.RuleId</span>
+                                <span class="subtle">@finding.RuleTitle</span>
+                                @if (finding.File is not null)
+                                {
+                                    <span class="mono subtle">@finding.File@(finding.Line is { } line ? $":{line}" : "")</span>
+                                }
+                            </div>
+                            <p style="margin:0">@finding.Message</p>
+                            @if (!string.IsNullOrEmpty(finding.Code))
+                            {
+                                <pre class="code">@finding.Code</pre>
+                            }
+                            @if (!string.IsNullOrEmpty(finding.Fix))
+                            {
+                                <p class="hint">Fix: @finding.Fix</p>
+                            }
+                            @if (finding.CodeWarning is { } warning)
+                            {
+                                <div class="notice info">@warning</div>
+                            }
+                            @if (decision is not null)
+                            {
+                                <span class="state @(decision.Decision == "posted" ? "ok" : decision.Decision == "wrong" ? "bad" : "off")" data-testid="decision">@decision.Decision by @decision.By@(decision.Reason is null ? "" : $": {decision.Reason}")</span>
+                                @* Change decision (decision 86): someone else's needs a reason; posted → other withdraws the comment,
+                                   wrong → other takes the test case back. *@
+                                <details class="change-decision">
+                                    <summary>Change decision</summary>
+                                    <div class="decision">
+                                        <label class="field" style="flex:1 1 260px">@(decision.By == Rights.UserName ? "Why? (needed for wrong)" : $"Why do you change the decision of {decision.By}?")<input class="input" name="@($"reason-{finding.Number}")" /></label>
+                                        @if (decision.Decision != "posted")
+                                        {
+                                            <button type="submit" name="Input.Action" value="@($"change-posted:{finding.Number}")" class="btn primary">Post instead</button>
+                                        }
+                                        @if (decision.Decision != "wrong")
+                                        {
+                                            <button type="submit" name="Input.Action" value="@($"change-wrong:{finding.Number}")" class="btn">Wrong instead</button>
+                                        }
+                                        @if (decision.Decision != "skipped")
+                                        {
+                                            <button type="submit" name="Input.Action" value="@($"change-skipped:{finding.Number}")" class="btn">Skip instead</button>
+                                        }
+                                    </div>
+                                    <p class="hint">A posted comment is answered "Withdrawn: …" and closed; a test case of "wrong" is taken back and leaves the rule repository with the next push.</p>
+                                </details>
+                            }
+                            else
+                            {
+                                <div class="decision">
+                                    <button type="submit" name="Input.Action" value="@($"posted:{finding.Number}")" class="btn primary">Post</button>
+                                    <label class="field" style="flex:1 1 260px">Why is it wrong?<input class="input" name="@($"reason-{finding.Number}")" /></label>
+                                    <button type="submit" name="Input.Action" value="@($"wrong:{finding.Number}")" class="btn">Wrong (false positive)</button>
+                                    <button type="submit" name="Input.Action" value="@($"skipped:{finding.Number}")" class="btn">Skip</button>
+                                </div>
+                            }
+                        </section>
+                    }
+                </div>
+            </EditForm>
+        }
+    </ChildContent>
+</Shell>
+
+@code {
+    private Yaar.Core.Review.ReviewResult? _review;
+    private IReadOnlyList<BoardFinding> _findings = [];
+    private string? _repository;
+    private string? _missing;
+    private string? _error;
+    private string? _message;
+
+    [SupplyParameterFromQuery(Name = "repo")]
+    private int RepositoryIndex { get; set; }
+
+    [SupplyParameterFromQuery(Name = "pr")]
+    private int PullRequest { get; set; }
+
+    [SupplyParameterFromForm]
+    private DecisionInput Input { get; set; } = default!;
+
+    protected override async Task OnPageAsync()
+    {
+        Input ??= new DecisionInput();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        if (Project is null)
+        {
+            return;
+        }
+
+        _repository = ReviewBoard.Repository(Project, RepositoryIndex);
+        if (_repository is null)
+        {
+            _missing = "This repository is not part of the project.";
+            return;
+        }
+
+        if (await Board.FindingsAsync(Project, _repository, PullRequest) is { } found)
+        {
+            (_review, _findings) = found;
+        }
+    }
+
+    private async Task DecideAsync()
+    {
+        if (Project is null || _repository is null || _review is null)
+        {
+            return;
+        }
+
+        var parts = (Input.Action ?? "").Split(':');
+        if (parts.Length != 2 || !int.TryParse(parts[1], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var number))
+        {
+            return;
+        }
+
+        var reason = FormValues.Get(HttpContext, $"reason-{number}");
+        if (parts[0].StartsWith("change-", StringComparison.Ordinal))
+        {
+            var decision = parts[0]["change-".Length..];
+            (_error, var done) = await Board.ChangeAsync(Project, _repository, PullRequest, number, decision, reason, Rights.UserName);
+            _message = _error is null ? $"Finding {number} changed to {decision}. {done}" : null;
+        }
+        else
+        {
+            _error = await Board.DecideAsync(Project, _repository, PullRequest, number, parts[0], reason, Rights.UserName);
+            _message = _error is null ? $"Finding {number}: {parts[0]}." : null;
+        }
+
+        await LoadAsync();
+    }
+
+    private sealed class DecisionInput
+    {
+        public string Action { get; set; } = "";
+    }
+}

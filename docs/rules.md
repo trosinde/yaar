@@ -1,21 +1,21 @@
 # Rule format
 
-A rule repository holds one Markdown file per rule and an optional `yade.json`:
+A rule repository holds one Markdown file per rule and an optional `yaar.json`:
 
 ```text
 <root>/
-  yade.json                 optional settings
+  yaar.json                 optional settings
   rules/<category>/<name>.md one rule
   templates/, evaluation/   anything else is never read as a rule
 ```
 
 `templates/rule.md` (the template for new rules) and `templates/categories.md` (what belongs into which category) are
-written by `yade rules template` (decision 60); the skill `yade-new-rule` follows them.
+written by `yaar rules template` (decision 60); the skill `yaar-new-rule` follows them.
 
 Check a rule repository with:
 
 ```text
-yade rules validate <root>
+yaar rules validate <root>
 ```
 
 It lists every valid rule as `<id>  <status>  <level>  <severity>  <model>`, then every error, then a summary.
@@ -56,12 +56,12 @@ The category is the folder below `rules/` (`code` above). The id prefix does not
 | `id` | yes | `<CATEGORY>-<NNN>`, e.g. `API-001`; unique under the root, never reused | – |
 | `title` | yes | text; the body heading `# <title>` must be the same | – |
 | `enabled` | yes | `true`, `false`; `false` skips the rule | – |
-| `level` | yes | one of the levels in `yade.json`, default `L1` to `L4` | – |
+| `level` | yes | one of the levels in `yaar.json`, default `L1` to `L4` | – |
 | `severity` | yes | `critical`, `major`, `minor` | – |
 | `tags` | yes | list of text, may be empty | – |
 | `sources` | yes | list of at least one guideline or document the rule is based on | – |
 | `applies_to` | no | list of globs of changed files | all files |
-| `model` | no | model name from the model catalog | `defaultModel` of `yade.json`; error if none |
+| `model` | no | model name from the model catalog | `defaultModel` of `yaar.json`; error if none |
 | `status` | no | `draft`, `observe`, `released`, `deprecated` | `draft` |
 | `sets` | no | list of rule set names | no set |
 
@@ -74,7 +74,7 @@ Status:
 - `released`: runs everywhere, including the pipeline.
 - `deprecated`: retired; never runs automatically.
 
-A rule without `status` is a draft, so an existing rule needs a deliberate release before YADE runs it.
+A rule without `status` is a draft, so an existing rule needs a deliberate release before YAAR runs it.
 `enabled: false` together with `observe` or `released` is an error.
 
 ## Body
@@ -89,16 +89,16 @@ A rule without `status` is a draft, so an existing rule needs a deliberate relea
 | `## Finding` | yes |
 | `## Do not flag` | no |
 | `## Context` | no |
-| `## Examples` | no; written by YADE, needed for `released` |
+| `## Examples` | no; written by YAAR, needed for `released` |
 
 Sections may come in any order. Other sections are kept and ignored. Headings inside code blocks do not count.
 
-`## Examples` holds one bad and one good example (`### Bad: …`, `### Good: …`, each file as a code block). YADE copies
-them from the first synthetic bad and good case of the rule in `evaluation/expected-findings.md` (`yade rules examples`,
-and on every `yade gym release`); never edit them by hand. The section never goes to the model and does not count as a
+`## Examples` holds one bad and one good example (`### Bad: …`, `### Good: …`, each file as a code block). YAAR copies
+them from the first synthetic bad and good case of the rule in `evaluation/expected-findings.md` (`yaar rules examples`,
+and on every `yaar gym release`); never edit them by hand. The section never goes to the model and does not count as a
 change of the rule, so writing it does not make a measurement old (decision 44).
 
-## yade.json
+## yaar.json
 
 ```json
 {
@@ -126,7 +126,7 @@ Wiki pages of the rules (decision 45, 46), optional:
 }
 ```
 
-`yade rules wiki` writes one page per rule (not deprecated) to `<folder>/<category>/<id>.md` and the index
+`yaar rules wiki` writes one page per rule (not deprecated) to `<folder>/<category>/<id>.md` and the index
 `<folder>/README.md`; the folder is published as a code wiki. `pageUrl` is the address of a rule's page with `{id}` and
 optionally `{category}`; with it, every review comment links the rule's page. Without it, comments carry no link. `hyphensAsSpaces: true` writes the hyphens in both as spaces, because Azure
 DevOps shows the file `DEMO-001.md` as the page "DEMO 001"; "Update wiki" sets it when the wiki says so.

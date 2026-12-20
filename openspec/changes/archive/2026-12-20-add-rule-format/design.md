@@ -14,7 +14,7 @@ The format is derived from an existing rule repository (its README "Rule format"
 - `level` is used by every rule (`L1` 7, `L2` 24, `L3` 22, `L4` 6) but is missing in that README table and
   template. Here it is a documented, required field.
 - `severity` is `critical`, `major`, `minor` (2 / 17 / 40 rules), not `action_required` / `informational`.
-- `enabled` is required and the only lifecycle switch there. YADE needs more (gym), see D4.
+- `enabled` is required and the only lifecycle switch there. YAAR needs more (gym), see D4.
 - `sources` and `tags` are required; a finding refers to `sources`.
 - A rule never mentions specific pull requests, people or dates (rule writing guideline).
 
@@ -33,13 +33,13 @@ The format is derived from an existing rule repository (its README "Rule format"
 | Field | Missing → |
 |---|---|
 | `status` | `draft` |
-| `model` | `defaultModel` from `yade.json`; none configured → error |
+| `model` | `defaultModel` from `yaar.json`; none configured → error |
 | `sets` | empty |
 | `applies_to` | all files |
 
 Missing information means "not active": a rule without `status` is `draft` and does not run on real pull
 requests. Existing rules without `status` therefore need a deliberate release (`observe`, `released`) before
-YADE runs them. `enabled: false` together with `observe` or `released` is an error (contradiction).
+YAAR runs them. `enabled: false` together with `observe` or `released` is an error (contradiction).
 
 ## D5 Errors
 
@@ -47,7 +47,7 @@ Every error names file, line (when known), field and expected values, e.g.
 `rules/x/y.md:4 severity: unknown value 'high' (expected critical, major, minor)`. The loader collects all
 errors of all rules instead of stopping at the first.
 
-## D6 Configuration `yade.json`
+## D6 Configuration `yaar.json`
 
 Searched in the rule repository root. Keys: `levels` (list of ids with label), `defaultModel`. Missing file →
 built-in defaults (`L1` Mechanical, `L2` Convention, `L3` Design, `L4` Systemic; no default model).

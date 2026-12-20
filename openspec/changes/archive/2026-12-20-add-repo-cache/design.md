@@ -9,8 +9,8 @@ never as one string. Output is read as UTF-8.
 
 ## D2 Layout
 
-Cache root: option `--cache <dir>`, else environment variable `YADE_CACHE`, else
-`<LocalApplicationData>/yade/cache` (Windows `%LOCALAPPDATA%\yade\cache`).
+Cache root: option `--cache <dir>`, else environment variable `YAAR_CACHE`, else
+`<LocalApplicationData>/yaar/cache` (Windows `%LOCALAPPDATA%\yaar\cache`).
 
 ```text
 <cache>/
@@ -38,7 +38,7 @@ first 8 hex characters of SHA-256 of the normalized URL (so `org/a-b` and `org/a
 ## D4 Worktrees
 
 - `git worktree add --detach worktrees/<key>/<commit> <commit>`; an existing, complete worktree is reused.
-- A worktree is read-only by convention: YADE never writes into it.
+- A worktree is read-only by convention: YAAR never writes into it.
 - In use: the caller holds a `CacheLease`; while held, a file `<commit>.in-use-<process id>` sits next to the
   worktree folder (never inside it, so the working copy stays clean). Disposing the lease removes that file and
   touches `<commit>.last-used`, whose time is the last use.
@@ -46,14 +46,14 @@ first 8 hex characters of SHA-256 of the normalized URL (so `org/a-b` and `org/a
 
 ## D5 Cleanup
 
-`yade cache prune` (run by hand or by the scheduled run of change 9):
+`yaar cache prune` (run by hand or by the scheduled run of change 9):
 
 1. Remove worktrees not used for `--older-than` days (default 7), oldest first (`git worktree remove --force`,
    then `git worktree prune`).
 2. If the cache is still above `--max-size` (default 10 GB): remove more worktrees, oldest first.
 3. Remove bare clones without worktree that were not used for 30 days.
 
-Worktrees in use are never removed. `yade cache list` prints one line per repository:
+Worktrees in use are never removed. `yaar cache list` prints one line per repository:
 `<key>  <size MB>  <worktrees>  <last used yyyy-MM-dd>`.
 
 ## D6 Credentials

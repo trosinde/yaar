@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/trosinde/yade/schemas/rule.schema.json",
-  "title": "YADE rule front matter",
+  "$id": "https://github.com/trosinde/yaar/schemas/rule.schema.json",
+  "title": "YAAR rule front matter",
   "description": "Front matter of a rule file rules/<category>/<name>.md. Unknown fields are allowed and ignored.",
   "type": "object",
   "required": ["id", "title", "enabled", "level", "severity", "tags", "sources"],
@@ -14,7 +14,7 @@
     "title": { "type": "string", "minLength": 1 },
     "enabled": { "description": "false: the rule is skipped.", "type": "boolean" },
     "level": {
-      "description": "One of the levels in yade.json (default L1 to L4); the loader checks the configured list.",
+      "description": "One of the levels in yaar.json (default L1 to L4); the loader checks the configured list.",
       "type": "string",
       "minLength": 1
     },
@@ -26,7 +26,7 @@
       "type": "array",
       "items": { "type": "string", "minLength": 1 }
     },
-    "model": { "description": "Model from the model catalog; missing means defaultModel of yade.json.", "type": "string", "minLength": 1 },
+    "model": { "description": "Model from the model catalog; missing means defaultModel of yaar.json.", "type": "string", "minLength": 1 },
     "status": {
       "description": "Missing means draft.",
       "enum": ["draft", "observe", "released", "deprecated"]

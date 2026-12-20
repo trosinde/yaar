@@ -8,7 +8,7 @@
 - [x] 1.5 Markdown and HTML export name the scope and mark observe rules. Verify: `ReportingServiceTests.Quality_scope_defaults_to_observe_without_released_rules_and_marks_observe_findings` (Markdown names the scope).
 
 ## 2. Command line
-- [x] 2.1 `yade report quality --with-observe`. Verify: `ReviewCommandTests.Report_quality_with_observe_counts_observe_rules`.
+- [x] 2.1 `yaar report quality --with-observe`. Verify: `ReviewCommandTests.Report_quality_with_observe_counts_observe_rules`.
 
 ## 3. Manager
 - [x] 3.1 Scope choice in the filter row, notices for "no released rule yet" and "no rule in scope", observe marks, "reviewed at an older commit", reasons in empty sections (board "Reporting · Quality report"). Verify: `ReportingPagesTests.Quality_report_shows_observe_findings_when_no_rule_is_released` (notices, "–", empty reason).

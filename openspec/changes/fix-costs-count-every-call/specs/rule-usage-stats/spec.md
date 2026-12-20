@@ -21,7 +21,7 @@ NOT change the review result.
   `Usage statistics: not collected, the rule folder has no remote 'origin'; costs are counted on this computer only.`
 
 #### Scenario: Switched off in the rule repository
-- **WHEN** the rule repository's `yade.json` has `"stats": { "enabled": false }`
+- **WHEN** the rule repository's `yaar.json` has `"stats": { "enabled": false }`
 - **THEN** reviews write records with models, tokens and cost only, and the usage per rule shows nothing for them
 
 #### Scenario: Status at run time

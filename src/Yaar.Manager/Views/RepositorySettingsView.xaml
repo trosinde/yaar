@@ -1,0 +1,102 @@
+<UserControl x:Class="Yaar.Manager.Views.RepositorySettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- yaar.json of the rule repository without its models and minimum cases (Settings › Gym models): only in Settings ›
+       Project (owner request 19.12.2026: no settings only in files). -->
+  <Border Style="{StaticResource Card}">
+    <StackPanel>
+      <TextBlock Style="{StaticResource SectionTitle}" Text="Rule repository settings" />
+      <TextBlock Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,2,0,10">
+        <Run Text="Stored in" /> <Run Text="{Binding ConfigPath, Mode=OneWay}" /><Run Text=" and shared with everyone who uses the rule repository. Save checks and commits the file; push it on the Rules page." />
+      </TextBlock>
+
+      <TextBlock Style="{StaticResource Label}" Text="Wiki" Margin="0,4,0,4" />
+      <TextBlock Style="{StaticResource Subtle}" Text="Folder of the wiki pages in the rule repository" Margin="0,0,0,4" />
+      <TextBox Text="{Binding WikiFolder, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Wiki folder" />
+      <TextBlock Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,8,0,4"
+                 Text="Page address of a rule with {category} and {id} – review comments link it. &quot;Update wiki&quot; fills it from Azure DevOps; enter it here when the wiki lives elsewhere." />
+      <TextBox Text="{Binding WikiPageUrl, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Wiki page address" />
+
+      <TextBlock Style="{StaticResource Label}" Text="Ready for released and noisy rules" Margin="0,16,0,4" />
+      <WrapPanel>
+        <TextBlock Style="{StaticResource Subtle}" Text="Pull requests at least" VerticalAlignment="Center" Margin="0,0,6,0" />
+        <TextBox Text="{Binding MinPullRequests, UpdateSourceTrigger=PropertyChanged}" Width="50" Margin="0,0,16,4" />
+        <TextBlock Style="{StaticResource Subtle}" Text="Precision at least" VerticalAlignment="Center" Margin="0,0,6,0" />
+        <TextBox Text="{Binding MinPrecision, UpdateSourceTrigger=PropertyChanged}" Width="50" Margin="0,0,16,4" />
+        <TextBlock Style="{StaticResource Subtle}" Text="Noisy below precision" VerticalAlignment="Center" Margin="0,0,6,0" />
+        <TextBox Text="{Binding NoisyPrecision, UpdateSourceTrigger=PropertyChanged}" Width="50" Margin="0,0,0,4" />
+      </WrapPanel>
+
+      <TextBlock Style="{StaticResource Label}" Text="Usage statistics" Margin="0,16,0,4" />
+      <WrapPanel>
+        <CheckBox IsChecked="{Binding StatsEnabled}" Content="Record which rules applied in each review" Margin="0,0,16,4" VerticalAlignment="Center" />
+        <TextBlock Style="{StaticResource Subtle}" Text="Reviews before marks" VerticalAlignment="Center" Margin="0,0,6,0" />
+        <TextBox Text="{Binding MinReviews, UpdateSourceTrigger=PropertyChanged}" Width="50" />
+      </WrapPanel>
+
+      <TextBlock Style="{StaticResource Label}" Text="Decisions on findings" Margin="0,16,0,4" />
+      <WrapPanel>
+        <CheckBox IsChecked="{Binding ShareDecisions}" Content="Share decisions with the team through the rule repository" Margin="0,0,16,4" VerticalAlignment="Center"
+                  ToolTip="Posted, wrong and skipped findings go to the branch yaar-stats with your name, so others see them; no code, no finding text" />
+        <TextBlock Style="{StaticResource Subtle}" Text="Lines a shared decision may be off" VerticalAlignment="Center" Margin="0,0,6,0" />
+        <TextBox Text="{Binding LineTolerance, UpdateSourceTrigger=PropertyChanged}" Width="50" AutomationProperties.Name="Lines a shared decision may be off" />
+      </WrapPanel>
+
+      <TextBlock Style="{StaticResource Label}" Text="Teams in the reports" Margin="0,16,0,4" />
+      <TextBlock Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,0,0,4"
+                 Text="One team per line as name: path, path – for example Weighing: src/Weighing/, src/Tare/. The reports can then group by team; a file belongs to the team with the longest matching path. Empty: group by path only." />
+      <TextBox Text="{Binding Teams, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="60"
+               AutomationProperties.Name="Teams in the reports" FontFamily="{StaticResource MonoFont}" />
+
+      <DockPanel Margin="0,16,0,4">
+        <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Add level" Command="{Binding AddLevelCommand}" />
+        <TextBlock Style="{StaticResource Label}" Text="Levels (how demanding a rule is)" />
+      </DockPanel>
+      <DataGrid ItemsSource="{Binding Levels}" IsReadOnly="False" RowHeight="NaN" AutomationProperties.Name="Levels">
+        <DataGrid.Columns>
+          <DataGridTextColumn Header="Id" Binding="{Binding Id}" Width="60" />
+          <DataGridTextColumn Header="Label" Binding="{Binding Label}" Width="110" />
+          <DataGridTemplateColumn Header="Definition" Width="2*">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate><TextBox Text="{Binding Definition, UpdateSourceTrigger=LostFocus}" TextWrapping="Wrap" AcceptsReturn="True" BorderThickness="0" /></DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+          <DataGridTemplateColumn Header="Examples (one per line)" Width="2*">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate><TextBox Text="{Binding Examples, UpdateSourceTrigger=LostFocus}" TextWrapping="Wrap" AcceptsReturn="True" BorderThickness="0" /></DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+          <DataGridTemplateColumn Width="70">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate>
+                <Button Style="{StaticResource Link}" Content="Remove" Command="{Binding DataContext.RemoveLevelCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}" />
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+        </DataGrid.Columns>
+      </DataGrid>
+
+      <TextBlock Style="{StaticResource Label}" Text="Severities" Margin="0,16,0,4" />
+      <DataGrid ItemsSource="{Binding Severities}" IsReadOnly="False" RowHeight="NaN" AutomationProperties.Name="Severities">
+        <DataGrid.Columns>
+          <DataGridTextColumn Header="Severity" Binding="{Binding Id, Mode=OneWay}" Width="80" IsReadOnly="True" />
+          <DataGridTemplateColumn Header="Definition" Width="2*">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate><TextBox Text="{Binding Definition, UpdateSourceTrigger=LostFocus}" TextWrapping="Wrap" AcceptsReturn="True" BorderThickness="0" /></DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+          <DataGridTemplateColumn Header="Examples (one per line)" Width="2*">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate><TextBox Text="{Binding Examples, UpdateSourceTrigger=LostFocus}" TextWrapping="Wrap" AcceptsReturn="True" BorderThickness="0" /></DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+        </DataGrid.Columns>
+      </DataGrid>
+
+      <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+        <Button Style="{StaticResource Primary}" Content="Save rule repository settings" Command="{Binding SaveCommand}" />
+      </StackPanel>
+      <TextBlock Text="{Binding Message}" Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="{Binding Message, Converter={StaticResource Visible}}" />
+    </StackPanel>
+  </Border>
+</UserControl>

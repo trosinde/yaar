@@ -18,7 +18,7 @@ The model endpoint SHALL accept the host alone and SHALL reduce known vendor pat
 - **THEN** the stored endpoint is `https://llm.example.local/v1`
 
 ### Requirement: Model check in setup
-`yade setup` SHALL send every listed model a tiny request and SHALL print per model OK or FAIL with the reason and the
+`yaar setup` SHALL send every listed model a tiny request and SHALL print per model OK or FAIL with the reason and the
 number of available models.
 
 #### Scenario: One model fails
@@ -30,40 +30,40 @@ number of available models.
 - **THEN** setup says the host name cannot be resolved (DNS) and that the company network or VPN is the usual cause
 
 ### Requirement: First project with the dialogue
-`yade setup` SHALL add the first project with the guided dialogue of `yade projects add`.
+`yaar setup` SHALL add the first project with the guided dialogue of `yaar projects add`.
 
 #### Scenario: First project
 - **WHEN** no project exists and a name is given
 - **THEN** the dialogue asks repository, target branch, rule repository and branch, and saves after the summary
 
 ### Requirement: Version with commit and file
-`yade --version` SHALL print the version, the short commit when known, the time of the running file and its path.
+`yaar --version` SHALL print the version, the short commit when known, the time of the running file and its path.
 
 #### Scenario: Local build
-- **WHEN** a build from a git checkout runs `yade --version`
-- **THEN** it prints `yade 0.0.0-dev+<7 hex> (built <yyyy-MM-dd HH:mm>, <path of the exe>)`
+- **WHEN** a build from a git checkout runs `yaar --version`
+- **THEN** it prints `yaar 0.0.0-dev+<7 hex> (built <yyyy-MM-dd HH:mm>, <path of the exe>)`
 
 ### Requirement: Renamed skills are removed
-`yade setup` SHALL remove skill folders of earlier versions that were renamed.
+`yaar setup` SHALL remove skill folders of earlier versions that were renamed.
 
 #### Scenario: Old rule development skill
-- **WHEN** `~/.agents/skills/yade-develop` exists and `yade setup` runs
-- **THEN** the folder is removed, `yade-improve` is installed and the output names `yade-develop`
+- **WHEN** `~/.agents/skills/yaar-develop` exists and `yaar setup` runs
+- **THEN** the folder is removed, `yaar-improve` is installed and the output names `yaar-develop`
 
 ### Requirement: Every build from a git checkout carries its commit
 The build SHALL append the commit of the checkout to the informational version, independent of the .NET SDK's Source
 Link support, and SHALL still succeed without git.
 
 #### Scenario: Local build
-- **WHEN** the owner builds from a git checkout and runs `yade --version`
-- **THEN** it prints `yade 0.0.0-dev+<7 hex>` with the commit of `git log -1`
+- **WHEN** the owner builds from a git checkout and runs `yaar --version`
+- **THEN** it prints `yaar 0.0.0-dev+<7 hex>` with the commit of `git log -1`
 
 #### Scenario: No git
 - **WHEN** the source is built where git is missing or outside a checkout
-- **THEN** the build succeeds and `yade --version` prints the version without a commit
+- **THEN** the build succeeds and `yaar --version` prints the version without a commit
 
 ### Requirement: Changing the model source keeps the endpoint
-Choosing GitHub Copilot alone in `yade setup` SHALL keep the endpoint URL in the model settings, switched off, and
+Choosing GitHub Copilot alone in `yaar setup` SHALL keep the endpoint URL in the model settings, switched off, and
 choosing the endpoint or both again SHALL use it without asking for the URL.
 
 #### Scenario: Copilot only, then both again
@@ -72,7 +72,7 @@ choosing the endpoint or both again SHALL use it without asking for the URL.
   models are offered again with the same URL
 
 ### Requirement: Setup without a model source
-`yade setup` SHALL offer "none for now" as fourth model source, ask for no endpoint, key or sign-in then, and go on with the next
+`yaar setup` SHALL offer "none for now" as fourth model source, ask for no endpoint, key or sign-in then, and go on with the next
 step. Endpoint URL, key variable, prices and a stored key SHALL be kept.
 
 #### Scenario: None for now

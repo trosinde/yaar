@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Reviews in the browser
-YADE Web SHALL show the open pull requests of a project's code repositories with the findings of their last review by
+YAAR Web SHALL show the open pull requests of a project's code repositories with the findings of their last review by
 severity and how many are decided, and SHALL let every member of the project go through the findings with "Post",
 "Wrong (false positive)" with a reason, and "Skip".
 

@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Manager first
-The README and the user manual SHALL describe the YADE Manager first: every task a user does in the manager is
+The README and the user manual SHALL describe the YAAR Manager first: every task a user does in the manager is
 explained with the manager's pages and buttons. The command line and the skills of the AI assistant SHALL stay
 documented in a chapter of their own and in the reference.
 
@@ -10,7 +10,7 @@ documented in a chapter of their own and in the reference.
 - **THEN** it explains the page first and names the command only as an alternative
 
 #### Scenario: Internals
-- **WHEN** a text explains how YADE works inside (layers, files, how a review is made)
+- **WHEN** a text explains how YAAR works inside (layers, files, how a review is made)
 - **THEN** it is in `docs/architecture.md` or another technical document, not in the manual
 
 ### Requirement: Screenshots of the real views
@@ -19,7 +19,7 @@ The pictures of the manager in the README and the manual SHALL be rendered from 
 for pull requests that change the manager.
 
 #### Scenario: Pull request changes the manager
-- **WHEN** a pull request changes `src/Yade.Manager*`, `tools/Screenshots` or `demo`
+- **WHEN** a pull request changes `src/Yaar.Manager*`, `tools/Screenshots` or `demo`
 - **THEN** the workflow uploads the pictures as artifact `screenshots`
 
 #### Scenario: Committed by hand

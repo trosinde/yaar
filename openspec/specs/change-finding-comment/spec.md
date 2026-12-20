@@ -13,8 +13,8 @@ and, when `wiki.pageUrl` is set, a link to the rule's wiki page.
 #### Scenario: With wiki address
 - **WHEN** a finding of DEMO-001 is posted and `wiki.pageUrl` is set
 - **THEN** the comment starts with `**[major | L2] DEMO-001 No silent catch**` and ends with
-  `[Rule DEMO-001 in the wiki](<address>) · _YADE · rules at <commit>_`
+  `[Rule DEMO-001 in the wiki](<address>) · _YAAR · rules at <commit>_`
 
 #### Scenario: Without wiki address
 - **WHEN** `wiki.pageUrl` is not set
-- **THEN** the comment ends with `_YADE · rule DEMO-001 at <commit>_` as before
+- **THEN** the comment ends with `_YAAR · rule DEMO-001 at <commit>_` as before

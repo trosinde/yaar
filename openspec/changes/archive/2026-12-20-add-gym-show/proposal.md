@@ -6,12 +6,12 @@ agent read the result file and built two tables of its own (boxes, then costs), 
 prices were added after the measurement.
 
 ## What Changes
-- `yade gym show <root> <rule-id>`: the last measurement as one table, one row per model: boxes per case, total
+- `yaar gym show <root> <rule-id>`: the last measurement as one table, one row per model: boxes per case, total
   percent, gate 1, cost in USD, mean time; above it rule, date, cases, runs and the file; below total cost and
   proposal. Framed in a console, Markdown for agents. No model call.
 - A missing cost is computed from the stored tokens and today's prices and marked `≈`.
 - `--list`: every measurement of the rule, newest first.
-- New skill `yade-gym-results` ("show the gym results of API-001").
+- New skill `yaar-gym-results` ("show the gym results of API-001").
 
 ## Impact
 `GymReport.cs`, `GymResults.cs` (`Read` public), `GymCommand.cs`, new `TextTable.cs`, `CommandLine.cs`, skill,

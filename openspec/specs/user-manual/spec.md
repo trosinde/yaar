@@ -19,12 +19,12 @@ users without experience: installation and setup step by step, daily use, and tr
 - **THEN** the file or folder exists
 
 #### Scenario: Commands exist
-- **WHEN** the manual names a command `yade <command> <sub-command>`
+- **WHEN** the manual names a command `yaar <command> <sub-command>`
 - **THEN** the usage of the command line has it
 
 ### Requirement: Manual as PDF
 The manual SHALL be built as one HTML in CI for every pull request, and a release SHALL attach it as
-`Yade-Manual-<version>.pdf` and include it in the zip.
+`Yaar-Manual-<version>.pdf` and include it in the zip.
 
 #### Scenario: Pull request
 - **WHEN** CI runs on a pull request
@@ -32,10 +32,10 @@ The manual SHALL be built as one HTML in CI for every pull request, and a releas
 
 #### Scenario: Release
 - **WHEN** a version tag is released
-- **THEN** the release assets and the zip contain `Yade-Manual-<version>.pdf`
+- **THEN** the release assets and the zip contain `Yaar-Manual-<version>.pdf`
 
 ### Requirement: Manager first
-The README and the user manual SHALL describe the YADE Manager first: every task a user does in the manager is
+The README and the user manual SHALL describe the YAAR Manager first: every task a user does in the manager is
 explained with the manager's pages and buttons. The command line and the skills of the AI assistant SHALL stay
 documented in a chapter of their own and in the reference.
 
@@ -44,7 +44,7 @@ documented in a chapter of their own and in the reference.
 - **THEN** it explains the page first and names the command only as an alternative
 
 #### Scenario: Internals
-- **WHEN** a text explains how YADE works inside (layers, files, how a review is made)
+- **WHEN** a text explains how YAAR works inside (layers, files, how a review is made)
 - **THEN** it is in `docs/architecture.md` or another technical document, not in the manual
 
 ### Requirement: Screenshots of the real views
@@ -53,7 +53,7 @@ The pictures of the manager in the README and the manual SHALL be rendered from 
 for pull requests that change the manager.
 
 #### Scenario: Pull request changes the manager
-- **WHEN** a pull request changes `src/Yade.Manager*`, `tools/Screenshots` or `demo`
+- **WHEN** a pull request changes `src/Yaar.Manager*`, `tools/Screenshots` or `demo`
 - **THEN** the workflow uploads the pictures as artifact `screenshots`
 
 #### Scenario: Committed by hand
@@ -70,7 +70,7 @@ A pull request that changes the manager, the command line, the skills or the pip
 required check "OpenSpec validate" SHALL fail otherwise.
 
 #### Scenario: Manager page changed without docs
-- **WHEN** a pull request changes `src/Yade.Manager.Core/` and neither `README.md` nor `docs/manual/*.md`
+- **WHEN** a pull request changes `src/Yaar.Manager.Core/` and neither `README.md` nor `docs/manual/*.md`
 - **THEN** the step "Docs follow the change" fails and names the changed files
 
 #### Scenario: Internal refactoring

@@ -7,7 +7,7 @@ Lets the owner measure and release a whole set of untested rules with one confir
 ## Requirements
 
 ### Requirement: Batch of rules with one confirmation
-The skill `yade-gym-batch` SHALL take the rules whose Next is `measure` in `yade rules list`, or the rules the user
+The skill `yaar-gym-batch` SHALL take the rules whose Next is `measure` in `yaar rules list`, or the rules the user
 names, ask once for the whole batch with the most model calls it can take, and then work through them without asking
 per rule.
 
@@ -17,7 +17,7 @@ per rule.
 
 ### Requirement: Passing rules become observe, the others stay
 For each rule the skill SHALL measure it and, when a model passed, release it with
-`yade gym release --status observe --model <model>`; a rule without a passing model or with a refused release SHALL
+`yaar gym release --status observe --model <model>`; a rule without a passing model or with a refused release SHALL
 stay unchanged, and the skill SHALL go on with the next rule.
 
 #### Scenario: Model passed
@@ -30,7 +30,7 @@ stay unchanged, and the skill SHALL go on with the next rule.
 
 #### Scenario: Details after every rule
 - **WHEN** a rule of the batch was measured, whether a model passed or not
-- **THEN** the skill shows the gym table of `yade gym show` for that rule unchanged (boxes per case and model, total,
+- **THEN** the skill shows the gym table of `yaar gym show` for that rule unchanged (boxes per case and model, total,
   gate 1, cost, mean time, proposal), without being asked
 
 #### Scenario: Reason and help when a rule does not pass

@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Live progress
-`yade gym measure` SHALL print a start line with the number of calls and one line per finished model call with
+`yaar gym measure` SHALL print a start line with the number of calls and one line per finished model call with
 progress, model, case, run, outcome, duration and estimated time left.
 
 #### Scenario: Two runs of one model
@@ -10,14 +10,14 @@ progress, model, case, run, outcome, duration and estimated time left.
   `[1/6]` to `[6/6]`, and the last one has no time left
 
 ### Requirement: Status of measurements
-`yade gym status` SHALL list running measurements and those of the last day with progress, state and proposal.
+`yaar gym status` SHALL list running measurements and those of the last day with progress, state and proposal.
 
 #### Scenario: Finished measurement
-- **WHEN** the measurement above has finished and `yade gym status` runs
+- **WHEN** the measurement above has finished and `yaar gym status` runs
 - **THEN** it shows DEMO-001 with `6/6 (100%)`, state `finished` and proposal `model-a`
 
 ### Requirement: Limited parallel measurements
-`yade gym measure` SHALL refuse to start, before any model call, when the configured number of measurements is already
+`yaar gym measure` SHALL refuse to start, before any model call, when the configured number of measurements is already
 running or the same rule is being measured.
 
 #### Scenario: Limit reached

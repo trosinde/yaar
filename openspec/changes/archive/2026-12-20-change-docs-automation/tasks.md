@@ -5,7 +5,7 @@
 - [x] 1.2 `ManualTests.Every_screenshot_is_shown_somewhere`. Verify: build and tests green.
 
 ## 2. Docs follow the change
-- [x] 2.1 `build/check-docs.py` and the step "Docs follow the change" in "OpenSpec validate" (pull requests only). Verify: run locally on a commit that changes `src/Yade.Cli` only (fails, names the file) and with `Docs: not affected` in a task list (passes); green on this pull request.
+- [x] 2.1 `build/check-docs.py` and the step "Docs follow the change" in "OpenSpec validate" (pull requests only). Verify: run locally on a commit that changes `src/Yaar.Cli` only (fails, names the file) and with `Docs: not affected` in a task list (passes); green on this pull request.
 - [x] 2.2 `CLAUDE.md`, pull request template, `docs/development.md`, `docs/manual/images/README.md`. Verify: review.
 
 ## 3. Owner

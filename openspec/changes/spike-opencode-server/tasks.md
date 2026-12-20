@@ -15,8 +15,8 @@ On the owner's computer (Windows, OpenCode installed), half a day. Stop and repo
 - [ ] 2.2 Where the password of the service comes from, without printing it. Verify: question 3 answered; output and log searched for it.
 
 ## 3. One task with the skill
-- [ ] 3.1 Copy `demo/` to a temporary folder, make one rule fail gate 1. Verify: `yade gym show` says "gate 1 failed".
-- [ ] 3.2 `ask`: session in that folder, prompt "Use the skill yade-gym-improve for rule DEMO-001 in project …", events printed live.
+- [ ] 3.1 Copy `demo/` to a temporary folder, make one rule fail gate 1. Verify: `yaar gym show` says "gate 1 failed".
+- [ ] 3.2 `ask`: session in that folder, prompt "Use the skill yaar-gym-improve for rule DEMO-001 in project …", events printed live.
   Verify: the skill is used by name, text and steps arrive while it works, the end is recognised.
 - [ ] 3.3 `permission`: a question of OpenCode is shown and answered from the program, once with yes and once with no. Verify: after no
   nothing ran; a file outside the folder is asked for (D2).

@@ -1,7 +1,7 @@
 # Proposal: fix-gym-models-preselect
 
 ## Why
-In the model step of `yade setup` and `yade projects add|edit`, the gym models the owner had chosen before were not
+In the model step of `yaar setup` and `yaar projects add|edit`, the gym models the owner had chosen before were not
 marked any more; only the default model was. The saved ids came from another model source (for example
 `copilot/gpt-6.2-sol` chosen while only Copilot was on) and the list now shows the endpoint's `azure_ai/gpt-6.2-sol`;
 the list marked only exact ids, and a saved model the source does not offer at all was not shown anywhere.

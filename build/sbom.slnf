@@ -1,12 +1,12 @@
 {
   "solution": {
-    "path": "../Yade.slnx",
+    "path": "../Yaar.slnx",
     "projects": [
-      "src/Yade.Application/Yade.Application.csproj",
-      "src/Yade.Cli/Yade.Cli.csproj",
-      "src/Yade.Core/Yade.Core.csproj",
-      "src/Yade.Manager/Yade.Manager.csproj",
-      "src/Yade.Manager.Core/Yade.Manager.Core.csproj"
+      "src/Yaar.Application/Yaar.Application.csproj",
+      "src/Yaar.Cli/Yaar.Cli.csproj",
+      "src/Yaar.Core/Yaar.Core.csproj",
+      "src/Yaar.Manager/Yaar.Manager.csproj",
+      "src/Yaar.Manager.Core/Yaar.Manager.Core.csproj"
     ]
   }
 }

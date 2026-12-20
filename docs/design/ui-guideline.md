@@ -1,12 +1,12 @@
-# YADE UI guideline – "Night Ops"
+# YAAR UI guideline – "Night Ops"
 
-Binding for every user interface of YADE: the manager today, a web client later (decision 65). Every OpenSpec change
+Binding for every user interface of YAAR: the manager today, a web client later (decision 65). Every OpenSpec change
 that adds or changes a screen follows this guideline, and `DesignGuidelineTests` checks the manager in every pull
 request. A change that needs something the guideline does not have changes the guideline and `tokens.json` in the
 same pull request – never a screen alone.
 
-Reference design: the design canvas "YADE Fat Client – durchgängiges UI-Design", page "4 · Night Ops · alle Screens"
-(owner's choice, 19.12.2026). For the navigation the design canvas "YADE Navigation" counts (boards Train, Review, To do;
+Reference design: the design canvas "YAAR Fat Client – durchgängiges UI-Design", page "4 · Night Ops · alle Screens"
+(owner's choice, 19.12.2026). For the navigation the design canvas "YAAR Navigation" counts (boards Train, Review, To do;
 decision 79). The tokens in [`tokens.json`](tokens.json) are the single source of colours, fonts,
 sizes and radii.
 
@@ -122,9 +122,9 @@ to this list in the same pull request; the test fails for a screen that is not l
 
 | File | Board |
 |---|---|
-| `MainWindow.xaml` | shell: activity bar with the check-Y on the accent tile, side bar of the area, header with project, search and jobs, status bar, jobs list (boards of "YADE Navigation") |
+| `MainWindow.xaml` | shell: activity bar with the check-Y on the accent tile, side bar of the area, header with project, search and jobs, status bar, jobs list (boards of "YAAR Navigation") |
 | `Tray/TrayMenuWindow.xaml` | Tray menu |
-| `Views/ToDoPageView.xaml` | To do (board "To do" of "YADE Navigation") |
+| `Views/ToDoPageView.xaml` | To do (board "To do" of "YAAR Navigation") |
 | `Views/PlannedPageView.xaml` | To do · no project, pages that come later |
 | `Views/PullRequestsPageView.xaml` | Review · open pull requests |
 | `Views/FindingQueueView.xaml` | Review · triage |
@@ -159,12 +159,12 @@ fonts by resource key as well.
 Every listed view whose board does not start with "part:" or "component:" is a page and starts with a `PageTitle`;
 parts and components are shown inside a page.
 
-### YADE Web
+### YAAR Web
 
 The web client (change add-web-client, decision 81) follows the same guideline in the browser: `wwwroot/tokens.css` holds
 the colours of `tokens.json` (eight-digit tokens turned from `#AARRGGBB` into `#RRGGBBAA`), `wwwroot/app.css` uses only
 those variables, the font sizes and the radii of the scales. `WebDesignTests` checks it and that every page of
-`src/Yade.Web` is listed here. Boards: design canvas "YADE Web-Client – UI-Design", page "Web · Night Ops mit
+`src/Yaar.Web` is listed here. Boards: design canvas "YAAR Web-Client – UI-Design", page "Web · Night Ops mit
 Benutzerverwaltung".
 
 | File | Board |
@@ -172,7 +172,7 @@ Benutzerverwaltung".
 | `Components/Layout/Shell.razor` | web shell: activity bar To do, Review, Train, Reporting, Admin, Account; side bar of the area; header with project, search, jobs and the signed-in person with role; status bar |
 | `Components/Pages/Setup.razor` | Zugang · erster Start, erster Server-Admin, Zertifikat erzeugt |
 | `Components/Pages/Login.razor` | Zugang · Anmelden |
-| `Components/Pages/Todo.razor` | To do (board "To do" of "YADE Navigation"), blocks Review and Train |
+| `Components/Pages/Todo.razor` | To do (board "To do" of "YAAR Navigation"), blocks Review and Train |
 | `Components/Pages/Review.razor` | Arbeiten · Review im Web: open pull requests, "Review selected" only for admins of the project |
 | `Components/Pages/LastRun.razor` | Review · last run (as in the manager) |
 | `Components/Pages/Findings.razor` | Review · going through findings: Post, Wrong with a reason, Skip |
@@ -196,7 +196,7 @@ Benutzerverwaltung".
 
 ## 8. What the test checks
 
-`tests/Yade.Manager.Tests/DesignGuidelineTests.cs`, part of every CI run:
+`tests/Yaar.Manager.Tests/DesignGuidelineTests.cs`, part of every CI run:
 
 1. `Themes/Dark.xaml` holds exactly the colours of `tokens.json`, and `Themes/Styles.xaml` the fonts.
 2. No colour literal (`#…` or a named colour) and no font name in any other XAML file.

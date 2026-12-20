@@ -1,6 +1,6 @@
 # The window
 
-The YADE Manager has one window and an icon in the notification area of the taskbar. It works on the same files as
+The YAAR Manager has one window and an icon in the notification area of the taskbar. It works on the same files as
 the command line: what you set up in one is there in the other.
 
 ## Look
@@ -81,8 +81,8 @@ automation now**, **Pause automation** / **Resume automation** ([chapter 9](09-a
 and **Exit**. "Exit" asks while jobs run.
 
 The icon is a dark "Y" whose right arm runs out into a check mark, on a light green tile; the same icon marks the
-window, the taskbar entry, the start menu, the notifications, `yade.exe` and the setup. If Windows still shows the old
-icon after an update, sign out and in again once. A red dot means YADE cannot work yet (no model source or no project), a grey
+window, the taskbar entry, the start menu, the notifications, `yaar.exe` and the setup. If Windows still shows the old
+icon after an update, sign out and in again once. A red dot means YAAR cannot work yet (no model source or no project), a grey
 tile that the automation is paused.
 
 ## Settings
@@ -97,11 +97,11 @@ the reason stands below the title of the section.
 | Models | check the models, sign in to GitHub Copilot; prices per million tokens | [11](11-models.md) |
 | Project | the form of the current project; add, refresh or remove projects; rule repository settings | [5](05-projects.md) |
 | Gym models | the gym models and the default model; minimum cases | [7](07-gym.md#choose-the-models) |
-| OpenCode | whether OpenCode and the YADE skills are found; **Download OpenCode Desktop** when not; own path | [3](03-installation.md) |
+| OpenCode | whether OpenCode and the YAAR skills are found; **Download OpenCode Desktop** when not; own path | [3](03-installation.md) |
 | Automation and posting | scheduled runs, budget, parallel model calls, posting per author | [9](09-automation.md) |
 | Notifications | tray notifications after automatic runs | [9](09-automation.md) |
 | Repository cache | size per repository, prune old ones | [12](12-troubleshooting.md) |
-| Export and import | your settings as one encrypted file, for another computer or as a backup | [3](03-installation.md#you-have-yade-on-another-computer-already) |
+| Export and import | your settings as one encrypted file, for another computer or as a backup | [3](03-installation.md#you-have-yaar-on-another-computer-already) |
 | About and updates | version, check and install updates, prereleases, **Open log folder** | [12](12-troubleshooting.md) |
 
 The first five show the same form as the step of the assistant; below the line stands what only the settings have. **Open in the

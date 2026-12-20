@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Show a measurement again
-`yade gym show` SHALL print the last measurement of a rule as one table with one row per model and the columns model,
+`yaar gym show` SHALL print the last measurement of a rule as one table with one row per model and the columns model,
 one per case, total, gate 1, cost in USD and mean time, without calling a model.
 
 #### Scenario: Two models, one without price
@@ -14,7 +14,7 @@ one per case, total, gate 1, cost in USD and mean time, without calling a model.
 - **THEN** it says so and exits with 1
 
 ### Requirement: Earlier measurements
-`yade gym show --list` SHALL list every measurement of the rule, newest first.
+`yaar gym show --list` SHALL list every measurement of the rule, newest first.
 
 #### Scenario: Two measurements
 - **WHEN** DEMO-001 was measured twice

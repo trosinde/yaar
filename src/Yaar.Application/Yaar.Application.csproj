@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Yaar.Application</RootNamespace>
+  </PropertyGroup>
+  <!-- Workflows between the domain core and the clients (change refactor-application-layer, decision 43). Clients
+       (command line, later tray and web) reference only this project; it builds the infrastructure for them. -->
+  <ItemGroup>
+    <ProjectReference Include="..\Yaar.Core\Yaar.Core.csproj" />
+    <ProjectReference Include="..\Yaar.Copilot\Yaar.Copilot.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Yaar.Application.Tests" />
+  </ItemGroup>
+</Project>

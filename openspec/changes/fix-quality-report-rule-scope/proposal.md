@@ -35,7 +35,7 @@ Causes found in the code:
 - **Colours**: worst finding critical red, major yellow, minor grey, clean green – green distinct from the accent.
   Tokens `CleanBrush` and `MajorBrush` change in guideline and `tokens.json` together (decision 65).
 - **Empty sections say why**: `No finding of the rules in scope in this period` or `No rule in scope`.
-- The command line (`yade report quality`) gets `--with-observe` with the same meaning.
+- The command line (`yaar report quality`) gets `--with-observe` with the same meaning.
 
 ## Capabilities
 

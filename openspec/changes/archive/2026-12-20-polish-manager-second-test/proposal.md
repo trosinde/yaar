@@ -23,7 +23,7 @@ button, behind "List models"). "Reading costs …" ran for a long time outside t
 - **Tables** have no fixed height any more: short ones grow with the page, long ones fill the window; the mouse wheel over
   a table scrolls the page when the table itself cannot scroll.
 - **Gym page and Settings › Models and prices**: card "Models" with the gym models, their number and the default model; "Choose models" lists the models by
-  itself, "Save models" writes and commits `yade.json` (decision 69).
+  itself, "Save models" writes and commits `yaar.json` (decision 69).
 - **Settings** are an area of their own behind the gear, with the setup assistant on top and the sections in the side bar;
   the second "Settings" in Work and the link at the bottom of the side bar are gone (decision 70).
 - **Findings**: the button "Open PR #42 in Azure DevOps" (key O) stands next to each finding and opens the pull request at

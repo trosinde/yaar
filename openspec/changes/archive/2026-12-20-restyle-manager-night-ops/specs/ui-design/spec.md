@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Night Ops guideline for every screen
-Every user interface of YADE SHALL follow `docs/design/ui-guideline.md` ("Night Ops", decision 65) with the tokens of
+Every user interface of YAAR SHALL follow `docs/design/ui-guideline.md` ("Night Ops", decision 65) with the tokens of
 `docs/design/tokens.json`. A change that adds or changes a screen SHALL name the board of the design canvas it follows
 and SHALL change guideline and tokens in the same pull request when it needs something they do not have.
 

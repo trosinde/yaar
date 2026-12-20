@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The coloured severity mark at the start of every YADE comment, so critical, major and minor stand out in the pull request. Introduced by `change-comment-severity-marks`.
+The coloured severity mark at the start of every YAAR comment, so critical, major and minor stand out in the pull request. Introduced by `change-comment-severity-marks`.
 
 ## Requirements
 

@@ -4,14 +4,14 @@ One OpenAI-format endpoint and one API key serve the models of all vendors (see 
 
 ## Settings
 
-`models.json`, found by `--models <file>`, else the environment variable `YADE_MODELS`, else
-`<LocalApplicationData>/yade/models.json`. It stays on the machine and is never committed; `demo/models/models.json`
+`models.json`, found by `--models <file>`, else the environment variable `YAAR_MODELS`, else
+`<LocalApplicationData>/yaar/models.json`. It stays on the machine and is never committed; `demo/models/models.json`
 is a synthetic example.
 
 ```json
 {
   "baseUrl": "https://llm.example.local/v1",
-  "apiKeyEnv": "YADE_API_KEY",
+  "apiKeyEnv": "YAAR_API_KEY",
   "prices": { "model-a": { "inputPerMillion": 1.0, "outputPerMillion": 4.0 } }
 }
 ```
@@ -19,25 +19,25 @@ is a synthetic example.
 - `baseUrl`: required, http or https, no user information. The host alone is enough
   (`https://llm.example.local` becomes `.../v1`); a pasted `/anthropic`, `/v1/messages` or
   `/chat/completions` is reduced to `/v1`. Anthropic models need no separate endpoint: they answer on the OpenAI format.
-- `apiKeyEnv`: name of the environment variable with the key (default `YADE_API_KEY`). The key is never in the file,
-  in output or in logs. If the variable is not set, the key is read from the YADE key store (DPAPI-protected file).
+- `apiKeyEnv`: name of the environment variable with the key (default `YAAR_API_KEY`). The key is never in the file,
+  in output or in logs. If the variable is not set, the key is read from the YAAR key store (DPAPI-protected file).
 - `prices`: USD per million tokens. The endpoint lists no prices. A model without a price works, its cost is
   reported as unknown.
 
-`yade setup` asks for the endpoint and the key, then lists the models and sends each one a tiny request:
+`yaar setup` asks for the endpoint and the key, then lists the models and sends each one a tiny request:
 `OK` or `FAIL <reason>` per model and `n of m models available.`
 
 ## Commands
 
 ```text
-yade models list [--models <file>]
-yade models select --project <name>       # numbered list; writes gym.models into the rule repository's yade.json
-yade models key set [--models <file>]     # reads the key from standard input
-yade models key clear [--models <file>]
+yaar models list [--models <file>]
+yaar models select --project <name>       # numbered list; writes gym.models into the rule repository's yaar.json
+yaar models key set [--models <file>]     # reads the key from standard input
+yaar models key clear [--models <file>]
 ```
 
-The key is stored in `%LOCALAPPDATA%\yade\keys\`, encrypted with Windows DPAPI for the current user. Example:
-`$env:YADE_API_KEY | yade models key set`, then clear the variable.
+The key is stored in `%LOCALAPPDATA%\yaar\keys\`, encrypted with Windows DPAPI for the current user. Example:
+`$env:YAAR_API_KEY | yaar models key set`, then clear the variable.
 
 One line per model: `id  max input  max output  price`, e.g. `model-a  1000000  128000  1.00/4.00 USD per 1M`.
 
@@ -51,20 +51,20 @@ One line per model: `id  max input  max output  price`, e.g. `model-a  1000000  
 
 ## GitHub Copilot as a second source
 
-`yade setup` asks for the model source: 1 endpoint (API key), 2 GitHub Copilot, 3 both. With 2 no API key and no
+`yaar setup` asks for the model source: 1 endpoint (API key), 2 GitHub Copilot, 3 both. With 2 no API key and no
 endpoint are needed; an endpoint already set up stays in `models.json` as `"endpoint": { "enabled": false }` and comes
-back with 3 or 1 without entering its URL again. Afterwards `yade models copilot on|off` switches Copilot alone
+back with 3 or 1 without entering its URL again. Afterwards `yaar models copilot on|off` switches Copilot alone
 (`off` uses the endpoint again).
 
-`yade models copilot on` offers the models of your own GitHub Copilot license next to the endpoint's, as
+`yaar models copilot on` offers the models of your own GitHub Copilot license next to the endpoint's, as
 `copilot/<id>` (for example `copilot/claude-sonnet-4.5`). Use them like any other model: in `gym.models`, as a rule's
 `model`, with `--models`. Calls count against your Copilot plan, not against the shared API key.
 
-- Sign-in: `yade setup` (or `yade models copilot login`) signs in once per computer with a code in the browser (device flow of the Copilot runtime); a sign-in of the GitHub Copilot CLI or a token in `YADE_COPILOT_TOKEN` work too.
-- Each call runs in its own Copilot session with YADE's prompt, only YADE's read tools, no configuration of the
+- Sign-in: `yaar setup` (or `yaar models copilot login`) signs in once per computer with a code in the browser (device flow of the Copilot runtime); a sign-in of the GitHub Copilot CLI or a token in `YAAR_COPILOT_TOKEN` work too.
+- Each call runs in its own Copilot session with YAAR's prompt, only YAAR's read tools, no configuration of the
   current folder and every other permission (shell, write, web) refused.
 - Prices: Copilot bills requests, not tokens; costs show as `unknown` unless you add a price for `copilot/<id>`.
-- `yade setup` lists the Copilot models but does not probe them. `yade models copilot off` switches them off.
+- `yaar setup` lists the Copilot models but does not probe them. `yaar models copilot off` switches them off.
 
 ### Same model, other provider
 
@@ -83,9 +83,9 @@ answered by Copilot show as `unknown` unless `models.json` has a price for `copi
 
 ## No model access
 
-API key and GitHub Copilot are optional (decision 87). `ModelAccessRule.Of` in `Yade.Application` is the only place that
+API key and GitHub Copilot are optional (decision 87). `ModelAccessRule.Of` in `Yaar.Application` is the only place that
 decides whether there is model access: an endpoint that is switched on and has a key, or GitHub Copilot switched on with a
-known sign-in. `yade setup` choice 4 ("none for now") writes `"endpoint": { "enabled": false }` and
-`"copilot": { "enabled": false }`; URL, key variable and prices stay. `YadeEnvironment.OpenModels` refuses before any
-request. With both sources and only one usable, the usable one is taken. YADE Web asks the same rule per project with the
+known sign-in. `yaar setup` choice 4 ("none for now") writes `"endpoint": { "enabled": false }` and
+`"copilot": { "enabled": false }`; URL, key variable and prices stay. `YaarEnvironment.OpenModels` refuses before any
+request. With both sources and only one usable, the usable one is taken. YAAR Web asks the same rule per project with the
 project's endpoint and key.

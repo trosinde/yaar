@@ -32,7 +32,7 @@ match `<CATEGORY>-<NNN>` and be unique under the root. `severity` SHALL be `crit
 - **THEN** the loader reports the duplicate with both file paths
 
 #### Scenario: Custom levels
-- **WHEN** `yade.json` defines the levels `A` and `B` and a rule has `level: L2`
+- **WHEN** `yaar.json` defines the levels `A` and `B` and a rule has `level: L2`
 - **THEN** the loader reports that `L2` is not one of `A`, `B`
 
 ### Requirement: Required body
@@ -44,7 +44,7 @@ optional. Other sections SHALL be kept and ignored.
 - **WHEN** a rule has no `## Fail when`
 - **THEN** the loader reports the file and "missing section 'Fail when'"
 
-### Requirement: YADE fields and defaults
+### Requirement: YAAR fields and defaults
 The loader SHALL read the optional fields `applies_to`, `model`, `status` and `sets`. A missing `status` SHALL
 be `draft`. A missing `model` SHALL be the configured `defaultModel`, and an error when none is configured.
 Unknown fields SHALL be kept and ignored. `enabled: false` with `status` `observe` or `released` SHALL be an
@@ -70,15 +70,15 @@ The loader SHALL check every rule under the root and report all errors together.
 - **THEN** both errors are reported in one run
 
 ### Requirement: Validate command
-`yade rules validate <root>` SHALL list every valid rule with id, status, level, severity and model, then all
+`yaar rules validate <root>` SHALL list every valid rule with id, status, level, severity and model, then all
 errors, and exit with code 0 when there is no error and 1 otherwise.
 
 #### Scenario: Demo rules
-- **WHEN** the owner runs `yade rules validate demo`
+- **WHEN** the owner runs `yaar rules validate demo`
 - **THEN** every demo rule is listed and the exit code is 0
 
 #### Scenario: Invalid rules
-- **WHEN** the owner runs `yade rules validate demo/invalid`
+- **WHEN** the owner runs `yaar rules validate demo/invalid`
 - **THEN** every broken rule is reported and the exit code is 1
 
 ### Requirement: Schema for editors

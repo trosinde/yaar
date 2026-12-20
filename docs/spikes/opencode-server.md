@@ -37,13 +37,13 @@ opencode://new-session?directory=C%3A%5CTemp%5Cdemo&prompt=Hello
 | 1 | Which version do the terminal (`opencode --version`) and Desktop have, and does Desktop bring its own program file? Where? | open |
 | 2 | Can a .NET program read version and address from the background service (A) and from an own `opencode serve` (B)? | open |
 | 3 | How does it get the password of the background service in a supported way? | open |
-| 4 | Are the YADE skills in `%USERPROFILE%\.agents\skills` found in a session that was started over the API? | open |
+| 4 | Are the YAAR skills in `%USERPROFILE%\.agents\skills` found in a session that was started over the API? | open |
 | 5 | Do text, steps and the end of the work arrive live? Which events are needed, and which may get lost? | open |
 | 6 | Can a question for permission be shown and answered, with yes and with no? Does it ask before files outside the folder? | open |
 | 7 | Can the work be stopped, and is the state right after a lost connection? | open |
 | 8 | Which link opens Desktop in the right folder, with the prompt filled in? | open (table above) |
-| 9 | Which settings does a user need: path, address, password, environment variables? Which of them reach Desktop, which only an OpenCode that YADE starts? | open |
-| 10 | Which model does the session use, can YADE choose it, and does the API report tokens, so that the cost can be shown? | open |
+| 9 | Which settings does a user need: path, address, password, environment variables? Which of them reach Desktop, which only an OpenCode that YAAR starts? | open |
+| 10 | Which model does the session use, can YAAR choose it, and does the API report tokens, so that the cost can be shown? | open |
 
 ## Result
 

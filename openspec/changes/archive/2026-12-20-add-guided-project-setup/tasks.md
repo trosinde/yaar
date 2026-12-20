@@ -9,18 +9,18 @@
 
 ## 2. Dialogue
 
-- [x] 2.1 `yade projects add` dialogue with checks, retries, summary, cancel (D1, D2). Verify: `ProjectDialogTests` (complete dialogue, wrong branch, cancel, no at the summary, rules by folder, gym models written).
-- [x] 2.2 `yade projects edit|show` (spec). Verify: `ProjectDialogTests.Edit_keeps_values_on_enter`, `ProjectDialogTests.Show_prints_the_project`.
+- [x] 2.1 `yaar projects add` dialogue with checks, retries, summary, cancel (D1, D2). Verify: `ProjectDialogTests` (complete dialogue, wrong branch, cancel, no at the summary, rules by folder, gym models written).
+- [x] 2.2 `yaar projects edit|show` (spec). Verify: `ProjectDialogTests.Edit_keeps_values_on_enter`, `ProjectDialogTests.Show_prints_the_project`.
 - [x] 2.3 Options without dialogue (D5). Verify: `ProjectDialogTests` (options without dialogue, unknown branch option).
 
 ## 3. Branches in use
 
 - [x] 3.1 `--project`: rule branch check, target branch for `review prs` (D4). Verify: `RuleRepositoryTests.Wrong_branch_stops_with_the_checkout_hint`, `AzureDevOpsTests.Pull_requests_are_filtered_by_target_branch`.
-- [x] 3.2 `yade projects sync <name>` (D4). Verify: `RuleRepositoryTests.Sync_fast_forwards_and_refuses_when_diverged`.
+- [x] 3.2 `yaar projects sync <name>` (D4). Verify: `RuleRepositoryTests.Sync_fast_forwards_and_refuses_when_diverged`.
 
 ## 4. Documentation
 
-- [x] 4.1 `docs/review.md` projects section, `docs/try-it.md` step 7, skill `yade-review` step 1. Verify: review in the pull request.
+- [x] 4.1 `docs/review.md` projects section, `docs/try-it.md` step 7, skill `yaar-review` step 1. Verify: review in the pull request.
 
 ## 5. Owner
 

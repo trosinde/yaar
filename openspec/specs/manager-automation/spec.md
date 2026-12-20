@@ -34,7 +34,7 @@ the manager is closed, and remove it when switched off. A running manager SHALL 
 
 #### Scenario: Two times
 - **WHEN** the user saves the times 07:10 and 13:10
-- **THEN** two tasks run `YadeManager.exe --run-scheduled` Monday to Friday at those times
+- **THEN** two tasks run `YaarManager.exe --run-scheduled` Monday to Friday at those times
 
 ### Requirement: Polling and statistics
 While the manager runs it SHALL start the automatic run every n minutes when polling is on, and collect the usage

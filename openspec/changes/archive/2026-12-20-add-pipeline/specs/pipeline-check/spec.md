@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Pull request check in the pipeline
-`yade review pipeline` SHALL run only the released rules on the pull request, save the review, post every finding not
+`yaar review pipeline` SHALL run only the released rules on the pull request, save the review, post every finding not
 commented yet and return exit code 2 when a finding is at or above `--fail-on` (default major), 1 when it could not
 check any released rule, else 0.
 
@@ -16,7 +16,7 @@ check any released rule, else 0.
 ### Requirement: Build variables and sign-in
 In a build the command SHALL take the repository and the pull request from `BUILD_REPOSITORY_URI` and
 `SYSTEM_PULLREQUEST_PULLREQUESTID` when they are not given, and sign in with `SYSTEM_ACCESSTOKEN` as bearer token when
-`YADE_AZDO_TOKEN` is not set.
+`YAAR_AZDO_TOKEN` is not set.
 
 #### Scenario: Build identity
 - **WHEN** only `SYSTEM_ACCESSTOKEN` is set

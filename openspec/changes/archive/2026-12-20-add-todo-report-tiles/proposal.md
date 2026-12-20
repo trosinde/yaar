@@ -2,7 +2,7 @@
 
 ## Why
 The design of To do (board "To do") shows how quality moves ("Crit + major · 8 weeks ▼ 8 pts · Open reporting →") and what the
-reviews of the day cost. To do has neither, so the start page says nothing about the effect of YADE. Gap A8 of the reconciliation
+reviews of the day cost. To do has neither, so the start page says nothing about the effect of YAAR. Gap A8 of the reconciliation
 of plan and software (owner, 20.12.2026).
 
 ## What Changes

@@ -22,5 +22,5 @@ hide in the side bar. As areas of their own they are one click away, show how mu
 
 - Capabilities `ui-design`, `manager-shell`, `manager-review` (deltas). Manager core and views. Decision 79, which changes decisions 49
   and 70. Guideline sections 2, 4 and 7; manual chapters 03, 04, 05, 06, 08 and 10.
-- Boards: "Train", "Review" and "To do" of the design canvas "YADE Navigation".
+- Boards: "Train", "Review" and "To do" of the design canvas "YAAR Navigation".
 - `manager.json` gets `LastReviewPage` and `LastTrainPage`; a file without them keeps working. No change to the command line.

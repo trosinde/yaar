@@ -1,8 +1,8 @@
 name: Release
 
-# Tag v<major>.<minor>.<patch>[-pre] -> yade.exe (win-x64, self-contained, single file) and the YADE Manager, signed
-# when the signing certificate secret exists (regular releases must be signed). Assets: the zip with yade.exe, skills,
-# docs, demo and the manual (for pipelines); one Velopack setup Yade-win-Setup.exe with manager, yade.exe and skills
+# Tag v<major>.<minor>.<patch>[-pre] -> yaar.exe (win-x64, self-contained, single file) and the YAAR Manager, signed
+# when the signing certificate secret exists (regular releases must be signed). Assets: the zip with yaar.exe, skills,
+# docs, demo and the manual (for pipelines); one Velopack setup YaarManager-win-Setup.exe with manager, yaar.exe and skills
 # plus its update feed (full package, RELEASES, releases.win.json, assets.win.json); the manual; SBOM; checksums.
 # Every release must carry the manager files: the manager's update check reads the newest release
 # (change add-manager-shell, requirement "One installer").
@@ -51,24 +51,24 @@ jobs:
           if ($env:TAG -notmatch '^v\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') { throw "Invalid tag: $env:TAG" }
 
       - name: Test
-        run: dotnet test Yade.slnx -c Release
+        run: dotnet test Yaar.slnx -c Release
 
       - name: Publish
         shell: pwsh
         run: |
           $version = $env:TAG.TrimStart('v')
-          dotnet publish src/Yade.Cli/Yade.Cli.csproj -c Release -r win-x64 --self-contained `
+          dotnet publish src/Yaar.Cli/Yaar.Cli.csproj -c Release -r win-x64 --self-contained `
             -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:Version=$version `
             -o artifacts/publish
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          if (-not (Test-Path artifacts/publish/yade.exe)) { throw 'yade.exe missing' }
-          if (-not (Test-Path artifacts/publish/skills/yade-gym/SKILL.md)) { throw 'skills missing' }
-          # The manager, self-contained; yade.exe (single file) and the skills join it in the package step
-          # (design D8: single-file yade.exe next to the manager, no shared runtime).
-          dotnet publish src/Yade.Manager/Yade.Manager.csproj -c Release -r win-x64 --self-contained -p:Version=$version `
+          if (-not (Test-Path artifacts/publish/yaar.exe)) { throw 'yaar.exe missing' }
+          if (-not (Test-Path artifacts/publish/skills/yaar-gym/SKILL.md)) { throw 'skills missing' }
+          # The manager, self-contained; yaar.exe (single file) and the skills join it in the package step
+          # (design D8: single-file yaar.exe next to the manager, no shared runtime).
+          dotnet publish src/Yaar.Manager/Yaar.Manager.csproj -c Release -r win-x64 --self-contained -p:Version=$version `
             -o artifacts/package
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          if (-not (Test-Path artifacts/package/YadeManager.exe)) { throw 'YadeManager.exe missing' }
+          if (-not (Test-Path artifacts/package/YaarManager.exe)) { throw 'YaarManager.exe missing' }
 
       - name: Sign
         shell: pwsh
@@ -90,8 +90,8 @@ jobs:
             $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" |
               Sort-Object FullName -Descending | Select-Object -First 1
             if (-not $signtool) { throw 'signtool.exe not found (Windows SDK).' }
-            $files = @('artifacts/publish/yade.exe', 'artifacts/package/YadeManager.exe') +
-              @(Get-ChildItem artifacts/package -Filter 'Yade.*.dll' | ForEach-Object FullName)
+            $files = @('artifacts/publish/yaar.exe', 'artifacts/package/YaarManager.exe') +
+              @(Get-ChildItem artifacts/package -Filter 'Yaar.*.dll' | ForEach-Object FullName)
             & $signtool.FullName sign /sha1 $cert.Thumbprint /s My /fd sha256 /tr http://timestamp.digicert.com /td sha256 @files
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             "SIGN_THUMBPRINT=$($cert.Thumbprint)" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
@@ -104,46 +104,48 @@ jobs:
         shell: pwsh
         run: |
           $version = $env:TAG.TrimStart('v')
-          ./build/Build-Manual.ps1 -Version $version -OutputDir artifacts/manual -Name "Yade-Manual-$version"
+          ./build/Build-Manual.ps1 -Version $version -OutputDir artifacts/manual -Name "Yaar-Manual-$version"
 
       - name: Package
         shell: pwsh
         run: |
           $version = $env:TAG.TrimStart('v')
-          $stage = "artifacts/stage/yade-$version"
+          $stage = "artifacts/stage/yaar-$version"
           New-Item -ItemType Directory -Force $stage | Out-Null
           Copy-Item artifacts/publish/* $stage -Recurse
           Copy-Item docs $stage/docs -Recurse
           Remove-Item $stage/docs/konzept -Recurse -Force
           Copy-Item demo $stage/demo -Recurse
           Copy-Item LICENSE, README.md $stage
-          Copy-Item "artifacts/manual/Yade-Manual-$version.pdf" $stage
+          Copy-Item "artifacts/manual/Yaar-Manual-$version.pdf" $stage
           New-Item -ItemType Directory -Force artifacts/release | Out-Null
-          Copy-Item "artifacts/manual/Yade-Manual-$version.pdf" artifacts/release
-          Compress-Archive -Path "$stage/*" -DestinationPath "artifacts/release/yade-$version-win-x64.zip"
+          Copy-Item "artifacts/manual/Yaar-Manual-$version.pdf" artifacts/release
+          Compress-Archive -Path "$stage/*" -DestinationPath "artifacts/release/yaar-$version-win-x64.zip"
 
       - name: Setup (Velopack)
         shell: pwsh
         run: |
           $version = $env:TAG.TrimStart('v')
           $package = 'artifacts/package'
-          Copy-Item artifacts/publish/yade.exe $package
+          Copy-Item artifacts/publish/yaar.exe $package
           Copy-Item artifacts/publish/skills $package/skills -Recurse
-          Copy-Item "artifacts/manual/Yade-Manual-$version.pdf" $package
-          if (-not (Test-Path $package/skills/yade-gym/SKILL.md)) { throw 'skills missing in the setup' }
+          Copy-Item "artifacts/manual/Yaar-Manual-$version.pdf" $package
+          if (-not (Test-Path $package/skills/yaar-gym/SKILL.md)) { throw 'skills missing in the setup' }
           dotnet tool restore
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $signArgs = @()
           if ($env:SIGN_THUMBPRINT) {
             $signArgs = @('--signParams', "/sha1 $env:SIGN_THUMBPRINT /s My /fd sha256 /tr http://timestamp.digicert.com /td sha256")
           }
-          dotnet vpk pack --packId Yade --packVersion $version --packDir $package --mainExe YadeManager.exe `
-            --packTitle 'YADE' --packAuthors 'YADE' --icon src/Yade.Manager/Assets/yade.ico --runtime win-x64 `
+          # The package id is the folder below %LOCALAPPDATA% that install and uninstall empty. It must never be the data
+          # folder (yaar), or projects and keys would be gone (decision 94).
+          dotnet vpk pack --packId YaarManager --packVersion $version --packDir $package --mainExe YaarManager.exe `
+            --packTitle 'YAAR' --packAuthors 'YAAR' --icon src/Yaar.Manager/Assets/yaar.ico --runtime win-x64 `
             --shortcuts StartMenuRoot `
             --outputDir artifacts/release --yes @signArgs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           # Velopack's portable zip contains Update.exe; the zip above is the portable form.
-          Remove-Item artifacts/release/Yade-win-Portable.zip -ErrorAction SilentlyContinue
+          Remove-Item artifacts/release/YaarManager-win-Portable.zip -ErrorAction SilentlyContinue
 
       - name: SBOM (CycloneDX)
         shell: pwsh
@@ -152,9 +154,9 @@ jobs:
           dotnet tool install --global CycloneDX --version 6.3.2
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet-CycloneDX build/sbom.slnf --output artifacts/sbom --filename sbom.cdx.json --output-format Json `
-            --spec-version 1.6 --set-name YADE --set-version $version
+            --spec-version 1.6 --set-name YAAR --set-version $version
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Copy-Item artifacts/sbom/sbom.cdx.json "artifacts/release/yade-$version-sbom.cdx.json"
+          Copy-Item artifacts/sbom/sbom.cdx.json "artifacts/release/yaar-$version-sbom.cdx.json"
 
       - name: Scan SBOM (Grype, fails on high or critical)
         uses: anchore/scan-action@v7.4.3
@@ -172,14 +174,14 @@ jobs:
           $files = @(Get-ChildItem artifacts/release -File | Sort-Object Name)
           $names = @($files | ForEach-Object Name)
           $required = [ordered]@{
-            'zip yade-<v>-win-x64.zip'        = '^yade-.+-win-x64\.zip$'
-            'setup Yade-win-Setup.exe'        = '^Yade-win-Setup\.exe$'
-            'full package Yade-<v>-full.nupkg' = '^Yade-.+-full\.nupkg$'
+            'zip yaar-<v>-win-x64.zip'        = '^yaar-.+-win-x64\.zip$'
+            'setup YaarManager-win-Setup.exe' = '^YaarManager-win-Setup\.exe$'
+            'full package YaarManager-<v>-full.nupkg' = '^YaarManager-.+-full\.nupkg$'
             'RELEASES'                        = '^RELEASES$'
             'releases.win.json'               = '^releases\.win\.json$'
             'assets.win.json'                 = '^assets\.win\.json$'
-            'manual Yade-Manual-<v>.pdf'      = '^Yade-Manual-.+\.pdf$'
-            'SBOM yade-<v>-sbom.cdx.json'     = '^yade-.+-sbom\.cdx\.json$'
+            'manual Yaar-Manual-<v>.pdf'      = '^Yaar-Manual-.+\.pdf$'
+            'SBOM yaar-<v>-sbom.cdx.json'     = '^yaar-.+-sbom\.cdx\.json$'
           }
           foreach ($entry in $required.GetEnumerator()) {
             if (-not ($names -cmatch $entry.Value)) { throw "Mandatory asset missing in artifacts/release: $($entry.Key)" }
@@ -189,5 +191,5 @@ jobs:
           $assets = @(Get-ChildItem artifacts/release -File | ForEach-Object FullName)
           $flags = @('--generate-notes', '--verify-tag')
           if ($env:TAG.Contains('-')) { $flags += '--prerelease' }
-          gh release create $env:TAG @assets --title "YADE $env:TAG" @flags
+          gh release create $env:TAG @assets --title "YAAR $env:TAG" @flags
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
