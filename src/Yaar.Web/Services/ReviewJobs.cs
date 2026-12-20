@@ -502,9 +502,8 @@ public sealed class ReviewScheduler(IServiceScopeFactory scopes, WorkspaceFactor
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<WebDb>();
         var projects = await db.Projects.AsNoTracking().ToListAsync(cancel).ConfigureAwait(false);
-        foreach (var project in projects.Where(p => Directory.Exists(paths.ProjectFolder(p.Name))))
+        foreach (var workspace in projects.Where(p => Directory.Exists(paths.ProjectFolder(p.Name))).Select(p => workspaces.Open(p, cancel)))
         {
-            var workspace = workspaces.Open(project, cancel);
             try
             {
                 await Task.Run(() => workspace.PruneCache(), cancel).ConfigureAwait(false);
