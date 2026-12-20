@@ -181,7 +181,7 @@ public sealed class AutomationController : ObservableObject
             {
                 _lastRun = now;
             }
-            else if (now - _lastRun.Value >= TimeSpan.FromMinutes(settings.PollMinutes))
+            else if (ReviewSchedule.IsDue(_lastRun, now, TimeSpan.FromMinutes(settings.PollMinutes)))
             {
                 Running = RunAsync("polling", now);
                 return;
