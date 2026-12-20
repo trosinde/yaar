@@ -219,9 +219,11 @@ public sealed class SettingsTransferTests : IDisposable
         _a.Service.Export(File, new SettingsExportOptions(Password, IncludeApiKey: true));
         _b.Variables["YADE_API_KEY"] = "synthetic-key-of-b"; // goes before the imported one
 
-        _b.Service.Import(_b.Service.Open(File, Password), ["Model source", "API key"]);
+        var result = _b.Service.Import(_b.Service.Open(File, Password), ["Model source", "API key"]);
 
         Assert.Equal(SetupService.NoSource, SetupService.CurrentModelSource(_b.Models).Choice);
+        Assert.Contains(result.Open, o => o.StartsWith("The environment variable YADE_API_KEY holds another API key", StringComparison.Ordinal));
+        Assert.DoesNotContain(result.Open, o => o.Contains("synthetic-key-of-b", StringComparison.Ordinal));
     }
 
     [Fact]

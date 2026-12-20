@@ -443,7 +443,13 @@ public sealed class SettingsTransferService
                 ApplySource(content, entries.Any(e => e.Kind == TransferKind.ApiKey), open);
                 return true;
             case TransferKind.ApiKey:
-                _environment.KeyStore!.Write(ProtectedKeyStore.Target(content.Source?.KeyVariable ?? SetupService.KeyVariable(_models)), content.ApiKey!);
+                var variable = content.Source?.KeyVariable ?? SetupService.KeyVariable(_models);
+                _environment.KeyStore!.Write(ProtectedKeyStore.Target(variable), content.ApiKey!);
+                if (_environment.Variables(variable) is { } set && !string.IsNullOrWhiteSpace(set) && set.Trim() != content.ApiKey)
+                {
+                    open.Add($"The environment variable {variable} holds another API key and goes before the imported one. Remove the variable to use the imported key.");
+                }
+
                 return true;
             case TransferKind.Project:
                 return ApplyProject(content.Projects.First(p => p.Name == entry.Name), folders, clones, open);

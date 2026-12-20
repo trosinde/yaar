@@ -78,7 +78,8 @@ YADE SHALL hold every value of a file to what the settings allow and SHALL show 
 - **THEN** the entry cannot be chosen and nothing is written or cloned for it
 
 ### Requirement: Key and endpoint belong together
-YADE SHALL NOT use a stored API key or one from the environment for an imported endpoint before the user confirmed it.
+YADE SHALL NOT use a stored API key or one from the environment for an imported endpoint before the user confirmed it. When an
+environment variable goes before the imported key, YADE SHALL say so.
 
 #### Scenario: Other endpoint without a key
 - **WHEN** the import changes the endpoint and brings no API key
