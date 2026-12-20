@@ -144,6 +144,51 @@ public sealed class ReportingServiceTests : IDisposable
             ReportingService.Observed(workflow, _fixture.Project)["DEMO-003"].ReadinessText);
     }
 
+    [Fact]
+    public void The_period_before_has_the_same_length()
+    {
+        Assert.Equal(new ReportPeriod(new DateOnly(2026, 10, 31), new DateOnly(2026, 11, 30)), ReportingService.Before(December));
+        Assert.Equal(new ReportPeriod(new DateOnly(2026, 11, 30), new DateOnly(2026, 11, 30)),
+            ReportingService.Before(new ReportPeriod(new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 1))));
+    }
+
+    [Fact]
+    public void Trend_per_rule_and_change_of_the_severe_share()
+    {
+        static QualityReport Report(ReportPeriod period, int reviewed, int severe, params QualityRuleRow[] rules) =>
+            new("demo", period, reviewed, reviewed, 0, severe, 0, severe, 0m, 0, [], [], [], rules, []);
+        static QualityRuleRow Row(string id, int with, int applicable) => new(id, "t", "L2", Severity.Major, with, applicable, null, 0m);
+        var before = Report(ReportingService.Before(December), 10, 3, Row("DEMO-001", 3, 10), Row("DEMO-002", 1, 10), Row("DEMO-004", 0, 0));
+        var now = Report(December, 10, 1, Row("DEMO-001", 1, 10), Row("DEMO-002", 2, 10), Row("DEMO-003", 1, 4), Row("DEMO-004", 0, 5));
+
+        var trends = ReportingService.Trends(now, before);
+        var comparison = new QualityComparison(before, trends, []);
+
+        Assert.Equal(new[] { "▼ 30 → 10 %", "▲ 10 → 20 %", "new", "new" }, trends.Select(t => t.ToString()));
+        Assert.Equal(-20, QualityComparison.Points(now, before));
+        Assert.Equal("▼ 20 pts against 2026-10-31 – 2026-11-30", comparison.SevereText(now));
+        Assert.Contains("| DEMO-001 | ▼ 30 → 10 % |", comparison.ToMarkdown(now), StringComparison.Ordinal);
+        Assert.Equal("no reviewed PR in 2026-10-31 – 2026-11-30", (comparison with { Before = Report(before.Period, 0, 0) }).SevereText(now));
+    }
+
+    [Fact]
+    public void Rule_changes_come_from_the_log_of_the_rule_repository()
+    {
+        const string log = "@2026-12-03\tNarrow applies_to of DEMO-001\nrules/code/no-silent-catch.md\nREADME.md\n\n@2026-12-01\tTwo rules\r\nrules/code/no-silent-catch.md\r\nrules/naming/naming-guideline.md\r\n";
+        var paths = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["rules/code/no-silent-catch.md"] = "DEMO-001",
+            ["rules/naming/naming-guideline.md"] = "DEMO-004",
+        };
+
+        var changes = ReportingService.ParseRuleChanges(log, paths);
+
+        Assert.Equal(new[] { "2026-12-03 DEMO-001", "2026-12-01 DEMO-001", "2026-12-01 DEMO-004" },
+            changes.Select(c => c.Day.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) + " " + c.RuleId));
+        Assert.Equal("Narrow applies_to of DEMO-001", changes[0].Subject);
+        Assert.Empty(new ReportingService(_fixture.Environment()).RuleChanges(_fixture.Project with { Rules = Path.Join(_fixture.Root, "no-git") }, December));
+    }
+
     [Theory]
     [InlineData("🟠 **[major | L2] DEMO-001 No silent catch**\n\nSwallowed.", "DEMO-001")]
     [InlineData("**[critical | L3] DEMO-003 Dispose**", "DEMO-003")]
