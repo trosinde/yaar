@@ -535,7 +535,7 @@ public sealed class ReportingService(YaarEnvironment environment)
     private static ReviewSelection Selection(QualityScope scope) => new(Status: scope == QualityScope.Released ? RuleStatus.Released : null);
 
     private static bool SameCommit(ReviewResult review, ReportPullRequest pr) =>
-        review.SourceCommit.Equals(pr.PullRequest.SourceCommit, StringComparison.OrdinalIgnoreCase);
+        ReviewSchedule.IsCurrent(review, pr.PullRequest);
 
     /// <summary>The saved review is at the current commit and ran every rule of the scope (or found it not applicable).</summary>
     private static bool Covers(ReviewResult review, ReportPullRequest pr, IReadOnlyList<string> rules)

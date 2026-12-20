@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.Json;
 using Yaar.Core;
 using Yaar.Core.Review;
 
@@ -116,7 +115,7 @@ public sealed class ReviewWorkflow : IDisposable
 
         var decided = TriageMatch.Assign(review.SourceCommit, review.Findings, Decisions(pr.Id), tolerance);
         var undecided = review.Findings.Count(f => !decided.ContainsKey(f.Number));
-        return new PullRequestRow(pr, review, !pr.SourceCommit.Equals(review.SourceCommit, StringComparison.OrdinalIgnoreCase),
+        return new PullRequestRow(pr, review, !ReviewSchedule.IsCurrent(review, pr),
             review.Findings.Count, undecided);
     }
 
@@ -172,7 +171,7 @@ public sealed class ReviewWorkflow : IDisposable
         {
             cancel.ThrowIfCancellationRequested();
             ReviewRunLine line;
-            if (skipUnchanged && SavedReview(pr.Id) is { } saved && saved.SourceCommit.Equals(pr.SourceCommit, StringComparison.OrdinalIgnoreCase))
+            if (skipUnchanged && ReviewSchedule.IsCurrent(SavedReview(pr.Id), pr))
             {
                 line = new ReviewRunLine(pr.Id, pr.Title, "unchanged, result kept", true, false);
             }
@@ -473,33 +472,7 @@ public sealed class ReviewWorkflow : IDisposable
     public IReadOnlyList<PullRequestThread> Threads(int pullRequest) => _service.Threads(pullRequest);
 
     /// <summary>All saved reviews of the project's repository with the time they were saved.</summary>
-    public IReadOnlyList<(ReviewResult Review, DateTimeOffset Saved)> SavedReviews()
-    {
-        var list = new List<(ReviewResult, DateTimeOffset)>();
-        if (!Directory.Exists(Reviews))
-        {
-            return list;
-        }
-
-        var prefix = Path.GetFileName(ReviewStore.PathOf(Reviews, _project.Repository, 0)).Replace("pr0.json", "pr", StringComparison.Ordinal);
-        foreach (var file in Directory.EnumerateFiles(Reviews, prefix + "*.json"))
-        {
-            var number = Path.GetFileNameWithoutExtension(file)[prefix.Length..];
-            if (int.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out var pr))
-            {
-                try
-                {
-                    list.Add((_service.Load(pr), File.GetLastWriteTimeUtc(file)));
-                }
-                catch (Exception ex) when (ex is InvalidOperationException or IOException or JsonException)
-                {
-                    // A broken file is left out of the reports.
-                }
-            }
-        }
-
-        return list;
-    }
+    public IReadOnlyList<(ReviewResult Review, DateTimeOffset Saved)> SavedReviews() => ReviewStore.Latest(Reviews, _project.Repository);
 
     /// <summary>The decisions on a pull request: those made on this computer and those of the team on the branch
     /// <c>yaar-stats</c> (read by <see cref="Sync"/>); per finding and commit only the newest of each person, line for

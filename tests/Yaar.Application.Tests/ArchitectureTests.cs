@@ -118,6 +118,16 @@ public sealed partial class ArchitectureTests
         Assert.Empty(OwnFiles.Keys.Where(f => !writing.Contains(f)));
     }
 
+    /// <summary>Change unify-review-schedule: "reviewed already?" was answered in seven places. Only <c>ReviewSchedule</c> compares the commit of
+    /// a saved review with the one of the pull request.</summary>
+    [Theory]
+    [InlineData("Yaar.Application")]
+    [InlineData("Yaar.Cli")]
+    [InlineData("Yaar.Manager.Core")]
+    [InlineData("Yaar.Web")]
+    public void Only_the_schedule_says_whether_a_review_is_current(string project) =>
+        Assert.Empty(LinesIn(project, CommitComparison()).Where(l => !l.StartsWith("ReviewSchedule.cs:", StringComparison.Ordinal)));
+
     private static List<string> InfrastructureIn(string project) => LinesIn(project, Infrastructure());
 
     private static List<string> LinesIn(string project, Regex pattern) =>
@@ -140,6 +150,9 @@ public sealed partial class ArchitectureTests
 
     [GeneratedRegex(@"\bFile\.(Write|Append|Create|Open|Move|Copy|Replace)\w*\(|new\s+(FileStream|StreamWriter)\b")]
     private static partial Regex FileWrite();
+
+    [GeneratedRegex(@"(\bpr|[pP]ullRequest|\bp)\.SourceCommit\b.*\.Equals|\.Equals\(.*(\bpr|[pP]ullRequest|\bp)\.SourceCommit\b")]
+    private static partial Regex CommitComparison();
 
     private static string[] References(string project) =>
         XDocument.Load(Path.Join(Root, project)).Descendants("ProjectReference")

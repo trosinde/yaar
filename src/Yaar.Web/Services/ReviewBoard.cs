@@ -32,7 +32,7 @@ public sealed class ReviewBoard(WebDb db, WorkspaceFactory workspaces, ReviewJob
         var rows = open.Select(p =>
         {
             var review = saved.FirstOrDefault(s => s.Repository == p.Repository && s.PullRequest == p.PullRequest.Id);
-            var current = review is not null && string.Equals(review.SourceCommit, p.PullRequest.SourceCommit, StringComparison.OrdinalIgnoreCase);
+            var current = ReviewSchedule.IsCurrent(review?.SourceCommit, p.PullRequest);
             return new BoardRow(IndexOf(repositories, p.Repository), p.Repository, p.PullRequest, review, current, review?.Findings ?? 0, review?.Decided ?? 0,
                 _jobs.IsActive(project.Id, p.Repository, p.PullRequest.Id));
         }).ToList();

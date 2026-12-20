@@ -251,37 +251,13 @@ public sealed class ProjectWorkspace
         var tolerance = FindingDecisions.ToleranceOf(RulesFolder);
         foreach (var repository in _settings.CodeRepositories)
         {
-            var folder = Path.GetDirectoryName(ReviewStore.PathOf(ReviewsFolder, repository, 1));
-            if (folder is null || !Directory.Exists(folder))
-            {
-                continue;
-            }
-
-            foreach (var file in Directory.EnumerateFiles(folder, "*.json"))
-            {
-                var name = Path.GetFileNameWithoutExtension(file);
-                var digits = string.Concat(name.Reverse().TakeWhile(char.IsDigit).Reverse());
-                if (digits.Length == 0 || !int.TryParse(digits, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var id)
-                    || ReviewStore.PathOf(ReviewsFolder, repository, id) != file)
-                {
-                    continue;
-                }
-
-                try
-                {
-                    var result = ReviewStore.Load(ReviewsFolder, repository, id);
-                    list.Add(new SavedReviewInfo(repository, id, result.Title, result.Author, result.SourceCommit, File.GetLastWriteTimeUtc(file),
-                        result.Findings.Count(f => f.Severity == Severity.Critical),
-                        result.Findings.Count(f => f.Severity == Severity.Major),
-                        result.Findings.Count(f => f.Severity == Severity.Minor),
-                        result.Errors,
-                        decisions is null ? 0 : TriageMatch.Assign(result.SourceCommit, result.Findings, decisions(repository, id), tolerance).Count));
-                }
-                catch (Exception ex) when (ex is InvalidOperationException or System.Text.Json.JsonException or IOException)
-                {
-                    // A damaged file is skipped; the next review overwrites it.
-                }
-            }
+            list.AddRange(ReviewStore.Latest(ReviewsFolder, repository).Select(r => new SavedReviewInfo(repository, r.Review.PullRequest, r.Review.Title,
+                r.Review.Author, r.Review.SourceCommit, r.Saved,
+                r.Review.Findings.Count(f => f.Severity == Severity.Critical),
+                r.Review.Findings.Count(f => f.Severity == Severity.Major),
+                r.Review.Findings.Count(f => f.Severity == Severity.Minor),
+                r.Review.Errors,
+                decisions is null ? 0 : TriageMatch.Assign(r.Review.SourceCommit, r.Review.Findings, decisions(repository, r.Review.PullRequest), tolerance).Count)));
         }
 
         return [.. list.OrderByDescending(r => r.Saved)];
@@ -333,8 +309,7 @@ public sealed class ProjectWorkspace
     public bool NeedsReview(WorkspacePullRequest pullRequest)
     {
         ArgumentNullException.ThrowIfNull(pullRequest);
-        var saved = Load(pullRequest.Repository, pullRequest.PullRequest.Id);
-        return saved is null || !string.Equals(saved.SourceCommit, pullRequest.PullRequest.SourceCommit, StringComparison.OrdinalIgnoreCase);
+        return !ReviewSchedule.IsCurrent(Load(pullRequest.Repository, pullRequest.PullRequest.Id), pullRequest.PullRequest);
     }
 
     /// <summary>Clones the rule repository when there is no clone yet; an existing clone stays as it is (local commits

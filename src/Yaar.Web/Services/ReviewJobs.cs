@@ -300,7 +300,7 @@ public sealed class ReviewScheduler(IServiceScopeFactory scopes, WorkspaceFactor
 {
     private readonly ConcurrentDictionary<int, DateTimeOffset> _lastLook = new();
     private readonly ConcurrentDictionary<int, DateTimeOffset> _lastStats = new();
-    private DateTimeOffset _lastCleanUp = DateTimeOffset.MinValue;
+    private DateTimeOffset? _lastCleanUp;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -329,7 +329,7 @@ public sealed class ReviewScheduler(IServiceScopeFactory scopes, WorkspaceFactor
         var now = time.GetUtcNow();
         foreach (var project in await db.Projects.AsNoTracking().ToListAsync(cancel).ConfigureAwait(false))
         {
-            if (_lastStats.TryGetValue(project.Id, out var last) && now - last < TimeSpan.FromDays(1))
+            if (_lastStats.TryGetValue(project.Id, out var last) && !ReviewSchedule.IsDue(last, now, TimeSpan.FromDays(1)))
             {
                 continue;
             }
@@ -348,7 +348,7 @@ public sealed class ReviewScheduler(IServiceScopeFactory scopes, WorkspaceFactor
     public async Task CleanUpAsync(CancellationToken cancel)
     {
         var now = time.GetUtcNow();
-        if (now - _lastCleanUp < TimeSpan.FromDays(1))
+        if (!ReviewSchedule.IsDue(_lastCleanUp, now, TimeSpan.FromDays(1)))
         {
             return;
         }
@@ -383,7 +383,7 @@ public sealed class ReviewScheduler(IServiceScopeFactory scopes, WorkspaceFactor
         var now = time.GetUtcNow();
         foreach (var project in await db.Projects.AsNoTracking().Where(p => p.AutoReview).ToListAsync(cancel).ConfigureAwait(false))
         {
-            if (_lastLook.TryGetValue(project.Id, out var last) && now - last < TimeSpan.FromMinutes(project.PollMinutes))
+            if (_lastLook.TryGetValue(project.Id, out var last) && !ReviewSchedule.IsDue(last, now, TimeSpan.FromMinutes(project.PollMinutes)))
             {
                 continue;
             }

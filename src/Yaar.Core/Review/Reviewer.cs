@@ -331,6 +331,29 @@ public static class ReviewStore
         return [.. found.OrderBy(f => f.Saved).Select(f => f.Review)];
     }
 
+    /// <summary>The latest review of every pull request of a repository with the time it was saved; a damaged file is left out, the next
+    /// review writes it again.</summary>
+    public static IReadOnlyList<(ReviewResult Review, DateTimeOffset Saved)> Latest(string folder, string repositoryUrl)
+    {
+        if (!Directory.Exists(folder))
+        {
+            return [];
+        }
+
+        var prefix = CacheLayout.Key(new Uri(repositoryUrl)) + "-pr";
+        var list = new List<(ReviewResult, DateTimeOffset)>();
+        foreach (var file in Directory.EnumerateFiles(folder, prefix + "*.json"))
+        {
+            if (int.TryParse(Path.GetFileNameWithoutExtension(file)[prefix.Length..], NumberStyles.None, CultureInfo.InvariantCulture, out _)
+                && Read(file) is { } review)
+            {
+                list.Add((review, File.GetLastWriteTimeUtc(file)));
+            }
+        }
+
+        return list;
+    }
+
     private static void SaveHistory(string folder, ReviewResult result, string json)
     {
         var name = new string(result.SourceCommit.Where(char.IsAsciiLetterOrDigit).ToArray());
