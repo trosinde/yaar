@@ -40,11 +40,15 @@ public sealed class WaitingCounts
     /// <summary>All rules of the project.</summary>
     public int Rules { get; private set; }
 
+    /// <summary>Open pull requests with findings waiting for a decision, for "Go through findings" in the tray.</summary>
+    public IReadOnlyList<int> FindingPullRequests { get; private set; } = [];
+
     /// <summary>Another project: nothing is known yet.</summary>
     public void Reset(string? project)
     {
         _project = project;
         _ruleRows = [];
+        FindingPullRequests = [];
         (Findings, WaitingRules, PullRequests, Rules) = (0, 0, 0, 0);
         Changed?.Invoke(this, EventArgs.Empty);
     }
@@ -60,6 +64,7 @@ public sealed class WaitingCounts
 
         PullRequests = rows.Count;
         Findings = rows.Where(r => r.Waits).Sum(r => r.Undecided);
+        FindingPullRequests = [.. rows.Where(r => r.Waits && r.Undecided > 0).Select(r => r.PullRequest.Id)];
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
