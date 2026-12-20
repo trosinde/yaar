@@ -40,9 +40,9 @@
 | `yade review pipeline <root> [--repo <url>] [--pr <id>] [--category <name>] [--fail-on major\|critical\|minor\|none] [--no-comments]` | pull request check in the build pipeline: released rules, posts their findings, fails the build (chapter 14) |
 | `yade stats collect [--project <name>]` | move the usage notes of reviews into branch `yade-stats` of the rule repository |
 | `yade stats show <root> [--since <yyyy-MM-dd>] [--json]` | per rule: reviews, applicable, findings, tokens, cost, marks (chapter 13) |
-| `yade report quality <root> [--from <date>] [--to <date>] [--open-prs] [--review-new [--yes]]` | quality report over the saved reviews; `--review-new` reviews pull requests without a review first (chapter 13) |
+| `yade report quality <root> [--from <date>] [--to <date>] [--open-prs] [--mine] [--review-new [--yes]]` | quality report over the saved reviews; `--review-new` reviews pull requests without a review first (chapter 13) |
 | `yade report effectiveness <root> [--from <date>] [--threads]` | rule effectiveness with decisions, precision, marks and readiness |
-| `yade report coverage <root> [--from <date>] [--to <date>] [--group <reviewer group>]` | review coverage of the completed pull requests |
+| `yade report coverage <root> [--from <date>] [--to <date>] [--group <reviewer group>] [--mine]` | review coverage of the completed pull requests |
 | `yade report costs <root> [--planned-rules <n>] [--refresh]` | costs of execution and training of the whole team |
 | `yade report … [--format md\|json] [--out <file>]` | every report as Markdown (default) or JSON (costs: `csv`), on the screen or into a file |
 | `yade cache list` / `prune [--older-than <days>] [--max-size <GB>]` | local repository cache |

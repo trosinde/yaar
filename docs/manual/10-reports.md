@@ -13,7 +13,9 @@ Where does pull request quality stand against the **released** rules?
 
 ![The quality report: 18 % of the pull requests with critical or major, 0.4 findings per reviewed pull request, cost of the report, pull requests per month by worst finding, findings by level, hotspots by path](images/quality-report.png)
 
-Completed pull requests count by their close date, open ones by creation ("with open pull requests"). The plan above
+Completed pull requests count by their close date, open ones by creation ("with open pull requests"). **Mine** keeps only
+your own pull requests – those of the person signed in to Azure DevOps – so authors can look at their own work; the
+report never names other people. The plan above
 the cards says how many pull requests the period has and how many are reviewed. **Review n new PRs · ≈ …** asks once
 and reviews those without a saved review at their current commit – completed ones with the released rules, open ones
 with observe and released, so their observe findings still reach "Go through findings". Unchanged pull requests are
@@ -87,9 +89,9 @@ How many completed pull requests had a human review – and what did YADE find w
 
 **Reviewer group** is a group of Azure DevOps, picked from the groups that voted in the period (or typed, for example
 `[Demo]\Architecture`); it is kept per project. Without a group the card says **With a human review**. A pull request counts as reviewed when the group voted, or someone voted for it; without a group, any vote but
-the author's counts. Per month: with a review of the group, or YADE only. The table lists pull requests merged without
-such a review where YADE found critical or major, with their folder and, with teams in the project settings, their team.
-Persons are not ranked.
+the author's counts. **Mine** keeps only your own pull requests. Per month: with a review of the group, or YADE only. The
+table lists pull requests merged without such a review where YADE found critical or major, with their folder and, with
+teams in the project settings, their team. Persons are not ranked.
 
 ## Costs
 

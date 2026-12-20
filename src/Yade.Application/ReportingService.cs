@@ -401,6 +401,29 @@ public sealed class ReportingService(YadeEnvironment environment)
         return new QualityPlan(period, list, fresh, estimate.Calls, usd);
     }
 
+    /// <summary>The person signed in to Azure DevOps (the Windows user when the server names none), whose pull requests
+    /// "Mine" keeps (change add-report-mine).</summary>
+    public string Me(Project project)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        using var workflow = new ReviewWorkflow(environment, project);
+        return workflow.Me().Name;
+    }
+
+    /// <summary>Only the pull requests of <paramref name="author"/> ("Mine"): authors see their own pull requests, nobody
+    /// else's are named (change add-report-mine).</summary>
+    public static QualityPlan Mine(QualityPlan plan, string author)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        ArgumentException.ThrowIfNullOrWhiteSpace(author);
+        bool Own(ReportPullRequest p) => string.Equals(p.PullRequest.Author, author, StringComparison.OrdinalIgnoreCase);
+        var own = plan.PullRequests.Where(Own).ToList();
+        var fresh = plan.New.Where(Own).ToList();
+        var calls = plan.New.Count == 0 ? 0 : plan.Calls * fresh.Count / plan.New.Count;
+        decimal? usd = plan.EstimatedUsd is { } all && plan.New.Count > 0 ? all * fresh.Count / plan.New.Count : null;
+        return new QualityPlan(plan.Period, own, fresh, calls, usd);
+    }
+
     /// <summary>Reviews the new pull requests of <paramref name="plan"/>: completed ones with the released rules, open
     /// ones with observe and released (so the finding queue keeps its observe findings). Unchanged ones are skipped,
     /// so an interrupted run continues where it stopped.</summary>
@@ -537,11 +560,12 @@ public sealed class ReportingService(YadeEnvironment environment)
 
     /// <summary>The quality report of the period before <paramref name="now"/>'s, from the saved reviews only (nothing is
     /// reviewed), the trend per rule and the commits of the rule repository that changed a rule in the period.</summary>
-    public QualityComparison Compare(Project project, QualityReport now, bool includeOpen, DateOnly today)
+    public QualityComparison Compare(Project project, QualityReport now, bool includeOpen, DateOnly today, string? author = null)
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(now);
-        var before = Quality(project, PlanQuality(project, Before(now.Period), includeOpen), today);
+        var plan = PlanQuality(project, Before(now.Period), includeOpen);
+        var before = Quality(project, author is null ? plan : Mine(plan, author), today);
         return new QualityComparison(before, Trends(now, before), RuleChanges(project, now.Period));
     }
 
@@ -718,13 +742,16 @@ public sealed class ReportingService(YadeEnvironment environment)
         Effectiveness(project, null).Rules.FirstOrDefault(r => r.RuleId == ruleId);
 
     /// <summary>"Review coverage" over the pull requests completed in <paramref name="period"/>; a pull request has a
-    /// review when <paramref name="group"/> (or, without a group, anyone but the author) voted.</summary>
-    public CoverageReport Coverage(Project project, ReportPeriod period, string? group, DateOnly today)
+    /// review when <paramref name="group"/> (or, without a group, anyone but the author) voted. With
+    /// <paramref name="author"/> only that person's pull requests count ("Mine").</summary>
+    public CoverageReport Coverage(Project project, ReportPeriod period, string? group, DateOnly today, string? author = null)
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(period);
         using var workflow = new ReviewWorkflow(environment, project);
-        var completed = workflow.Completed(period.Start).Where(p => period.Contains(p.Closed)).ToList();
+        var completed = workflow.Completed(period.Start)
+            .Where(p => period.Contains(p.Closed) && (author is null || string.Equals(p.PullRequest.Author, author, StringComparison.OrdinalIgnoreCase)))
+            .ToList();
         var saved = workflow.SavedReviews().ToDictionary(s => s.Review.PullRequest, s => s.Review);
         bool Reviewed(CompletedPullRequest pr) => pr.Reviewers.Any(v => v.Vote != 0 && (string.IsNullOrWhiteSpace(group)
             ? !string.Equals(v.Name, pr.PullRequest.Author, StringComparison.OrdinalIgnoreCase) && !v.IsGroup
