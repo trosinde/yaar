@@ -18,6 +18,67 @@ public sealed class ReportingServiceTests : IDisposable
 
     private ReportingService Service() => new(_fixture.Environment());
 
+    // Change fix-quality-report-rule-scope: observe rules in scope, covered reviews, no fake zero.
+
+    private void OnlyObserveRules()
+    {
+        var file = Path.Join(_fixture.Rules, "rules", "naming", "naming-guideline.md");
+        File.WriteAllText(file, File.ReadAllText(file).Replace("status: released", "status: observe", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Quality_scope_defaults_to_observe_without_released_rules_and_marks_observe_findings()
+    {
+        OnlyObserveRules();
+        var service = Service();
+
+        var plan = service.PlanQuality(_fixture.Project, December, includeOpen: true);
+        Assert.Equal((QualityScope.ReleasedAndObserve, false), (plan.Scope, plan.HasReleased));
+        Assert.Equal(new[] { "DEMO-003", "DEMO-004" }, plan.RulesInScope);
+        service.RunQuality(_fixture.Project, plan, 4, "0.0.0-test", cancel: TestContext.Current.CancellationToken);
+
+        var report = service.Quality(_fixture.Project, service.PlanQuality(_fixture.Project, December, includeOpen: true), Today);
+        Assert.Equal(3, report.Reviewed);
+        Assert.True(report.ObserveFindings > 0);
+        Assert.Equal(report.Critical + report.Major + report.Minor, report.ObserveFindings);
+        Assert.True(Assert.Single(report.Rules, r => r.RuleId == "DEMO-004").Observe);
+        Assert.Equal("DEMO-004 · observe", report.Rules.Single(r => r.RuleId == "DEMO-004").Label);
+        Assert.Contains("released and observe rules", report.ToMarkdown(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Quality_with_released_scope_and_no_released_rule_reviews_nothing()
+    {
+        OnlyObserveRules();
+        var service = Service();
+
+        var plan = service.PlanQuality(_fixture.Project, December, includeOpen: true, QualityScope.Released);
+        var lines = service.RunQuality(_fixture.Project, plan, 4, "0.0.0-test", cancel: TestContext.Current.CancellationToken);
+        var report = service.Quality(_fixture.Project, plan, Today);
+
+        Assert.True(plan.NoRuleInScope);
+        Assert.Empty(plan.New);
+        Assert.Empty(lines);
+        Assert.Equal((true, 0, 0), (report.NoRuleInScope, report.Reviewed, report.Months.Count));
+        Assert.Equal("No rule in scope", report.EmptyText);
+    }
+
+    [Fact]
+    public void Quality_reuses_the_review_run_and_reviews_completed_pull_requests_again_for_observe()
+    {
+        var service = Service();
+        var released = service.PlanQuality(_fixture.Project, December, includeOpen: true);
+        Assert.Equal(QualityScope.Released, released.Scope);
+        service.RunQuality(_fixture.Project, released, 4, "0.0.0-test", cancel: TestContext.Current.CancellationToken);
+
+        // The open pull request 42 ran with observe and released rules; the completed ones with the released rules only.
+        var both = service.PlanQuality(_fixture.Project, December, includeOpen: true, QualityScope.ReleasedAndObserve);
+
+        Assert.Equal(new[] { 41, 40 }, both.New.Select(p => p.PullRequest.Id));
+        Assert.Equal(1, both.Covered);
+        Assert.Equal(1, service.Quality(_fixture.Project, both, Today).Reviewed);
+    }
+
     [Fact]
     public void Quality_report_reviews_new_pull_requests_once_and_counts_released_findings()
     {
