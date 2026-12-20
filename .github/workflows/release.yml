@@ -166,6 +166,18 @@ jobs:
           severity-cutoff: high
           output-format: table
 
+      - name: Check names and signer
+        shell: pwsh
+        run: |
+          # Change finish-yaar-deliverables (design D3): every file carries the product name, every program is signed
+          # with build/signing/Yaar.cer. Without the signing secret (pre-release) only the names are checked.
+          $binaries = @('artifacts/publish/yaar.exe', 'artifacts/package/YaarManager.exe') +
+            @(Get-ChildItem artifacts/package -Filter 'Yaar.*.dll' | ForEach-Object FullName)
+          $unsigned = @{}
+          if (-not $env:SIGN_THUMBPRINT) { $unsigned = @{ Unsigned = $true } }
+          ./build/Test-ReleaseFiles.ps1 -Folder artifacts/release -Binaries $binaries -Certificate build/signing/Yaar.cer @unsigned
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Checksums and release
         shell: pwsh
         env:
