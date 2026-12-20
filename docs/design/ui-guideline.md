@@ -174,15 +174,15 @@ Benutzerverwaltung".
 | `Components/Layout/CommandBlock.razor` | a command to copy: title, the command in a code block, button "Copy" |
 | `Components/Pages/Setup.razor` | Zugang · erster Start, erster Server-Admin, Zertifikat erzeugt |
 | `Components/Pages/Login.razor` | Zugang · Anmelden |
-| `Components/Pages/Todo.razor` | To do (board "To do" of "YAAR Navigation"), blocks Review and Train; card "Today" for admins of the project |
+| `Components/Pages/Todo.razor` | To do (board "To do" of "YAAR Navigation"), blocks Review and Train with the rules ready for released; card "Today" for admins of the project |
 | `Components/Pages/Review.razor` | Arbeiten · Review im Web: open pull requests, "Review selected" only for admins of the project, estimate card with "Start" before the jobs |
 | `Components/Pages/LastRun.razor` | Review · last run (as in the manager) |
-| `Components/Pages/Findings.razor` | Review · going through findings: Post, Wrong with a reason, Skip |
+| `Components/Pages/Findings.razor` | Review · going through findings: Post, Wrong with a reason, Skip; "Report a missed problem" |
 | `Components/Pages/Jobs.razor` | jobs list: reviews running in the container |
-| `Components/Pages/Train.razor` | Train · rules (as in the manager): next step, measure with estimate card, update, commit and push |
-| `Components/Pages/RuleGym.razor` | Train · gym of one rule: result table, measure with estimate card, release as observe or released |
+| `Components/Pages/Train.razor` | Train · rules (as in the manager): next step, "ready for released", measure and "Measure untested" with estimate card, write examples and wiki pages, update, commit and push |
+| `Components/Pages/RuleGym.razor` | Train · gym of one rule: result table, readiness for released, measure with estimate card (also from "Back to gym"), release as observe or released |
 | `Components/Pages/Reporting/Quality.razor` | Reporting · Quality (board NO-Report in the web frame): options in the address, cards, months and levels as bars, by rule, notable pull requests, downloads, "Review new pull requests" with estimate for admins |
-| `Components/Pages/Reporting/Effectiveness.razor` | Reporting · Rule effectiveness (as in the manager): readiness of observe rules, table per rule, threads and statistics for admins |
+| `Components/Pages/Reporting/Effectiveness.razor` | Reporting · Rule effectiveness (as in the manager): readiness of observe rules with "Release as released" and "Back to gym" for admins, table per rule, threads and statistics for admins |
 | `Components/Pages/Reporting/Costs.razor` | Reporting · Costs and "Rule development" (boards of the manager in the web frame): chart per month, years, months, rules of a month, planned rules; admins only |
 | `Components/Pages/Reporting/Coverage.razor` | Reporting · Coverage (board NO-Coverage): reviewer group, cards, months, merged without a review of the group |
 | `Components/Pages/Account/MyAccount.razor` | Arbeiten · Mein Konto |

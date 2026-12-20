@@ -3,6 +3,7 @@
 @inherits WebPage
 @inject ReviewBoard Board
 @inject DecisionSharing Sharing
+@inject WorkspaceFactory Workspaces
 @* Review · go through findings: each finding with its place and fix; Post, Wrong (with a reason) or Skip. Every person of
    the project decides, reviewers included (decision 81). *@
 
@@ -105,6 +106,25 @@
                     }
                 </div>
             </EditForm>
+            <EditForm Model="Miss" method="post" FormName="missed" OnSubmit="MissedAsync">
+                <section class="card" aria-label="Report a missed problem" style="margin-top:20px">
+                    <h2>Report a missed problem</h2>
+                    <p class="hint">A problem a rule of this review did not find becomes a bad test case of this pull request in the rule folder. Measure the rule again to see whether it finds it.</p>
+                    <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end">
+                        <label class="field">Rule
+                            <select class="input" name="Miss.Rule">
+                                @foreach (var rule in _review.Rules)
+                                {
+                                    <option value="@rule">@rule</option>
+                                }
+                            </select>
+                        </label>
+                        <label class="field" style="min-width:320px">File<input class="input" name="Miss.File" placeholder="src/Orders/Worker.cs" /></label>
+                        <label class="field" style="max-width:140px">Line<input class="input" name="Miss.Line" inputmode="numeric" /></label>
+                        <button type="submit" class="btn">Add bad case</button>
+                    </div>
+                </section>
+            </EditForm>
         }
     </ChildContent>
 </Shell>
@@ -126,9 +146,13 @@
     [SupplyParameterFromForm]
     private DecisionInput Input { get; set; } = default!;
 
+    [SupplyParameterFromForm(FormName = "missed")]
+    private MissedInput Miss { get; set; } = default!;
+
     protected override async Task OnPageAsync()
     {
         Input ??= new DecisionInput();
+        Miss ??= new MissedInput();
         await LoadAsync();
     }
 
@@ -171,6 +195,57 @@
         (_error, var done) = await Board.DecideAsync(Project, _repository, PullRequest, parts[2], decision, FormValues.Get(HttpContext, $"reason-{number}"), change, Rights.UserName);
         _message = _error is null ? $"Finding {number}: {done}" : null;
         await LoadAsync();
+    }
+
+    /// <summary>"Report a missed problem" (change add-web-train-parity): whoever decides on findings adds a bad case; only a
+    /// rule of this review, the file as a path in the repository, an optional line.</summary>
+    private async Task MissedAsync()
+    {
+        if (Project is null || _repository is null || _review is null)
+        {
+            return;
+        }
+
+        var rule = (Miss.Rule ?? "").Trim();
+        if (!_review.Rules.Contains(rule, StringComparer.Ordinal))
+        {
+            _error = "Choose a rule of this review.";
+            return;
+        }
+
+        int? line = null;
+        if (!string.IsNullOrWhiteSpace(Miss.Line))
+        {
+            if (!int.TryParse(Miss.Line.Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var number))
+            {
+                _error = "The line is a number.";
+                return;
+            }
+
+            line = number;
+        }
+
+        var project = Project;
+        var repository = _repository;
+        var file = Miss.File ?? "";
+        try
+        {
+            var added = await Task.Run(() => Workspaces.Open(project).Missed(repository, PullRequest, rule, file, line));
+            _message = $"Added as a case of {added.RuleId}: {added.Name}. Commit and push under Train sends it to the rule repository.";
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or ArgumentException)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private sealed class MissedInput
+    {
+        public string? Rule { get; set; }
+
+        public string? File { get; set; }
+
+        public string? Line { get; set; }
     }
 
     private sealed class DecisionInput

@@ -145,6 +145,11 @@ public sealed partial class ReviewTests : IAsyncDisposable
         await reviewer.GetByRole(AriaRole.Button, new() { Name = "Skip instead" }).First.ClickAsync();
         await Assertions.Expect(reviewer.GetByText("Comment withdrawn.")).ToBeVisibleAsync();
         await Assertions.Expect(reviewer.GetByText("skipped by vera").First).ToBeVisibleAsync();
+
+        // A problem the rule did not find becomes a bad case (change add-web-train-parity), for reviewers too.
+        await reviewer.GetByLabel("File", new() { Exact = true }).FillAsync("src/Orders/Worker.cs");
+        await reviewer.GetByRole(AriaRole.Button, new() { Name = "Add bad case" }).ClickAsync();
+        await Assertions.Expect(reviewer.GetByText("Added as a case of")).ToBeVisibleAsync();
         await Browser.SignOutAsync(reviewer);
     }
 

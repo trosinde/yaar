@@ -28,6 +28,12 @@
                         @if (_canChange)
                         {
                             <div class="actions">
+                                @if (Project.HasModelAccess && _untested.Count > 0)
+                                {
+                                    <button type="submit" name="Input.Action" value="untested" class="btn">Measure untested</button>
+                                }
+                                <button type="submit" name="Input.Action" value="examples" class="btn">Write examples</button>
+                                <button type="submit" name="Input.Action" value="wiki" class="btn">Write wiki pages</button>
                                 <button type="submit" name="Input.Action" value="update" class="btn">Update rules</button>
                                 <button type="submit" name="Input.Action" value="push" class="btn primary" disabled="@(!_toPush)">Commit and push</button>
                             </div>
@@ -37,14 +43,14 @@
                     @if (_estimate is not null)
                     {
                         <section class="card" aria-label="Confirm the measurement" data-testid="confirm">
-                            <h2>@($"Measure {_measureRule}?")</h2>
+                            <h2 style="white-space:pre-line">@_question</h2>
                             <p data-testid="estimate">@_estimate.Text</p>
                             @if (_estimate.BasisText is { } basis)
                             {
                                 <p class="hint">@basis</p>
                             }
                             <input type="hidden" name="Input.Token" value="@_token" />
-                            <div class="actions"><button type="submit" name="Input.Action" value="@($"start-measure:{_measureRule}")" class="btn primary">Start</button><a class="btn" href="/train">Cancel</a></div>
+                            <div class="actions"><button type="submit" name="Input.Action" value="@_startValue" class="btn primary">Start</button><a class="btn" href="/train">Cancel</a></div>
                         </section>
                     }
                     @if (_message is not null)
@@ -86,7 +92,7 @@
                                     {
                                         <tr>
                                             <th scope="row"><span class="mono subtle">@row.Id</span> @row.Title<div class="hint">@row.Category</div></th>
-                                            <td>@row.Status</td>
+                                            <td>@row.Status@if (_ready.Contains(row.Id)) { <div class="state ok" data-testid="ready">ready for released</div> }</td>
                                             <td>@row.Level</td>
                                             <td class="mono">@(row.Model ?? "–")</td>
                                             <td>@(row.Quality ?? "–")</td>
@@ -131,7 +137,10 @@
     private string? _error;
     private Yaar.Application.CostEstimate? _estimate;
     private string _token = "";
-    private string _measureRule = "";
+    private string _question = "";
+    private string _startValue = "";
+    private IReadOnlyList<Yaar.Application.UntestedRule> _untested = [];
+    private IReadOnlySet<string> _ready = new HashSet<string>(StringComparer.Ordinal);
 
     [SupplyParameterFromForm]
     private TrainInput Input { get; set; } = default!;
@@ -173,6 +182,8 @@
             var overview = await Task.Run(() => workspace.Rules());
             _rows = overview.Rows;
             _problems = overview.Errors;
+            _untested = await Task.Run(workspace.Untested);
+            _ready = await Ready(workspace);
             var state = await Task.Run(() => workspace.RulesState());
             _changes = workspace.RulesChanges();
             _toPush = (state?.Ahead ?? 0) > 0 || _changes.Count > 0;
@@ -207,6 +218,27 @@
                 {
                     return;
                 }
+            }
+            else if (action is "untested" or "start-untested" && Project.HasModelAccess)
+            {
+                // The rules as the rule folder says now, never the posted text.
+                var rules = _untested.Select(r => r.RuleId).ToList();
+                if (rules.Count > 0 && Untested(Project, rules, action == "start-untested"))
+                {
+                    return;
+                }
+            }
+            else if (action == "examples")
+            {
+                var written = await Task.Run(workspace.WriteExamples);
+                var without = Yaar.Application.RuleDocsService.WithoutExamples(written);
+                _message = $"Examples written into {written.Count - without.Count} rule(s)." + (without.Count == 0 ? "" : " Without examples: " + string.Join(", ", without) + ".")
+                    + " Commit and push sends them to the rule repository.";
+            }
+            else if (action == "wiki")
+            {
+                var wiki = await Task.Run(workspace.WriteWiki);
+                _message = $"Wiki pages: {wiki.Written.Count} written, {wiki.Unchanged} unchanged, {wiki.Removed.Count} removed, in {wiki.Folder}. Commit and push sends them to the rule repository.";
             }
             else if (action == "update")
             {
@@ -247,10 +279,46 @@
             return true;
         }
 
-        _measureRule = rule;
+        _question = $"Measure {rule}?";
+        _startValue = "start-measure:" + rule;
         _estimate = Workspaces.Open(project).EstimateMeasure(selection);
         _token = Confirm.Sign(project.Id, "gym", selection, Rights.UserId);
         return false;
+    }
+
+    /// <summary>"Measure untested": the question of the manager with the estimate, then one measurement per rule after "Start".</summary>
+    private bool Untested(WebProject project, IReadOnlyList<string> rules, bool start)
+    {
+        if (start && Confirm.Verify(Input.Token, project.Id, "gym", rules, Rights.UserId))
+        {
+            foreach (var rule in rules)
+            {
+                Queue.EnqueueGym(project, rule, Rights.UserName);
+            }
+
+            Navigation.NavigateTo("/jobs", forceLoad: true);
+            return true;
+        }
+
+        _question = Yaar.Application.TrainService.UntestedQuestion(_untested);
+        _startValue = "start-untested";
+        _estimate = Workspaces.Open(project).EstimateMeasure(rules);
+        _token = Confirm.Sign(project.Id, "gym", rules, Rights.UserId);
+        return false;
+    }
+
+    /// <summary>Observe rules that meet the readiness for released; nothing when the statistics cannot be read.</summary>
+    private static async Task<IReadOnlySet<string>> Ready(Yaar.Application.ProjectWorkspace workspace)
+    {
+        try
+        {
+            var rows = await Task.Run(workspace.Readiness);
+            return rows.Values.Where(r => r.Ready).Select(r => r.RuleId).ToHashSet(StringComparer.Ordinal);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or ArgumentException or HttpRequestException)
+        {
+            return new HashSet<string>(StringComparer.Ordinal);
+        }
     }
 
     private sealed class TrainInput
