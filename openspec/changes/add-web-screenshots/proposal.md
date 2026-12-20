@@ -15,11 +15,12 @@ manager, no picture is made by hand.
 - **Workflow "Screenshots"**: new job "Render web screenshots (Windows)" publishes `src/Yade.Web`, starts it on the
   Windows runner (Windows fonts, as in the users' browsers), runs the stage and uploads `screenshots-web`. The jobs that
   commit the pictures take both artifacts. Changes of `src/Yade.Web` and of the end-to-end tests start the workflow.
-- **Two small fixes the pictures showed**: the page heading no longer shows a focus frame after navigation (it still
-  gets the focus for screen readers), and the search box in the header is wide enough for its placeholder.
+- **Small fixes the pictures showed**: the page heading no longer shows a focus frame after navigation (it still gets
+  the focus for screen readers), the search box in the header is wide enough for its placeholder, and first start, To do
+  and Reporting no longer speak of phases that are done.
 - **Docs**: the pictures in manual chapter 16, listed in `docs/manual/images/README.md`; `docs/development.md` explains
   the job.
 
 ## Impact
 
-- Capability `web-client` (delta). YADE Web: two lines of its style sheet.
+- Capability `web-client` (delta). YADE Web: two lines of its style sheet and three hints.
