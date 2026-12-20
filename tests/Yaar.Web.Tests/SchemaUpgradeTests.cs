@@ -71,7 +71,7 @@ public sealed class SchemaUpgradeTests : IDisposable
         {
             await db.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
             await db.Database.ExecuteSqlRawAsync("DROP INDEX \"" + WebDb.DecisionIndex + "\"", TestContext.Current.CancellationToken);
-            foreach (var column in new[] { "File", "Line", "Occurrence", "HasPlace" })
+            foreach (var column in new[] { "File", "Line", "Occurrence", "HasPlace", "SharedId", "Shared" })
             {
 #pragma warning disable EF1002 // Fixed names of this test.
                 await db.Database.ExecuteSqlRawAsync($"ALTER TABLE \"FindingDecisions\" DROP COLUMN \"{column}\"", TestContext.Current.CancellationToken);
