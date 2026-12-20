@@ -42,6 +42,12 @@
         <TextBox Text="{Binding LineTolerance, UpdateSourceTrigger=PropertyChanged}" Width="50" AutomationProperties.Name="Lines a shared decision may be off" />
       </WrapPanel>
 
+      <TextBlock Style="{StaticResource Label}" Text="Teams in the reports" Margin="0,16,0,4" />
+      <TextBlock Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,0,0,4"
+                 Text="One team per line as name: path, path – for example Weighing: src/Weighing/, src/Tare/. The reports can then group by team; a file belongs to the team with the longest matching path. Empty: group by path only." />
+      <TextBox Text="{Binding Teams, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="60"
+               AutomationProperties.Name="Teams in the reports" FontFamily="{StaticResource MonoFont}" />
+
       <DockPanel Margin="0,16,0,4">
         <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Add level" Command="{Binding AddLevelCommand}" />
         <TextBlock Style="{StaticResource Label}" Text="Levels (how demanding a rule is)" />

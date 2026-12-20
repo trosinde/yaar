@@ -188,4 +188,19 @@ public sealed class ReviewWorkflowTests : IDisposable
 
         Assert.Equal(new[] { 4, 2, 3, 1 }, workflow.Queue([7]).Select(i => i.Finding.Number));
     }
+    [Fact]
+    public void Rules_in_this_review_lists_findings_first()
+    {
+        var review = new ReviewResult(ReviewFixture.Repo, 42, "t", "refs/heads/f", "s", "b", "file:///x", null, ["DEMO-001", "DEMO-003", "DEMO-004", "DEMO-005"], [], [], [], 0m,
+        [
+            new RuleRun("DEMO-004", RuleOutcome.NotApplicable, 0, null, 0, 0, null),
+            new RuleRun("DEMO-003", RuleOutcome.Checked, 0, "m", 1, 1, 0m),
+            new RuleRun("DEMO-001", RuleOutcome.Finding, 2, "m", 1, 1, 0m),
+            new RuleRun("DEMO-005", RuleOutcome.Error, 0, "m", 0, 0, null),
+        ]);
+
+        Assert.Equal("Rules in this review: DEMO-001 2 findings · DEMO-003 nothing found · DEMO-005 failed · DEMO-004 no matching file",
+            ReviewWorkflow.RulesInReview(review));
+        Assert.Null(ReviewWorkflow.RulesInReview(review with { Runs = null }));
+    }
 }
