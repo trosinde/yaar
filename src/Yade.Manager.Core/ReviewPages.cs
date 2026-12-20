@@ -69,7 +69,7 @@ public sealed class PullRequestItem(PullRequestRow row) : ObservableObject
 }
 
 /// <summary>A rule waiting in training, on "To do".</summary>
-public sealed record WaitingRule(string RuleId, string Title, string Why, string Action);
+public sealed record WaitingRule(string RuleId, string Title, string Why, string Action, bool IsReady = false);
 
 /// <summary>"To do" (requirement "To do"): what waits in Review and in Train, each with one next step.</summary>
 public sealed class ToDoPageViewModel : BusyViewModel
@@ -164,7 +164,7 @@ public sealed class ToDoPageViewModel : BusyViewModel
     public void Reload() => Loading = LoadLatest("Reading pull requests and rules …", () =>
     {
         var (rows, problem) = WaitingCounts.ReadPullRequests(_context, _session);
-        return (rows, rules: WaitingCounts.ReadRules(_session), problem);
+        return (rows, rules: WaitingCounts.ReadRules(_session), ready: _session.Readiness(), problem);
     }, loaded =>
     {
         _loaded = true;
@@ -183,15 +183,17 @@ public sealed class ToDoPageViewModel : BusyViewModel
 
         _undecided = PullRequests.Sum(p => p.Row.Undecided);
         Rules.Clear();
-        foreach (var row in loaded.rules.Where(r => r.Waits && (_context.Access.IsAvailable || !r.NeedsModel)))
+        // Rules that are ready for released stand on top (change show-ready-for-released).
+        foreach (var row in loaded.rules.Where(r => r.Waits && (_context.Access.IsAvailable || !r.NeedsModel))
+            .OrderByDescending(r => loaded.ready.GetValueOrDefault(r.Id)?.Ready == true))
         {
             Rules.Add(new WaitingRule(row.Id, row.Title, row.Action switch
             {
                 RuleAction.Improve => "no model passed gate 1 · " + (row.Quality ?? ""),
                 RuleAction.ReleaseObserve => "passed with " + row.Model + " · ready for observe",
-                RuleAction.ReleaseReleased => "observe · release when it held up",
+                RuleAction.ReleaseReleased => loaded.ready.GetValueOrDefault(row.Id)?.ReadinessText ?? "observe · release when it held up",
                 _ => "not measured yet",
-            }, RuleRowViewModel.Label(row.Action)));
+            }, RuleRowViewModel.Label(row.Action), loaded.ready.GetValueOrDefault(row.Id)?.Ready == true));
         }
 
         OnPropertyChanged(nameof(GoThroughLabel));

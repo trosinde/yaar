@@ -87,7 +87,15 @@
                   </Grid.ColumnDefinitions>
                   <StackPanel Margin="0,0,12,0">
                     <TextBlock TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}"><Run Text="{Binding RuleId, Mode=OneWay}" FontFamily="{StaticResource MonoFont}" FontWeight="SemiBold" /><Run Text="  " /><Run Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold" /></TextBlock>
-                    <TextBlock Style="{StaticResource Subtle}" Text="{Binding Why}" />
+                    <TextBlock Text="{Binding Why}" TextWrapping="Wrap">
+                      <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource Subtle}">
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsReady}" Value="True"><Setter Property="Foreground" Value="{DynamicResource GreenFgBrush}" /></DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </TextBlock.Style>
+                    </TextBlock>
                   </StackPanel>
                   <Button Grid.Column="1" Content="{Binding Action}" Command="{Binding DataContext.OpenRuleCommand, ElementName=Root}" CommandParameter="{Binding}"
                           HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0" />

@@ -627,7 +627,7 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
     {
         if (_gym is null)
         {
-            _gym = new GymPageViewModel(_context, () => Picker.Current, this);
+            _gym = new GymPageViewModel(_context, () => Picker.Current, this, CurrentSession);
         }
         else
         {
@@ -642,7 +642,7 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
     {
         if (_rules is null)
         {
-            _rules = new RulesPageViewModel(_context, Picker.Current!, this);
+            _rules = new RulesPageViewModel(_context, Picker.Current!, this, CurrentSession);
         }
         else
         {
@@ -661,7 +661,7 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
         }
 
         Navigate(NavigationMap.Rules);
-        var detail = new RuleDetailViewModel(_context, project, ruleId, this);
+        var detail = new RuleDetailViewModel(_context, project, ruleId, this, CurrentSession);
         if (release)
         {
             _ = detail.Loading.ContinueWith(_ => _context.Dispatcher.Post(detail.OpenRelease), TaskScheduler.Default);
@@ -674,6 +674,8 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
 
     /// <summary>The review of the current project; connects to Azure DevOps on first use.</summary>
     public ReviewSession Session() => _session ??= new ReviewSession(_context, Picker.Current!);
+
+    private ReviewSession? CurrentSession() => Picker.Current is null ? null : Session();
 
     public void OpenToDo() => Navigate(NavigationMap.ToDo);
 

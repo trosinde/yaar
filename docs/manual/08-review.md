@@ -14,6 +14,7 @@ saves the findings on your computer. **Nothing is posted** until you decide, fin
   only its findings. **Run review now** › **Start** starts a review with the category and status of your last run;
   **change** opens the page Run review first. **Open Review** goes to the open pull requests.
 - **Train** – rules waiting for you, with their next step (for example **Release** for a rule that passed the gym).
+  Observe rules that are **ready for released** stand on top; the others say what is missing.
   **Open Train** goes to all rules.
 
 ## Open pull requests

@@ -41,6 +41,10 @@ sorts the table; the arrow shows the sorted column.
 | **Improve** | measured, no model passed | opens OpenCode with the prompt to improve the rule |
 | **Release** | draft with a passing model, or observe | opens the release panel |
 
+An observe rule that did well in enough reviews says **ready for released** below its status; the tooltip shows the numbers. In the rule
+detail the same line also says what a rule still needs, for example "checked on 4 pull requests (10 needed)". It is a hint, not a gate
+([chapter 10](10-reports.md#rule-effectiveness)).
+
 Status, model, level and severity change only through a release, never by editing the rule file by hand.
 
 ## The rule detail
