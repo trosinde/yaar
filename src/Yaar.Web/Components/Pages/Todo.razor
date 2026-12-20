@@ -59,7 +59,14 @@
         {
             <section class="card">
                 <h2>Train</h2>
-                <p>Nothing waits for you.</p>
+                @if (_ready > 0)
+                {
+                    <p data-testid="ready">@(_ready == 1 ? "1 rule is ready for released." : $"{_ready} rules are ready for released.")</p>
+                }
+                else
+                {
+                    <p>Nothing waits for you.</p>
+                }
                 <p class="hint">@(Project is { HasModelAccess: false } ? "See the rules of this project and their results under Train." : "Measure and release the rules of this project under Train.")</p>
                 <div><a class="btn" href="/train">Open Train</a></div>
             </section>
@@ -70,6 +77,7 @@
 @code {
     private int _undecided;
     private Yaar.Application.ReviewPulse? _today;
+    private int _ready;
 
     protected override async Task OnPageAsync()
     {
@@ -81,6 +89,20 @@
                 // Money only for the admins of the project (change add-web-cost-estimate).
                 var project = Project;
                 _today = await Task.Run(() => Workspaces.Open(project).Today(DateTimeOffset.Now));
+            }
+
+            if (Rights.CanSeeTrain(Project.Id))
+            {
+                var project = Project;
+                try
+                {
+                    // "ready for released" from the statistics (change add-web-train-parity); a hint, never a reason to fail the page.
+                    _ready = (await Task.Run(() => Workspaces.Open(project).Readiness())).Values.Count(r => r.Ready);
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or IOException or ArgumentException or HttpRequestException)
+                {
+                    _ready = 0;
+                }
             }
         }
     }

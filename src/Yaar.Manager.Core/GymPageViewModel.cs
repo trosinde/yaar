@@ -479,14 +479,7 @@ public sealed class GymPageViewModel : BusyViewModel
     public AsyncCommand MeasureUntestedCommand { get; }
 
     /// <summary>The question before "Measure untested".</summary>
-    public static string UntestedQuestion(IReadOnlyList<UntestedRule> rules)
-    {
-        ArgumentNullException.ThrowIfNull(rules);
-        var again = rules.Count(r => r.Again);
-        return (again == 0 ? "" : string.Create(CultureInfo.InvariantCulture, $"{again} of these rules {(again == 1 ? "was" : "were")} measured with an older prompt of YAAR.\n\n"))
-            + string.Create(CultureInfo.InvariantCulture,
-            $"Measure {rules.Count} rules ({string.Join(", ", rules.Select(r => r.RuleId))}) with up to {rules.Sum(r => r.Calls)} model calls?");
-    }
+    public static string UntestedQuestion(IReadOnlyList<UntestedRule> rules) => TrainService.UntestedQuestion(rules);
 
     /// <summary>Reads the status files and the gym models of the current project in the background.</summary>
     public void Refresh()

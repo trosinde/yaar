@@ -77,6 +77,26 @@ public sealed class ProjectWorkspaceTests : IDisposable
     }
 
     [Fact]
+    public void Training_steps_of_the_manager_work_in_the_workspace()
+    {
+        var bare = _fixture.RulesWithRemote();
+        using var routing = new ReviewFixture.Routing(_fixture.Azure);
+        var workspace = Workspace(routing, new Uri(bare).AbsoluteUri);
+        var review = workspace.Review(ReviewFixture.Repo, 42, "test", cancel: TestContext.Current.CancellationToken);
+
+        // Change add-web-train-parity: untested rules, examples and wiki into the local folder, a missed case, readiness.
+        Assert.NotNull(workspace.Untested());
+        Assert.NotEmpty(workspace.WriteExamples());
+        Assert.NotNull(workspace.WriteWiki());
+        var rule = review.Result.Rules[0];
+        var added = workspace.Missed(ReviewFixture.Repo, 42, rule, "src/Orders/Worker.cs", 12);
+        Assert.Equal(rule, added.RuleId);
+        Assert.StartsWith("bad: missed in pull request 42", added.Name, StringComparison.Ordinal);
+        Assert.Throws<ArgumentException>(() => workspace.Missed(ReviewFixture.Repo, 42, rule, "../secret.txt", null));
+        Assert.Throws<ArgumentException>(() => workspace.Missed(ReviewFixture.Repo, 42, rule, "src/A.cs", 0));
+    }
+
+    [Fact]
     public void A_new_commit_needs_a_new_review()
     {
         var bare = _fixture.RulesWithRemote();

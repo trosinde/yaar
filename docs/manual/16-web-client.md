@@ -198,6 +198,10 @@ their last review by severity, how many are decided, and "new commit since" when
   A comment that is on the pull request already, from the manager or the pipeline, shows the finding as posted and is never
   posted a second time. If someone decided a finding after you opened the page, YAAR tells you and changes nothing. A decision
   stays with its finding when the pull request is reviewed again.
+- **Report a missed problem** under the findings: a problem that a rule of this review did not find – the rule, the file as a
+  path in the repository and, if you know it, the line – becomes a bad test case of this pull request in the rule folder.
+  Everybody who decides on findings can do it; **Commit and push** under Train sends it, and the next measurement shows
+  whether the rule finds it.
 
 ## Train
 
@@ -206,9 +210,15 @@ project who is a reviewer in another has no Train there.
 
 - **Rules** lists the rules of the project with status, level, model, quality and the next step. **Measure** shows the most model
   calls and the estimate in USD of the measurement, and **Start** runs the gym for the rule as a job (see **Jobs**);
-  **Results** opens its gym page.
-- The **gym page** of a rule shows the stored result: models, cases, runs and cost. When the gym proposes it, **Release
-  as observe** or **Release as released** commits the release in the project's rule folder.
+  **Results** opens its gym page. **Measure untested** measures every rule whose next step is "measure" or that was measured
+  with an older prompt of YAAR: it asks first with the rules, the most model calls and the estimate, then **Start** queues one
+  measurement per rule. An observe rule that meets the thresholds of `yaar.json` shows "ready for released"; To do counts them.
+- The **gym page** of a rule shows the stored result: models, cases, runs and cost, and for an observe rule how far it is from
+  released. When the gym proposes it, **Release as observe** or **Release as released** commits the release in the project's
+  rule folder.
+- **Write examples** writes the section "Examples" into every rule from its synthetic bad and good case
+  ([Rules](06-rules.md#examples-and-wiki)); rules without both are listed with the reason. **Write wiki pages** writes the wiki page of
+  every rule. Both change only the rule folder of this server; **Commit and push** sends them.
 - **Rule folder** on the page Rules says how many commits wait and which files changed – releases and the cases of
   "Wrong". Nothing reaches the rule repository until you click **Commit and push**. In Azure DevOps that opens a pull
   request into the rule branch that completes by itself; when a policy waits for a reviewer, the page names it. **Update
@@ -235,6 +245,8 @@ saved reviews only. A project with several code repositories shows one at a time
 - **Rule effectiveness** – per rule reviews, applicable, findings, decisions, precision and cost, and for observe rules
   the checklist "From observe to released". Admins of the project also have **Read comment threads** (asks Azure DevOps)
   and **Collect statistics now** (YAAR Web collects them once a day anyway).
+  On an observe rule that is ready, admins of the project have **Release as released**; **Back to gym** opens its gym page
+  with the estimate of a new measurement.
 - **Coverage** – completed pull requests with a review of the reviewer group, per month, and those merged without one
   although YAAR found critical or major. No report shows numbers per person; "Mine" stays in the manager.
 - **Costs** – for admins of the project and server admins only; reviewers see no money. The cost page of the manager

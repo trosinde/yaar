@@ -24,9 +24,10 @@ readiness thresholds (stays in the rule repository).
 - **D2 No second way to publish.** The web calls `WriteExamples` and `WriteWiki`, never `PublishWiki`: pages and examples go
   with "Commit and push" like releases, so there is one way into the rule repository and the commit waits for a click.
   Both run under the rule folder's lock of `ProjectWorkspace` (`RulesGate`).
-- **D3 Missed.** Form fields: rule from the rules of the saved review, file from the files of the pull request (select list,
-  never free text, so no path comes from the browser), line optional number. Rights: same as deciding on findings. The case
-  goes into the local rule folder; the message names it.
+- **D3 Missed.** Form fields: rule from the rules of the saved review, file as text, line optional. Changed while building: a
+  saved review keeps no list of changed files, so the file is checked instead – a relative path in the repository, no `..`, no
+  control characters, at most 400 characters; it is only written as text into the case. Rights: same as deciding on findings.
+  The case goes into the local rule folder under its lock; the message names it.
 - **D4 Readiness once per page.** `ProjectWorkspace.Readiness()` returns the observe rules with `Ready` and the checklist
   from the stored statistics, without reading comment threads (cheap); Train, gym page and To do use it. The checklist on rule
   effectiveness shows "N threads still active" only after "Read comment threads" (as in the manager).
@@ -34,6 +35,6 @@ readiness thresholds (stays in the rule repository).
   the message points to "Commit and push" as on the gym page.
 
 ## Risks / Trade-offs
-- [Missed case for a file that the rule does not apply to] → the form lists only files matching `applies_to` of the chosen
-  rule first and all files below, as the manager does; the gym shows the case anyway.
+- [Missed case for a file that the rule does not apply to or that is not in the pull request] → the gym shows the case and its
+  result; the manager has the same free field.
 - [Wiki pages of a large rule set change many files] → the rule folder card lists the changes before "Commit and push".

@@ -19,7 +19,7 @@
             <EditForm Model="Input" method="post" FormName="rule-gym" OnSubmit="SubmitAsync">
                 <div style="display:flex;flex-direction:column;gap:20px">
                     <div class="title-row">
-                        <div><h1>@(_row?.Id ?? Id) @_row?.Title</h1><span class="subtle">@Project.Name · @(_row?.Status ?? "unknown") · next: @(_row is null || (_row.NeedsModel && !Project.HasModelAccess) ? "–" : _row.Next)</span></div>
+                        <div><h1>@(_row?.Id ?? Id) @_row?.Title</h1><span class="subtle">@Project.Name · @(_row?.Status ?? "unknown") · next: @(_row is null || (_row.NeedsModel && !Project.HasModelAccess) ? "–" : _row.Next)</span>@if (_readiness is { } ready) { <div class="@(ready.Ready ? "state ok" : "state warn")" data-testid="readiness">@ready.ReadinessText</div> }</div>
                         @if (_canChange && _row is not null)
                         {
                             <div class="actions">
@@ -107,6 +107,12 @@
     [SupplyParameterFromQuery(Name = "id")]
     private string Id { get; set; } = "";
 
+    /// <summary>"1" from "Back to gym": the page opens with the estimate of a new measurement (change add-web-train-parity).</summary>
+    [SupplyParameterFromQuery(Name = "measure")]
+    private string? MeasureAgain { get; set; }
+
+    private Yaar.Application.EffectivenessRow? _readiness;
+
     [SupplyParameterFromForm]
     private GymInput Input { get; set; } = default!;
 
@@ -121,6 +127,25 @@
 
         _canChange = Rights.CanEditProject(Project.Id);
         await LoadAsync(Project);
+        if (_row is not null)
+        {
+            try
+            {
+                var workspace = Workspaces.Open(Project);
+                var rule = _row.Id;
+                _readiness = (await Task.Run(workspace.Readiness)).GetValueOrDefault(rule);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or IOException or ArgumentException or HttpRequestException)
+            {
+                // The readiness is a hint; the page works without it.
+                _readiness = null;
+            }
+
+            if (MeasureAgain == "1" && _canChange && Project.HasModelAccess && _estimate is null && HttpMethods.IsGet(HttpContext?.Request.Method ?? ""))
+            {
+                _ = Measure(Project, _row.Id, start: false);
+            }
+        }
     }
 
     private async Task LoadAsync(WebProject project)

@@ -26,7 +26,7 @@ bad and good case SHALL be listed with the reason.
 
 ### Requirement: Report a missed problem in the browser
 The findings of a review SHALL offer "Report a missed problem" to everybody who decides on findings of the project: rule of
-the review, file of the pull request and an optional line. It SHALL add a bad case of the pull request to the local rule
+the review, the file as a path in the repository and an optional line; a path with ".." or an absolute path SHALL be refused. It SHALL add a bad case of the pull request to the local rule
 folder and say so.
 
 #### Scenario: Reviewer reports a miss

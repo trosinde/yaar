@@ -419,6 +419,72 @@ public sealed class ProjectWorkspace
         return new CostService(_environment).Overview(project, refresh, plannedRules, now, Path.Join(_settings.Folder, "stats"));
     }
 
+    /// <summary>Rules to measure: next step "measure" or measured with an older prompt (change add-web-train-parity).</summary>
+    public IReadOnlyList<UntestedRule> Untested()
+    {
+        EnsureRules();
+        return TrainService.Untested(RulesFolder);
+    }
+
+    /// <summary>Writes <c>## Examples</c> into every rule from its synthetic cases, in the local rule folder only; "Commit and
+    /// push" sends it (change add-web-train-parity, design D2).</summary>
+    public IReadOnlyList<RuleExamplesResult> WriteExamples()
+    {
+        EnsureRules();
+        lock (RulesGate)
+        {
+            return RuleDocsService.WriteExamples(RulesFolder, null);
+        }
+    }
+
+    /// <summary>Writes the wiki pages of the rules into the local rule folder; "Commit and push" sends them.</summary>
+    public WikiResult WriteWiki()
+    {
+        EnsureRules();
+        lock (RulesGate)
+        {
+            return RuleDocsService.WriteWiki(RulesFolder);
+        }
+    }
+
+    /// <summary>A problem the rule did not find in a reviewed pull request becomes a bad case in the local rule folder.</summary>
+    public AddedCase Missed(string repository, int pullRequest, string ruleId, string file, int? line)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(repository);
+        RequireRuleId(ruleId);
+        var path = (file ?? "").Trim().Replace('\\', '/');
+        if (path.Length is 0 or > 400 || path.StartsWith('/') || path.Contains("..", StringComparison.Ordinal) || path.Any(char.IsControl))
+        {
+            throw new ArgumentException("give the file as a path in the repository, for example src/Orders/Worker.cs");
+        }
+
+        if (line is < 1)
+        {
+            throw new ArgumentException("the line is a number from 1");
+        }
+
+        EnsureRules();
+        lock (RulesGate)
+        {
+            using var review = new ReviewService(_environment, repository);
+            return review.Missed(RulesFolder, pullRequest, ruleId, path, line);
+        }
+    }
+
+    /// <summary>Observe rules with their readiness for released from the statistics, without asking Azure DevOps; empty when
+    /// the project has no rules or no code repository yet.</summary>
+    public IReadOnlyDictionary<string, EffectivenessRow> Readiness()
+    {
+        if (!HasRules || _settings.CodeRepositories.Count == 0)
+        {
+            return new Dictionary<string, EffectivenessRow>(StringComparer.Ordinal);
+        }
+
+        var project = ReportProject(0);
+        using var workflow = new ReviewWorkflow(_environment, project);
+        return ReportingService.Observed(workflow, project);
+    }
+
     /// <summary>The address of the rule repository, as the cost sum compares projects.</summary>
     public string RulesRepository => _settings.RulesRepository;
 
