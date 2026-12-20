@@ -30,6 +30,24 @@ and in-memory models. No real servers, repositories, people or keys appear. Alon
 | `settings-models.png` | Settings › Model source | 11 |
 | `settings-prices.png` | Settings › Models | 11 |
 
+Pictures of YADE Web (`web-*.png`), only the pages the manager does not have. They are taken in the browser
+(Chromium, 1280 × 800 at twice the size) by the stage "screenshots" of the end-to-end tests
+([`ScreenshotTests`](../../../tests/Yade.Web.EndToEnd/ScreenshotTests.cs)) against YADE Web on a fresh data folder:
+the project `demo` with example addresses only (`devops.example.local`, `llm.example.local`), the accounts "Ada Admin",
+"Paul Project", "Rita Reviewer" and "Rob Reviewer", and the self-signed certificate of `yade.example.local`.
+
+| Picture | Page | Chapter |
+|---|---|---|
+| `web-first-start.png` | Create the first server admin | 16 |
+| `web-sign-in.png` | Sign in | 16 |
+| `web-reviewer.png` | To do, signed in as reviewer | 16 |
+| `web-project-settings.png` | Admin › Settings | 16 |
+| `web-users.png` | Admin › Users | 16 |
+| `web-user-new.png` | Add user with the one-time password | 16 |
+| `web-members.png` | Admin › Members, as project admin | 16 |
+| `web-change-password.png` | Change password at the first sign-in | 16 |
+| `web-certificate.png` | Admin › Certificate | 16 |
+
 README pictures in `docs/assets/`: `hero.png` (To do), `feature-gym.png`, `feature-review.png` (going through
 findings), `feature-report.png` (quality report).
 

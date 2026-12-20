@@ -1,8 +1,9 @@
 name: Screenshots
 
 # Renders the real manager views with synthetic demo data (tools/Screenshots) on a Windows runner, as in the owner's
-# MCP servers, so the pictures of README and manual follow every change of the manager without anyone asking:
-# - pull request that changes the manager: renders and uploads artifact "screenshots" (shows that the tool still runs),
+# MCP servers, and the pages that only YADE Web has (stage "screenshots" of tests/Yade.Web.EndToEnd, add-web-screenshots),
+# so the pictures of README and manual follow every change of the manager and of YADE Web without anyone asking:
+# - pull request that changes the manager or YADE Web: renders and uploads artifact "screenshots" (shows that the tool still runs),
 # - merge of such a change into main: renders again, puts changed pictures on the branch bot/screenshots, opens or
 #   updates its pull request and squash-merges it when its checks are green. Without the secret SCREENSHOTS_TOKEN
 #   GitHub holds those checks until the owner approves them (build/merge-screenshots.sh),
@@ -10,6 +11,8 @@ name: Screenshots
 on:
   pull_request:
     paths:
+      - 'src/Yade.Web/**'
+      - 'tests/Yade.Web.EndToEnd/**'
       - 'src/Yade.Manager/**'
       - 'src/Yade.Manager.Core/**'
       - 'tools/Screenshots/**'
@@ -18,6 +21,8 @@ on:
   push:
     branches: [main]
     paths:
+      - 'src/Yade.Web/**'
+      - 'tests/Yade.Web.EndToEnd/**'
       - 'src/Yade.Manager/**'
       - 'src/Yade.Manager.Core/**'
       - 'tools/Screenshots/**'
@@ -25,7 +30,67 @@ on:
       - '.github/workflows/screenshots.yml'
   workflow_dispatch:
     inputs:
-      commit:
+      # YADE Web runs from its published output on the Windows runner, not in the container: the browser then has the fonts
+  # of a user on Windows. Fresh data folder, example addresses only; nothing outside the runner is contacted.
+  render-web:
+    name: Render web screenshots (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      YADE_WEB_URL: https://localhost:8443
+      YADE_WEB_E2E_STAGE: screenshots
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Build
+        shell: pwsh
+        run: |
+          dotnet publish src/Yade.Web/Yade.Web.csproj -c Release -o "$env:RUNNER_TEMP/yade-web-app"
+          dotnet build tests/Yade.Web.EndToEnd/Yade.Web.EndToEnd.csproj -c Release
+
+      - name: Start YADE Web (fresh data folder)
+        shell: pwsh
+        run: |
+          $env:YADE_WEB_DATA = Join-Path $env:RUNNER_TEMP 'yade-web-data'
+          $env:YADE_WEB_HOSTNAME = 'yade.example.local'
+          $env:YADE_WEB_PORT = '8443'
+          $app = Join-Path $env:RUNNER_TEMP 'yade-web-app'
+          Start-Process dotnet -ArgumentList 'Yade.Web.dll' -WorkingDirectory $app `
+            -RedirectStandardOutput (Join-Path $env:RUNNER_TEMP 'web.log') -RedirectStandardError (Join-Path $env:RUNNER_TEMP 'web.err')
+          for ($i = 0; $i -lt 60; $i++) {
+            try { Invoke-WebRequest "$env:YADE_WEB_URL/health" -SkipCertificateCheck -UseBasicParsing | Out-Null; exit 0 }
+            catch { Start-Sleep -Seconds 2 }
+          }
+          Get-Content (Join-Path $env:RUNNER_TEMP 'web.log'), (Join-Path $env:RUNNER_TEMP 'web.err')
+          exit 1
+
+      - name: Install Chromium
+        shell: pwsh
+        run: tests/Yade.Web.EndToEnd/bin/Release/net10.0/playwright.ps1 install chromium
+
+      - name: Render
+        shell: pwsh
+        run: |
+          $env:YADE_WEB_SCREENSHOTS = Join-Path $env:GITHUB_WORKSPACE 'docs/manual/images'
+          dotnet test --project tests/Yade.Web.EndToEnd/Yade.Web.EndToEnd.csproj -c Release --no-build
+
+      - name: Log of YADE Web
+        if: failure()
+        shell: pwsh
+        run: Get-Content (Join-Path $env:RUNNER_TEMP 'web.log'), (Join-Path $env:RUNNER_TEMP 'web.err') -ErrorAction SilentlyContinue
+
+      - name: Upload screenshots
+        uses: actions/upload-artifact@v7
+        with:
+          name: screenshots-web
+          path: docs/manual/images/web-*.png
+          if-no-files-found: error
+
+  commit:
         description: On a branch other than main, commit changed pictures to that branch
         type: boolean
         default: false
@@ -76,7 +141,7 @@ jobs:
 
   commit:
     name: Commit screenshots to the branch
-    needs: render
+    needs: [render, render-web]
     if: github.event_name == 'workflow_dispatch' && inputs.commit && github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -89,6 +154,11 @@ jobs:
         with:
           name: screenshots
           path: docs
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: screenshots-web
+          path: docs/manual/images
 
       - name: Commit changed pictures
         run: |
@@ -104,7 +174,7 @@ jobs:
 
   main:
     name: Bring the screenshots to main
-    needs: render
+    needs: [render, render-web]
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -125,6 +195,11 @@ jobs:
         with:
           name: screenshots
           path: docs
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: screenshots-web
+          path: docs/manual/images
 
       - name: Commit changed pictures to bot/screenshots
         id: commit
