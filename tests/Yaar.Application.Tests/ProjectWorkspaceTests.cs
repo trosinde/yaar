@@ -40,6 +40,25 @@ public sealed class ProjectWorkspaceTests : IDisposable
     }
 
     [Fact]
+    public void Estimates_and_today_come_from_the_projects_own_reviews()
+    {
+        var bare = _fixture.RulesWithRemote();
+        using var routing = new ReviewFixture.Routing(_fixture.Azure);
+        var workspace = Workspace(routing, new Uri(bare).AbsoluteUri);
+        workspace.Review(ReviewFixture.Repo, 42, "test", cancel: TestContext.Current.CancellationToken);
+
+        // Change add-web-cost-estimate: rules × pull requests, the gym by cases × models × runs, today's reviews.
+        var review = workspace.EstimateReview(2);
+        Assert.True(review.Calls > 0);
+        Assert.Equal(0, review.Calls % 2);
+        var rule = workspace.Rules().Rows[0].Id;
+        Assert.True(workspace.EstimateMeasure([rule]).Calls >= 0);
+        Assert.Throws<ArgumentException>(() => workspace.EstimateMeasure(["NO-SUCH-RULE"]));
+        var today = workspace.Today(DateTimeOffset.Now);
+        Assert.True(today.TodayCalls > 0);
+    }
+
+    [Fact]
     public void A_new_commit_needs_a_new_review()
     {
         var bare = _fixture.RulesWithRemote();

@@ -22,6 +22,11 @@ public sealed partial class GymTests : IAsyncDisposable
         await Assertions.Expect(admin.GetByText("DEMO-001").First).ToBeVisibleAsync();
 
         await admin.GetByRole(AriaRole.Button, new() { Name = "Measure DEMO-001" }).ClickAsync();
+
+        // First the estimate (change add-web-cost-estimate), then "Start" queues the measurement.
+        await Assertions.Expect(admin.GetByRole(AriaRole.Heading, new() { Name = "Measure DEMO-001?" })).ToBeVisibleAsync();
+        await Assertions.Expect(admin.GetByTestId("estimate")).ToContainTextAsync("model call");
+        await admin.GetByRole(AriaRole.Button, new() { Name = "Start", Exact = true }).ClickAsync();
         await Assertions.Expect(admin).ToHaveURLAsync(JobsUrl());
         await Assertions.Expect(admin.GetByTestId("job-state").First).ToHaveTextAsync(Ended(), new() { Timeout = 240_000 });
         if (await admin.GetByTestId("job-state").First.InnerTextAsync() != "done")

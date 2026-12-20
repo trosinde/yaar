@@ -358,6 +358,55 @@ public sealed class ProjectWorkspace
         }
     }
 
+    /// <summary>The rule runs of every saved review of the project: the basis of its estimates.</summary>
+    private IEnumerable<RuleRun> EarlierRuns() => _settings.CodeRepositories
+        .SelectMany(repository => ReviewStore.Latest(ReviewsFolder, repository))
+        .SelectMany(saved => saved.Review.Runs ?? []);
+
+    /// <summary>What a review of <paramref name="pullRequests"/> pull requests with the active rules may cost (change
+    /// add-web-cost-estimate): rules × pull requests calls, priced with the mean of the project's earlier calls.</summary>
+    public CostEstimate EstimateReview(int pullRequests)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(pullRequests);
+        var rules = HasRules ? Reviewer.Select(RuleLoader.Load(RulesFolder).Rules, null, null).Count : 0;
+        return CostEstimate.FromMean(rules * pullRequests, EarlierRuns());
+    }
+
+    /// <summary>What measuring <paramref name="ruleIds"/> in the gym may cost (change add-web-cost-estimate): cases × gym
+    /// models × runs per rule, priced per model with the price list and the mean tokens of the project's earlier calls.</summary>
+    public CostEstimate EstimateMeasure(IReadOnlyList<string> ruleIds)
+    {
+        ArgumentNullException.ThrowIfNull(ruleIds);
+        EnsureRules();
+        var loaded = RuleLoader.Load(RulesFolder);
+        var expected = ExpectedFindings.Load(RulesFolder);
+        var calls = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var id in ruleIds.Distinct(StringComparer.Ordinal))
+        {
+            var rule = loaded.Rules.FirstOrDefault(r => r.Id == id) ?? throw new ArgumentException($"rule '{id}' not found");
+            var cases = expected.For(id).Count;
+            foreach (var model in GymMeasure.SelectModels(rule, loaded.Config.Gym, null))
+            {
+                calls[model] = calls.GetValueOrDefault(model) + (cases * GymMeasure.DefaultRuns);
+            }
+        }
+
+        IReadOnlyDictionary<string, Yaar.Core.Models.ModelPrice> prices = File.Exists(ModelsFile)
+            ? Yaar.Core.Models.ModelSettings.Load(ModelsFile).Prices
+            : new Dictionary<string, Yaar.Core.Models.ModelPrice>(StringComparer.Ordinal);
+        return CostEstimate.ForModels(calls, EarlierRuns(), prices);
+    }
+
+    /// <summary>Cost and model calls of today's reviews of the project, for To do (change add-web-cost-estimate).</summary>
+    public ReviewPulse Today(DateTimeOffset now)
+    {
+        IReadOnlySet<string> released = HasRules
+            ? RuleLoader.Load(RulesFolder).Rules.Where(r => r.Enabled && r.Status == RuleStatus.Released).Select(r => r.Id).ToHashSet(StringComparer.Ordinal)
+            : new HashSet<string>(StringComparer.Ordinal);
+        List<(ReviewResult Review, DateTimeOffset Saved)> saved = [.. _settings.CodeRepositories.SelectMany(repository => ReviewStore.Latest(ReviewsFolder, repository))];
+        return ReportingService.Pulse(saved, released, now);
+    }
+
     /// <summary>The rules with their next step (change add-web-gym).</summary>
     public RulesOverview Rules()
     {

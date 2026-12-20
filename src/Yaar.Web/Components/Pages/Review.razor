@@ -3,6 +3,8 @@
 @inherits WebPage
 @inject ReviewBoard Board
 @inject ReviewJobs Jobs
+@inject WorkspaceFactory Workspaces
+@inject Confirmations Confirm
 @* Board "Arbeiten · Review im Web": open pull requests with their last review. Only admins of the project start a review
    by hand (decision 81); reviewers see results of scheduled and webhook reviews. *@
 
@@ -22,10 +24,23 @@
                         <div><h1>Open pull requests</h1><span class="subtle">@Project.Name · @_rows.Count open@(Project.AutoReview ? $" · reviewed automatically every {Project.PollMinutes} min" : "")</span></div>
                         @if (_canStart)
                         {
-                            <div class="actions"><button type="submit" class="btn primary">Review selected</button></div>
+                            <div class="actions"><button type="submit" name="Input.Action" value="estimate" class="btn primary">Review selected</button></div>
                         }
                     </div>
                     <ModelAccessNotice Project="Project" Rights="Rights" />
+                    @if (_estimate is not null)
+                    {
+                        <section class="card" aria-label="Confirm the review" data-testid="confirm">
+                            <h2>@(_picked.Count == 1 ? "Review 1 pull request?" : $"Review {_picked.Count} pull requests?")</h2>
+                            <p data-testid="estimate">@_estimate.Text</p>
+                            @if (_estimate.BasisText is { } basis)
+                            {
+                                <p class="hint">@basis</p>
+                            }
+                            <input type="hidden" name="Input.Token" value="@_token" />
+                            <div class="actions"><button type="submit" name="Input.Action" value="start" class="btn primary">Start</button><a class="btn" href="/review">Cancel</a></div>
+                        </section>
+                    }
                     @if (_error is not null)
                     {
                         <div class="notice error" role="alert">@_error</div>
@@ -56,7 +71,7 @@
                                         <tr>
                                             @if (_canStart)
                                             {
-                                                <td><input type="checkbox" name="pick" value="@($"{row.Index}:{row.PullRequest.Id}")" aria-label="@($"Select {row.PullRequest.Id}")" class="check-box" /></td>
+                                                <td><input type="checkbox" name="pick" value="@($"{row.Index}:{row.PullRequest.Id}")" checked="@_picked.Contains($"{row.Index}:{row.PullRequest.Id}")" aria-label="@($"Select {row.PullRequest.Id}")" class="check-box" /></td>
                                             }
                                             <th scope="row"><span class="mono subtle">#@row.PullRequest.Id</span> @row.PullRequest.Title<div class="hint mono">@row.PullRequest.SourceRef.Replace("refs/heads/", "", StringComparison.Ordinal)</div></th>
                                             <td>@row.PullRequest.Author</td>
@@ -106,6 +121,9 @@
     private IReadOnlyList<string> _problems = [];
     private bool _canStart;
     private string? _error;
+    private Yaar.Application.CostEstimate? _estimate;
+    private string _token = "";
+    private IReadOnlyList<string> _picked = [];
 
     [SupplyParameterFromForm]
     private StartInput Input { get; set; } = default!;
@@ -142,20 +160,36 @@
             return;
         }
 
-        var chosen = FormValues.All(HttpContext, "pick").Select(Chosen).OfType<BoardRow>().ToList();
-        foreach (var row in chosen)
-        {
-            Jobs.Enqueue(Project, row.Repository, row.PullRequest.Id, row.PullRequest.Title, ReviewTrigger.Hand, Rights.UserName);
-        }
-
-        var started = chosen.Count;
-        if (started == 0)
+        var picks = FormValues.All(HttpContext, "pick").Distinct(StringComparer.Ordinal).ToList();
+        var chosen = picks.Select(Chosen).OfType<BoardRow>().ToList();
+        if (chosen.Count == 0)
         {
             _error = "Select a pull request first.";
             return;
         }
 
-        Navigation.NavigateTo("/jobs", forceLoad: true);
+        _picked = [.. chosen.Select(r => $"{r.Index}:{r.PullRequest.Id}")];
+        // Paid work starts only after the estimate was shown and confirmed for exactly this selection (change add-web-cost-estimate).
+        if (Input.Action == "start" && Confirm.Verify(Input.Token, Project.Id, "review", _picked, Rights.UserId))
+        {
+            foreach (var row in chosen)
+            {
+                Jobs.Enqueue(Project, row.Repository, row.PullRequest.Id, row.PullRequest.Title, ReviewTrigger.Hand, Rights.UserName);
+            }
+
+            Navigation.NavigateTo("/jobs", forceLoad: true);
+            return;
+        }
+
+        try
+        {
+            _estimate = Workspaces.Open(Project).EstimateReview(chosen.Count);
+            _token = Confirm.Sign(Project.Id, "review", _picked, Rights.UserId);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or ArgumentException)
+        {
+            _error = ex.Message;
+        }
     }
 
     /// <summary>The row of a ticked checkbox <c>&lt;repository index&gt;:&lt;pull request&gt;</c>, or null.</summary>
@@ -172,5 +206,7 @@
     private sealed class StartInput
     {
         public string Action { get; set; } = "";
+
+        public string Token { get; set; } = "";
     }
 }
