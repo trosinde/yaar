@@ -2,7 +2,7 @@
 
 ### Requirement: Pull requests of GitHub
 YAAR SHALL review pull requests of `https://github.com/<owner>/<name>` like those of Azure DevOps: list, review, decide, post, withdraw. The
-address SHALL decide which host is asked.
+host stored with the project SHALL be asked; without one the address SHALL decide.
 
 #### Scenario: Post on a changed line
 - **WHEN** a finding on a changed line is posted

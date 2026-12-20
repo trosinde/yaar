@@ -10,7 +10,9 @@
 - **D1 One interface, two clients.** `IPullRequestHost` in `Yaar.Core` holds what the review needs: open and completed pull requests, one pull
   request, threads, post, close a thread, signed-in person, branches. `AzureDevOpsHost` implements it unchanged, `GitHubHost` is new.
   Workflows in `Yaar.Application` know only the interface (decision 43).
-- **D2 The address decides.** `github.com/<owner>/<name>` is GitHub; everything else goes to Azure DevOps and gives its message.
+- **D2 Choice, set from the address.** Setup shows "Azure DevOps" or "GitHub" and picks it from the address (`github.com/<owner>/<name>` is GitHub). The
+  choice is stored with the project, so a server whose address says nothing, such as GitHub Enterprise, can follow later. Projects without a stored choice
+  go by their address; nobody has to edit an existing project.
 - **D3 Sign-in.** `YAAR_GITHUB_TOKEN`, else the token stored for the project in the credential store (manager, command line) or encrypted in
   the database (YAAR Web). The GitHub Copilot sign-in is never used for it: it is the license of a person with other rights.
 - **D4 Comment on a line.** GitHub takes a review comment only on lines of the diff. A finding outside of it is posted as a comment on the pull
@@ -33,7 +35,7 @@
 ## Setup
 | Where | Today | Then |
 |---|---|---|
-| `yaar projects add`, first start | "Azure DevOps repository URL" | "Repository URL (Azure DevOps or GitHub)"; on GitHub without a token: asks for it hidden, names the two rights, tests it |
-| Manager, project form | field and test for Azure DevOps | same fields; the line below names the host that was recognised; "GitHub token" appears with "stored" or "missing" |
-| YAAR Web, Admin › Settings | card "Azure DevOps" with token | card "Code host" with the token of the host that the address needs; mixed hosts for code and rules show both |
+| `yaar projects add`, first start | "Azure DevOps repository URL" | "Repository URL", then "Azure DevOps or GitHub" with the recognised one as default; on GitHub without a token: asks for it hidden, names the two rights, tests it |
+| Manager, project form | field and test for Azure DevOps | same fields and the choice "Azure DevOps / GitHub", set from the address; "GitHub token" appears with "stored" or "missing" |
+| YAAR Web, Admin › Settings | card "Azure DevOps" with token | card "Code host" with the choice and the token it needs; mixed hosts for code and rules show both |
 | Settings export | Azure DevOps token optional | GitHub token optional in the same way, off by default |

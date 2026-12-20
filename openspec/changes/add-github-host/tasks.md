@@ -7,7 +7,7 @@ Order: 1 first, because it can change the design. Then 2 to 5; each group leaves
 
 ## 2. Core
 - [ ] 2.1 `IPullRequestHost`; `AzureDevOpsHost` implements it, callers use the interface. Verify: every existing test stays green unchanged.
-- [ ] 2.2 `GitHubRepo.Parse` and the choice by address. Verify: theory with https, `.git`, ssh, upper case, credentials in the address (refused), Azure DevOps addresses.
+- [ ] 2.2 `GitHubRepo.Parse`, the stored choice and its default from the address. Verify: theory with https, `.git`, ssh, upper case, credentials in the address (refused), Azure DevOps addresses.
 - [ ] 2.3 `GitHubHost`: open, completed, one pull request, branches, signed-in person, pages of 100. Verify: tests with recorded synthetic answers and a fake handler.
 - [ ] 2.4 Threads, post on a line and outside the diff, withdraw. Verify: tests for both places, for a refused resolve and for "already posted" (`FindingDecisionsTests` run against both hosts).
 - [ ] 2.5 Too many requests. Verify: test with a wait time and one above a minute.

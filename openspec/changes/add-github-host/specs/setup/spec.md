@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Setup recognises GitHub
-Guided project setup, the project form of the manager and the project settings of YAAR Web SHALL recognise a GitHub address, SHALL ask for a
+Guided project setup, the project form of the manager and the project settings of YAAR Web SHALL offer the choice between Azure DevOps and GitHub, set from the address, SHALL ask for a
 GitHub token when none is stored, SHALL name the rights it needs and SHALL test the access before saving.
 
 #### Scenario: First GitHub project

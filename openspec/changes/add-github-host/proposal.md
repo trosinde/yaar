@@ -10,7 +10,7 @@ architecture review.
 ## What Changes
 - **Pull requests of github.com** can be reviewed, decided on and commented like those of Azure DevOps, in the manager, the command line
   and YAAR Web.
-- **The address decides**: YAAR sees from the repository URL whether it is GitHub or Azure DevOps. Nobody chooses a type.
+- **A choice of Azure DevOps or GitHub per repository**, already set from the address.
 - **Setup asks for what GitHub needs**: guided project setup, the project form of the manager and the project settings of YAAR Web ask for a
   GitHub token when the address is on GitHub, say which rights it needs, and test it.
 - The rule repository may be on either side, independent of the code.
