@@ -18,8 +18,9 @@ What the host needs:
   same network and can reach the host for the webhooks. The host fetches the image from `ghcr.io` (or you bring it as a
   file, see below). The container itself reaches the Azure DevOps Server (git and REST) and the model endpoint of your
   API key.
-- **Backup** of the Docker volume `yaar_yaar-data`: it holds the database, the keys and the certificate. Without the keys
-  the stored access tokens and API keys cannot be read any more.
+- **Backup** of the Docker volume `yaar_yaar-data`, taken while YAAR Web is stopped: it holds the database (with its
+  write-ahead log `yaar.db-wal`), the keys and the certificate. Without the keys the stored access tokens and API keys
+  cannot be read any more.
 
 ### Start from a release
 
@@ -66,22 +67,27 @@ When the host cannot reach `ghcr.io`, bring the image as a file:
 An update keeps users, projects, keys and the certificate: they are in the volume `yaar_yaar-data`, also when YAAR Web
 ran from the source code before.
 
-1. Back up the volume first:
+1. Download the Compose file of the new release (and, without access to `ghcr.io`, its image file; load it and set the
+   new version in `YAAR_WEB_IMAGE`).
+2. Stop the old one in the same folder:
+
+   ```sh
+   docker compose -f yaar-web-<old version>-compose.yml down
+   ```
+
+   Never add `-v` to `down`: it deletes the volume.
+3. Back up the volume while YAAR Web is stopped. The database writes ahead into `yaar.db-wal`; a copy taken while it
+   runs can miss the last changes.
 
    ```sh
    docker run --rm -v yaar_yaar-data:/data -v "$PWD":/backup alpine tar czf /backup/yaar-data.tar.gz -C /data .
    ```
 
-2. Download the Compose file of the new release (and, without access to `ghcr.io`, its image file; load it and set the
-   new version in `YAAR_WEB_IMAGE`).
-3. Stop the old one and start the new one in the same folder with the same `.env`:
+4. Start the new one with the same `.env`:
 
    ```sh
-   docker compose -f yaar-web-<old version>-compose.yml down
    docker compose -f yaar-web-<new version>-compose.yml up -d
    ```
-
-   Never add `-v` to `down`: it deletes the volume.
 
 ### Build from the source code
 
