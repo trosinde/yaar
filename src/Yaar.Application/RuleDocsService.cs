@@ -94,6 +94,14 @@ public static class RuleDocsService
         return new RuleExamplesResult(rule.Id, rule.RelativePath, ExamplesOutcome.Written, bad.Name, good.Name);
     }
 
+    /// <summary>The wiki page of one rule as it would be written, and its address when the wiki is published.</summary>
+    public static (string Text, string? Url) Page(string root, Rule rule)
+    {
+        ArgumentNullException.ThrowIfNull(rule);
+        var config = RuleConfigFile.Load(root);
+        return (RuleWiki.Page(rule, config), config.Wiki.UrlOf(rule));
+    }
+
     /// <summary>Writes one page per rule (not deprecated) and the index into the wiki folder of <c>yaar.json</c>;
     /// removes generated pages of rules that are gone. Pages without the generator's marker are never touched.</summary>
     public static WikiResult WriteWiki(string root)

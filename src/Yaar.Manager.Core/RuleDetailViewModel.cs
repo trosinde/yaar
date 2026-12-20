@@ -253,9 +253,9 @@ public sealed class RuleDetailViewModel : BusyViewModel
 
             var list = _context.Gym.Show(root, id, list: true, modelsFile: null);
             var table = list.Files.Count > 0 ? _context.Gym.Show(root, id, list: false, modelsFile: null).Table : null;
-            var config = YaarConfig.Load(root, new List<RuleError>());
+            var page = RuleDocsService.Page(root, detail.Rule);
             return new Loaded(detail, null, list, table, _context.Train.History(root, detail.Rule),
-                RuleWiki.Page(detail.Rule, config), config.Wiki.UrlOf(detail.Rule));
+                page.Text, page.Url);
         }, Apply);
     }
 

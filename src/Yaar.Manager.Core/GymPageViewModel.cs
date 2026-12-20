@@ -502,7 +502,7 @@ public sealed class GymPageViewModel : BusyViewModel
 
         var publish = _context.Publish;
         Loading = LoadLatest("Reading measurements …", () =>
-            (status: _context.Gym.Status(project.Rules, null), config: YaarConfig.Load(project.Rules, []),
+            (status: _context.Gym.Status(project.Rules, null), config: RuleConfigFile.Load(project.Rules),
                 rows: ProjectService.Overview(project.Rules, activeOnly: false).Rows, open: publish.Open()), loaded =>
         {
             _context.Waiting.Take(project.Name, loaded.rows);

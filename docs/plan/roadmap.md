@@ -61,6 +61,7 @@ Status 2026-12-17: changes 0–4 are merged. Changes 1, 3 and 4 wait for the own
 | 13h | `lock-shared-files` | Decisions, reviews, settings and statistics clones safe for several programs at once (decision 100) | 11 | `SharedFileTests`, `TriageStoreTests`, `UsageStatsTests` | in progress |
 | 13i | `fix-cache-limits` | Repository cache keeps its size limit, daily clean-up in YAAR Web, deleted projects leave no files (decision 101) | 13c | `CacheMaintenanceTests`, `ProjectFolderTests`, `WebAppTests` | in progress |
 | 13j | `fix-web-train-rights` | YAAR Web: Train only in the projects a person administers (decision 102) | 13c | `PermissionsTests`, end-to-end tests | in progress |
+| 13k | `extend-architecture-tests` | Clients read shared data only through the application layer and write only their own files, checked in every pull request (decision 103) | 13e | `ArchitectureTests` | in progress |
 | 12 | `spike-opencode-server` | Spike, no product code: can the manager hand a prompt to the installed OpenCode, show progress and answer its questions; afterwards `add-opencode-server-settings` and `add-gym-assistant` (prompt field on the gym card) | 11b | report `docs/spikes/opencode-server.md` with go or no-go | planned |
 
 Rules for every change: English only, no project data (synthetic data under `demo/` only), every task states
