@@ -7,7 +7,7 @@
 
 ## 2. Classification
 
-- [x] 2.1 Definitions and examples for levels and severities in `yade.json`, built-in defaults (D3). Verify:
+- [x] 2.1 Definitions and examples for levels and severities in `yaar.json`, built-in defaults (D3). Verify:
   `ClassificationTests` (read, defaults, bad severity id).
 - [x] 2.2 Similar released rules and the classify call (D3). Verify: `ClassificationTests` on the fake endpoint (proposal,
   similar rules order, unknown level refused).
@@ -21,8 +21,8 @@
 
 ## 4. Commands, skill, docs
 
-- [x] 4.1 `yade gym classify|release|add-case`. Verify: `GymCommandTests` (exit codes, output quoted in design D3).
-- [x] 4.2 `skills/yade-gym/SKILL.md` and `docs/gym.md` (English). Verify: review in the pull request.
+- [x] 4.1 `yaar gym classify|release|add-case`. Verify: `GymCommandTests` (exit codes, output quoted in design D3).
+- [x] 4.2 `skills/yaar-gym/SKILL.md` and `docs/gym.md` (English). Verify: review in the pull request.
 
 ## 5. Owner
 

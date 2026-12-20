@@ -16,5 +16,5 @@ gate silently). In a build (`TF_BUILD`), each finding is also a `##vso[task.logi
 code, escaped as the agent expects (`%AZP25`, `%3B`, `%0D`, `%0A`, `%5D`).
 
 ### D4 Sign-in
-`YADE_AZDO_TOKEN` first (a PAT, basic authentication), else `SYSTEM_ACCESSTOKEN` as bearer token, else the Windows
+`YAAR_AZDO_TOKEN` first (a PAT, basic authentication), else `SYSTEM_ACCESSTOKEN` as bearer token, else the Windows
 sign-in.

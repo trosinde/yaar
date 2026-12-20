@@ -2,7 +2,7 @@
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
-  <!-- Package versions are pinned here. No new packages in Yade.Core without asking the owner. -->
+  <!-- Package versions are pinned here. No new packages in Yaar.Core without asking the owner. -->
   <ItemGroup>
     <!-- Tests; same versions as the owner's MCP servers. -->
     <PackageVersion Include="xunit.v3" Version="4.0.3" />
@@ -12,22 +12,22 @@
     <PackageVersion Include="System.Security.Cryptography.ProtectedData" Version="10.0.16" />
     <PackageVersion Include="JsonSchema.Net" Version="9.7.3" />
     <PackageVersion Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.12.0" />
-    <!-- GitHub Copilot as a model source, only in Yade.Copilot (owner request 2026-12-18, decision 32). -->
+    <!-- GitHub Copilot as a model source, only in Yaar.Copilot (owner request 2026-12-18, decision 32). -->
     <PackageVersion Include="Microsoft.Copilot.SDK" Version="2.0.15" />
-    <!-- Installer and updates of the YADE Manager, only in Yade.Manager; same version as the owner's MCP managers
+    <!-- Installer and updates of the YAAR Manager, only in Yaar.Manager; same version as the owner's MCP managers
          (change add-manager-shell). The tool vpk in dotnet-tools.json has the same version. -->
     <PackageVersion Include="Velopack" Version="1.2.161" />
     <!-- Manual build tool only (build/ManualBuilder, not shipped); same version as the owner's MCP servers. -->
     <PackageVersion Include="Markdig" Version="1.6.0" />
-    <!-- YADE Manager only: Markdig also renders Markdown in the window (finding text, comments, overview, wiki page), and
+    <!-- YAAR Manager only: Markdig also renders Markdown in the window (finding text, comments, overview, wiki page), and
          AvalonEdit shows code with syntax colours, line numbers and the finding's line (owner decision 19.12.2026,
          concept "Findings-Ansicht"). Read-only use, no scripts. -->
     <PackageVersion Include="AvalonEdit" Version="6.3.0.90" />
-    <!-- YADE Web only (change add-web-client, decision 81): accounts with ASP.NET Core Identity on SQLite through EF Core,
+    <!-- YAAR Web only (change add-web-client, decision 81): accounts with ASP.NET Core Identity on SQLite through EF Core,
          so Postgres can follow without rebuilding. First-party Microsoft packages of the .NET 10 release. -->
     <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.16" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.16" />
-    <!-- Tests of YADE Web only: the app in memory, and the browser end-to-end tests against the container in CI. -->
+    <!-- Tests of YAAR Web only: the app in memory, and the browser end-to-end tests against the container in CI. -->
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Playwright" Version="1.65.2" />
   </ItemGroup>

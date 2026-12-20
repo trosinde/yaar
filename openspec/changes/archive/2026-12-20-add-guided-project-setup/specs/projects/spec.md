@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Guided project setup
-`yade projects add` without options SHALL ask for name, code repository, target branch, rule repository or folder,
+`yaar projects add` without options SHALL ask for name, code repository, target branch, rule repository or folder,
 rule branch and gym models, check every answer before the next question, show a summary and save only after
 confirmation.
 
@@ -22,11 +22,11 @@ confirmation.
 - **THEN** the repository is cloned there on that branch and the rules are validated
 
 ### Requirement: Edit and show
-`yade projects edit <name>` SHALL run the dialogue with the stored values as defaults; `yade projects show <name>`
+`yaar projects edit <name>` SHALL run the dialogue with the stored values as defaults; `yaar projects show <name>`
 SHALL print the stored values.
 
 #### Scenario: Edit keeps values
-- **WHEN** every question of `yade projects edit orders` is answered with Enter
+- **WHEN** every question of `yaar projects edit orders` is answered with Enter
 - **THEN** the stored project is unchanged
 
 ### Requirement: Branches in use
@@ -38,11 +38,11 @@ not on the rule branch.
 - **THEN** the command stops with `rule folder is on 'develop', project expects 'main': git checkout main`
 
 #### Scenario: Pull requests of the target branch
-- **WHEN** `yade review prs --project orders` runs and the target branch is `main`
+- **WHEN** `yaar review prs --project orders` runs and the target branch is `main`
 - **THEN** only pull requests into `main` are listed
 
 ### Requirement: Without dialogue
-`yade projects add` with all values as options SHALL check them and save without asking.
+`yaar projects add` with all values as options SHALL check them and save without asking.
 
 #### Scenario: Script
 - **WHEN** name, repository, rule folder or rule repository, and optionally branch and rule branch are given as options

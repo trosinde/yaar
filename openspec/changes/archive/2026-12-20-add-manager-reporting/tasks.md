@@ -1,7 +1,7 @@
 # Tasks: add-manager-reporting
 
 ## 1. Core and application
-- [x] 1.1 Azure DevOps: completed pull requests with reviewers, comment threads; `release` in `yade.json`. Verify: `ReportingServiceTests` (fake answers), application build.
+- [x] 1.1 Azure DevOps: completed pull requests with reviewers, comment threads; `release` in `yaar.json`. Verify: `ReportingServiceTests` (fake answers), application build.
 - [x] 1.2 `ReportingService`: quality plan, run and report; effectiveness with readiness and marks; coverage (D1–D4). Verify: `ReportingServiceTests` end to end.
 
 ## 2. Manager

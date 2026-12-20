@@ -7,7 +7,7 @@ Export and import of the settings as one encrypted file (decision 88). Introduce
 ## Requirements
 
 ### Requirement: Encrypted export
-YADE SHALL export its settings into one file encrypted with a password of at least 12 characters, typed twice or generated. The
+YAAR SHALL export its settings into one file encrypted with a password of at least 12 characters, typed twice or generated. The
 password SHALL NOT be stored, logged or accepted as a command line argument. Where the system cannot encrypt, export and import
 SHALL NOT be offered.
 
@@ -17,7 +17,7 @@ SHALL NOT be offered.
 
 #### Scenario: Wrong password
 - **WHEN** a file is imported with a wrong password or is damaged
-- **THEN** YADE says "Wrong password or damaged file.", changes nothing and keeps the file
+- **THEN** YAAR says "Wrong password or damaged file.", changes nothing and keeps the file
 
 ### Requirement: What the export contains
 The export SHALL contain projects, model source, prices, automation, notifications, review filters, reviewer groups and posting
@@ -33,16 +33,16 @@ folders, OpenCode settings, reviews, measurements or logs.
 - **THEN** the file says only that Copilot is used, and the target asks for a sign-in
 
 ### Requirement: Validity
-An export SHALL be valid for 24 hours. "No expiry (backup)" SHALL be possible only without the API key. YADE SHALL check the
+An export SHALL be valid for 24 hours. "No expiry (backup)" SHALL be possible only without the API key. YAAR SHALL check the
 validity before the password and again before writing.
 
 #### Scenario: Expired file
 - **WHEN** an expired file is chosen for the import
-- **THEN** nothing is imported, the file is deleted and YADE says "This file expired on … and was deleted. Export the settings again."
+- **THEN** nothing is imported, the file is deleted and YAAR says "This file expired on … and was deleted. Export the settings again."
 
 #### Scenario: Expired file that cannot be deleted
 - **WHEN** the expired file is read-only or in use
-- **THEN** nothing is imported and YADE asks the user to delete it
+- **THEN** nothing is imported and YAAR asks the user to delete it
 
 #### Scenario: Backup
 - **WHEN** a file without API key and without expiry is imported a month later
@@ -57,7 +57,7 @@ validity before the password and again before writing.
 - **THEN** the import is refused with "Check the clock of this computer" and the file is kept
 
 ### Requirement: Import with preview
-Before writing YADE SHALL show every entry as new, changed or same. New entries SHALL be chosen, changed ones not. Nothing SHALL be
+Before writing YAAR SHALL show every entry as new, changed or same. New entries SHALL be chosen, changed ones not. Nothing SHALL be
 removed. The import SHALL be written completely or not at all, and SHALL be blocked while a job runs.
 
 #### Scenario: Existing project
@@ -77,15 +77,15 @@ removed. The import SHALL be written completely or not at all, and SHALL be bloc
 - **THEN** the file is deleted
 
 ### Requirement: Crafted files
-YADE SHALL hold every value of a file to what the settings allow and SHALL show an entry it cannot accept as not possible.
+YAAR SHALL hold every value of a file to what the settings allow and SHALL show an entry it cannot accept as not possible.
 
 #### Scenario: Project name with a path
 - **WHEN** the file has a project named `../evil` or a rule repository `ext::…`
 - **THEN** the entry cannot be chosen and nothing is written or cloned for it
 
 ### Requirement: Key and endpoint belong together
-YADE SHALL NOT use a stored API key or one from the environment for an imported endpoint before the user confirmed it. When an
-environment variable goes before the imported key, YADE SHALL say so.
+YAAR SHALL NOT use a stored API key or one from the environment for an imported endpoint before the user confirmed it. When an
+environment variable goes before the imported key, YAAR SHALL say so.
 
 #### Scenario: Other endpoint without a key
 - **WHEN** the import changes the endpoint and brings no API key

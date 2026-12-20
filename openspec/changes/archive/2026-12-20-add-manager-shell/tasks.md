@@ -1,13 +1,13 @@
 # Tasks: add-manager-shell
 
 ## 1. Projects and layers
-- [x] 1.1 Projects `Yade.Manager.Core` (net10.0, references `Yade.Application`), `Yade.Manager` (net10.0-windows, WPF, WinExe `YadeManager.exe`), `Yade.Manager.Tests`; in `Yade.slnx` and `build/sbom.slnf`; `Velopack` pinned in `Directory.Packages.props`. Verify: CI "Build and test (Windows)" green.
-- [x] 1.2 `ArchitectureTests` extended: references of both manager projects and no infrastructure types in `src/Yade.Manager*`. Verify: `ArchitectureTests` green, and red on a deliberate `new HttpClient()` in a local try.
+- [x] 1.1 Projects `Yaar.Manager.Core` (net10.0, references `Yaar.Application`), `Yaar.Manager` (net10.0-windows, WPF, WinExe `YaarManager.exe`), `Yaar.Manager.Tests`; in `Yaar.slnx` and `build/sbom.slnf`; `Velopack` pinned in `Directory.Packages.props`. Verify: CI "Build and test (Windows)" green.
+- [x] 1.2 `ArchitectureTests` extended: references of both manager projects and no infrastructure types in `src/Yaar.Manager*`. Verify: `ArchitectureTests` green, and red on a deliberate `new HttpClient()` in a local try.
 
 ## 2. Application layer additions (D4)
 - [x] 2.1 `ProjectService.CheckCodeRepository`, `CheckRulesRepository`, `PrepareRulesFolder`, `LocalRulesFolder` returning records. Verify: new tests in `ServiceTests` with a local bare repository and the fake Azure DevOps host.
-- [x] 2.2 `ProjectDialog` uses them. Verify: `Yade.Cli.Tests` unchanged and green.
-- [x] 2.3 `AssistantService.Detect` (OpenCode Desktop, `opencode` on PATH, YADE skills). Verify: `AssistantServiceTests` with a fake uninstall list, PATH and skills folder.
+- [x] 2.2 `ProjectDialog` uses them. Verify: `Yaar.Cli.Tests` unchanged and green.
+- [x] 2.3 `AssistantService.Detect` (OpenCode Desktop, `opencode` on PATH, YAAR skills). Verify: `AssistantServiceTests` with a fake uninstall list, PATH and skills folder.
 
 ## 3. Shell
 - [x] 3.1 `MainViewModel` with areas Work and Reporting, navigation entries and labels exactly as in the spec, page memory per area, `PlannedPageViewModel` ("Comes with <phase name>"). Verify: `NavigationTests` (switch area, return to last page, planned page text).
@@ -28,27 +28,27 @@
 - [ ] 5.3 Single instance (mutex and pipe) and "Start with Windows" (HKCU Run, `--tray`). Verify: manual check: second start brings the window to the front; after a Windows restart the manager is in the tray.
 
 ## 6. Installer, updates, release
-- [x] 6.1 Package folder with `YadeManager.exe`, `yade.exe` and `skills/` (shared runtime, or single-file `yade.exe` as fallback; record which). Verify: release workflow on a prerelease tag; folder listing in the pull request.
-- [ ] 6.2 `Program.cs` with Velopack hooks: PATH entry for the stable folder, skills copied, Run entry after install; all three removed before uninstall, data folder kept. Verify: `InstallHookTests` for the PATH and skills steps with temporary folders; manual check install and uninstall on a clean Windows user (new terminal finds `yade`, OpenCode lists the skills).
-- [x] 6.3 `Updater` after the update standard (repository `trosinde/yade`, prerelease channel, start and every 6 h, footer texts, question, waits for manager jobs and running `yade.exe` of the installation). Verify: `UpdaterStateTests` (portable, up to date, available, declined, runs in progress).
+- [x] 6.1 Package folder with `YaarManager.exe`, `yaar.exe` and `skills/` (shared runtime, or single-file `yaar.exe` as fallback; record which). Verify: release workflow on a prerelease tag; folder listing in the pull request.
+- [ ] 6.2 `Program.cs` with Velopack hooks: PATH entry for the stable folder, skills copied, Run entry after install; all three removed before uninstall, data folder kept. Verify: `InstallHookTests` for the PATH and skills steps with temporary folders; manual check install and uninstall on a clean Windows user (new terminal finds `yaar`, OpenCode lists the skills).
+- [x] 6.3 `Updater` after the update standard (repository `trosinde/yaar`, prerelease channel, start and every 6 h, footer texts, question, waits for manager jobs and running `yaar.exe` of the installation). Verify: `UpdaterStateTests` (portable, up to date, available, declined, runs in progress).
 - [x] 6.4 `release.yml`: zip steps unchanged; publish, sign both executables, `vpk pack`, mandatory asset check, SBOM with manager projects. Verify: workflow run on a prerelease tag lists all assets of the spec; zip content compared with the previous release.
-- [x] 6.5 `yade setup` from the installation: skills reported as installed, no PATH question. Verify: `SetupCommandTests` case with the program folder already on the PATH (existing behaviour of the zip unchanged).
-- [ ] 6.6 Update path. Verify (owner): install prerelease N, publish N+1, update through the footer while a `yade review` runs in a terminal (the manager waits), afterwards manager in the tray, `yade --version` shows N+1, skills refreshed.
+- [x] 6.5 `yaar setup` from the installation: skills reported as installed, no PATH question. Verify: `SetupCommandTests` case with the program folder already on the PATH (existing behaviour of the zip unchanged).
+- [ ] 6.6 Update path. Verify (owner): install prerelease N, publish N+1, update through the footer while a `yaar review` runs in a terminal (the manager waits), afterwards manager in the tray, `yaar --version` shows N+1, skills refreshed.
 
 ## 7. Diagnostic log
-- [x] 7.1 `DiagnosticLog` in `Yade.Application` (daily files, 30 days, masking, never throws), used by manager jobs, setup assistant, projects, settings, updates, unhandled errors, installer hooks and every `yade` command (`TailWriter` keeps the last output lines). "Open log folder" in About. Verify: `DiagnosticLogTests` (format, masking, retention, unwritable folder) and `UpdaterStateTests` (log folder command).
+- [x] 7.1 `DiagnosticLog` in `Yaar.Application` (daily files, 30 days, masking, never throws), used by manager jobs, setup assistant, projects, settings, updates, unhandled errors, installer hooks and every `yaar` command (`TailWriter` keeps the last output lines). "Open log folder" in About. Verify: `DiagnosticLogTests` (format, masking, retention, unwritable folder) and `UpdaterStateTests` (log folder command).
 
 ## 8. Docs
-- [x] 8.1 Decisions 48 (manager = WPF window and tray on `Yade.Application`, replaces 20; one installer for manager, command line and skills, zip for pipelines, shared data folder) and 49 (areas Work and Reporting, click targets of the design), roadmap 11a–11e, concept section 6, manual chapters "Installation and setup" (setup for workstations, zip for pipelines) and "The manager" (first start, settings), README. Verify: review in the pull request; manual PDF builds in CI.
+- [x] 8.1 Decisions 48 (manager = WPF window and tray on `Yaar.Application`, replaces 20; one installer for manager, command line and skills, zip for pipelines, shared data folder) and 49 (areas Work and Reporting, click targets of the design), roadmap 11a–11e, concept section 6, manual chapters "Installation and setup" (setup for workstations, zip for pipelines) and "The manager" (first start, settings), README. Verify: review in the pull request; manual PDF builds in CI.
 
 ## 9. Code scanning
 - [x] 9.1 CodeQL notes of pull request #52 fixed instead of only resolved: response helper in the test handler, `Select` in the OpenCode and program lookups (Windows-only part marked), summaries on the `DiagnosticLog` and `UpdateViewModel` constructors, `using` for the job, tray icon built as an in-memory .ico so no `DestroyIcon` call is needed. Verify: CodeQL check of the fix pull request shows no open note for these files; build and tests green; tray icon looks unchanged (manual Windows check).
 
 ## Verification notes
 - Tests are grouped by topic: `ShellTests` (3.1–3.4, 5.1), `SetupAndSettingsTests` (4.1–4.4), `UpdaterStateTests` (6.3),
-  `ManagerSupportTests` and `DiagnosticLogTests` (2.x, 7.1) in `Yade.Application.Tests`, `SetupCommandTests` (6.5).
+  `ManagerSupportTests` and `DiagnosticLogTests` (2.x, 7.1) in `Yaar.Application.Tests`, `SetupCommandTests` (6.5).
 - 4.1: "Save" in the last step shows the OpenCode hint (requirement "OpenCode check"); "Done" opens "To do".
-- 6.1: decided for the fallback – `yade.exe` single file next to the self-contained manager (design D8), recorded in
+- 6.1: decided for the fallback – `yaar.exe` single file next to the self-contained manager (design D8), recorded in
   `release.yml`; the folder listing follows with the first prerelease.
 - Open: 1.2 (deliberate red check), 4.2 (fake endpoint with one failing model), 4.4 (manual key field check) and all
   manual Windows checks (3.5, 5.2, 5.3, 6.1, 6.2, 6.4, 6.6) and the docs review (8.1).

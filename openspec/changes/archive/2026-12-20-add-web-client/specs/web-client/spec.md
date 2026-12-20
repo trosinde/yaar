@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Container
-YADE Web SHALL run as one Docker container started with Docker Compose. All data SHALL live in the volume mounted at
+YAAR Web SHALL run as one Docker container started with Docker Compose. All data SHALL live in the volume mounted at
 `/data`. `/health` SHALL answer without sign-in and without content.
 
 #### Scenario: Start and restart
@@ -9,7 +9,7 @@ YADE Web SHALL run as one Docker container started with Docker Compose. All data
 - **THEN** `/health` answers `ok` and users, projects and the certificate are still there
 
 ### Requirement: HTTPS with its own certificate
-At the first start YADE Web SHALL create a key and a self-signed certificate in `/data/tls` and serve HTTPS with it. A
+At the first start YAAR Web SHALL create a key and a self-signed certificate in `/data/tls` and serve HTTPS with it. A
 later start SHALL reuse them.
 
 #### Scenario: Same certificate after a restart
@@ -31,7 +31,7 @@ server admin. Once a user exists the page SHALL not be reachable.
 ### Requirement: Sign-in and passwords
 Users SHALL sign in with user name and password. After 5 failed attempts the account SHALL be locked for 15 minutes. A
 one-time password set by an admin SHALL be changed at the next sign-in before any other page opens.
-`yade-web reset-admin <user>` SHALL print a one-time password for a server admin.
+`yaar-web reset-admin <user>` SHALL print a one-time password for a server admin.
 
 #### Scenario: One-time password
 - **WHEN** a user signs in with a one-time password

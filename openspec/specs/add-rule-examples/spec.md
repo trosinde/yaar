@@ -7,11 +7,11 @@ Synthetic bad and good examples with code inside each rule, written from its gym
 ## Requirements
 
 ### Requirement: Examples in the rule
-YADE SHALL write the section `## Examples` of a rule from its first synthetic bad and good case with code, and SHALL
+YAAR SHALL write the section `## Examples` of a rule from its first synthetic bad and good case with code, and SHALL
 keep the section out of the model prompt and out of the rule fingerprint.
 
 #### Scenario: Examples written
-- **WHEN** `yade rules examples` runs for a rule with a synthetic bad and good case
+- **WHEN** `yaar rules examples` runs for a rule with a synthetic bad and good case
 - **THEN** the rule file holds `### Bad: …` and `### Good: …` with the case files as code blocks, and a second run
   changes nothing
 
@@ -24,7 +24,7 @@ keep the section out of the model prompt and out of the rule fingerprint.
 - **THEN** the command names the rule and what is missing and leaves the file unchanged
 
 ### Requirement: Released rules have examples
-`yade gym release --status released` SHALL refuse a rule without a synthetic bad and good case and SHALL restore the
+`yaar gym release --status released` SHALL refuse a rule without a synthetic bad and good case and SHALL restore the
 rule file when the release fails.
 
 #### Scenario: Release without a good case

@@ -7,7 +7,7 @@ Lets the owner improve a rule that fails gate 1 in the same order every time, wi
 ## Requirements
 
 ### Requirement: Fixed order of checks
-The skill `yade-gym-improve` SHALL check a rule that fails gate 1 in this order and stop at the first check that
+The skill `yaar-gym-improve` SHALL check a rule that fails gate 1 in this order and stop at the first check that
 applies: overlap with another rule, too specific or too general, the test case.
 
 #### Scenario: Overlap
@@ -25,7 +25,7 @@ applies: overlap with another rule, too specific or too general, the test case.
 
 #### Scenario: The case is the problem
 - **WHEN** neither overlap nor a too specific or too general rule explains the misses
-- **THEN** the skill writes synthetic cases with the user and adds them with `yade gym add-case`, a bad case and where
+- **THEN** the skill writes synthetic cases with the user and adds them with `yaar gym add-case`, a bad case and where
   possible a similar good case
 
 ### Requirement: Nothing without agreement
@@ -49,5 +49,5 @@ When usage statistics of the rule exist, the skill SHALL show them and name a ru
 only false positives, as a candidate to retire.
 
 #### Scenario: No data
-- **WHEN** `yade stats show` has no row for the rule
+- **WHEN** `yaar stats show` has no row for the rule
 - **THEN** the skill skips the step in one sentence

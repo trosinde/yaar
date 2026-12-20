@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Readiness for released where rules are released
-To do, Rules, Gym and the rule detail SHALL show which observe rules are "ready for released", with the thresholds of `yade.json` and the
+To do, Rules, Gym and the rule detail SHALL show which observe rules are "ready for released", with the thresholds of `yaar.json` and the
 same numbers as the release question. To do and the rule detail SHALL also say what is missing. Pages SHALL be usable before the readiness
 is read; when it cannot be read, only the hint is missing. It SHALL stay a hint: releasing a rule that is not ready stays possible.
 

@@ -19,7 +19,7 @@
 - [x] 3.3 UI guideline, new screen in section 7. Verify: `DesignGuidelineTests`.
 
 ## 4. Command line
-- [x] 4.1 `yade settings export` and `import`. Verify: `SettingsCommandTests`, without a key store as on Linux.
+- [x] 4.1 `yaar settings export` and `import`. Verify: `SettingsCommandTests`, without a key store as on Linux.
 
 ## 5. Docs and acceptance
 - [x] 5.1 Decision 88, roadmap 11k, manual with the limits of expiry and deletion. Verify: `ManualTests`, docs check in CI.

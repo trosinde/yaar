@@ -10,7 +10,7 @@
 - [x] 2.1 Manual reordered around the manager (15 chapters), a picture in every chapter about a page; command line and skills in chapter 13 with a table manager ↔ assistant ↔ command. Verify: `ManualTests` (links, index, commands); manual HTML artifact of the pull request.
 - [x] 2.2 `README.md` in the layout of the MCP servers with hero and feature pictures. Verify: review in the pull request.
 - [x] 2.3 Internals out of the manual into `docs/architecture.md`; `docs/README.md`, `docs/development.md` (screenshots, workflow, layout). Verify: review in the pull request.
-- [ ] 2.4 The owner reads the manual (PDF of the next release) and sets YADE up from chapter 3 alone. Verify: owner confirms.
+- [ ] 2.4 The owner reads the manual (PDF of the next release) and sets YAAR up from chapter 3 alone. Verify: owner confirms.
 
 ## Verification notes
 - The pictures show the real UI, including its limits: on 1280 px some table columns of the pages Rules and Rule

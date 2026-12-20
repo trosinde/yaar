@@ -10,33 +10,33 @@ right away, so that cost and usage reporting works on shared data and not on one
   user's rule folder and committed only by `gym release`; they are never pushed. Results of measurements without a
   release are lost for everyone else.
 - Nothing reads the gym results for reporting, and the manager's reports show only the reviews saved on this computer
-  (decision 56); team-wide numbers exist only in `yade stats show` on the command line.
+  (decision 56); team-wide numbers exist only in `yaar stats show` on the command line.
 
 The storage places stay as they are (owner: "we have everything in the right place, it only has to be pushed and the
-statistics built on that data"): review usage on branch `yade-stats`, gym results under `evaluation/results/` on the
-rule branch. The rule branch accepts changes only through pull requests; YADE creates the pull request and completes it
-itself. Where a branch policy still needs a reviewer, an exception is configured in Azure DevOps, not in YADE.
+statistics built on that data"): review usage on branch `yaar-stats`, gym results under `evaluation/results/` on the
+rule branch. The rule branch accepts changes only through pull requests; YAAR creates the pull request and completes it
+itself. Where a branch policy still needs a reviewer, an exception is configured in Azure DevOps, not in YAAR.
 
 ## What Changes
 - **Review usage, pushed after every review run:** when a review run of the manager (by hand or scheduled) ends, the
-  manager runs the collection for that project's rule repository (as `yade stats collect`). One push per run, not per
+  manager runs the collection for that project's rule repository (as `yaar stats collect`). One push per run, not per
   pull request. The daily collection stays and only picks up what could not be pushed (offline, no rights).
 - **Gym results, pushed after every measurement through a pull request:** when a gym measurement (one rule or a batch)
-  ends, YADE puts its result files on a new branch `yade-gym/<yyyyMMdd-HHmmss>` based on the rule branch, in a clone of
+  ends, YAAR puts its result files on a new branch `yaar-gym/<yyyyMMdd-HHmmss>` based on the rule branch, in a clone of
   its own (the user's rule folder and its unpushed rule edits stay untouched), opens a pull request into the rule branch
   and sets it to complete automatically (squash, delete the source branch). When the branch policies allow it, the
-  pull request completes within seconds. When a policy blocks it (required reviewer, failed build), YADE says which one
+  pull request completes within seconds. When a policy blocks it (required reviewer, failed build), YAAR says which one
   and leaves the pull request open with auto-complete on; the manager lists it until it is completed.
 - `gym release` uses the same way for its commit (rule file and result), instead of a local commit the user has to
   push.
 - **Reporting from the rule repository:** a new report "Costs and usage (team)" in the manager reads branch
-  `yade-stats` and `evaluation/results/` of the rule branch (through the cache, not the user's working copy) and shows
+  `yaar-stats` and `evaluation/results/` of the rule branch (through the cache, not the user's working copy) and shows
   always the whole data (implicit fetch on opening, at most every 5 minutes, plus "Refresh"). It opens with a cost
   overview, cascaded year → month → rule → model, execution and training apart: actual cost, expected cost of the
   running month and the year, a projection for the next year, cost per reviewed pull request; export as Markdown
   and CSV. Costs are estimates from the price list and say so. The existing personal reports stay.
-- Command line: `yade gym measure` and `yade gym release` get `--no-push` (results stay local as today);
-  `yade stats show` gets the training cost column.
+- Command line: `yaar gym measure` and `yaar gym release` get `--no-push` (results stay local as today);
+  `yaar stats show` gets the training cost column.
 
 ## Capabilities
 
@@ -48,11 +48,11 @@ itself. Where a branch policy still needs a reviewer, an exception is configured
 - `manager-reporting`: a team report on the data of the rule repository.
 
 ## Impact
-- Code: `ReviewWorkflow` (collect after a run), new `RulePublisher` in `Yade.Core` (clone, branch, push) used by
+- Code: `ReviewWorkflow` (collect after a run), new `RulePublisher` in `Yaar.Core` (clone, branch, push) used by
   `GymService` and `GymRelease`, `AzureDevOpsHost` (create pull request, set auto-complete, read policy evaluations),
   `ReportingService` (team report), `StatsService.Show` (training cost), manager views.
 - Rights of the manager user on the rule repository: Contribute, Create branch, Contribute to pull requests. Branch
-  policies of the rule branch must let the user's own pull requests complete (exception for branches `yade-gym/*` or
+  policies of the rule branch must let the user's own pull requests complete (exception for branches `yaar-gym/*` or
   for the path `evaluation/results/`), configured by the Azure DevOps administrators.
 - Supersedes part of decision 37 (collection once a day) and the gym statement "commit it with the rule when
   releasing". New decision 67.

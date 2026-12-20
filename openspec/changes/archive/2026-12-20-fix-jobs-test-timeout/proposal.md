@@ -15,5 +15,5 @@ manager is right; the test depended on a clock.
 
 ## Impact
 
-- Capability `manager-progress-ring`, only `tests/Yade.Manager.Tests/JobsTests.cs`. No product code changes.
-- Docs: not affected – nothing changes for users of YADE.
+- Capability `manager-progress-ring`, only `tests/Yaar.Manager.Tests/JobsTests.cs`. No product code changes.
+- Docs: not affected – nothing changes for users of YAAR.

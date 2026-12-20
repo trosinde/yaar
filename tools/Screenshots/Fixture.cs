@@ -5,13 +5,13 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Windows.Threading;
-using Yade.Application;
-using Yade.Core;
-using Yade.Core.Models;
-using Yade.Manager.Core;
-using Yade.Manager.Platform;
+using Yaar.Application;
+using Yaar.Core;
+using Yaar.Core.Models;
+using Yaar.Manager.Core;
+using Yaar.Manager.Platform;
 
-namespace Yade.Screenshots;
+namespace Yaar.Screenshots;
 
 /// <summary>
 /// A complete manager on a temporary folder with synthetic data only: the project "demo" on a git copy of the demo
@@ -24,7 +24,7 @@ public sealed class Fixture : IDisposable
     public const string CodeRepository = "https://devops.example.local/tfs/DefaultCollection/Demo/_git/app";
 
     /// <summary>Placeholder folder that replaces the temporary folder in rendered texts.</summary>
-    public const string DisplayRoot = @"C:\Users\max.muster\YADE";
+    public const string DisplayRoot = @"C:\Users\max.muster\YAAR";
 
     private readonly Dictionary<string, string?> _variables = [];
 
@@ -42,7 +42,7 @@ public sealed class Fixture : IDisposable
     public QuietShell Shell { get; } = new();
 
     /// <summary>The key of this computer is gone: the manager without model access.</summary>
-    public void RemoveKey() => _variables.Remove("YADE_API_KEY");
+    public void RemoveKey() => _variables.Remove("YAAR_API_KEY");
 
     /// <summary>An encrypted settings file of a second synthetic computer: another endpoint, "demo" and a new project.</summary>
     public string SettingsFileOfAnotherComputer(string password)
@@ -53,12 +53,12 @@ public sealed class Fixture : IDisposable
         ProjectSettings.Save(projects, new Project("demo", CodeRepository, Rules, "main", null, null));
         ProjectSettings.Save(projects, new Project("shop", CodeRepository.Replace("/app", "/shop", StringComparison.Ordinal), Rules, "main", null, null));
         SetupService.SetEndpoint(models, "https://llm-new.example.local/v1");
-        var file = Path.Join(other, "yade-demo.yade-settings");
-        new SettingsTransferService(new YadeEnvironment(name => name switch
+        var file = Path.Join(other, "yaar-demo.yaar-settings");
+        new SettingsTransferService(new YaarEnvironment(name => name switch
         {
             ProjectSettings.EnvironmentVariable => projects,
-            "YADE_MODELS" => models,
-            "YADE_API_KEY" => "synthetic-other-key",
+            "YAAR_MODELS" => models,
+            "YAAR_API_KEY" => "synthetic-other-key",
             _ => null,
         })).Export(file, new SettingsExportOptions(password, IncludeApiKey: true));
         return file;
@@ -66,19 +66,19 @@ public sealed class Fixture : IDisposable
 
     public static Fixture Create(Dispatcher dispatcher)
     {
-        var fx = new Fixture(Path.Join(Path.GetTempPath(), "yade-screenshots", Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)));
+        var fx = new Fixture(Path.Join(Path.GetTempPath(), "yaar-screenshots", Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)));
         Directory.CreateDirectory(fx.Root);
         var v = fx._variables;
         v[ProjectSettings.EnvironmentVariable] = Path.Join(fx.Root, "projects.json");
-        v["YADE_MODELS"] = Path.Join(fx.Root, "models.json");
-        v["YADE_CACHE"] = Path.Join(fx.Root, "cache");
+        v["YAAR_MODELS"] = Path.Join(fx.Root, "models.json");
+        v["YAAR_CACHE"] = Path.Join(fx.Root, "cache");
         v[DiagnosticLog.EnvironmentVariable] = Path.Join(fx.Root, "logs");
-        v["YADE_GYM_RUNS"] = Path.Join(fx.Root, "gym-runs");
-        v["YADE_REVIEWS"] = Path.Join(fx.Root, "reviews");
-        v["YADE_STATS"] = Path.Join(fx.Root, "stats");
-        v["YADE_API_KEY"] = "synthetic-screenshot-key";
-        SetupService.SetEndpoint(v["YADE_MODELS"]!, "https://llm.example.local/v1");
-        AddPrices(v["YADE_MODELS"]!);
+        v["YAAR_GYM_RUNS"] = Path.Join(fx.Root, "gym-runs");
+        v["YAAR_REVIEWS"] = Path.Join(fx.Root, "reviews");
+        v["YAAR_STATS"] = Path.Join(fx.Root, "stats");
+        v["YAAR_API_KEY"] = "synthetic-screenshot-key";
+        SetupService.SetEndpoint(v["YAAR_MODELS"]!, "https://llm.example.local/v1");
+        AddPrices(v["YAAR_MODELS"]!);
 
         fx.Rules = fx.DemoRules();
         var azure = fx.CodeRepositoryWithPullRequests();
@@ -86,9 +86,9 @@ public sealed class Fixture : IDisposable
         new ManagerSettings(LastProject: "demo", CoverageGroups: new Dictionary<string, string> { ["demo"] = "Demo Architects" }, OpenCodeVariables: ["HTTPS_PROXY"])
             .Save(Path.Join(fx.Root, ManagerSettings.FileName));
 
-        var environment = new YadeEnvironment(name => v.GetValueOrDefault(name), new MemoryKeyStore(), new Routing(new DemoModels(), azure));
+        var environment = new YaarEnvironment(name => v.GetValueOrDefault(name), new MemoryKeyStore(), new Routing(new DemoModels(), azure));
         var skills = Path.Join(fx.Root, "skills");
-        foreach (var skill in new[] { "yade-review", "yade-gym", "yade-rules", "yade-wiki" })
+        foreach (var skill in new[] { "yaar-review", "yaar-gym", "yaar-rules", "yaar-wiki" })
         {
             Directory.CreateDirectory(Path.Join(skills, skill));
             File.WriteAllText(Path.Join(skills, skill, "SKILL.md"), "synthetic\n");
@@ -262,12 +262,12 @@ public sealed class Fixture : IDisposable
     private static string RepositoryRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Join(dir.FullName, "Yade.slnx")))
+        while (dir is not null && !File.Exists(Path.Join(dir.FullName, "Yaar.slnx")))
         {
             dir = dir.Parent;
         }
 
-        return dir?.FullName ?? throw new InvalidOperationException("Yade.slnx not found above the tool.");
+        return dir?.FullName ?? throw new InvalidOperationException("Yaar.slnx not found above the tool.");
     }
 }
 

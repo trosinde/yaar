@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Endpoint first, Copilot as the fallback
-With both model sources on, YADE SHALL run a rule's model on the endpoint when the endpoint offers a model of the same
+With both model sources on, YAAR SHALL run a rule's model on the endpoint when the endpoint offers a model of the same
 name, and SHALL ask the same model through GitHub Copilot only when the endpoint call fails. A wrong or invalid answer
 SHALL NOT be retried through Copilot.
 

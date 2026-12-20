@@ -14,14 +14,14 @@ measurement.
 
 #### Scenario: No measurement
 - **WHEN** the rule has no result file
-- **THEN** release fails with `no measurement for <id>; run yade gym measure first`
+- **THEN** release fails with `no measurement for <id>; run yaar gym measure first`
 
 ### Requirement: Classification proposal
-`yade gym classify` SHALL propose a configured level and severity with a one-sentence reason and the similar released
+`yaar gym classify` SHALL propose a configured level and severity with a one-sentence reason and the similar released
 rules it compared with.
 
 #### Scenario: Proposal
-- **WHEN** `yade gym classify demo DEMO-001` runs against the fake endpoint
+- **WHEN** `yaar gym classify demo DEMO-001` runs against the fake endpoint
 - **THEN** it prints the proposal, the current values, the reason and the similar rules
 
 #### Scenario: Unknown level in the answer
@@ -29,11 +29,11 @@ rules it compared with.
 - **THEN** the command fails and names the configured levels
 
 ### Requirement: Release
-`yade gym release` SHALL write status, model, level and severity into the rule file, keep every other byte, and commit
+`yaar gym release` SHALL write status, model, level and severity into the rule file, keep every other byte, and commit
 the rule file and the result file in the rule repository unless `--no-commit` is given.
 
 #### Scenario: Release as observe
-- **WHEN** a rule passed both gates and `yade gym release <root> DEMO-001 --status observe` runs
+- **WHEN** a rule passed both gates and `yaar gym release <root> DEMO-001 --status observe` runs
 - **THEN** the rule file has `status: observe` and the proposed model, and one commit contains the rule file and the
   result file
 
@@ -42,8 +42,8 @@ the rule file and the result file in the rule repository unless `--no-commit` is
 - **THEN** release fails with `other changes are staged` and nothing is written
 
 ### Requirement: Add a case
-`yade gym add-case` SHALL append a dry-run case to `evaluation/expected-findings.md`.
+`yaar gym add-case` SHALL append a dry-run case to `evaluation/expected-findings.md`.
 
 #### Scenario: False positive as good case
-- **WHEN** `yade gym add-case <root> DEMO-001 --name "good: retry" --expect clean --file src/Retry.cs --from retry.cs` runs
+- **WHEN** `yaar gym add-case <root> DEMO-001 --name "good: retry" --expect clean --file src/Retry.cs --from retry.cs` runs
 - **THEN** the file has a new case `good: retry` under `DEMO-001` that the parser reads without error

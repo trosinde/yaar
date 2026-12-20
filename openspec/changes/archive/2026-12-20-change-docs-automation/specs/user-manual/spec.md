@@ -6,7 +6,7 @@ A pull request that changes the manager, the command line, the skills or the pip
 required check "OpenSpec validate" SHALL fail otherwise.
 
 #### Scenario: Manager page changed without docs
-- **WHEN** a pull request changes `src/Yade.Manager.Core/` and neither `README.md` nor `docs/manual/*.md`
+- **WHEN** a pull request changes `src/Yaar.Manager.Core/` and neither `README.md` nor `docs/manual/*.md`
 - **THEN** the step "Docs follow the change" fails and names the changed files
 
 #### Scenario: Internal refactoring

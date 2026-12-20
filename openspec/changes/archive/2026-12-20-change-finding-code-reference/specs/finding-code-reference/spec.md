@@ -9,7 +9,7 @@ prompt SHALL ask for this after the rule, without an edit of the rule.
 - **THEN** the comment holds the line in a code block, the reason, the change and the link to the rule
 
 ### Requirement: Check without a model
-YADE SHALL check each finding without a model: the quoted line stands in the file, message and fix are there, and one of them names
+YAAR SHALL check each finding without a model: the quoted line stands in the file, message and fix are there, and one of them names
 something of the code around the line. The line number SHALL follow the quoted line.
 
 #### Scenario: Wrong line number
@@ -21,7 +21,7 @@ something of the code around the line. The line number SHALL follow the quoted l
 - **THEN** the finding is incomplete
 
 ### Requirement: Exactly one correction
-For incomplete findings YADE SHALL ask the model exactly once more. The correction SHALL NOT change the number of findings or their file,
+For incomplete findings YAAR SHALL ask the model exactly once more. The correction SHALL NOT change the number of findings or their file,
 and a failed or useless correction SHALL keep the first answer. Tokens, cost and time SHALL hold both calls.
 
 #### Scenario: Complete answer

@@ -23,7 +23,7 @@ models** lists the models of your model sources, cheapest first:
   are enough. A saved model your sources do not offer stays in the list and says so.
 - **Default model** is used by rules without a model of their own.
 
-**Save models** writes both into `yade.json` of the rule repository and commits it; **Push** on the page Rules shares it
+**Save models** writes both into `yaar.json` of the rule repository and commits it; **Push** on the page Rules shares it
 with the team.
 
 Settings › **Gym models** also has the **minimum cases**: how many synthetic bad and good cases a rule needs before the gym
@@ -41,7 +41,7 @@ At the top the plan: cases × runs × models = the most model calls. **Cheapest 
 cheapest of the gym models and the rule's own model, and tries the next one only when a model fails. A model that can
 no longer pass is stopped early, with the reason.
 
-Every finding must quote its line of code, say what is wrong at this place and name a concrete change. YADE checks that
+Every finding must quote its line of code, say what is wrong at this place and name a concrete change. YAAR checks that
 without a model. When something is missing, the model is asked **once** more; this second call comes on top of the plan and
 counts in cost and time. It never adds or drops a finding, so it does not change what the gym counts.
 
@@ -53,7 +53,7 @@ How to read the boxes – one box per run, below them the result in words, for e
 | red outline | it ran, but did not do what it should |
 | grey, dashed | it was skipped and never ran; below stands why: "skipped, gate 1 failed" (the model could no longer pass), or "cheaper model passed" |
 | thin grey outline | it still waits for its turn |
-| yellow with × | the run could not ask the model (network, time-out, error of the model source). YADE tried three times; such runs count neither way, and the model is "incomplete" |
+| yellow with × | the run could not ask the model (network, time-out, error of the model source). YAAR tried three times; such runs count neither way, and the model is "incomplete" |
 
 **Gate 1 passed**: every bad case found in at least 4 of 5 runs. A finding on a good case is a false positive; the
 release refuses the model then (**gate 2**).
@@ -71,22 +71,22 @@ started on the command line. **Stop** ends a measurement; nothing is saved. Seve
 time; Settings › Automation and posting › "Model calls at the same time" sets how many calls run at once. The result is
 saved in the rule repository, so your team sees it too.
 
-**Published through a pull request.** When a measurement ends, YADE puts its result on a new branch `yade-gym/…` of
+**Published through a pull request.** When a measurement ends, YAAR puts its result on a new branch `yaar-gym/…` of
 the rule repository, opens a pull request into the rule branch and sets it to complete by itself (squash, the branch
 is deleted). Your rule folder stays as it is: unpushed commits and edits are not sent along. "Measure untested" sends
 all its results in one pull request. When the branch policies allow it, the pull request completes within seconds and
 the gym says `Result published to main (pull request …)`. When a policy holds it, for example a required reviewer, the
 gym names it, the pull request waits with auto-complete on, and the gym page lists it under "Waiting to complete" until
-it is done. YADE never bypasses a policy; ask your Azure DevOps administrators for an exception for the branches
-`yade-gym/*` or the folder `evaluation/results/`. Without rights to create a branch the result stays local and goes
+it is done. YAAR never bypasses a policy; ask your Azure DevOps administrators for an exception for the branches
+`yaar-gym/*` or the folder `evaluation/results/`. Without rights to create a branch the result stays local and goes
 with the next measurement of the rule. **Sync rules** later takes the same file from the rule branch without stopping.
 
 ## Measured with an older prompt
 
-Some updates of YADE change what it asks the models – for example since findings must quote their line of code. An older
+Some updates of YAAR change what it asks the models – for example since findings must quote their line of code. An older
 measurement then says little about today's reviews. You do not have to change or train the rules again, only measure them:
 **Measure untested and outdated (n)** on the page Rules takes all of them after one question, and
-`yade rules list` says `measure again (older prompt)` behind their next step. Rules in observe and released keep running
+`yaar rules list` says `measure again (older prompt)` behind their next step. Rules in observe and released keep running
 until then. If a rule now fails a gate, improve it as usual.
 
 ## Release
@@ -98,7 +98,7 @@ until then. If a rule now fails a gate, improve it as usual.
 - **Level** and **Severity** – set them yourself, or **Propose level and severity** asks the model once.
 - **Publish to the rule branch through a pull request** – the changed rule file and its newest result go to the rule
   branch through a pull request that completes by itself, as the gym results do; your rule folder is not committed.
-  Without it YADE makes a local commit that stays on your computer until you push.
+  Without it YAAR makes a local commit that stays on your computer until you push.
 - **Release and commit** checks both gates on the newest measurement, writes the status, the model, level and severity
   into the rule file and makes a commit in the rule repository.
 
@@ -126,7 +126,7 @@ gates. Then improve it.
 ## Improve a rule that does not pass
 
 **Improve in OpenCode** hands the rule, its cases and the last measurement to OpenCode with the skill
-`yade-gym-improve`. It checks in this order and stops at the first that applies:
+`yaar-gym-improve`. It checks in this order and stops at the first that applies:
 
 1. **Overlap** – another rule finds the same problem: merge the two or retire one instead of tuning.
 2. **Too specific or too general** – it names the run that shows it and proposes a change to the rule text; the file

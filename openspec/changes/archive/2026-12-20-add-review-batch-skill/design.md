@@ -8,7 +8,7 @@ per pull request, only pull requests with findings as rows, only rules with a hi
 and pull requests that were not in the last overview; clean pull requests, pull requests no rule applies to, errors and
 rules without a hit collapse into one line each below the table. `--all` prints A.
 
-## Full matrix A (`yade review overview --all`)
+## Full matrix A (`yaar review overview --all`)
 
 One row per pull request, one column per rule, one symbol per cell. Example: project demo, category `code`, status
 observe + released, four open pull requests.
@@ -36,9 +36,9 @@ shortened to the cell.
 
 The matrix is the result. The skill shows nothing more unless the user asks:
 
-- "show #42" → `yade review show --project demo --pr 42` (every finding of that pull request with code)
-- "show #42 DEMO-003" → `yade review show --project demo --pr 42 --finding <n>` for the findings of that rule
-- "go through #42" → `yade-review` from step 5 (post / wrong / skip, finding by finding)
+- "show #42" → `yaar review show --project demo --pr 42` (every finding of that pull request with code)
+- "show #42 DEMO-003" → `yaar review show --project demo --pr 42 --finding <n>` for the findings of that rule
+- "go through #42" → `yaar-review` from step 5 (post / wrong / skip, finding by finding)
 
 ## Width
 

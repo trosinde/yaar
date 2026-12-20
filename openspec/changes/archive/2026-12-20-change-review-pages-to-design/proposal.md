@@ -6,7 +6,7 @@ Owner test of 19.12.2026: "Go through 15 findings" showed one finding at a time 
 text, "Last run" and "Full matrix" showed the console output, and the wiki page in the rule detail was raw Markdown.
 The design board "PRDetail" had a list of all findings with the chosen one beside it, and "Overview" had real tables.
 The list never made it into the spec of `add-manager-review`, and the check against the boards (task 2.3) was never
-done. Concept: "YADE Manager – Findings-Ansicht und «Last run» nach Design".
+done. Concept: "YAAR Manager – Findings-Ansicht und «Last run» nach Design".
 
 ## What Changes
 

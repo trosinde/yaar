@@ -1,7 +1,7 @@
 # Proposal: add-report-fixed-before-merge
 
 ## Why
-The quality report shows "Fixed before merge" as "–" because YADE keeps only the latest review of a pull request. The concept
+The quality report shows "Fixed before merge" as "–" because YAAR keeps only the latest review of a pull request. The concept
 counts a finding only when it is fixed ("effect, not hits", board "Abdeckung und Lücken", priority 1). Gap A2 of the
 reconciliation of plan and software (owner, 20.12.2026).
 
@@ -15,7 +15,7 @@ reconciliation of plan and software (owner, 20.12.2026).
   merge" in the table by rule, both in the Markdown export.
 - Decision 89, roadmap 11m.
 
-Not part of it: the state of the comment threads in the quality report (it stays in rule effectiveness), YADE Web (it has no
+Not part of it: the state of the comment threads in the quality report (it stays in rule effectiveness), YAAR Web (it has no
 reporting yet, change add-web-reporting).
 
 ## Capabilities
@@ -27,6 +27,6 @@ None.
 - `manager-reporting`: new requirement "Fixed before merge" in the quality report.
 
 ## Impact
-`ReviewStore` (Yade.Core), `ReviewWorkflow.History`, `ReportingService.CountFixed` and `Quality`, the quality report page
+`ReviewStore` (Yaar.Core), `ReviewWorkflow.History`, `ReportingService.CountFixed` and `Quality`, the quality report page
 (board "Reporting · quality report" of the design canvas, card and table column only), manual chapters 10 and 15,
 `docs/architecture.md`.

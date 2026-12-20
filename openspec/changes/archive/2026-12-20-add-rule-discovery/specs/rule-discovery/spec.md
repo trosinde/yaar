@@ -1,21 +1,21 @@
 ## ADDED Requirements
 
 ### Requirement: Reviewer scan without numbers per person
-YADE SHALL list everyone who opened a review thread in the completed pull requests of a period, alphabetically and
-without counts, and SHALL leave out YADE's own comments, bots, system threads, short remarks and the author's threads in
+YAAR SHALL list everyone who opened a review thread in the completed pull requests of a period, alphabetically and
+without counts, and SHALL leave out YAAR's own comments, bots, system threads, short remarks and the author's threads in
 their own pull request.
 
 #### Scenario: Mixed threads
-- **WHEN** a pull request of "Ana Author" has threads by two reviewers, by Ana, by a build bot, a "LGTM" and a YADE comment
+- **WHEN** a pull request of "Ana Author" has threads by two reviewers, by Ana, by a build bot, a "LGTM" and a YAAR comment
 - **THEN** the scan lists the two reviewers alphabetically and nobody else, without numbers
 
-### Requirement: Chosen people in yade.json
-The people whose comments rule discovery reads SHALL be kept in `discovery.reviewers` of `yade.json`; a tick in the
+### Requirement: Chosen people in yaar.json
+The people whose comments rule discovery reads SHALL be kept in `discovery.reviewers` of `yaar.json`; a tick in the
 manager SHALL save the list at once, and the command line SHALL read the same list.
 
 #### Scenario: Tick
 - **WHEN** the user ticks "Zoe Reviewer" on Train › New rules
-- **THEN** `yade.json` lists her under `discovery.reviewers` and `yade rules discover collect` uses her
+- **THEN** `yaar.json` lists her under `discovery.reviewers` and `yaar rules discover collect` uses her
 
 ### Requirement: Collected comments stay local and name no one
 Collecting SHALL keep only threads opened by chosen people, SHALL write them to the local data folder without any
@@ -30,8 +30,8 @@ name, SHALL stop when nobody is chosen, and SHALL add only new threads with `--s
 - **THEN** no comment is new and the file keeps the comments of the last run
 
 ### Requirement: Candidates by the skill
-The skill `yade-rule-discovery` SHALL show the estimate before it reads the comments, SHALL group them into candidates
-with the thresholds of `yade.json`, SHALL not create a rule an existing rule covers, SHALL write only chosen candidates
+The skill `yaar-rule-discovery` SHALL show the estimate before it reads the comments, SHALL group them into candidates
+with the thresholds of `yaar.json`, SHALL not create a rule an existing rule covers, SHALL write only chosen candidates
 as English drafts and SHALL keep its protocol without names or comment texts.
 
 #### Scenario: Covered candidate

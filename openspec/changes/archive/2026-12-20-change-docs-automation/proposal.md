@@ -12,12 +12,12 @@ stops a pull request that changes the manager or the command line without touchi
   the required checks are green; if `main` moved on, it updates the branch and checks again (three attempts). Pull
   requests still only render (artifact), so parallel pull requests never conflict on pictures.
 - **Docs follow the change**: the required check "OpenSpec validate" gets the step `build/check-docs.py`. A pull
-  request that changes `src/Yade.Manager*`, `src/Yade.Cli`, `skills/` or `templates/` must change `README.md` or
+  request that changes `src/Yaar.Manager*`, `src/Yaar.Cli`, `skills/` or `templates/` must change `README.md` or
   `docs/manual/*.md`, or its OpenSpec change says `Docs: not affected – <reason>`.
 - `ManualTests`: every picture in `docs/manual/images` and `docs/assets` is shown by a chapter or the README.
 - `CLAUDE.md`, pull request template, `docs/development.md` and `docs/manual/images/README.md` describe it.
 
 ## Impact
-`.github/workflows/screenshots.yml`, `.github/workflows/ci.yml`, `build/check-docs.py`, `tests/Yade.Cli.Tests`,
+`.github/workflows/screenshots.yml`, `.github/workflows/ci.yml`, `build/check-docs.py`, `tests/Yaar.Cli.Tests`,
 docs. Needs the repository setting "Allow GitHub Actions to create and approve pull requests"; without it the job stops
 with that message. No product code changes.

@@ -14,10 +14,10 @@
 4. Model check: list the models, send each `Reply with: ok` (64 output tokens), print `OK`/`FAIL`, seconds and the
    reason; `n of m models available.` Connection problems are explained (DNS, unreachable, timeout, key rejected,
    wrong URL). No key: the check is skipped with a hint.
-5. First project: if none exists, ask the name, then the guided dialogue of `yade projects add`; PATH.
+5. First project: if none exists, ask the name, then the guided dialogue of `yaar projects add`; PATH.
 
 ## D3 Gym models
 
 `ModelSelection.Choose` shows the models numbered with prices, marks the current ones with `*`, empty keeps them;
-`ModelSelection.Write` changes only `gym.models` in `yade.json`. `yade models select --project` writes at once; the
+`ModelSelection.Write` changes only `gym.models` in `yaar.json`. `yaar models select --project` writes at once; the
 project dialogue writes after its summary.

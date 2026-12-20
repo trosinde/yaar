@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Cheapest model first
-`yade gym measure` SHALL measure the models cheapest first and SHALL not measure more expensive models once one passed
+`yaar gym measure` SHALL measure the models cheapest first and SHALL not measure more expensive models once one passed
 gate 1 and gate 2, unless `--all` is given.
 
 #### Scenario: Cheapest passes

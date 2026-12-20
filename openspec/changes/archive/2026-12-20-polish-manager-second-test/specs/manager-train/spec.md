@@ -2,7 +2,7 @@
 
 ### Requirement: Models on the gym page
 The gym page and Settings › Models and prices SHALL show the gym models with their number and the default model, and SHALL let the user choose both there
-from the models of the model sources, cheapest first. Saving SHALL write `gym.models` and `defaultModel` to `yade.json` and
+from the models of the model sources, cheapest first. Saving SHALL write `gym.models` and `defaultModel` to `yaar.json` and
 commit it.
 
 #### Scenario: Choose three models
@@ -14,5 +14,5 @@ commit it.
 - **THEN** the same card stands on top, without opening a project form
 
 #### Scenario: Saved model not offered
-- **WHEN** `yade.json` names a model that no model source offers
+- **WHEN** `yaar.json` names a model that no model source offers
 - **THEN** it stays in the list, ticked, with "not offered by your model sources"

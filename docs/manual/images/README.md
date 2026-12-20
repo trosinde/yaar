@@ -1,6 +1,6 @@
 # Manual images
 
-The pictures in this folder and in [`docs/assets/`](../../assets/) are screenshots of the **real** YADE Manager,
+The pictures in this folder and in [`docs/assets/`](../../assets/) are screenshots of the **real** YAAR Manager,
 rendered by the dev tool [`tools/Screenshots`](../../../tools/Screenshots/) from the actual WPF views at twice the size
 (1280 × 800, saved as 2560 × 1600). The tool runs the manager on a temporary folder with synthetic data only: the
 project `demo` on a copy of the [demo rules](../../../demo/), a local code repository "app" with the pull requests 42
@@ -30,11 +30,11 @@ and in-memory models. No real servers, repositories, people or keys appear. Alon
 | `settings-models.png` | Settings › Model source | 11 |
 | `settings-prices.png` | Settings › Models | 11 |
 
-Pictures of YADE Web (`web-*.png`), only the pages the manager does not have. They are taken in the browser
+Pictures of YAAR Web (`web-*.png`), only the pages the manager does not have. They are taken in the browser
 (Chromium, 1280 × 800 at twice the size) by the stage "screenshots" of the end-to-end tests
-([`ScreenshotTests`](../../../tests/Yade.Web.EndToEnd/ScreenshotTests.cs)) against YADE Web on a fresh data folder:
+([`ScreenshotTests`](../../../tests/Yaar.Web.EndToEnd/ScreenshotTests.cs)) against YAAR Web on a fresh data folder:
 the project `demo` with example addresses only (`devops.example.local`, `llm.example.local`), the accounts "Ada Admin",
-"Paul Project", "Rita Reviewer" and "Rob Reviewer", and the self-signed certificate of `yade.example.local`.
+"Paul Project", "Rita Reviewer" and "Rob Reviewer", and the self-signed certificate of `yaar.example.local`.
 
 | Picture | Page | Chapter |
 |---|---|---|

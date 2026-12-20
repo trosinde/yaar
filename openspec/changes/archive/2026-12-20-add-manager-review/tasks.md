@@ -12,7 +12,7 @@
 
 ## 3. Docs
 - [x] 3.1 Decision 53, roadmap, manual chapter. Verify: review in the pull request.
-  Also chapter 13 (pull request check in the pipeline): what to prepare in Azure DevOps now; the YADE gate stays roadmap 10.
+  Also chapter 13 (pull request check in the pipeline): what to prepare in Azure DevOps now; the YAAR gate stays roadmap 10.
 
 ## 4. Code scanning
 - [x] 4.1 CodeQL notes of pull request #54 fixed instead of only resolved: typed values (`Loaded`) instead of casts in the background loads of the review pages, typed switch in `ReviewSession.Selection`, response helpers in the fake Azure DevOps and offline test handlers. Verify: CodeQL check shows no open note for these files; build and tests green.

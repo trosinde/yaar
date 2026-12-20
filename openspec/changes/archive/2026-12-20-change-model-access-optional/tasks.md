@@ -13,12 +13,12 @@
 - [x] 2.5 Hint line and change without restart (D5, D6). Verify: `ModelAccessTests.Buttons_come_back_after_the_key_is_stored_without_a_restart`, `A_failed_call_hides_nothing`.
 - [x] 2.6 Automation starts no review. Verify: `ModelAccessTests.Automation_without_access_starts_nothing`; the statistics tests in `AutomationTests` run without a key.
 
-## 3. YADE Web
+## 3. YAAR Web
 - [x] 3.1 Buttons and hint per project, text by role (D5). Verify: end-to-end `ReviewTests` opens the project without a key first.
 - [x] 3.2 Server refuses review, measurement, schedule and webhook (D7). Verify: `WebAppTests.Without_an_api_key_the_server_queues_no_review_and_no_measurement`, `Webhook_without_an_api_key_answers_success_and_queues_nothing`.
 
 ## 4. Command line
-- [x] 4.1 `yade setup` choice 4 (D8). Verify: `SetupCommandTests.None_for_now_asks_for_no_key_and_goes_on_with_the_project`.
+- [x] 4.1 `yaar setup` choice 4 (D8). Verify: `SetupCommandTests.None_for_now_asks_for_no_key_and_goes_on_with_the_project`.
 
 ## 5. Docs and look
 - [x] 5.1 UI guideline: changed screens and the new component `ModelAccessHint`. Verify: `DesignGuidelineTests`, `WebDesignTests`.

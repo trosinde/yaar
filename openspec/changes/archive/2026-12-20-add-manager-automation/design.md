@@ -20,10 +20,10 @@ and Block → `Decide(Skip, "automatic: Block for <author>")`; else nothing. A r
 counted, not thrown. The result counts reviewed, skipped, left, posted, blocked, waiting, new critical/major and cost.
 
 ### D3 Schedule
-One task per time in the Windows task scheduler, named `YADE scheduled review HH-mm`, weekly Monday to Friday, action
+One task per time in the Windows task scheduler, named `YAAR scheduled review HH-mm`, weekly Monday to Friday, action
 `"<manager exe>" --run-scheduled`, created with `schtasks.exe` for the current user (no admin rights). Saving the
 settings replaces the tasks; switching the schedule off deletes them. Behind `IScheduledTasks`; the Windows
-implementation lives in `Yade.Manager`.
+implementation lives in `Yaar.Manager`.
 
 ### D4 Controller
 `AutomationController` (Manager.Core) runs all projects one after the other as one stoppable job; a second start while

@@ -1,7 +1,7 @@
 # 16. The web client
 
-**YADE Web** is YADE in the browser for several projects at once. It runs as one Docker container on a server in your
-company network, or on your own computer to try it. It looks and works like the YADE Manager; this chapter covers what
+**YAAR Web** is YAAR in the browser for several projects at once. It runs as one Docker container on a server in your
+company network, or on your own computer to try it. It looks and works like the YAAR Manager; this chapter covers what
 is different: running the container, signing in, roles, users and projects.
 
 You sign in, see the projects you have a role in, go through the findings of reviews, and project admins train the
@@ -12,20 +12,20 @@ rules. Reporting follows later; improving a rule with an AI assistant stays in t
 What the host needs:
 
 - **Docker with Compose** on a Linux host (or Docker Desktop to try it on your computer).
-- **A fixed host name** in the company network, for example `yade.example.local`. The certificate is made for this
+- **A fixed host name** in the company network, for example `yaar.example.local`. The certificate is made for this
   name; if it changes, the certificate has to be made again.
 - **Network**: the browsers of the users reach the host by HTTPS on the chosen port. The Azure DevOps Server lies in the
   same network and can reach the host for the webhooks. The container itself reaches the Azure
   DevOps Server (git and REST) and the model endpoint of your API key.
-- **Backup** of the Docker volume `yade-data`: it holds the database, the keys and the certificate. Without the keys the
+- **Backup** of the Docker volume `yaar-data`: it holds the database, the keys and the certificate. Without the keys the
   stored access tokens and API keys cannot be read any more.
 
 Start it from a copy of the repository:
 
-1. In `deploy/web`, copy `.env.example` to `.env` and set `YADE_WEB_HOSTNAME` to the host name and `YADE_WEB_PORT` to the
+1. In `deploy/web`, copy `.env.example` to `.env` and set `YAAR_WEB_HOSTNAME` to the host name and `YAAR_WEB_PORT` to the
    port. Never put a token or a key into `.env`.
 2. Run `docker compose up -d --build` in `deploy/web`.
-3. Open `https://<host name>:<port>`. The browser warns once about the certificate: at the first start YADE made its
+3. Open `https://<host name>:<port>`. The browser warns once about the certificate: at the first start YAAR made its
    own key and a self-signed certificate. On a server, let IT sign it (see "Certificate"); the key never leaves the
    container.
 
@@ -37,11 +37,11 @@ As long as the server has no user, every address leads to **Create the first ser
 name and a password twice (at least 12 characters with upper case, lower case and a digit) and click **Create server
 admin and sign in**. Add a second server admin soon, so somebody can always get in.
 
-![First start of YADE Web: Create the first server admin with user name, display name and the password twice](images/web-first-start.png)
+![First start of YAAR Web: Create the first server admin with user name, display name and the password twice](images/web-first-start.png)
 
 Everybody else signs in with user name and password:
 
-![The sign-in page of YADE Web](images/web-sign-in.png)
+![The sign-in page of YAAR Web](images/web-sign-in.png)
 
 ## Roles
 
@@ -96,7 +96,7 @@ key. Only server admins delete a project; the rules stay in the rule repository.
 
 ![Admin › Members of the project demo, as its project admin: rob was added as reviewer with a one-time password](images/web-members.png)
 
-YADE sends no e-mail. Give the one-time password to the person yourself; at the first sign-in they have to choose
+YAAR sends no e-mail. Give the one-time password to the person yourself; at the first sign-in they have to choose
 their own password before anything else opens.
 
 ![Change password at the first sign-in: current one-time password, new password twice](images/web-change-password.png)
@@ -109,7 +109,7 @@ their last review by severity, how many are decided, and "new commit since" when
 - **Who starts a review.** Every review costs money, so only admins of the project start one by hand: tick the pull
   requests and click **Review selected**. Reviewers have no button; they see the results of the scheduled reviews.
 - **Scheduled reviews.** Under **Admin** › **Settings** › **New pull requests**, a project admin switches on "Review new
-  pull requests and new commits automatically" and sets how often YADE looks. A pull request whose current commit was
+  pull requests and new commits automatically" and sets how often YAAR looks. A pull request whose current commit was
   reviewed already is skipped.
 - **Jobs.** Reviews run in the container one after the other, also when you close the browser. **Jobs** shows who or what
   started each one, its state and its step.
@@ -132,19 +132,19 @@ their last review by severity, how many are decided, and "new commit since" when
 - **Rule folder** on the page Rules says how many commits wait and which files changed – releases and the cases of
   "Wrong". Nothing reaches the rule repository until you click **Commit and push**. **Update rules** fetches what others
   pushed.
-- Improving a rule with an AI assistant and new rules from review comments stay in the YADE Manager.
+- Improving a rule with an AI assistant and new rules from review comments stay in the YAAR Manager.
 
 ## Webhook
 
-On the server, new pull requests are reviewed without a click when Azure DevOps calls YADE:
+On the server, new pull requests are reviewed without a click when Azure DevOps calls YAAR:
 
-1. Under **Admin** › **Settings** › **New pull requests**, click **New secret**. YADE shows the secret once; copy it.
+1. Under **Admin** › **Settings** › **New pull requests**, click **New secret**. YAAR shows the secret once; copy it.
 2. Tick **Webhook active** and **Save**.
 3. In Azure DevOps: **Project settings** › **Service hooks** › **Web Hooks**, once for "Pull request created" and once
    for "Pull request updated". URL: the address shown in the settings (`https://<host name>:<port>/hooks/<project>`).
-   HTTP header: `X-YADE-Secret: <secret>` (or the secret as basic-auth password).
+   HTTP header: `X-YAAR-Secret: <secret>` (or the secret as basic-auth password).
 
-YADE reads only the number and the repository of the pull request from the call, fetches the pull request itself and
+YAAR reads only the number and the repository of the pull request from the call, fetches the pull request itself and
 reviews it when its current commit was not reviewed yet. A new secret makes the old one invalid at once.
 
 ## Certificate
@@ -153,7 +153,7 @@ reviews it when its current commit was not reviewed yet. A new secret makes the 
 
 1. Check the host name and the other names, then **Download signing request (.csr)**. It is made with the key of this
    server; send the file to IT.
-2. When IT sends the signed certificate and its chain, choose both files and click **Switch to this certificate**. YADE
+2. When IT sends the signed certificate and its chain, choose both files and click **Switch to this certificate**. YAAR
    checks that the certificate belongs to this server's key and is valid, and uses it at once, without a restart.
 
 30 days before the certificate ends, the page says so: send a new signing request.
@@ -165,7 +165,7 @@ reviews it when its current commit was not reviewed yet. A new secret makes the 
 Ask your project admin or a server admin for a one-time password. If the last server admin cannot sign in any more,
 somebody with access to the Docker host runs:
 
-`docker exec yade-web yade-web reset-admin <user name>`
+`docker exec yaar-web yaar-web reset-admin <user name>`
 
 It prints a one-time password for that server admin and unlocks the account. After five wrong passwords an account is
 locked for 15 minutes.
@@ -173,4 +173,4 @@ locked for 15 minutes.
 ## What comes next
 
 - Reporting in the browser.
-- Sign-in with the company account (single sign-on); roles stay in YADE.
+- Sign-in with the company account (single sign-on); roles stay in YAAR.

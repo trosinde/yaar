@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: OpenCode is configured in one form
-The setup assistant and Settings › OpenCode SHALL show the same form: whether OpenCode and the YADE skills are found, "Open with", the path, environment variables and "Open OpenCode". A value typed in one place SHALL be there in the other.
+The setup assistant and Settings › OpenCode SHALL show the same form: whether OpenCode and the YAAR skills are found, "Open with", the path, environment variables and "Open OpenCode". A value typed in one place SHALL be there in the other.
 
 #### Scenario: Try it
 - **WHEN** the user clicks "Open OpenCode"
@@ -19,7 +19,7 @@ The setup assistant and Settings › OpenCode SHALL show the same form: whether 
 - **THEN** the page shows "OpenCode did not open: …" and the prompt stays on the clipboard
 
 ### Requirement: Environment variables for OpenCode
-The form SHALL set and remove environment variables of the Windows user. It SHALL refuse variables of Windows and names of passwords or keys, SHALL ask before it replaces a variable that YADE did not set or removes one, and SHALL store only the names in `manager.json`.
+The form SHALL set and remove environment variables of the Windows user. It SHALL refuse variables of Windows and names of passwords or keys, SHALL ask before it replaces a variable that YAAR did not set or removes one, and SHALL store only the names in `manager.json`.
 
 #### Scenario: Proxy
 - **WHEN** the user sets `HTTPS_PROXY`

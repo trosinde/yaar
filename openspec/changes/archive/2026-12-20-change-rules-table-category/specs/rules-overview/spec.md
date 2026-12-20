@@ -4,11 +4,11 @@ Shows every rule of a project in one narrow table with its category, state, case
 ## ADDED Requirements
 
 ### Requirement: One table with the category
-`yade rules list` SHALL print one table for all rules, sorted by category and id, with the columns `#`, `Rule`,
+`yaar rules list` SHALL print one table for all rules, sorted by category and id, with the columns `#`, `Rule`,
 `Category`, `Title`, `Status`, `In review`, `Severity`, `Cases bad / good`, `Measured`, `Next`.
 
 #### Scenario: Demo rules
-- **WHEN** the owner runs `yade rules list --project demo`
+- **WHEN** the owner runs `yaar rules list --project demo`
 - **THEN** there is one header row, and the row of DEMO-001 shows `code` in Category
 
 ### Requirement: Short measurement column

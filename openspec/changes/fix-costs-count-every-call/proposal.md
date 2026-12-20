@@ -37,7 +37,7 @@ Causes found in the code:
 - **Monthly chart** above the tables (board "Reporting · Costs"): one stacked bar per month, execution and training
   in two token colours, the running month marked `*` with its projection drawn as an outline, the next month as
   forecast; clicking a bar selects the month in the tables.
-- The command line (`yade report costs`) prints the same amounts with the same rest text.
+- The command line (`yaar report costs`) prints the same amounts with the same rest text.
 
 ## Capabilities
 

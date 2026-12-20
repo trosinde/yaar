@@ -6,7 +6,7 @@ the checklist of an observe rule SHALL name comment threads that are still activ
 next to the Markdown file.
 
 #### Scenario: Records waiting
-- **WHEN** 3 usage records of this computer are not in the branch `yade-stats`
+- **WHEN** 3 usage records of this computer are not in the branch `yaar-stats`
 - **THEN** rule effectiveness says "3 usage records of this computer not collected yet", and "Collect statistics now" moves them
 
 #### Scenario: Active threads

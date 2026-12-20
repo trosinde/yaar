@@ -3,9 +3,9 @@
 ### Requirement: Tray icon
 The manager SHALL show a tray icon following the owner's MCP tray standard: drawn in code as the white check-Y (a
 "Y" whose right arm runs out into a check mark) on the tile colour `#3538CD`, states `Running`, `Attention`, `Error`
-and `Stopped`, tooltip "YADE – <status>" of at most 63 characters. The same check-Y SHALL be the icon of
-`YadeManager.exe`, `yade.exe`, every manager window (title bar, taskbar, Alt+Tab), the start menu shortcut, the
-notifications and `Yade-win-Setup.exe`; install and update SHALL make Explorer reload its icon cache. Closing the window SHALL keep the manager running in the
+and `Stopped`, tooltip "YAAR – <status>" of at most 63 characters. The same check-Y SHALL be the icon of
+`YaarManager.exe`, `yaar.exe`, every manager window (title bar, taskbar, Alt+Tab), the start menu shortcut, the
+notifications and `Yaar-win-Setup.exe`; install and update SHALL make Explorer reload its icon cache. Closing the window SHALL keep the manager running in the
 tray; only "Exit" ends it.
 
 #### Scenario: Error state

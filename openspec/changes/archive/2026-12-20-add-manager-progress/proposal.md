@@ -31,6 +31,6 @@ servers. Today the manager runs all of this off the UI thread (decision 52), but
 _None._ The command line output stays as it is.
 
 ## Impact
-- Code: `src/Yade.Core/Review/Reviewer.cs`, `src/Yade.Application/ReviewService.cs`, `ReviewWorkflow.cs`,
-  `src/Yade.Manager.Core` (jobs, pages), `src/Yade.Manager` (jobs list, updater).
+- Code: `src/Yaar.Core/Review/Reviewer.cs`, `src/Yaar.Application/ReviewService.cs`, `ReviewWorkflow.cs`,
+  `src/Yaar.Manager.Core` (jobs, pages), `src/Yaar.Manager` (jobs list, updater).
 - Tests: core (progress and cancel of a review), application (step texts), manager (jobs list, stop, steps).

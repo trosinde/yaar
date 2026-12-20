@@ -26,35 +26,35 @@ Read on 19.12.2026, **not tried**. The spike confirms or corrects each line.
 
 Only [5] and [9] are official documentation; the others are third parties or pull requests.
 
-## D1 How YADE depends on OpenCode
+## D1 How YAAR depends on OpenCode
 
 | Option | For | Against |
 |---|---|---|
-| **A Join the user's background service** | nothing to start twice; the session is visible in Desktop, so the user can go on there; the user's models and sign-ins apply | a service the user owns: YADE must never stop or reconfigure it; its variables and rules apply to everything |
+| **A Join the user's background service** | nothing to start twice; the session is visible in Desktop, so the user can go on there; the user's models and sign-ins apply | a service the user owns: YAAR must never stop or reconfigure it; its variables and rules apply to everything |
 | **B Own `opencode serve` per manager** | own password, variables and end; nothing of the user's is touched | second server on the same data; sessions perhaps not visible in Desktop |
-| C Ship OpenCode with YADE | known version | a much larger setup; updates and security fixes become YADE's job, against decision 48 |
+| C Ship OpenCode with YAAR | known version | a much larger setup; updates and security fixes become YAAR's job, against decision 48 |
 | D JavaScript package of OpenCode | official client | Node.js as a new dependency next to .NET |
 
 **Starting point: A, with B as the second choice; C and D are out.** The spike tries A and B and decides by the questions
 in the report. Whatever wins, the dependency stays small:
 
-- OpenCode is installed by the user; YADE finds it and never installs or updates it (decision 48).
-- One interface in `Yade.Application` (start a task, events, answer, stop). Only its implementation knows OpenCode.
+- OpenCode is installed by the user; YAAR finds it and never installs or updates it (decision 48).
+- One interface in `Yaar.Application` (start a task, events, answer, stop). Only its implementation knows OpenCode.
 - A hand-written HTTP client for the few addresses needed, no generated client for the whole API.
 - A minimum version, checked with `/api/info` by reading the JSON. Missing, too old or not reachable: today's way (open
   OpenCode, prompt on the clipboard) with the reason in one line.
 
 ## D2 Safety
 
-- Loopback only. The password is read when needed, never stored, logged or printed by YADE.
-- YADE never answers a permission question by itself and never uses `--auto`.
-- The session asks before shell commands other than `yade …` and before touching files outside the rule folder. Since
+- Loopback only. The password is read when needed, never stored, logged or printed by YAAR.
+- YAAR never answers a permission question by itself and never uses `--auto`.
+- The session asks before shell commands other than `yaar …` and before touching files outside the rule folder. Since
   OpenCode 2 allows the latter by default, the spike must prove that the rule for the session works.
 - The spike uses a copy of `demo/` only. Its report contains no path, host, model sign-in or code of a real project.
 
 ## D3 What the spike program does
 
-`spikes/opencode-server/` is a .NET 10 console program, not in `Yade.slnx`, not shipped. One command per question, each prints
+`spikes/opencode-server/` is a .NET 10 console program, not in `Yaar.slnx`, not shipped. One command per question, each prints
 what it sent, what came back and how long it took: `info`, `ask`, `permission`, `stop`, `reconnect`. It is kept as an example for
 `add-gym-assistant` and deleted when that change is merged.
 

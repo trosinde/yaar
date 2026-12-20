@@ -7,7 +7,7 @@ Improving an existing rule from findings with code and from cases the rule misse
 ## Requirements
 
 ### Requirement: Findings with code
-`yade review show` SHALL print every finding of the saved review with its fix and the code around the finding line from
+`yaar review show` SHALL print every finding of the saved review with its fix and the code around the finding line from
 the source commit, the finding line marked `>>`, and SHALL send nothing to Azure DevOps.
 
 #### Scenario: One finding
@@ -15,7 +15,7 @@ the source commit, the finding line marked `>>`, and SHALL send nothing to Azure
 - **THEN** it prints the heading of finding 1, `Fix: Log it.`, lines 9 to 13 and `>>   11 |` before the catch line
 
 ### Requirement: Missed problem
-`yade review missed` SHALL add a bad case of the pull request for the given rule, file and line.
+`yaar review missed` SHALL add a bad case of the pull request for the given rule, file and line.
 
 #### Scenario: Missed line
 - **WHEN** `missed --rule DEMO-001 --file src/Demo/OrderWorker.cs --line 13` runs after a review of pull request 42
@@ -29,5 +29,5 @@ the source commit, the finding line marked `>>`, and SHALL send nothing to Azure
 A review run with only draft rules SHALL say that nothing is posted and SHALL point to show, false-positive and missed.
 
 #### Scenario: Draft rule
-- **WHEN** `yade review run --rule DEMO-001` runs and DEMO-001 is draft
+- **WHEN** `yaar review run --rule DEMO-001` runs and DEMO-001 is draft
 - **THEN** the last line starts with `Rule improvement: nothing is posted.`

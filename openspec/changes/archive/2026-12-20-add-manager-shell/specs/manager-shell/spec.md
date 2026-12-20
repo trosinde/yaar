@@ -1,17 +1,17 @@
 ## Purpose
-The YADE Manager is the Windows window and tray of YADE for setting up, training rules and reviewing pull requests,
+The YAAR Manager is the Windows window and tray of YAAR for setting up, training rules and reviewing pull requests,
 with statistics in a reporting area of its own. It only shows and asks; all workflows come from the application layer.
 
 ## ADDED Requirements
 
 ### Requirement: Manager on the application layer
-The manager SHALL reference only `Yade.Application` (and its own projects) and SHALL NOT build infrastructure such as
+The manager SHALL reference only `Yaar.Application` (and its own projects) and SHALL NOT build infrastructure such as
 git, the repository cache, HTTP clients, model gateways, the Copilot backend or Azure DevOps hosts.
 
 #### Scenario: References checked
 - **WHEN** the tests run
-- **THEN** `Yade.Manager.Core` references only `Yade.Application`, `Yade.Manager` only `Yade.Manager.Core` and
-  `Yade.Application`, and no source file of either constructs an infrastructure type
+- **THEN** `Yaar.Manager.Core` references only `Yaar.Application`, `Yaar.Manager` only `Yaar.Manager.Core` and
+  `Yaar.Application`, and no source file of either constructs an infrastructure type
 
 ### Requirement: Two areas
 The window SHALL have two areas, switched at the top of the navigation with "Work" and "Reporting". "Work" SHALL list
@@ -33,7 +33,7 @@ The navigation SHALL show the current project with its code repository, target b
 the user switch between the projects of `projects.json`. The choice SHALL be kept for the next start.
 
 #### Scenario: Project from the command line
-- **WHEN** a project was added with `yade projects add`
+- **WHEN** a project was added with `yaar projects add`
 - **THEN** it is listed in the picker without further setup
 
 #### Scenario: Rule folder on another branch
@@ -63,7 +63,7 @@ already set as defaults, skip "API key and endpoint" when only GitHub Copilot is
 
 #### Scenario: First project
 - **WHEN** the user enters a project name, the code repository URL and the rule repository
-- **THEN** the assistant checks access, proposes the target branch, rule branch and the gym models from `yade.json`,
+- **THEN** the assistant checks access, proposes the target branch, rule branch and the gym models from `yaar.json`,
   and saves the project only on "Save"
 
 ### Requirement: Settings
@@ -74,7 +74,7 @@ whether it is stored or comes from the environment.
 
 #### Scenario: Edit a project
 - **WHEN** the user changes the rule branch of a project and clicks "Save"
-- **THEN** the same checks as `yade projects edit` run and the project is saved only when they pass
+- **THEN** the same checks as `yaar projects edit` run and the project is saved only when they pass
 
 #### Scenario: Remove a project
 - **WHEN** the user removes a project
@@ -83,7 +83,7 @@ whether it is stored or comes from the environment.
 
 ### Requirement: OpenCode check
 The manager SHALL detect whether OpenCode is installed (OpenCode Desktop among the installed programs, or `opencode`
-on the PATH) and whether the YADE skills are in place, and show it in "Settings › Assistant". When OpenCode is missing,
+on the PATH) and whether the YAAR skills are in place, and show it in "Settings › Assistant". When OpenCode is missing,
 "Download OpenCode Desktop" SHALL open https://opencode.ai/download in the browser; the manager SHALL NOT download or
 install anything itself. The setup assistant SHALL show the same hint after "Save".
 
@@ -94,7 +94,7 @@ install anything itself. The setup assistant SHALL show the same hint after "Sav
 
 #### Scenario: OpenCode installed
 - **WHEN** OpenCode Desktop is installed and the skills are in place
-- **THEN** "Settings › Assistant" shows "OpenCode Desktop found" and "YADE skills installed (<n>)" without a button
+- **THEN** "Settings › Assistant" shows "OpenCode Desktop found" and "YAAR skills installed (<n>)" without a button
 
 ### Requirement: Search
 Ctrl+K SHALL open a search over the rules of the current project and the projects; Enter SHALL open the hit.
@@ -105,7 +105,7 @@ Ctrl+K SHALL open a search over the rules of the current project and the project
 
 ### Requirement: Tray icon
 The manager SHALL show a tray icon following the owner's MCP tray standard: drawn in code with the tile colour
-`#3538CD`, states `Running`, `Attention`, `Error` and `Stopped`, tooltip "YADE – <status>" of at most 63 characters.
+`#3538CD`, states `Running`, `Attention`, `Error` and `Stopped`, tooltip "YAAR – <status>" of at most 63 characters.
 Closing the window SHALL keep the manager running in the tray; only "Exit" ends it.
 
 #### Scenario: Error state
@@ -126,8 +126,8 @@ the product name with the status, one line per project, "Open manager", "Start w
 - **THEN** the manager opens with that project chosen
 
 ### Requirement: Diagnostic log
-The manager, the installer hooks and the command line SHALL write one text file per day, `yade-<yyyy-MM-dd>.log` in
-`%LOCALAPPDATA%\yade\logs` (or `YADE_LOGS`), kept 30 days. Each line SHALL carry time, level, component (`manager`,
+The manager, the installer hooks and the command line SHALL write one text file per day, `yaar-<yyyy-MM-dd>.log` in
+`%LOCALAPPDATA%\yaar\logs` (or `YAAR_LOGS`), kept 30 days. Each line SHALL carry time, level, component (`manager`,
 `cli`, `install`) with process id, source and message; errors SHALL add the full exception with stack trace. Keys,
 tokens, passwords and credentials in URLs SHALL be masked; a failure to write SHALL never stop the work.
 
@@ -141,7 +141,7 @@ tokens, passwords and credentials in URLs SHALL be masked; a failure to write SH
 
 ### Requirement: What the diagnostic log records
 The log SHALL record every manager job with duration and result, failed checks of the setup assistant, project
-changes, update checks and installs, unhandled errors, the installer steps, and each `yade` command with duration and
+changes, update checks and installs, unhandled errors, the installer steps, and each `yaar` command with duration and
 exit code plus the last lines of output when it fails. "Settings › About and updates" SHALL show the folder and "Open
 log folder".
 
@@ -151,5 +151,5 @@ log folder".
   trace
 
 #### Scenario: Failed command
-- **WHEN** `yade review` ends with exit code 1
+- **WHEN** `yaar review` ends with exit code 1
 - **THEN** the log holds the command, the exit code, the duration and the last lines of its output

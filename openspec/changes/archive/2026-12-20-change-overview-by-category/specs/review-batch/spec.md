@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: One table per rule category
-`yade review overview` SHALL print one table per rule category, sorted by category name, with only the rules, findings
+`yaar review overview` SHALL print one table per rule category, sorted by category name, with only the rules, findings
 and cost of that category. Rules that are no longer in the rule repository SHALL be shown in a last category `other`.
 
 #### Scenario: Two categories
@@ -26,7 +26,7 @@ the critical and major rules per pull request with their number of findings and 
 - **THEN** its minor rules are named
 
 ### Requirement: Overview page
-`yade review overview` SHALL write the same overview as one HTML page without external resources next to the saved
+`yaar review overview` SHALL write the same overview as one HTML page without external resources next to the saved
 reviews and print a link to it. Every text of a review SHALL be encoded.
 
 #### Scenario: Link
@@ -42,9 +42,9 @@ reviews and print a link to it. Every text of a review SHALL be encoded.
 - **THEN** the page opens in the default browser; without `--pr` the page of the last overview, without a new overview
 
 ### Requirement: Result comes from the command
-The skill `yade-review-batch` SHALL show the output of `yade review overview` unchanged and SHALL NOT write a script,
+The skill `yaar-review-batch` SHALL show the output of `yaar review overview` unchanged and SHALL NOT write a script,
 collect output in files or build a table of its own.
 
 #### Scenario: Many pull requests
 - **WHEN** the batch covers 31 pull requests
-- **THEN** the skill runs `yade review run` per pull request, then `yade review overview` once, and shows that output
+- **THEN** the skill runs `yaar review run` per pull request, then `yaar review overview` once, and shows that output

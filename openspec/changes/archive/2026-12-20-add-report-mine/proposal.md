@@ -9,7 +9,7 @@ coverage") without ranking people. The reports have no such filter. Gap A6 of th
 - Check box "Mine" on the quality report and the review coverage: only the pull requests of the person signed in to Azure
   DevOps; a line "Only pull requests of <name>" above the cards.
 - The estimate of "Review n new PRs" covers only the own new pull requests.
-- `yade report quality|coverage --mine` on the command line.
+- `yaar report quality|coverage --mine` on the command line.
 - Decision 93, roadmap 11q.
 
 ## Capabilities

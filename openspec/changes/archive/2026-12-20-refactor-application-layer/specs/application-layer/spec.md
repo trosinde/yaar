@@ -1,22 +1,22 @@
 ## ADDED Requirements
 
 ### Requirement: Layers
-YADE SHALL keep three layers: `Yade.Core` (domain), `Yade.Application` (workflows and wiring) and clients. A client SHALL
-reference only `Yade.Application` and SHALL NOT build infrastructure such as git, the repository cache, HTTP clients,
+YAAR SHALL keep three layers: `Yaar.Core` (domain), `Yaar.Application` (workflows and wiring) and clients. A client SHALL
+reference only `Yaar.Application` and SHALL NOT build infrastructure such as git, the repository cache, HTTP clients,
 model gateways, the Copilot backend or Azure DevOps hosts.
 
 #### Scenario: References checked
 - **WHEN** the tests run
-- **THEN** `Yade.Core` references no other YADE project, `Yade.Copilot` only `Yade.Core`, `Yade.Application` both, and
-  `Yade.Cli` only `Yade.Application`
+- **THEN** `Yaar.Core` references no other YAAR project, `Yaar.Copilot` only `Yaar.Core`, `Yaar.Application` both, and
+  `Yaar.Cli` only `Yaar.Application`
 
 #### Scenario: No infrastructure in the command line
-- **WHEN** a source file of `Yade.Cli` creates a `GitRunner`, `RepoCache`, `HttpClient`, `ModelGateway`,
+- **WHEN** a source file of `Yaar.Cli` creates a `GitRunner`, `RepoCache`, `HttpClient`, `ModelGateway`,
   `CopilotBackend`, `AzureDevOpsHost` or another infrastructure type
 - **THEN** the architecture test fails and names the line
 
 ### Requirement: Services without a console
-The services of `Yade.Application` SHALL return results as data, report progress of long runs as events, and SHALL NOT
+The services of `Yaar.Application` SHALL return results as data, report progress of long runs as events, and SHALL NOT
 write to a console or ask the user.
 
 #### Scenario: Measurement progress
@@ -32,5 +32,5 @@ write to a console or ask the user.
 Moving the workflows SHALL NOT change what a command prints or its exit code.
 
 #### Scenario: Existing command-line tests
-- **WHEN** `Yade.Cli.Tests` run unchanged against the refactored command line
+- **WHEN** `Yaar.Cli.Tests` run unchanged against the refactored command line
 - **THEN** they pass

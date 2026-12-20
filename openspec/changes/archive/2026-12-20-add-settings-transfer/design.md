@@ -2,14 +2,14 @@
 
 ## Context
 
-Settings are `projects.json`, `models.json`, `manager.json` and `posting.json` in `%LOCALAPPDATA%\yade`; the key is stored with DPAPI
+Settings are `projects.json`, `models.json`, `manager.json` and `posting.json` in `%LOCALAPPDATA%\yaar`; the key is stored with DPAPI
 for one Windows user on one computer, so the files cannot simply be copied. The repository is public.
 
 ## Goals / Non-Goals
 
 **Goals**: one file, any computer, unreadable without the password; the import changes nothing unseen.
 
-**Non-goals**: synchronising computers, YADE Web, protection against somebody who has file and password.
+**Non-goals**: synchronising computers, YAAR Web, protection against somebody who has file and password.
 
 ## Decisions
 
@@ -21,20 +21,20 @@ taken as an argument. Wrong password and damaged file give the same message.
 ### D2: Format
 Header in clear: magic, format version, iterations, salt, nonce, time of export, expiry (UTC). Body: JSON of own export records,
 AES-256-GCM, header as associated data. PBKDF2-HMAC-SHA256 with 600,000 iterations over a random 16-byte salt, then HKDF-SHA256 with
-the info `yade-settings-v1` gives the file key. All from `System.Security.Cryptography`. Checked before any derivation: at most 5 MB,
+the info `yaar-settings-v1` gives the file key. All from `System.Security.Cryptography`. Checked before any derivation: at most 5 MB,
 iterations between 600,000 and 5,000,000, known version.
 
-### D3: The YADE label is no secret
-The fixed info separates YADE files from other uses of the password and keeps general tools from opening them directly. It stands in
+### D3: The YAAR label is no secret
+The fixed info separates YAAR files from other uses of the password and keeps general tools from opening them directly. It stands in
 public code. No build secret: it could be read from the delivered program, and own builds could not exchange files.
 
-### D4: Expiry is a rule of YADE
+### D4: Expiry is a rule of YAAR
 24 hours; "no expiry" only without the API key, checked when writing and when reading. Checked before the password and again right
 before writing. Export time more than 10 minutes in the future: refused, "Check the clock of this computer", not deleted. Who has file
 and password can still read it with another program or clock; the manual says so and tells to replace the key in that case.
 
 ### D5: Deleting an expired file
-Only the chosen file, only with a valid YADE header, past the recycle bin, without asking for the password. The header cannot be
+Only the chosen file, only with a valid YAAR header, past the recycle bin, without asking for the password. The header cannot be
 verified without the password; a changed date can therefore only make a copy be deleted early, never make it valid longer. Nothing
 is deleted after a wrong password, for a damaged file, an unknown version, an export time in the future or with `--dry-run`.
 
@@ -63,7 +63,7 @@ again and saving switches it on. The state in between is "no model access" (chan
 send the key elsewhere. The key of the file is imported only together with its model source.
 
 ### D9: Layers
-`Yade.Core` knows the container, not the settings. `SettingsTransferService` owns records, preview and import (decision 43).
+`Yaar.Core` knows the container, not the settings. `SettingsTransferService` owns records, preview and import (decision 43).
 `manager.json` belongs to the manager; the service reads and merges the travelling properties as JSON by name, so manager and command
 line export the same without moving types. A manager test holds every property of the settings against the lists. The manager reads
 its settings again as soon as they are written, so it does not write old ones back.

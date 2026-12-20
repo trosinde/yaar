@@ -7,7 +7,7 @@ hit break into three tables of 23 rows. The owner wants one table per rule categ
 the chat, and below it a link to the same overview in the agreed design.
 
 ## What Changes
-- `yade review overview` prints **one table per rule category**.
+- `yaar review overview` prints **one table per rule category**.
 - A category with more than 8 rules with a hit gets a **narrow table** of six columns: severity light, pull request,
   title, author, findings, and the critical and major rules by name (minor rules are counted). No block of columns
   breaks any more; `--all` still prints the full matrix in blocks of 8.
@@ -16,7 +16,7 @@ the chat, and below it a link to the same overview in the agreed design.
   tables: every rule a column, findings on click, switches for minor findings and the full matrix. `--open` opens it
   in the browser; without `--pr` it opens the page of the last overview.
 - Errors of pull requests with findings are listed below the tables too.
-- Skill `yade-review-batch`: never an own script, output file or table; the output of `overview` is the answer.
+- Skill `yaar-review-batch`: never an own script, output file or table; the output of `overview` is the answer.
 - Decision 47.
 
 ## Capabilities
@@ -28,5 +28,5 @@ None.
 - `review-batch`: result per category, narrow table, HTML page.
 
 ## Impact
-`src/Yade.Core/Review/ReviewOverview.cs`, new `ReviewOverviewPage.cs`, `ReviewService.Overview`, `ReviewCommand`,
-usage, tests, `skills/yade-review-batch/SKILL.md`, README, `docs/review.md`, manual chapters 8 and 11.
+`src/Yaar.Core/Review/ReviewOverview.cs`, new `ReviewOverviewPage.cs`, `ReviewService.Overview`, `ReviewCommand`,
+usage, tests, `skills/yaar-review-batch/SKILL.md`, README, `docs/review.md`, manual chapters 8 and 11.

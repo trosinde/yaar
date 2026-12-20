@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Projects without an API key
-YADE Web SHALL accept a project without endpoint or API key. For such a project it SHALL show no action that starts a review or a
+YAAR Web SHALL accept a project without endpoint or API key. For such a project it SHALL show no action that starts a review or a
 measurement, and SHALL say "No model access: reviews and training are off." Project and server admins SHALL get a link to the
 project settings, others the text "Ask a project admin." Findings and reports SHALL stay usable.
 

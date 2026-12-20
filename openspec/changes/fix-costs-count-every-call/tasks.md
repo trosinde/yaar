@@ -11,7 +11,7 @@
 - [x] 2.3 `CostService` counts the outbox records of a folder without remote as "this computer only". Verify: `CostServiceTests.Local_records_without_remote_are_counted_and_named`.
 
 ## 3. Amounts everywhere
-- [x] 3.1 One text for an amount with a rest (`12.40 USD + 37 calls without price`) used by the review run header, the review overview page, the quality report tile, the To do tile and `yade report costs`. Verify: `ReviewOverviewTests.Header_shows_priced_sum_and_rest`, `Review_saved_without_runs_is_read_from_skipped_errors_and_findings`; `yade report costs` prints the Markdown of `CostReportTests.Unpriced_calls_are_named_not_zero`.
+- [x] 3.1 One text for an amount with a rest (`12.40 USD + 37 calls without price`) used by the review run header, the review overview page, the quality report tile, the To do tile and `yaar report costs`. Verify: `ReviewOverviewTests.Header_shows_priced_sum_and_rest`, `Review_saved_without_runs_is_read_from_skipped_errors_and_findings`; `yaar report costs` prints the Markdown of `CostReportTests.Unpriced_calls_are_named_not_zero`.
 
 ## 4. Manager
 - [x] 4.1 Monthly stacked chart execution/training above the tables, running month with outline, forecast month, mark for unpriced calls, click selects the month; cards with released/observe split; note with models and link to Settings › Models (board "Reporting · Costs"). Verify: `ReportingPagesTests.Costs_chart_has_a_bar_per_month_and_a_click_selects_the_month`, `Costs_page_without_a_rule_remote_shows_this_computer_only`.
