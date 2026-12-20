@@ -86,7 +86,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 20
     env:
-      YADE_WEB_URL: https://localhost:8443
+      YADE_WEB_URL: https://yade.example.local:8443
       YADE_WEB_E2E_STAGE: screenshots
     steps:
       - uses: actions/checkout@v7
@@ -109,6 +109,8 @@ jobs:
       - name: Start YADE Web (fresh data folder) and render
         shell: pwsh
         run: |
+          # The pages show the server's address (webhook) as the browser reached it.
+          Add-Content "$env:windir\System32\drivers\etc\hosts" "`n127.0.0.1 yade.example.local"
           $env:YADE_WEB_DATA = Join-Path $env:RUNNER_TEMP 'yade-web-data'
           $env:YADE_WEB_HOSTNAME = 'yade.example.local'
           $env:YADE_WEB_PORT = '8443'
