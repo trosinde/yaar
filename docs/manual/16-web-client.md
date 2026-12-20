@@ -112,7 +112,7 @@ their last review by severity, how many are decided, and "new commit since" when
   pull requests and new commits automatically" and sets how often YAAR looks. A pull request whose current commit was
   reviewed already is skipped.
 - **Jobs.** Reviews run in the container one after the other, also when you close the browser. **Jobs** shows who or what
-  started each one, its state and its step.
+  started each one, its state and its step. Admins of the project end one with **Stop**; it can be started again at once.
 - **Findings.** **Last run** lists every reviewed pull request; **Findings** shows each finding with its place, the code
   and the fix. **Post** writes it as a comment into the pull request (under the project's technical user), **Wrong (false
   positive)** needs a reason and becomes a test case for the gym, **Skip** leaves it. To do counts what nobody decided.

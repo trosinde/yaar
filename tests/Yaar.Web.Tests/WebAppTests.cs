@@ -143,6 +143,26 @@ public sealed class WebAppTests : IDisposable
     }
 
     [Fact]
+    public async Task A_job_that_waits_is_stopped_once_and_the_pull_request_can_be_started_again()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var store = scope.ServiceProvider.GetRequiredService<ProjectStore>();
+        var (project, _) = await store.CreateAsync("demo", "test");
+        await store.SaveAsync(project!, new ProjectSettingsInput { ModelEndpoint = "https://llm.example.local/v1", NewApiKey = "synthetic-test-key" }, "test");
+        // Not started: every job stays in the queue.
+        using var jobs = new ReviewJobs(_factory.Services.GetRequiredService<IServiceScopeFactory>(),
+            _factory.Services.GetRequiredService<WorkspaceFactory>(), Microsoft.Extensions.Logging.Abstractions.NullLogger<ReviewJobs>.Instance);
+        var first = jobs.Enqueue(project!, "https://dev.example.local/tfs/Coll/Demo/_git/app", 42, "Add order worker", ReviewTrigger.Hand, "test");
+
+        Assert.True(jobs.Stop(first.Id, "admin"));
+        Assert.False(jobs.Stop(first.Id, "admin"));
+
+        Assert.Equal("stopped", first.State);
+        Assert.Equal("stopped by admin", first.Step);
+        Assert.NotSame(first, jobs.Enqueue(project!, "https://dev.example.local/tfs/Coll/Demo/_git/app", 42, "Add order worker", ReviewTrigger.Hand, "test"));
+    }
+
+    [Fact]
     public async Task Webhook_without_an_api_key_answers_success_and_queues_nothing()
     {
         using var scope = _factory.Services.CreateScope();

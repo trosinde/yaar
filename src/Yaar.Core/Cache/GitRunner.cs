@@ -19,6 +19,33 @@ public sealed class GitRunner(Action<IReadOnlyList<string>>? onCommand = null)
     /// add-web-review); empty for the command line and the manager, which use the credential helper.</summary>
     public IReadOnlyDictionary<string, string> Environment { get; init; } = new Dictionary<string, string>();
 
+    /// <summary>Environment variable with the time limit of one git command in minutes.</summary>
+    public const string TimeoutVariable = "YAAR_GIT_TIMEOUT";
+
+    /// <summary>Commands that only talk to the server; these end at once when <see cref="Cancel"/> fires. A command that changes a
+    /// folder runs to its end, so it leaves no lock behind.</summary>
+    private static readonly HashSet<string> NetworkCommands = new(StringComparer.Ordinal) { "clone", "fetch", "ls-remote", "push" };
+
+    /// <summary>A command that runs longer is ended (change add-git-timeout); a first clone has to fit in.</summary>
+    public TimeSpan Timeout { get; init; } = TimeSpan.FromMinutes(30);
+
+    /// <summary>Stops the work: no further command starts, and a running one that talks to the server ends.</summary>
+    public CancellationToken Cancel { get; init; }
+
+    /// <summary>The time limit from <see cref="TimeoutVariable"/>; 30 minutes when it is not set.</summary>
+    /// <exception cref="InvalidOperationException">The value is no number of minutes from 1 to 1440.</exception>
+    public static TimeSpan ReadTimeout(string? minutes)
+    {
+        if (string.IsNullOrWhiteSpace(minutes))
+        {
+            return TimeSpan.FromMinutes(30);
+        }
+
+        return int.TryParse(minutes, NumberStyles.None, CultureInfo.InvariantCulture, out var value) && value is >= 1 and <= 1440
+            ? TimeSpan.FromMinutes(value)
+            : throw new InvalidOperationException($"{TimeoutVariable} must be a number of minutes from 1 to 1440, not '{minutes}'");
+    }
+
     /// <summary>Runs <c>git [-C directory] args</c> and returns exit code and output.</summary>
     public GitResult Run(string? directory, params string[] args) => Execute(directory, args, trim: true);
 
@@ -29,6 +56,7 @@ public sealed class GitRunner(Action<IReadOnlyList<string>>? onCommand = null)
     private GitResult Execute(string? directory, string[] args, bool trim)
     {
         ArgumentNullException.ThrowIfNull(args);
+        Cancel.ThrowIfCancellationRequested();
         onCommand?.Invoke(args);
 
         var start = new ProcessStartInfo("git")
@@ -48,6 +76,11 @@ public sealed class GitRunner(Action<IReadOnlyList<string>>? onCommand = null)
 
         start.ArgumentList.Add("-c");
         start.ArgumentList.Add("core.longpaths=true");
+        // A server that answers but sends nothing for five minutes is given up by git itself.
+        start.ArgumentList.Add("-c");
+        start.ArgumentList.Add("http.lowSpeedLimit=1");
+        start.ArgumentList.Add("-c");
+        start.ArgumentList.Add("http.lowSpeedTime=300");
         foreach (var arg in args)
         {
             start.ArgumentList.Add(arg);
@@ -78,9 +111,48 @@ public sealed class GitRunner(Action<IReadOnlyList<string>>? onCommand = null)
             }
 
             var error = process.StandardError.ReadToEndAsync();
-            var output = process.StandardOutput.ReadToEnd();
+            var output = process.StandardOutput.ReadToEndAsync();
+            Wait(process, args);
+            var text = output.GetAwaiter().GetResult();
+            return new GitResult(process.ExitCode, trim ? text.Trim() : text, error.GetAwaiter().GetResult().Trim());
+        }
+    }
+
+    /// <summary>The git command behind the options, e.g. <c>fetch</c> of <c>-c name=value fetch --quiet</c>.</summary>
+    private static string CommandOf(string[] args)
+    {
+        for (var i = 0; i < args.Length; i++)
+        {
+            if (args[i] == "-c")
+            {
+                i++;
+            }
+            else if (!args[i].StartsWith('-'))
+            {
+                return args[i];
+            }
+        }
+
+        return "";
+    }
+
+    /// <summary>Waits for the end of the command; ends it with its child processes at the time limit or on a stop.</summary>
+    private void Wait(Process process, string[] args)
+    {
+        using var limit = new CancellationTokenSource(Timeout);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(limit.Token,
+            NetworkCommands.Contains(CommandOf(args)) ? Cancel : CancellationToken.None);
+        try
+        {
+            process.WaitForExitAsync(stop.Token).GetAwaiter().GetResult();
+        }
+        catch (OperationCanceledException)
+        {
+            process.Kill(entireProcessTree: true);
             process.WaitForExit();
-            return new GitResult(process.ExitCode, trim ? output.Trim() : output, error.GetAwaiter().GetResult().Trim());
+            Cancel.ThrowIfCancellationRequested();
+            throw new InvalidOperationException(string.Create(CultureInfo.InvariantCulture,
+                $"git {string.Join(' ', args)} was ended after {Timeout.TotalMinutes:0.##} minutes; {TimeoutVariable} sets another limit"));
         }
     }
 
