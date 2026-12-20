@@ -16,6 +16,8 @@ public static class SchemaUpgrade
         ("FindingDecisions", "Line", "INTEGER NULL"),
         ("FindingDecisions", "Occurrence", "INTEGER NOT NULL DEFAULT 0"),
         ("FindingDecisions", "HasPlace", "INTEGER NOT NULL DEFAULT 0"),
+        ("FindingDecisions", "SharedId", "TEXT NULL"),
+        ("FindingDecisions", "Shared", "INTEGER NOT NULL DEFAULT 0"),
     ];
 
     /// <summary>Run after the columns are there. Decisions were unique by the finding's number before change

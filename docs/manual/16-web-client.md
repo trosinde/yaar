@@ -119,6 +119,9 @@ their last review by severity, how many are decided, and "new commit since" when
 - **Findings.** **Last run** lists every reviewed pull request; **Findings** shows each finding with its place, the code
   and the fix. **Post** writes it as a comment into the pull request (under the project's technical user), **Wrong (false
   positive)** needs a reason and becomes a test case for the gym, **Skip** leaves it. To do counts what nobody decided.
+  Decisions are shared with the managers of the team, in both directions and within about a minute, through the rule repository
+  ([Review](08-review.md)); `"triage": { "shared": false }` in `yaar.json` keeps them on the server. The technical user needs the right
+  to push the branch `yaar-stats`. Without it the decisions count on the server, and **Findings** says why they are not shared.
   **Change decision** under a decided finding gives it a new one, as in the manager ([Review](08-review.md#changing-a-decision)):
   changing the decision of someone else needs a reason; posted → wrong or skip answers the comment "Withdrawn: …" and
   closes its thread; wrong → post or skip takes the test case back, which leaves the rule repository with the next

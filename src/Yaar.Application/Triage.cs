@@ -249,6 +249,18 @@ public sealed record TriageRecord(
 /// <summary>Which decisions belong to which finding (change add-shared-triage, design D4 and D5).</summary>
 public static partial class TriageMatch
 {
+    /// <summary>The decisions made here and those of the team, per finding and commit only the newest of each person (change
+    /// add-shared-triage; the same for the files of the manager and the database of YAAR Web, change share-web-decisions).</summary>
+    public static IReadOnlyList<TriageEntry> Merge(IReadOnlyList<TriageEntry> own, IReadOnlyList<TriageEntry> team)
+    {
+        ArgumentNullException.ThrowIfNull(own);
+        ArgumentNullException.ThrowIfNull(team);
+        var ids = own.Select(e => e.Id).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        return [.. own.Concat(team.Where(e => e.Id is null || !ids.Contains(e.Id)))
+            .GroupBy(e => (Commit: e.SourceCommit.ToUpperInvariant(), e.RuleId, e.File, e.Line, e.Occurrence, Person: (e.ById ?? e.By ?? "").ToUpperInvariant()))
+            .Select(g => g.MaxBy(e => e.At)!)];
+    }
+
     /// <summary>The decisions of each finding, by finding number: a decision of the same source commit, rule and file
     /// belongs to the finding whose line is nearest and at most <paramref name="tolerance"/> lines away (on a tie the lower
     /// number). Findings of one rule on the very same line are told apart by <see cref="TriageEntry.Occurrence"/>. A decision of
