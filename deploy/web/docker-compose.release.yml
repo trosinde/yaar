@@ -1,0 +1,21 @@
+# YAAR Web from a release (change publish-web-image, D3): docker compose -f yaar-web-<version>-compose.yml up -d
+# Template: build/web-compose.sh puts the image of the release in place of the placeholder. Same service as docker-compose.yml,
+# without build; CI compares both files. Data, keys and the certificate live in the volume yaar-data; back it up before
+# an update. No secrets in this file or in .env.
+name: yaar
+
+services:
+  yaar-web:
+    image: ${YAAR_WEB_IMAGE:-@IMAGE@}
+    container_name: yaar-web
+    restart: unless-stopped
+    ports:
+      - "${YAAR_WEB_PORT:-8443}:8443"
+    environment:
+      YAAR_WEB_HOSTNAME: ${YAAR_WEB_HOSTNAME:-localhost}
+      YAAR_GIT_TIMEOUT: ${YAAR_GIT_TIMEOUT:-30}
+    volumes:
+      - yaar-data:/data
+
+volumes:
+  yaar-data:

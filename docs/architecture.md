@@ -103,8 +103,17 @@ and `.`, `_`, `-`. The key is stored with DPAPI for the Windows user. Details: [
   `Push` publishes through `PublishService` in Azure DevOps and pushes elsewhere; one git change at a time per folder
   (change `fix-web-rule-publish`).
 
-The container: `src/Yaar.Web/Dockerfile`, `deploy/web/docker-compose.yml`, command `yaar-web` (also `yaar-web
-reset-admin`). End-to-end tests (`tests/Yaar.Web.EndToEnd`, Playwright) run in CI against the started container.
+The container: `src/Yaar.Web/Dockerfile` (base images fixed by digest, Dependabot proposes newer ones),
+`deploy/web/docker-compose.yml` (built from source), command `yaar-web` (also `yaar-web reset-admin`). End-to-end tests
+(`tests/Yaar.Web.EndToEnd`, Playwright) run in CI against the started container.
+
+Every release brings the image (change publish-web-image): the job `web-image` of `release.yml` builds it, starts it,
+scans it, pushes `ghcr.io/trosinde/yaar-web:<version>` and attaches `yaar-web-<version>-compose.yml` (from the template
+`deploy/web/docker-compose.release.yml`, filled by `build/web-compose.sh` with version and digest),
+`yaar-web-<version>-image.tar.gz` and `yaar-web-<version>-sbom.cdx.json`. The release stays a draft until the image
+was started from the Compose file and from the loaded file. Both Compose files have the project name `yaar`, so the
+volume `yaar_yaar-data` is the same for an image built from source and one from a release. The page shows the
+informational version without the commit, e.g. `0.1.0-rc11`.
 
 ## Files
 
