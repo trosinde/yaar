@@ -107,8 +107,7 @@ public sealed class ReviewBoard(WebDb db, WorkspaceFactory workspaces, ReviewJob
                         return "Say why the finding is wrong; without a reason it is not stored.";
                     }
 
-                    testCase = (await Task.Run(() => workspace.FalsePositive(repository, pullRequest, number, reason.Trim())).ConfigureAwait(false))
-                        .FirstOrDefault()?.File;
+                    testCase = FirstFile(await Task.Run(() => workspace.FalsePositive(repository, pullRequest, number, reason.Trim())).ConfigureAwait(false));
                     break;
                 case "skipped":
                     break;
@@ -201,8 +200,7 @@ public sealed class ReviewBoard(WebDb db, WorkspaceFactory workspaces, ReviewJob
                     done.Add("Posted.");
                     break;
                 case "wrong":
-                    testCase = (await Task.Run(() => workspace.FalsePositive(repository, pullRequest, number, why!)).ConfigureAwait(false))
-                        .FirstOrDefault()?.File;
+                    testCase = FirstFile(await Task.Run(() => workspace.FalsePositive(repository, pullRequest, number, why!)).ConfigureAwait(false));
                     done.Add("Test case added.");
                     break;
                 default:
@@ -239,6 +237,9 @@ public sealed class ReviewBoard(WebDb db, WorkspaceFactory workspaces, ReviewJob
         var list = ProjectStore.Lines(project.CodeRepositories);
         return index >= 0 && index < list.Count ? list[index] : null;
     }
+
+    /// <summary>The file of the first test case added, if any.</summary>
+    private static string? FirstFile(IReadOnlyList<AddedCase> added) => added.Count > 0 ? added[0].File : null;
 
     private static int IndexOf(IReadOnlyList<string> list, string value)
     {
