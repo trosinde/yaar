@@ -12,7 +12,7 @@
             <RailItem Href="/" Label="To do" On="@(Area == "todo")" Icon="M3 6l1.5 1.5L7 4.5M3 12.5l1.5 1.5L7 11M3 19l1.5 1.5L7 17.5M11 6h10M11 12.5h10M11 19h10" />
             <span class="rail-sep" aria-hidden="true"></span>
             <RailItem Href="/review" Label="Review" On="@(Area == "review")" Icon="M6 3.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5M6 15.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5M18 15.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5M6 8.5v7M18 15.5V9a3 3 0 0 0-3-3h-4M13 3.5L10.5 6 13 8.5" />
-            @if (_project is not null && _permissions.CanSeeTrain(_project.Id))
+            @if (_permissions.IsServerAdmin || (_project is not null && _permissions.CanSeeTrain(_project.Id)))
             {
                 <RailItem Href="/train" Label="Train" On="@(Area == "train")" Icon="M6.5 7v10M17.5 7v10M3 10v4M21 10v4M6.5 12h11" />
             }
