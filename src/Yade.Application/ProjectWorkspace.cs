@@ -226,6 +226,7 @@ public sealed class ProjectWorkspace
     /// folder.</summary>
     public MeasureResult Measure(string ruleId, IProgress<GymEvent>? progress = null, CancellationToken cancel = default)
     {
+        RequireRuleId(ruleId);
         EnsureRules();
         WriteModels();
         var gym = new GymService(_environment);
@@ -240,6 +241,7 @@ public sealed class ProjectWorkspace
     /// <summary>The stored gym results of a rule.</summary>
     public GymShowResult GymResults(string ruleId)
     {
+        RequireRuleId(ruleId);
         EnsureRules();
         if (File.Exists(ModelsFile) is false && _settings.ModelEndpoint is not null)
         {
@@ -252,6 +254,7 @@ public sealed class ProjectWorkspace
     /// <summary>Releases a rule as observe or released with a commit in the local rule folder; <see cref="Push"/> sends it.</summary>
     public ReleaseOutcome Release(string ruleId, RuleStatus status)
     {
+        RequireRuleId(ruleId);
         EnsureRules();
         return new GymService(_environment).Release(RulesFolder, ruleId, status, null, null, null, commit: true);
     }
@@ -283,6 +286,15 @@ public sealed class ProjectWorkspace
         }
 
         return new RuleRepository(_environment.Git).Push(RulesFolder, _settings.RulesBranch);
+    }
+
+    /// <summary>A rule id is letters, digits, dots, hyphens and underscores; anything else never reaches a path.</summary>
+    private static void RequireRuleId(string ruleId)
+    {
+        if (string.IsNullOrEmpty(ruleId) || ruleId.Length > 100 || !ruleId.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.') || ruleId.Contains("..", StringComparison.Ordinal))
+        {
+            throw new ArgumentException($"not a rule id: {ruleId}", nameof(ruleId));
+        }
     }
 
     private string Redact(string message)

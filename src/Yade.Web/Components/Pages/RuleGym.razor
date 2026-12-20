@@ -111,7 +111,9 @@
             _row = overview.Rows.FirstOrDefault(r => r.Id == Id);
             if (_row is not null)
             {
-                _table = (await Task.Run(() => workspace.GymResults(Id))).Table;
+                // The id of the rule as read from the rule folder, never the address: no path from the browser.
+                var rule = _row.Id;
+                _table = (await Task.Run(() => workspace.GymResults(rule))).Table;
             }
         }
         catch (Exception ex) when (ex is InvalidOperationException or IOException or ArgumentException)
