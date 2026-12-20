@@ -112,6 +112,29 @@ public sealed class ReviewService : IDisposable
     /// <summary>The person signed in to Azure DevOps (change add-shared-triage, design D6); null when the server names none.</summary>
     public SignedInUser? CurrentUser() => _host.CurrentUserAsync().GetAwaiter().GetResult();
 
+    /// <summary>The person who decides on findings: the one signed in to Azure DevOps, or the user of this computer when the
+    /// server names none (change add-shared-triage, design D6).</summary>
+    public SignedInUser Person()
+    {
+        try
+        {
+            return CurrentUser() ?? new SignedInUser(System.Environment.UserName, null);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or IOException or TaskCanceledException)
+        {
+            // The name of the computer's user is enough to show who decided.
+            return new SignedInUser(System.Environment.UserName, null);
+        }
+    }
+
+    /// <summary>The decisions on findings as the command line makes them (change unify-finding-decisions): kept in the file next
+    /// to the saved review, like those of the manager on this computer.</summary>
+    public FindingDecisions Decisions(string? rulesRoot = null)
+    {
+        SignedInUser? me = null;
+        return new FindingDecisions(this, new LocalTriageStore(Reviews, _repository), rulesRoot, () => me ??= Person());
+    }
+
     /// <summary>Loads the rules, selects them and reads the pull request.</summary>
     public ReviewPlan Plan(string root, int pullRequest, ReviewSelection selection)
     {
@@ -332,22 +355,21 @@ public sealed class ReviewService : IDisposable
             : f)];
     }
 
-    /// <summary>Posts the findings as comments on the pull request under the user's account, after checking that the
-    /// pull request did not change since the review. <paramref name="posted"/> is told after each comment.</summary>
-    public void Apply(int pullRequest, IReadOnlyList<string> numbers, Action<ReviewFinding> posted, string? rulesRoot = null, WikiSettings? address = null)
+    /// <summary>Posts findings of <paramref name="review"/> as comments on the pull request under the user's account, after
+    /// checking that the pull request did not change since the review. Only <see cref="FindingDecisions"/> calls it, after it
+    /// looked at the comments that are there. <paramref name="posted"/> is told after each comment.</summary>
+    internal void Post(ReviewResult review, IReadOnlyList<ReviewFinding> findings, Action<ReviewFinding> posted, string? rulesRoot, WikiSettings? address)
     {
-        ArgumentNullException.ThrowIfNull(posted);
-        var review = Load(pullRequest);
-        var findings = WikiLinks(SelectFindings(review, numbers), rulesRoot, address);
-        var pr = _host.GetAsync(pullRequest).GetAwaiter().GetResult();
+        var linked = WikiLinks(findings, rulesRoot, address);
+        var pr = _host.GetAsync(review.PullRequest).GetAwaiter().GetResult();
         if (!pr.SourceCommit.Equals(review.SourceCommit, StringComparison.OrdinalIgnoreCase))
         {
             throw new InvalidOperationException($"pull request changed since the review (now {pr.SourceCommit[..12]}); run yaar review run again");
         }
 
-        foreach (var finding in findings)
+        foreach (var finding in linked)
         {
-            _host.PostCommentAsync(pullRequest, finding.File, finding.Line, Reviewer.Comment(finding, review.RulesCommit)).GetAwaiter().GetResult();
+            _host.PostCommentAsync(review.PullRequest, finding.File, finding.Line, Reviewer.Comment(finding, review.RulesCommit)).GetAwaiter().GetResult();
             posted(finding);
         }
     }
@@ -395,21 +417,21 @@ public sealed class ReviewService : IDisposable
     public IReadOnlyList<AddedCase> FalsePositive(string root, int pullRequest, IReadOnlyList<string> numbers, string? reason = null)
     {
         var review = Load(pullRequest);
-        var added = new List<AddedCase>();
-        foreach (var finding in SelectFindings(review, numbers))
-        {
-            if (finding.File is null)
-            {
-                throw new InvalidOperationException(string.Create(CultureInfo.InvariantCulture,
-                    $"finding {finding.Number} names no file; it cannot become a test case"));
-            }
+        return [.. SelectFindings(review, numbers).Select(finding => FalsePositive(root, review, finding, reason))];
+    }
 
-            var name = string.Create(CultureInfo.InvariantCulture, $"good: false positive in pull request {pullRequest} {finding.File}:{finding.Line}");
-            added.Add(new AddedCase(finding.RuleId, name, AddCase.AddFeedback(root, finding.RuleId, name, Expectation.Clean,
-                new PullRequestRef(review.CloneUrl, review.SourceRef, review.BaseCommit, review.SourceCommit), pullRequest, finding.File, null, finding.Message, reason)));
+    /// <summary>One wrong finding of <paramref name="review"/> as a good case of its rule.</summary>
+    internal static AddedCase FalsePositive(string root, ReviewResult review, ReviewFinding finding, string? reason)
+    {
+        if (finding.File is null)
+        {
+            throw new InvalidOperationException(string.Create(CultureInfo.InvariantCulture,
+                $"finding {finding.Number} names no file; it cannot become a test case"));
         }
 
-        return added;
+        var name = string.Create(CultureInfo.InvariantCulture, $"good: false positive in pull request {review.PullRequest} {finding.File}:{finding.Line}");
+        return new AddedCase(finding.RuleId, name, AddCase.AddFeedback(root, finding.RuleId, name, Expectation.Clean,
+            new PullRequestRef(review.CloneUrl, review.SourceRef, review.BaseCommit, review.SourceCommit), review.PullRequest, finding.File, null, finding.Message, reason));
     }
 
     /// <summary>A problem the rule did not find becomes a bad case of the pull request.</summary>

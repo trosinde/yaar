@@ -116,6 +116,8 @@ and the time. No code and no finding text go there. Everyone who opens the findi
   ones. The buttons are off for a decided finding until you press **Change decision** (C).
 - A YAAR comment that is already on the pull request at the place of a finding counts as posted, also when it came from
   the pipeline. **Post** never posts the same comment twice; it says "Already on pull request 42." instead.
+- Two people who post the same finding at the same moment: one comment is posted, the other person reads "Already on pull
+  request 42." When Azure DevOps does not answer about the comments, nothing is posted and the page says so.
 - Two people who decide the same finding differently: the newer decision counts, the list shows `⚠ different decisions`.
 - Each of you reviews the pull request on your own computer, so the model may put the same finding one or two lines
   apart. A decision still finds its finding when the line is at most 3 lines off (setting **Lines a shared decision may

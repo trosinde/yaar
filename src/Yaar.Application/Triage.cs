@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
@@ -21,10 +23,12 @@ public enum TriageDecision
 /// <summary>One decision: the finding's key (source commit, rule, file, line), the decision, an optional reason and the
 /// time. Never code or finding text (change add-manager-review, design D1). Since change add-shared-triage also who decided
 /// (display name and id), an id of its own, whether it is on the branch <c>yaar-stats</c> already, and for "wrong" the test
-/// case it added (<paramref name="Case"/>, path in the rule folder), so a changed decision can take it back.</summary>
+/// case it added (<paramref name="Case"/>, path in the rule folder), so a changed decision can take it back.
+/// <paramref name="Occurrence"/> tells findings of one rule at the very same place apart: 0 for the first, 1 for the second
+/// (change unify-finding-decisions).</summary>
 public sealed record TriageEntry(
     string SourceCommit, string RuleId, string? File, int? Line, TriageDecision Decision, string? Reason, DateTimeOffset At,
-    string? By = null, string? ById = null, string? Id = null, bool Shared = false, string? Case = null)
+    string? By = null, string? ById = null, string? Id = null, bool Shared = false, string? Case = null, int Occurrence = 0)
 {
     public bool Matches(string sourceCommit, ReviewFinding finding)
     {
@@ -34,9 +38,12 @@ public sealed record TriageEntry(
     }
 
     /// <summary>Same finding of the same commit, line for line.</summary>
-    internal bool SameFinding(TriageEntry other) =>
-        SourceCommit.Equals(other.SourceCommit, StringComparison.OrdinalIgnoreCase) && RuleId == other.RuleId
-        && string.Equals(File, other.File, StringComparison.Ordinal) && Line == other.Line;
+    public bool SameFinding(TriageEntry other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        return SourceCommit.Equals(other.SourceCommit, StringComparison.OrdinalIgnoreCase) && RuleId == other.RuleId
+            && string.Equals(File, other.File, StringComparison.Ordinal) && Line == other.Line && Occurrence == other.Occurrence;
+    }
 }
 
 /// <summary>What counts for a finding: the newest decision, whether people decided it differently, and whether someone
@@ -44,11 +51,23 @@ public sealed record TriageEntry(
 public sealed record TriageState(TriageEntry Latest, bool Conflict, bool ByOther)
 {
     /// <summary>"posted", "wrong", "skipped".</summary>
-    public string Word => Latest.Decision switch
+    public string Word => WordOf(Latest.Decision);
+
+    /// <summary>"posted", "wrong", "skipped": the word of a decision in every client and in the web database.</summary>
+    public static string WordOf(TriageDecision decision) => decision switch
     {
         TriageDecision.Post => "posted",
         TriageDecision.Wrong => "wrong",
         _ => "skipped",
+    };
+
+    /// <summary>The decision of a word, or null for another word.</summary>
+    public static TriageDecision? DecisionOf(string? word) => word switch
+    {
+        "posted" => TriageDecision.Post,
+        "wrong" => TriageDecision.Wrong,
+        "skipped" => TriageDecision.Skip,
+        _ => null,
     };
 
     /// <summary>The column State of the findings list: "posted", "wrong · Demo Reviewer", "⚠ different decisions".</summary>
@@ -146,7 +165,7 @@ public static class TriageStore
 /// design D2): ids, place, decision, reason, person and time. No code, no finding text.</summary>
 public sealed record TriageRecord(
     string Id, DateTimeOffset At, string Repository, int PullRequest, string SourceCommit, string RuleId, string? File, int? Line,
-    TriageDecision Decision, string? Reason, string? By, string? ById, string Yaar, string? Case = null)
+    TriageDecision Decision, string? Reason, string? By, string? ById, string Yaar, string? Case = null, int Occurrence = 0)
 {
     private static readonly JsonSerializerOptions Options = new()
     {
@@ -168,11 +187,11 @@ public sealed record TriageRecord(
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentException.ThrowIfNullOrWhiteSpace(entry.Id);
         return new TriageRecord(entry.Id, entry.At.ToUniversalTime(), repositoryUrl, pullRequest, entry.SourceCommit, entry.RuleId, entry.File,
-            entry.Line, entry.Decision, entry.Reason, entry.By, entry.ById, Version, entry.Case);
+            entry.Line, entry.Decision, entry.Reason, entry.By, entry.ById, Version, entry.Case, entry.Occurrence);
     }
 
     /// <summary>The decision as the workflow reads it.</summary>
-    public TriageEntry ToEntry() => new(SourceCommit, RuleId, File, Line, Decision, Reason, At, By, ById, Id, Shared: true, Case);
+    public TriageEntry ToEntry() => new(SourceCommit, RuleId, File, Line, Decision, Reason, At, By, ById, Id, Shared: true, Case, Occurrence);
 
     public string ToJson() => JsonSerializer.Serialize(this, Options);
 
@@ -203,7 +222,8 @@ public static partial class TriageMatch
 {
     /// <summary>The decisions of each finding, by finding number: a decision of the same source commit, rule and file
     /// belongs to the finding whose line is nearest and at most <paramref name="tolerance"/> lines away (on a tie the lower
-    /// number). A decision of another commit belongs to none.</summary>
+    /// number). Findings of one rule on the very same line are told apart by <see cref="TriageEntry.Occurrence"/>. A decision of
+    /// another commit belongs to none.</summary>
     public static IReadOnlyDictionary<int, IReadOnlyList<TriageEntry>> Assign(
         string sourceCommit, IReadOnlyList<ReviewFinding> findings, IEnumerable<TriageEntry> entries, int tolerance)
     {
@@ -238,12 +258,35 @@ public static partial class TriageMatch
 
             if (best is not null)
             {
+                best = SamePlace(ordered, best).ElementAtOrDefault(entry.Occurrence) ?? best;
                 (result.TryGetValue(best.Number, out var list) ? list : result[best.Number] = []).Add(entry);
             }
         }
 
         return result.ToDictionary(r => r.Key, r => (IReadOnlyList<TriageEntry>)r.Value);
     }
+
+    /// <summary>Which of the findings of the same rule at the very same place this one is: 0 for the first.</summary>
+    public static int OccurrenceOf(IReadOnlyList<ReviewFinding> findings, ReviewFinding finding)
+    {
+        ArgumentNullException.ThrowIfNull(findings);
+        ArgumentNullException.ThrowIfNull(finding);
+        return SamePlace(findings, finding).Count(f => f.Number < finding.Number);
+    }
+
+    /// <summary>What a finding is, whatever its number: commit, rule, file, line and occurrence as a short text a page can send
+    /// back (change unify-finding-decisions). A review that ran again gives the numbers anew, never this.</summary>
+    public static string KeyOf(ReviewResult review, ReviewFinding finding)
+    {
+        ArgumentNullException.ThrowIfNull(review);
+        ArgumentNullException.ThrowIfNull(finding);
+        var place = string.Join('\n', review.SourceCommit.ToUpperInvariant(), finding.RuleId, Normal(finding.File) ?? "",
+            finding.Line?.ToString(CultureInfo.InvariantCulture) ?? "", OccurrenceOf(review.Findings, finding).ToString(CultureInfo.InvariantCulture));
+        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(place)))[..16];
+    }
+
+    private static IEnumerable<ReviewFinding> SamePlace(IReadOnlyList<ReviewFinding> findings, ReviewFinding finding) =>
+        findings.Where(f => f.RuleId == finding.RuleId && SameFile(f.File, finding.File) && f.Line == finding.Line).OrderBy(f => f.Number);
 
     /// <summary>YAAR comments already on the pull request as "posted" decisions: a thread with YAAR's mark whose first line
     /// names the rule of one of <paramref name="findings"/>. They hold the commenter, the time of the comment and the id
@@ -254,15 +297,17 @@ public static partial class TriageMatch
         ArgumentNullException.ThrowIfNull(findings);
         var rules = findings.Select(f => f.RuleId).Distinct(StringComparer.Ordinal).ToList();
         var list = new List<TriageEntry>();
-        foreach (var thread in threads.Where(t => ReviewComments.IsYaar(t.FirstComment) && !t.Status.Equals("closed", StringComparison.OrdinalIgnoreCase)))
+        foreach (var thread in threads.OrderBy(t => t.Id).Where(t => ReviewComments.IsYaar(t.FirstComment) && !t.Status.Equals("closed", StringComparison.OrdinalIgnoreCase)))
         {
             var first = thread.FirstComment.Split('\n', 2)[0];
             var rule = rules.FirstOrDefault(id => NamesRule(first, id));
             if (rule is not null)
             {
+                // Two comments of one rule at the same place belong to two findings there.
+                var before = list.Count(e => e.RuleId == rule && SameFile(e.File, thread.File) && e.Line == thread.Line);
                 list.Add(new TriageEntry(sourceCommit, rule, thread.File, thread.Line, TriageDecision.Post, null,
                     thread.Published ?? DateTimeOffset.UnixEpoch, thread.Author, thread.AuthorId,
-                    "comment-" + thread.Id.ToString(CultureInfo.InvariantCulture), Shared: true));
+                    "comment-" + thread.Id.ToString(CultureInfo.InvariantCulture), Shared: true, Occurrence: before));
             }
         }
 

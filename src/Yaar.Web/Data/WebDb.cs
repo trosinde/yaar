@@ -91,7 +91,8 @@ public sealed class Membership
     public DateTimeOffset AddedAt { get; set; }
 }
 
-/// <summary>What a person decided about one finding of a saved review (change add-web-review).</summary>
+/// <summary>What a person decided about one finding of a saved review (change add-web-review). The finding is known by commit,
+/// rule, file, line and occurrence (change unify-finding-decisions): a review that runs again gives the numbers anew.</summary>
 public sealed class FindingDecision
 {
     public int Id { get; set; }
@@ -104,9 +105,21 @@ public sealed class FindingDecision
 
     public string SourceCommit { get; set; } = "";
 
+    /// <summary>The finding's number when it was decided; only to read the log, never to find it again.</summary>
     public int Number { get; set; }
 
     public string RuleId { get; set; } = "";
+
+    public string? File { get; set; }
+
+    public int? Line { get; set; }
+
+    /// <summary>0 for the first finding of the rule at this place, 1 for the second.</summary>
+    public int Occurrence { get; set; }
+
+    /// <summary>False for a decision stored by number before change unify-finding-decisions whose finding is not known any
+    /// more: it stays as history and counts for no finding.</summary>
+    public bool HasPlace { get; set; }
 
     /// <summary>posted, wrong or skipped.</summary>
     public string Decision { get; set; } = "";
@@ -145,6 +158,9 @@ public sealed class WebDb(DbContextOptions<WebDb> options) : IdentityDbContext<W
 
     public DbSet<FindingDecision> FindingDecisions => Set<FindingDecision>();
 
+    /// <summary>One decision per finding; <see cref="SchemaUpgrade"/> makes the same index in an older database.</summary>
+    public const string DecisionIndex = "IX_FindingDecisions_Finding";
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
@@ -153,7 +169,8 @@ public sealed class WebDb(DbContextOptions<WebDb> options) : IdentityDbContext<W
         builder.Entity<Membership>().HasIndex(m => new { m.UserId, m.ProjectId }).IsUnique();
         builder.Entity<Membership>().HasOne<WebUser>().WithMany().HasForeignKey(m => m.UserId).OnDelete(DeleteBehavior.Cascade);
         builder.Entity<Membership>().HasOne<WebProject>().WithMany().HasForeignKey(m => m.ProjectId).OnDelete(DeleteBehavior.Cascade);
-        builder.Entity<FindingDecision>().HasIndex(d => new { d.ProjectId, d.Repository, d.PullRequest, d.SourceCommit, d.Number }).IsUnique();
+        builder.Entity<FindingDecision>().HasIndex(d => new { d.ProjectId, d.Repository, d.PullRequest, d.SourceCommit, d.RuleId, d.File, d.Line, d.Occurrence })
+            .IsUnique().HasDatabaseName(DecisionIndex);
         builder.Entity<FindingDecision>().HasOne<WebProject>().WithMany().HasForeignKey(d => d.ProjectId).OnDelete(DeleteBehavior.Cascade);
     }
 

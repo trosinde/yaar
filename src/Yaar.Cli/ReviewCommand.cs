@@ -431,9 +431,24 @@ internal static class ReviewCommand
         return 0;
     }
 
+    /// <summary>Posts the chosen findings through the workflow of every client (change unify-finding-decisions): a comment that is
+    /// there is not posted again, and the decision is kept for the manager on this computer.</summary>
     private static int Apply(ReviewService review, Dictionary<string, string> options, TextWriter output)
     {
-        review.Apply(PullRequest(options), Numbers(options), finding => output.WriteLine("Posted " + Reviewer.Line(finding)));
+        var saved = review.Load(PullRequest(options));
+        var chosen = Selected(saved, options).Select(f => f.Number).ToList();
+        var decisions = review.Decisions();
+        var items = decisions.Items(saved).ToDictionary(i => i.Finding.Number);
+        foreach (var item in chosen.Select(number => items[number]))
+        {
+            var outcome = decisions.Decide(item, TriageDecision.Post, options.GetValueOrDefault("--reason"));
+            output.WriteLine((outcome.Posted ? "Posted " : string.Create(CultureInfo.InvariantCulture, $"Already on pull request {saved.PullRequest}: ")) + Reviewer.Line(item.Finding));
+            if (outcome is { Posted: true, Before: not null })
+            {
+                output.WriteLine(outcome.Text);
+            }
+        }
+
         return 0;
     }
 

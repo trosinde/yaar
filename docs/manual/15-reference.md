@@ -34,7 +34,7 @@
 | `yaar review overview <root> --repo <url> --pr <id>[,<id>…] [--all] [--open]` | matrix of the saved reviews: pull requests × rules, one table per category, and the same as an HTML page; no model call (chapter 8) |
 | `yaar review overview <root> --repo <url> --open` | open the page of the last overview in the browser |
 | `yaar review show --repo <url> --pr <id> [--finding <n>] [--context <lines>]` | findings with code |
-| `yaar review apply --repo <url> --pr <id> --finding <n>[,<n>]` | post findings as comments |
+| `yaar review apply --repo <url> --pr <id> --finding <n>[,<n>] [--reason "<why>"]` | post findings as comments; one that is there already is not posted again |
 | `yaar review false-positive <root> --repo <url> --pr <id> --finding <n> [--reason "<why it is wrong>"]` | wrong finding → good case with the reason |
 | `yaar review missed <root> --repo <url> --pr <id> --rule <id> --file <path> [--line <n>]` | missed problem → bad case |
 | `yaar review pipeline <root> [--repo <url>] [--pr <id>] [--category <name>] [--fail-on major\|critical\|minor\|none] [--no-comments]` | pull request check in the build pipeline: released rules, posts their findings, fails the build (chapter 14) |

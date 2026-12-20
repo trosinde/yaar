@@ -152,6 +152,9 @@ internal sealed class ReviewFixture : IDisposable
         /// <summary>A YAAR comment of "Carla Reviewer" for DEMO-001 at src/Demo/OrderWorker.cs line 12 (change add-shared-triage).</summary>
         public bool YaarComment { get; set; }
 
+        /// <summary>Azure DevOps does not answer about the comment threads (change unify-finding-decisions).</summary>
+        public bool ThreadsFail { get; set; }
+
         /// <summary>The YAAR comment was withdrawn: its thread was closed with a PATCH.</summary>
         public bool YaarCommentClosed { get; private set; }
 
@@ -224,6 +227,11 @@ internal sealed class ReviewFixture : IDisposable
                 YaarCommentClosed = true;
             }
 
+            if (ThreadsFail && request.Method == HttpMethod.Get && path.EndsWith("/threads", StringComparison.Ordinal))
+            {
+                return Task.FromResult(Json("busy", HttpStatusCode.ServiceUnavailable));
+            }
+
             var id = int.TryParse(path.Split('/').Reverse().FirstOrDefault(p => p.All(char.IsDigit) && p.Length > 0), out var n) ? n : 42;
             var json = path.EndsWith("/_apis/connectionData", StringComparison.Ordinal)
                     ? (User is null ? "{}" : new JsonObject { ["authenticatedUser"] = new JsonObject { ["id"] = "id-" + User.Replace(' ', '-'), ["providerDisplayName"] = User } }.ToJsonString())
@@ -243,8 +251,8 @@ internal sealed class ReviewFixture : IDisposable
         }
 
         /// <summary>The response goes to the caller, which disposes it.</summary>
-        private static HttpResponseMessage Json(string json) =>
-            new(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
+        private static HttpResponseMessage Json(string json, HttpStatusCode status = HttpStatusCode.OK) =>
+            new(status) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
     }
 
     /// <summary>Model calls to the fake models, everything else to the fake Azure DevOps.</summary>

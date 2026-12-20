@@ -14,9 +14,13 @@ public sealed record WorkspaceSettings(
 /// <summary>A pull request of one code repository of the project.</summary>
 public sealed record WorkspacePullRequest(string Repository, PullRequestInfo PullRequest);
 
-/// <summary>A saved review of one pull request: when, which commit, how many findings by severity.</summary>
+/// <summary>A saved review of one pull request: when, which commit, how many findings by severity, and how many of them are
+/// decided.</summary>
 public sealed record SavedReviewInfo(string Repository, int PullRequest, string Title, string? Author, string SourceCommit,
-    DateTimeOffset Saved, int Critical, int Major, int Minor, IReadOnlyList<string> Errors);
+    DateTimeOffset Saved, int Critical, int Major, int Minor, IReadOnlyList<string> Errors, int Decided = 0)
+{
+    public int Findings => Critical + Major + Minor;
+}
 
 /// <summary>Result of one review run in the workspace.</summary>
 public sealed record WorkspaceReview(ReviewResult Result, ReviewSaved Saved);
@@ -139,10 +143,12 @@ public sealed class ProjectWorkspace
     public ReviewResult? Load(string repository, int pullRequest) =>
         File.Exists(ReviewStore.PathOf(ReviewsFolder, repository, pullRequest)) ? ReviewStore.Load(ReviewsFolder, repository, pullRequest) : null;
 
-    /// <summary>Every saved review of the project's repositories, newest first.</summary>
-    public IReadOnlyList<SavedReviewInfo> SavedReviews()
+    /// <summary>Every saved review of the project's repositories, newest first. <paramref name="decisions"/> gives the decisions
+    /// on a pull request of a repository; without it nothing counts as decided.</summary>
+    public IReadOnlyList<SavedReviewInfo> SavedReviews(Func<string, int, IReadOnlyList<TriageEntry>>? decisions = null)
     {
         var list = new List<SavedReviewInfo>();
+        var tolerance = FindingDecisions.ToleranceOf(RulesFolder);
         foreach (var repository in _settings.CodeRepositories)
         {
             var folder = Path.GetDirectoryName(ReviewStore.PathOf(ReviewsFolder, repository, 1));
@@ -168,7 +174,8 @@ public sealed class ProjectWorkspace
                         result.Findings.Count(f => f.Severity == Severity.Critical),
                         result.Findings.Count(f => f.Severity == Severity.Major),
                         result.Findings.Count(f => f.Severity == Severity.Minor),
-                        result.Errors));
+                        result.Errors,
+                        decisions is null ? 0 : TriageMatch.Assign(result.SourceCommit, result.Findings, decisions(repository, id), tolerance).Count));
                 }
                 catch (Exception ex) when (ex is InvalidOperationException or System.Text.Json.JsonException or IOException)
                 {
@@ -180,43 +187,47 @@ public sealed class ProjectWorkspace
         return [.. list.OrderByDescending(r => r.Saved)];
     }
 
-    /// <summary>Posts the chosen findings as comments in the pull request.</summary>
-    public IReadOnlyList<ReviewFinding> Post(string repository, int pullRequest, IReadOnlyList<int> numbers)
+    /// <summary>The findings of the saved review with what counts for each (<see cref="FindingDecisions.Items"/>), or null when
+    /// the pull request was never reviewed. <paramref name="person"/> is the signed-in user of YAAR Web.</summary>
+    public IReadOnlyList<QueueItem>? Findings(ReviewResult? review, string repository, ITriageStore store, string person)
     {
-        ArgumentNullException.ThrowIfNull(numbers);
-        var posted = new List<ReviewFinding>();
-        using var review = new ReviewService(_environment, repository);
-        review.Apply(pullRequest, [.. numbers.Select(n => n.ToString(System.Globalization.CultureInfo.InvariantCulture))], posted.Add, Directory.Exists(RulesFolder) ? RulesFolder : null);
-        return posted;
-    }
-
-    /// <summary>Records a false positive as a test case in the local rule folder (decision 73); the gym phase pushes it.</summary>
-    public IReadOnlyList<AddedCase> FalsePositive(string repository, int pullRequest, int number, string reason)
-    {
-        using var review = new ReviewService(_environment, repository);
-        return review.FalsePositive(RulesFolder, pullRequest, [number.ToString(System.Globalization.CultureInfo.InvariantCulture)], reason);
-    }
-
-    /// <summary>Answers the YAAR comments of a finding "Withdrawn: …" and closes their threads (change add-shared-triage,
-    /// decision 86); returns how many.</summary>
-    public int Withdraw(string repository, int pullRequest, int number, string? reason)
-    {
-        var review = Load(repository, pullRequest) ?? throw new InvalidOperationException("no saved review of this pull request");
-        var finding = review.Findings.FirstOrDefault(f => f.Number == number)
-            ?? throw new InvalidOperationException("finding " + number.ToString(System.Globalization.CultureInfo.InvariantCulture) + " is not in the last review");
-        using var service = new ReviewService(_environment, repository);
-        var tolerance = Directory.Exists(RulesFolder) ? RuleConfigFile.Load(RulesFolder).Triage.LineTolerance : TriageSettings.Default.LineTolerance;
-        var ids = TriageMatch.CommentThreads(review, finding, service.Threads(pullRequest), tolerance);
-        foreach (var id in ids)
+        if (review is null)
         {
-            service.Withdraw(pullRequest, id, TriageMatch.WithdrawnReply(finding.RuleId, reason));
+            return null;
         }
 
-        return ids.Count;
+        using var service = new ReviewService(_environment, repository);
+        return Decisions(service, store, person).Items(review);
     }
 
-    /// <summary>Deletes a test case a "wrong" decision added; it leaves the rule repository with the next push.</summary>
-    public bool TakeBackCase(string relative) => TriageMatch.TakeBackCase(RulesFolder, relative);
+    /// <summary>Decides on a finding through the workflow of every client (change unify-finding-decisions). A posted comment is
+    /// written by the project's technical user; the decision belongs to <paramref name="person"/>. Test cases of "wrong" stay in
+    /// the local rule folder until an admin pushes them.</summary>
+    public DecisionOutcome Decide(string repository, QueueItem item, TriageDecision decision, string? reason, ITriageStore store, string person)
+    {
+        using var service = new ReviewService(_environment, repository);
+        return Decisions(service, store, person).Decide(item, decision, reason);
+    }
+
+    private FindingDecisions Decisions(ReviewService service, ITriageStore store, string person) =>
+        new(service, store, Directory.Exists(RulesFolder) ? RulesFolder : null, () => new SignedInUser(person, null));
+
+    /// <summary>The finding a number meant in the review of a commit, with its occurrence at its place, or null when that review
+    /// is gone or its number now names another rule: for decisions stored by number before change
+    /// unify-finding-decisions.</summary>
+    public (ReviewFinding Finding, int Occurrence)? FindingOf(string repository, int pullRequest, string sourceCommit, int number, string ruleId)
+    {
+        var review = ReviewStore.History(ReviewsFolder, repository, pullRequest)
+            .FirstOrDefault(r => r.SourceCommit.Equals(sourceCommit, StringComparison.OrdinalIgnoreCase));
+        if (review is null)
+        {
+            return null;
+        }
+
+        return review.Findings.FirstOrDefault(f => f.Number == number && f.RuleId == ruleId) is { } finding
+            ? (finding, TriageMatch.OccurrenceOf(review.Findings, finding))
+            : null;
+    }
 
     /// <summary>True when the pull request has no saved review of its current source commit: the scheduled run reviews it.</summary>
     public bool NeedsReview(WorkspacePullRequest pullRequest)
