@@ -88,7 +88,9 @@ and `.`, `_`, `-`. The key is stored with DPAPI for the Windows user. Details: [
 `Yaar.Application`. Its own parts:
 
 - **Data** – `WebDb` (EF Core on SQLite, `/data/yaar.db`): Identity tables, `Projects`, `Memberships` (user, project,
-  role) and `AuditEntries` (metadata only). The schema is created at the start; migrations come with the first change.
+  role) and `AuditEntries` (metadata only). The schema is created at the start; migrations come with the first change. The file runs
+  in write-ahead-log mode and every connection waits up to 30 seconds for a busy database (`WebDb.ConnectionString`,
+  `WebDb.PrepareAsync`, decision 111): readers never wait for the one writer.
 - **Secrets** – `SecretBox` encrypts access tokens and API keys with ASP.NET Data Protection, keys in `/data/keys`.
 - **Rights** – `Permissions` answers every question (see a project, edit it, manage members, start a review, see Train);
   pages check it on the server, the navigation hides what it refuses.

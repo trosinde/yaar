@@ -172,13 +172,13 @@ Benutzerverwaltung".
 | `Components/Layout/Shell.razor` | web shell: activity bar To do, Review, Train, Reporting, Admin, Account; side bar of the area; header with project, search, jobs and the signed-in person with role; status bar |
 | `Components/Pages/Setup.razor` | Zugang · erster Start, erster Server-Admin, Zertifikat erzeugt |
 | `Components/Pages/Login.razor` | Zugang · Anmelden |
-| `Components/Pages/Todo.razor` | To do (board "To do" of "YAAR Navigation"), blocks Review and Train |
-| `Components/Pages/Review.razor` | Arbeiten · Review im Web: open pull requests, "Review selected" only for admins of the project |
+| `Components/Pages/Todo.razor` | To do (board "To do" of "YAAR Navigation"), blocks Review and Train; card "Today" for admins of the project |
+| `Components/Pages/Review.razor` | Arbeiten · Review im Web: open pull requests, "Review selected" only for admins of the project, estimate card with "Start" before the jobs |
 | `Components/Pages/LastRun.razor` | Review · last run (as in the manager) |
 | `Components/Pages/Findings.razor` | Review · going through findings: Post, Wrong with a reason, Skip |
 | `Components/Pages/Jobs.razor` | jobs list: reviews running in the container |
-| `Components/Pages/Train.razor` | Train · rules (as in the manager): next step, measure, update, commit and push |
-| `Components/Pages/RuleGym.razor` | Train · gym of one rule: result table, release as observe or released |
+| `Components/Pages/Train.razor` | Train · rules (as in the manager): next step, measure with estimate card, update, commit and push |
+| `Components/Pages/RuleGym.razor` | Train · gym of one rule: result table, measure with estimate card, release as observe or released |
 | `Components/Pages/Reporting.razor` | Reporting (content later) |
 | `Components/Pages/Account/MyAccount.razor` | Arbeiten · Mein Konto |
 | `Components/Pages/Account/ChangePassword.razor` | Arbeiten · Mein Konto, change password |
