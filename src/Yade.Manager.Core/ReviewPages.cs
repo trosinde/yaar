@@ -1132,6 +1132,10 @@ public sealed class FindingQueueViewModel : BusyViewModel
     /// title was not seen).</summary>
     public string OpenInAzureLabel => Current is not { } item ? "" : string.Create(CultureInfo.InvariantCulture, $"Open PR #{item.Review.PullRequest} in Azure DevOps ↗  (O)");
 
+    /// <summary>"Rules in this review: DEMO-001 1 finding · DEMO-004 nothing found · DEMO-003 no matching file" for the
+    /// pull request of the current finding (change polish-finding-queue).</summary>
+    public string? RulesInReview => Current is { } item ? ReviewWorkflow.RulesInReview(item.Review) : null;
+
     /// <summary>"Rule DEMO-001 in the wiki ↗  (W)" (owner test 19.12.2026: the link stood only in the last line of the comment,
     /// and nowhere when yade.json had no address). Without an address the button opens the rule in the manager.</summary>
     public string WikiLabel => Current is not { Finding: var f } ? "" : f.RuleUrl is null ? $"Rule {f.RuleId}  (W)" : $"Rule {f.RuleId} in the wiki ↗  (W)";
@@ -1497,7 +1501,7 @@ public sealed class FindingQueueViewModel : BusyViewModel
     private void Refresh()
     {
         foreach (var name in new[] { nameof(Current), nameof(IsDecided), nameof(IsDone), nameof(Position), nameof(PullRequest), nameof(Rule),
-            nameof(Location), nameof(OpenInAzureLabel), nameof(WikiLabel), nameof(WikiNote), nameof(FindingMessage), nameof(Fix), nameof(ObserveNote), nameof(Code), nameof(Comment),
+            nameof(Location), nameof(RulesInReview), nameof(OpenInAzureLabel), nameof(WikiLabel), nameof(WikiNote), nameof(FindingMessage), nameof(Fix), nameof(ObserveNote), nameof(Code), nameof(Comment),
             nameof(Selected), nameof(FindingMarkdown), nameof(CodeText), nameof(CodeFirstLine), nameof(CodeMarkedLine), nameof(CodeFile),
             nameof(HasCode), nameof(CodeNote), nameof(DecisionNote), nameof(IsChanging), nameof(ReasonLabel) })
         {
