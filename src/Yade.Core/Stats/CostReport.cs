@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json.Nodes;
+using Yade.Core.Models;
 using Yade.Core.Review;
 
 namespace Yade.Core.Stats;
@@ -15,9 +16,14 @@ public sealed record RuleLife(string RuleId, DateTimeOffset? Created, DateTimeOf
 /// <summary>Cost of rule execution and training of one period, rule or model.</summary>
 /// <param name="ReviewedPullRequests">Reviews (usage records); for a rule the reviews it applied to.</param>
 /// <param name="CallsWithoutPrice">Model calls counted but not priced, such as GitHub Copilot models.</param>
-public sealed record CostLine(decimal ExecutionUsd, decimal TrainingUsd, int ReviewedPullRequests, int CallsWithoutPrice)
+/// <param name="NotReleasedExecutionUsd">The part of <paramref name="ExecutionUsd"/> spent on rules that were
+/// <c>observe</c> or <c>draft</c> when they ran (change fix-costs-count-every-call).</param>
+public sealed record CostLine(decimal ExecutionUsd, decimal TrainingUsd, int ReviewedPullRequests, int CallsWithoutPrice, decimal NotReleasedExecutionUsd = 0m)
 {
     public static readonly CostLine Zero = new(0m, 0m, 0, 0);
+
+    /// <summary>Execution on rules that were <c>released</c> when they ran.</summary>
+    public decimal ReleasedExecutionUsd => ExecutionUsd - NotReleasedExecutionUsd;
 
     public decimal TotalUsd => ExecutionUsd + TrainingUsd;
 
@@ -28,7 +34,7 @@ public sealed record CostLine(decimal ExecutionUsd, decimal TrainingUsd, int Rev
     {
         ArgumentNullException.ThrowIfNull(other);
         return new(ExecutionUsd + other.ExecutionUsd, TrainingUsd + other.TrainingUsd, ReviewedPullRequests + other.ReviewedPullRequests,
-            CallsWithoutPrice + other.CallsWithoutPrice);
+            CallsWithoutPrice + other.CallsWithoutPrice, NotReleasedExecutionUsd + other.NotReleasedExecutionUsd);
     }
 }
 
@@ -71,20 +77,33 @@ public sealed record CostReport(
     public const string NotIncluded =
         "Not included: grouping review comments into rule candidates in OpenCode (Train › New rules) runs outside YADE; only measuring the drafts in the gym is counted.";
 
-    public const string Estimate = "Estimates: tokens × price list of models.json. Calls without a price (GitHub Copilot models) are counted, not priced.";
+    public const string Estimate = "Estimates: tokens × price list of models.json, also for calls that ran before their model had a price. Calls without a price (GitHub Copilot models, models missing in the list) are counted, never added as 0.";
+
+    /// <summary>Calls without a price per model over the whole data, the most first (change fix-costs-count-every-call).</summary>
+    public IReadOnlyList<(string Model, int Calls)> Unpriced { get; init; } = [];
+
+    /// <summary>"37 calls without price: vendor/model-x (30), copilot/gpt-5 (7) – set prices in Settings › Models › Update
+    /// pricing", or null when every call has a price.</summary>
+    public string? UnpricedText => Unpriced.Count == 0 ? null : string.Create(CultureInfo.InvariantCulture,
+        $"{CostText.Rest(Unpriced.Sum(u => u.Calls))[3..]}: {string.Join(", ", Unpriced.Select(u => u.Model + " (" + u.Calls.ToString(CultureInfo.InvariantCulture) + ")"))} – GitHub Copilot calls are billed by the plan; other models get a price in Settings › Models › Update pricing.");
 
     public YearCost? RunningYear => Years.FirstOrDefault(y => y.Running);
 
     public YearCost? NextYear => Years.FirstOrDefault(y => y.Projected);
 
-    /// <summary>Builds the overview from the usage records, the gym runs and the rule lives, as of <paramref name="today"/>.</summary>
+    /// <summary>Builds the overview from the usage records, the gym runs and the rule lives, as of <paramref name="today"/>.
+    /// Every call counts, whatever its kind and the status of its rule. <paramref name="price"/> prices a call that has no
+    /// stored cost from its tokens; <paramref name="status"/> gives the current status of a rule for entries written
+    /// without one (change fix-costs-count-every-call).</summary>
     public static CostReport Build(
-        IEnumerable<UsageRecord> records, IEnumerable<TrainingRun> trainings, IEnumerable<RuleLife> rules, DateTimeOffset today, int? plannedRules = null)
+        IEnumerable<UsageRecord> records, IEnumerable<TrainingRun> trainings, IEnumerable<RuleLife> rules, DateTimeOffset today, int? plannedRules = null,
+        Func<string, ModelPrice?>? price = null, Func<string, string?>? status = null)
     {
         ArgumentNullException.ThrowIfNull(records);
         ArgumentNullException.ThrowIfNull(trainings);
         ArgumentNullException.ThrowIfNull(rules);
         var reviews = records.GroupBy(r => r.Id, StringComparer.Ordinal).Select(g => g.First()).ToList();
+        var unpricedModels = new Dictionary<string, int>(StringComparer.Ordinal);
         var runs = trainings.ToList();
         var lives = rules.ToList();
         var todayMonth = (today.Year, today.Month);
@@ -106,20 +125,38 @@ public sealed record CostReport(
         foreach (var review in reviews)
         {
             var month = (review.Time.Year, review.Time.Month);
-            reviewCount[month] = reviewCount.GetValueOrDefault(month) + 1;
-            foreach (var id in review.Rules.Where(e => e.Outcome != RuleOutcome.NotApplicable).Select(e => e.Id).Distinct(StringComparer.Ordinal))
+            // A single-rule run is a rule test, not a reviewed pull request; its cost still counts below.
+            if (review.Kind != UsageRecord.RuleTestKind)
             {
-                ruleReviews[(month.Year, month.Month, id)] = ruleReviews.GetValueOrDefault((month.Year, month.Month, id)) + 1;
+                reviewCount[month] = reviewCount.GetValueOrDefault(month) + 1;
+                foreach (var id in review.Rules.Where(e => e.Outcome != RuleOutcome.NotApplicable).Select(e => e.Id).Distinct(StringComparer.Ordinal))
+                {
+                    ruleReviews[(month.Year, month.Month, id)] = ruleReviews.GetValueOrDefault((month.Year, month.Month, id)) + 1;
+                }
             }
 
             foreach (var entry in review.Rules.Where(e => e.Outcome != RuleOutcome.NotApplicable))
             {
-                Add(month, entry.Id, entry.Model ?? "none", new CostLine(entry.CostUsd ?? 0m, 0m, 0, entry.CostUsd is null && entry.Model is not null ? 1 : 0));
+                var cost = entry.CostUsd ?? PriceOf(entry.Model, entry.InputTokens, entry.OutputTokens, price);
+                // An error without tokens never reached the model: nothing to pay, nothing to price.
+                var unpriced = cost is null && entry.Model is not null && !(entry.Outcome == RuleOutcome.Error && entry.InputTokens + entry.OutputTokens == 0);
+                if (unpriced)
+                {
+                    unpricedModels[entry.Model!] = unpricedModels.GetValueOrDefault(entry.Model!) + 1;
+                }
+
+                var wasReleased = string.Equals(entry.Status ?? status?.Invoke(entry.Id), "released", StringComparison.OrdinalIgnoreCase);
+                Add(month, entry.Id, entry.Model ?? "none", new CostLine(cost ?? 0m, 0m, 0, unpriced ? 1 : 0, wasReleased ? 0m : cost ?? 0m));
             }
         }
 
         foreach (var run in runs)
         {
+            if (run.CallsWithoutPrice > 0)
+            {
+                unpricedModels[run.Model] = unpricedModels.GetValueOrDefault(run.Model) + run.CallsWithoutPrice;
+            }
+
             Add((run.Started.Year, run.Started.Month), run.RuleId, run.Model, new CostLine(0m, run.CostUsd, 0, run.CallsWithoutPrice));
         }
 
@@ -201,14 +238,22 @@ public sealed record CostReport(
             recentRulesPerMonth, recentPerRule);
         var recentlyReleased = lives.Where(l => l.Released is { } r && today - r <= TimeSpan.FromDays(30)).Select(l => l.RuleId).Order(StringComparer.Ordinal).ToList();
         years.Reverse();
-        return new CostReport(years, nextMonth, development, enough, plannedRules, recentlyReleased, today);
+        return new CostReport(years, nextMonth, development, enough, plannedRules, recentlyReleased, today)
+        {
+            Unpriced = [.. unpricedModels.OrderByDescending(u => u.Value).ThenBy(u => u.Key, StringComparer.Ordinal).Select(u => (u.Key, u.Value))],
+        };
     }
 
     private static decimal Round(decimal value) => decimal.Round(value, 2);
 
+    /// <summary>The cost of a call from its tokens with today's price list; null without model, tokens or price.</summary>
+    private static decimal? PriceOf(string? model, long input, long output, Func<string, ModelPrice?>? price) =>
+        model is not null && input + output > 0 && price?.Invoke(model) is { } p ? p.Cost(input, output) : null;
+
     /// <summary>The cost of the model calls of one gym result file, one entry per model; null for a file that is not a
     /// result.</summary>
-    public static IReadOnlyList<TrainingRun>? ParseResult(string json)
+    /// <param name="price">Prices a run without stored cost from its tokens (change fix-costs-count-every-call).</param>
+    public static IReadOnlyList<TrainingRun>? ParseResult(string json, Func<string, ModelPrice?>? price = null)
     {
         try
         {
@@ -229,6 +274,7 @@ public sealed record CostReport(
             foreach (var model in node["models"]?.AsArray().OfType<JsonNode>() ?? [])
             {
                 var runs = (model["cases"]?.AsArray().OfType<JsonNode>() ?? []).SelectMany(c => c["runs"]?.AsArray().OfType<JsonNode>() ?? []).ToList();
+                var id = model["model"]?.GetValue<string>() ?? "unknown";
                 var cost = 0m;
                 var withoutPrice = 0;
                 foreach (var run in runs)
@@ -237,13 +283,17 @@ public sealed record CostReport(
                     {
                         cost += usd;
                     }
+                    else if (PriceOf(id, Tokens(run, "inputTokens"), Tokens(run, "outputTokens"), price) is { } later)
+                    {
+                        cost += later;
+                    }
                     else
                     {
                         withoutPrice++;
                     }
                 }
 
-                list.Add(new TrainingRun(rule, started, model["model"]?.GetValue<string>() ?? "unknown", runs.Count, withoutPrice, cost));
+                list.Add(new TrainingRun(rule, started, id, runs.Count, withoutPrice, cost));
             }
 
             return list;
@@ -253,6 +303,9 @@ public sealed record CostReport(
             return null;
         }
     }
+
+    private static long Tokens(JsonNode run, string name) =>
+        run[name] is JsonValue value && value.TryGetValue<long>(out var tokens) ? tokens : 0;
 
     /// <summary>The overview as Markdown: years, months with rules, rule development, the notes.</summary>
     public string ToMarkdown(string project)
@@ -280,6 +333,11 @@ public sealed record CostReport(
         md.Append(c, $"\n## Rule development\n\n{Development.Created} rules created, {Development.Released} released, training {Development.TrainingUsd:0.00} USD. ")
             .Append(c, $"Per created rule {Usd(Development.PerCreatedRule)}, per released rule {Usd(Development.PerReleasedRule)}. ")
             .Append(c, $"Last three full months: {Development.RecentRulesPerMonth:0.#} new rules per month, {Usd(Development.RecentPerCreatedRule)} per created rule.\n\n");
+        if (UnpricedText is { } unpriced)
+        {
+            md.Append(unpriced).Append("\n\n");
+        }
+
         md.Append(NotIncluded).Append('\n');
         return md.ToString();
     }

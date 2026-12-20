@@ -6,17 +6,35 @@ using Yade.Core.Review;
 namespace Yade.Core.Stats;
 
 /// <summary>One rule of a usage record: outcome, number of findings, model, tokens, cost. No text, no files.</summary>
+/// <param name="Status">Status of the rule when it ran (<c>draft</c>, <c>observe</c>, <c>released</c>); null in records
+/// written before change fix-costs-count-every-call, which take the current status.</param>
 public sealed record UsageEntry(
-    string Id, RuleOutcome Outcome, int Findings, string? Model, long InputTokens, long OutputTokens, decimal? CostUsd);
+    string Id, RuleOutcome Outcome, int Findings, string? Model, long InputTokens, long OutputTokens, decimal? CostUsd,
+    string? Status = null);
 
 /// <summary>What one review over several rules did per rule (change add-rule-usage-stats, design D1). Holds ids,
 /// commits and counts only: no code, no finding text, no file names, no names of people.</summary>
 /// <param name="Origin"><c>local</c> or <c>pipeline</c>.</param>
 /// <param name="Yade">Version of YADE that wrote the record.</param>
+/// <param name="Kind"><see cref="ReviewKind"/> for the usage statistics; <see cref="RuleTestKind"/> (single-rule run) and
+/// <see cref="CostOnlyKind"/> (statistics switched off) count for the cost only (change fix-costs-count-every-call).</param>
 public sealed record UsageRecord(
     string Id, DateTimeOffset Time, string Origin, string Yade, string RulesRepository, string? RulesCommit,
-    string Repository, int PullRequest, string SourceCommit, IReadOnlyList<UsageEntry> Rules)
+    string Repository, int PullRequest, string SourceCommit, IReadOnlyList<UsageEntry> Rules, string Kind = UsageRecord.ReviewKind)
 {
+    public const string ReviewKind = "review";
+
+    public const string RuleTestKind = "rule-test";
+
+    public const string CostOnlyKind = "cost-only";
+
+    /// <summary>Prefix of <see cref="RulesRepository"/> for a rule folder without remote: the record stays on this computer.</summary>
+    public const string LocalPrefix = "local:";
+
+    /// <summary>True for records the usage statistics count; the others count for the cost only.</summary>
+    [JsonIgnore]
+    public bool CountsForUsage => string.IsNullOrEmpty(Kind) || Kind == ReviewKind;
+
     private static readonly JsonSerializerOptions Options = new()
     {
         WriteIndented = true,
@@ -24,17 +42,23 @@ public sealed record UsageRecord(
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.KebabCaseLower) },
     };
 
-    /// <summary>The record of a review; <paramref name="rulesRepository"/> is the rule repository's remote URL.</summary>
-    public static UsageRecord From(ReviewResult review, string rulesRepository, bool pipeline, string version, DateTimeOffset time)
+    /// <summary>The record of a review; <paramref name="rulesRepository"/> is the rule repository's remote URL (or
+    /// <see cref="LocalPrefix"/> and the rule folder). <paramref name="status"/> gives the status of a rule at run time;
+    /// a <see cref="CostOnlyKind"/> record keeps models, tokens and cost but no outcome or findings.</summary>
+    public static UsageRecord From(ReviewResult review, string rulesRepository, bool pipeline, string version, DateTimeOffset time,
+        string kind = ReviewKind, Func<string, string?>? status = null)
     {
         ArgumentNullException.ThrowIfNull(review);
         ArgumentException.ThrowIfNullOrWhiteSpace(rulesRepository);
+        var costOnly = kind == CostOnlyKind;
         var entries = (review.Runs ?? [])
-            .Select(r => new UsageEntry(r.RuleId, r.Outcome, r.Findings, r.Model, r.InputTokens, r.OutputTokens, r.CostUsd))
+            .Select(r => new UsageEntry(r.RuleId,
+                costOnly && r.Outcome != RuleOutcome.NotApplicable ? RuleOutcome.Checked : r.Outcome,
+                costOnly ? 0 : r.Findings, r.Model, r.InputTokens, r.OutputTokens, r.CostUsd, status?.Invoke(r.RuleId)))
             .ToList();
         return new UsageRecord(Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture), time.ToUniversalTime(),
             pipeline ? "pipeline" : "local", version, rulesRepository, review.RulesCommit, review.RepositoryUrl, review.PullRequest,
-            review.SourceCommit, entries);
+            review.SourceCommit, entries, kind);
     }
 
     /// <summary>Path of the record on the branch <c>yade-stats</c>: <c>records/yyyy/MM/&lt;time&gt;-&lt;id&gt;.json</c>

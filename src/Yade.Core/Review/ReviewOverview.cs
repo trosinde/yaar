@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Yade.Core.Cache;
+using Yade.Core.Stats;
 
 namespace Yade.Core.Review;
 
@@ -111,9 +112,11 @@ public static class ReviewOverview
     }
 
     /// <summary>One pull request, seen through some of the rules: all of them, or those of one category.</summary>
+    /// <param name="CostUsd">Priced part of the calls in the row; null when the review is missing.</param>
+    /// <param name="Unpriced">Calls in the row without a price; a review saved without runs and without cost counts as one.</param>
     internal sealed record Row(
         int Id, ReviewResult? Review, IReadOnlyList<ReviewFinding> Findings, IReadOnlyList<string> Errors, decimal? CostUsd,
-        Dictionary<string, Cell> Cells, Group Group, bool IsNew);
+        Dictionary<string, Cell> Cells, Group Group, bool IsNew, int Unpriced = 0);
 
     internal sealed record CategoryData(string Name, IReadOnlyList<string> Rules, IReadOnlyDictionary<string, string> ShortIds, string Prefix, IReadOnlyList<Row> Rows)
     {
@@ -245,7 +248,7 @@ public static class ReviewOverview
             selections.Count switch { 0 => null, 1 => selections[0], _ => "mixed selections" },
             Count(rows.Count, "pull request"),
             Count(ruleIds.Count, "rule"),
-            Usd(Cost(rows)) + " USD",
+            CostText.Of(Cost(rows), Unpriced(rows), "0.000"),
             now.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
         }.OfType<string>());
         return new Data(header, rows, ruleIds, categories);
@@ -286,15 +289,9 @@ public static class ReviewOverview
             : errors.Count > 0 ? Group.Error
             : cells.Values.Any(c => c.Kind == CellKind.Checked) ? Group.Clean
             : Group.NoRuleApplies;
-        return new Row(id, review, findings, errors, every ? review.CostUsd : CostOf(review, cells), cells, group,
-            knownPrs is not null && !knownPrs.Contains(id));
-    }
-
-    /// <summary>Cost of the calls of some rules; null when the review does not say it.</summary>
-    private static decimal? CostOf(ReviewResult review, Dictionary<string, Cell> cells)
-    {
-        var runs = review.Runs?.Where(r => cells.ContainsKey(r.RuleId) && r.Outcome != RuleOutcome.NotApplicable).ToList();
-        return runs is null || runs.Any(r => r.CostUsd is null) ? null : runs.Sum(r => r.CostUsd!.Value);
+        IReadOnlySet<string>? scope = every ? null : cells.Keys.ToHashSet(StringComparer.Ordinal);
+        return new Row(id, review, findings, errors, ReviewCost.Priced(review, scope), cells, group,
+            knownPrs is not null && !knownPrs.Contains(id), ReviewCost.Unpriced(review, scope));
     }
 
     private static Cell CellOf(int id, ReviewResult review, string ruleId, HashSet<string>? knownFindings)
@@ -391,7 +388,7 @@ public static class ReviewOverview
                     .. all ? Array.Empty<string>() : [Symbol(row.Findings.Min(f => f.Severity))],
                     "#" + Id(row.Id), (row.Review?.Title ?? "") + (row.IsNew ? " (new)" : ""), row.Review?.Author ?? "",
                     .. block.Select(id => Text(row.Cells[id])),
-                    .. last ? new[] { Findings(row), row.Review is null ? "" : Usd(row.CostUsd) } : [],
+                    .. last ? new[] { Findings(row), RowCost(row) } : [],
                 ]);
             }
 
@@ -422,7 +419,7 @@ public static class ReviewOverview
     internal static string[] Totals(IReadOnlyList<Row> rows) =>
     [
         string.Create(CultureInfo.InvariantCulture, $"{rows.Sum(r => r.Findings.Count)} in {rows.Count(r => r.Group <= Group.Minor)} of {rows.Count} PRs"),
-        Usd(Cost(rows)),
+        CostText.Short(Cost(rows), Unpriced(rows)),
     ];
 
     internal static string Status(IReadOnlyList<Row> rows)
@@ -441,7 +438,12 @@ public static class ReviewOverview
     internal static string Mark(IReadOnlyDictionary<string, OverviewRule> rules, string ruleId) =>
         rules.TryGetValue(ruleId, out var rule) && rule.Status == RuleStatus.Observe ? " ᵒ" : "";
 
-    internal static string Usd(decimal? cost) => cost is { } c ? c.ToString("0.000", CultureInfo.InvariantCulture) : "?";
+    /// <summary>Cost cell of a row: "0.412", "0.412 + 1 call without price", "?" for a review saved without runs and
+    /// cost, empty without review.</summary>
+    internal static string RowCost(Row row) =>
+        row.Review is null ? ""
+        : row.Review.Runs is null && row.Review.CostUsd is null ? "?"
+        : CostText.Short(row.CostUsd ?? 0m, row.Unpriced);
 
     internal static string Id(int id) => id.ToString(CultureInfo.InvariantCulture);
 
@@ -458,11 +460,9 @@ public static class ReviewOverview
         _ => null,
     };
 
-    private static decimal? Cost(IReadOnlyList<Row> rows)
-    {
-        var reviewed = rows.Where(r => r.Review is not null).ToList();
-        return reviewed.All(r => r.CostUsd is not null) ? reviewed.Sum(r => r.CostUsd!.Value) : null;
-    }
+    private static decimal Cost(IReadOnlyList<Row> rows) => rows.Where(r => r.Review is not null).Sum(r => r.CostUsd ?? 0m);
+
+    private static int Unpriced(IReadOnlyList<Row> rows) => rows.Where(r => r.Review is not null).Sum(r => r.Unpriced);
 
     private static string Text(Cell cell) => cell.Kind switch
     {

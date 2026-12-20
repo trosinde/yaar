@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Yade.Core;
+using Yade.Core.Review;
 
 namespace Yade.Application;
 
@@ -131,7 +132,7 @@ public sealed class AutomationService(YadeEnvironment environment)
             lines.Add(line);
             if (!line.Skipped)
             {
-                spent += workflow.SavedReview(pr.Id)?.CostUsd ?? 0m;
+                spent += workflow.SavedReview(pr.Id) is { } saved ? ReviewCost.Priced(saved) : 0m;
             }
         }
 

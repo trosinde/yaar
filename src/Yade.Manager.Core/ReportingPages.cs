@@ -256,7 +256,7 @@ public sealed class QualityReportViewModel : ReportPageViewModel
         new("Fixed before merge", r.Fixed.Total.Share is { } share ? share.ToString("P0", CultureInfo.InvariantCulture) : "–",
             r.Fixed.Total.Share is null ? "no completed PR was reviewed at an earlier commit"
                 : string.Create(CultureInfo.InvariantCulture, $"gone in a later commit · {r.Fixed.Total.Gone} of {r.Fixed.Total.Earlier} · {r.Fixed.PullRequests} PRs")),
-        new("Cost of the report", r.CostUsd.ToString("0.00", CultureInfo.InvariantCulture) + " USD", r.NotDone > 0 ? string.Create(CultureInfo.InvariantCulture, $"{r.NotDone} runs not done") : "all runs done"),
+        new("Cost of the report", r.CostText, r.NotDone > 0 ? string.Create(CultureInfo.InvariantCulture, $"{r.NotDone} runs not done") : "all runs done"),
     ];
 
     /// <summary>Pull requests per month by worst finding: critical, major, minor, clean as parts of the biggest month.</summary>

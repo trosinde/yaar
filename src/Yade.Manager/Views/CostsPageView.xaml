@@ -37,18 +37,58 @@
         <StackPanel>
           <TextBlock Style="{StaticResource Subtle}" FontSize="12" TextWrapping="Wrap" Text="{Binding EstimateText}" />
           <TextBlock Style="{StaticResource Subtle}" FontSize="12" TextWrapping="Wrap" Text="{Binding NotIncludedText}" Margin="0,4,0,0" />
+          <TextBlock FontSize="12" TextWrapping="Wrap" Text="{Binding UnpricedText}" Foreground="{DynamicResource YellowFgBrush}" Margin="0,4,0,0"
+                     Visibility="{Binding UnpricedText, Converter={StaticResource Visible}}" />
+        </StackPanel>
+      </Border>
+      <!-- Monthly chart (change fix-costs-count-every-call): execution and training stacked, the running month with its
+           expected total as an outline, the forecast month as outline only; a click selects the month in the tables. -->
+      <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+        <StackPanel>
+          <TextBlock Style="{StaticResource SectionTitle}" Text="Cost per month" />
+          <WrapPanel Margin="0,2,0,8">
+            <Rectangle Fill="{DynamicResource AccentBrush}" Width="12" Height="12" VerticalAlignment="Center" />
+            <TextBlock Style="{StaticResource Subtle}" FontSize="12" Text="execution" Margin="4,0,12,0" />
+            <Rectangle Fill="{DynamicResource InfoFgBrush}" Width="12" Height="12" VerticalAlignment="Center" />
+            <TextBlock Style="{StaticResource Subtle}" FontSize="12" Text="training" Margin="4,0,12,0" />
+            <Border BorderBrush="{DynamicResource SubtleTextBrush}" BorderThickness="1" Width="12" Height="12" VerticalAlignment="Center" />
+            <TextBlock Style="{StaticResource Subtle}" FontSize="12" Text="expected · * month not over" Margin="4,0,0,0" />
+          </WrapPanel>
+          <ItemsControl ItemsSource="{Binding Bars}" AutomationProperties.Name="Cost per month">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="{x:Type vm:CostBarRow}">
+                <Button Style="{StaticResource Link}" HorizontalContentAlignment="Stretch" Padding="0" Margin="0,2" ToolTip="{Binding Tooltip}"
+                        Command="{Binding DataContext.SelectBarCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                  <DockPanel>
+                    <TextBlock Text="{Binding Label}" Width="140" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}" />
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding UnpricedText}" Width="170" Foreground="{DynamicResource YellowFgBrush}" FontSize="12" VerticalAlignment="Center" />
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding Value}" Width="300" TextAlignment="Right" Margin="0,0,12,0" VerticalAlignment="Center"
+                               Foreground="{DynamicResource TextBrush}" />
+                    <Grid Height="18" HorizontalAlignment="Left">
+                      <StackPanel Orientation="Horizontal">
+                        <Rectangle Fill="{DynamicResource AccentBrush}" Width="{Binding Execution, Converter={StaticResource Scale}, ConverterParameter=420}" />
+                        <Rectangle Fill="{DynamicResource InfoFgBrush}" Width="{Binding Training, Converter={StaticResource Scale}, ConverterParameter=420}" />
+                      </StackPanel>
+                      <Border BorderBrush="{DynamicResource SubtleTextBrush}" BorderThickness="1" HorizontalAlignment="Left"
+                              Width="{Binding Expected, Converter={StaticResource Scale}, ConverterParameter=420}" />
+                    </Grid>
+                  </DockPanel>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
         </StackPanel>
       </Border>
       <TextBlock Style="{StaticResource SectionTitle}" Text="Years" Margin="0,0,0,6" />
       <DataGrid ItemsSource="{Binding Years}" SelectedItem="{Binding SelectedYear}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column"
                 SelectionMode="Single" AutomationProperties.Name="Years">
         <DataGrid.Columns>
-          <DataGridTextColumn Header="Year" Binding="{Binding Year}" Width="*" />
+          <DataGridTextColumn Header="Year" Binding="{Binding Year}" />
           <DataGridTextColumn Header="Execution USD" Binding="{Binding Execution}" />
           <DataGridTextColumn Header="Training USD" Binding="{Binding Training}" />
           <DataGridTextColumn Header="Total USD" Binding="{Binding Total}" />
           <DataGridTextColumn Header="Reviewed PRs" Binding="{Binding PullRequests}" />
-          <DataGridTextColumn Header="" Binding="{Binding Note}" />
+          <DataGridTextColumn Header="" Binding="{Binding Note}" Width="*" />
         </DataGrid.Columns>
       </DataGrid>
       <TextBlock Style="{StaticResource Subtle}" FontSize="12" Text="{Binding ProjectionText}" TextWrapping="Wrap" Margin="0,6,0,12" />
@@ -56,7 +96,7 @@
       <DataGrid ItemsSource="{Binding Months}" SelectedItem="{Binding SelectedMonth}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column"
                 SelectionMode="Single" AutomationProperties.Name="Months">
         <DataGrid.Columns>
-          <DataGridTextColumn Header="Month" Binding="{Binding Month}" Width="*" />
+          <DataGridTextColumn Header="Month" Binding="{Binding Month}" />
           <DataGridTextColumn Header="Execution USD" Binding="{Binding Execution}" />
           <DataGridTextColumn Header="Training USD" Binding="{Binding Training}" />
           <DataGridTextColumn Header="Total USD" Binding="{Binding Total}" />
@@ -64,7 +104,7 @@
           <DataGridTextColumn Header="USD per PR" Binding="{Binding PerPullRequest}" />
           <DataGridTextColumn Header="Rules created" Binding="{Binding Created}" />
           <DataGridTextColumn Header="Rules released" Binding="{Binding Released}" />
-          <DataGridTextColumn Header="Calls without price" Binding="{Binding WithoutPrice}" />
+          <DataGridTextColumn Header="Calls without price" Binding="{Binding WithoutPrice}" Width="*" />
         </DataGrid.Columns>
       </DataGrid>
       <TextBlock Style="{StaticResource Subtle}" FontSize="12" Text="* month not over · → expected at the month's end" Margin="0,4,0,12" />

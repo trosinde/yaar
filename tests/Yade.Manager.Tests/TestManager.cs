@@ -21,6 +21,7 @@ internal sealed class TestManager : IDisposable
         Variables["YADE_CACHE"] = Path.Join(Root, "cache");
         Variables[DiagnosticLog.EnvironmentVariable] = Path.Join(Root, "logs");
         Variables["YADE_GYM_RUNS"] = Path.Join(Root, "gym-runs");
+        Variables["YADE_STATS"] = Path.Join(Root, "stats");
         Skills = Path.Join(Root, "skills");
     }
 

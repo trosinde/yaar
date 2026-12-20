@@ -1,25 +1,26 @@
 # Proposal: fix-costs-count-every-call
 
 ## Why
-Owner test 20.12.2026: the rules of a project are all `observe`, many review runs and gym runs were made, yet the cost
-overview shows (close to) 0, the review run says `? USD`, and the overview has no monthly chart of execution and
-training as the design board "Reporting · Costs" shows. Owner: every model call costs money, whatever the status of
-the rule; the costs cannot be 0.
+Owner test 20.12.2026: the cost page has the data (prices are set, 164.73 USD for December), but it does not follow the
+design board "Reporting · Costs": no monthly chart of execution and training, and the tables push their numbers to the
+far right. Elsewhere costs disappear: the review run says `? USD`, and the quality report shows a cost of 0 although
+many observe rules ran. Owner: every model call costs money, whatever the status of the rule; an unknown cost is
+never 0.
 
 Causes found in the code:
-- The cost of a call is fixed when it runs (`ModelGateway`: `model.Price?.Cost(...)`). A model without a price in
-  `models.json` at that moment gets `CostUsd = null` for good, although the tokens are known.
-- `CostReport.Build` adds `CostUsd ?? 0`; the overview shows the zero as an amount and the calls without price only
-  in a column at the end. `ReviewOverview.Usd` shows `?` for the whole run when one rule has no price; the quality
-  report tile adds `?? 0` again.
+- One call without a price (a GitHub Copilot model) makes the cost of a whole review `null` (`Reviewer`: `cost is null
+  || answer.CostUsd is null ? null : …`); `ReviewOverview.Usd` then shows `?` for the whole run instead of the priced
+  part.
+- The quality report adds `CostUsd ?? 0` and counts only released rules; the To do tile adds `?? 0` too.
 - `ReviewService.Save` writes no usage record for single-rule runs (rule development and improvement), when
   `stats.enabled` is false or when the rule folder has no remote – those calls never reach the cost overview.
-- The cost page has tables only (years, months, rules); no chart.
-- A usage record does not keep the status of the rule at the time of the run, so the cost of observe rules cannot be
-  shown apart.
+- The cost of a call is fixed when it runs; a call made before its model had a price stays unpriced for good, although
+  its tokens are known.
+- The cost page has tables only, with the first column taking all the width.
+- A usage record does not keep the status of the rule at run time, so observe cannot be shown apart.
 
 ## What Changes
-- **Price at report time**: a call without a stored cost is priced from its stored tokens with the current price list
+- **Price at report time** (safety net): a call without a stored cost is priced from its stored tokens with the current price list
   when the overview is built; "Update pricing" therefore fixes past months too. Calls whose answer had no usage are
   counted as `calls without usage`.
 - **Unknown is never 0**: every amount with unpriced calls shows the priced part and the rest, e.g.
@@ -32,6 +33,7 @@ Causes found in the code:
   `of this computer only`.
 - **Status at run time**: each usage entry keeps the rule status (`draft`, `observe`, `released`); older records take
   the current status. The rules of a month show the status, and the cards split execution into released and observe.
+- **Tables readable**: the first column no longer takes all the width; amounts stand next to their labels.
 - **Monthly chart** above the tables (board "Reporting · Costs"): one stacked bar per month, execution and training
   in two token colours, the running month marked `*` with its projection drawn as an outline, the next month as
   forecast; clicking a bar selects the month in the tables.
