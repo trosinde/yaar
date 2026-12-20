@@ -135,21 +135,13 @@
             return;
         }
 
-        string?[] picks = HttpContext?.Request.HasFormContentType == true ? HttpContext.Request.Form["pick"].ToArray() : [];
-        var started = 0;
-        foreach (var pick in picks)
+        var chosen = FormValues.All(HttpContext, "pick").Select(Chosen).OfType<BoardRow>().ToList();
+        foreach (var row in chosen)
         {
-            var parts = (pick ?? "").Split(':');
-            if (parts.Length == 2
-                && int.TryParse(parts[0], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var index)
-                && int.TryParse(parts[1], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var id)
-                && _rows.FirstOrDefault(r => r.Index == index && r.PullRequest.Id == id) is { } row)
-            {
-                Jobs.Enqueue(Project, row.Repository, id, row.PullRequest.Title, ReviewTrigger.Hand, Rights.UserName);
-                started++;
-            }
+            Jobs.Enqueue(Project, row.Repository, row.PullRequest.Id, row.PullRequest.Title, ReviewTrigger.Hand, Rights.UserName);
         }
 
+        var started = chosen.Count;
         if (started == 0)
         {
             _error = "Select a pull request first.";
@@ -157,6 +149,17 @@
         }
 
         Navigation.NavigateTo("/jobs", forceLoad: true);
+    }
+
+    /// <summary>The row of a ticked checkbox <c>&lt;repository index&gt;:&lt;pull request&gt;</c>, or null.</summary>
+    private BoardRow? Chosen(string pick)
+    {
+        var parts = pick.Split(':');
+        return parts.Length == 2
+            && int.TryParse(parts[0], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var index)
+            && int.TryParse(parts[1], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var id)
+                ? _rows.FirstOrDefault(r => r.Index == index && r.PullRequest.Id == id)
+                : null;
     }
 
     private sealed class StartInput

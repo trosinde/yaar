@@ -16,6 +16,17 @@ public static class FormValues
         return context.Request.Form[name].ToString();
     }
 
+    /// <summary>Every value of a field of the posted form, e.g. ticked checkboxes with the same name.</summary>
+    public static IReadOnlyList<string> All(HttpContext? context, string name)
+    {
+        if (context is null || !context.Request.HasFormContentType)
+        {
+            return [];
+        }
+
+        return [.. context.Request.Form[name].Where(v => v is not null).Select(v => v!)];
+    }
+
     /// <summary>The role chosen in the select <c>role-&lt;id&gt;</c>, or null for none.</summary>
     public static ProjectRole? Role(HttpContext? context, object id) =>
         Parse(Get(context, $"role-{id}"));
