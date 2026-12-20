@@ -21,7 +21,7 @@ merged, from the newest `main`.
 ## 3. Docs and records
 - [ ] 3.1 Manual chapter 16: costs in the browser, roles table row "Costs". Verify: `ManualTests`, docs check in CI.
 - [ ] 3.2 Decision row (next free number): costs only for admins, server sum counts each rule repository once; roadmap row
-  `13s add-web-costs`. Verify: docs check in CI.
+  `13t add-web-costs`. Verify: docs check in CI.
 - [ ] 3.3 PR description lists "Visible UI changes". Verify: present in the pull request.
 
 ## Workflow follow-up
