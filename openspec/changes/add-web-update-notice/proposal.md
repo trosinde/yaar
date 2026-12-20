@@ -13,9 +13,9 @@ operator decides about updates (decision 108: no tag `latest`, Compose file pinn
   offered only while the running version is a prerelease. Off with `YAAR_UPDATE_CHECK=false` in `.env`; a failed check is
   quiet and retried the next day.
 - **Notice for server admins only**: a line in the status bar "Update: <version>" and a card on Admin › Server with the
-  version, the date, a link to the release notes and the update steps to copy – first the backup command, then the commands to
-  download the Compose file and start the new version, and the variant for a host without `ghcr.io` (image file, checksum,
-  `docker load`, `YAAR_WEB_IMAGE`).
+  version, the date, a link to the release notes and the update steps to copy in the order of the manual – download the
+  Compose file, stop the old version, back up the volume while it is stopped (write-ahead log, decision 111), start the new
+  one – and the variant for a host without `ghcr.io` (image file, checksum, `docker load`, `YAAR_WEB_IMAGE`).
 - **No update from the app**: the container gets no Docker socket and runs no command on the host.
 - Admin › Server also shows "Checked <time>" or "Could not check for updates – see the releases" with the link, so the
   operator knows when the check is off or blocked.

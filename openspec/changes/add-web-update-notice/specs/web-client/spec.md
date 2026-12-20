@@ -19,14 +19,14 @@ running version is a prerelease. YAAR Web SHALL NOT update itself and SHALL NOT 
 - **THEN** no update is shown
 
 ### Requirement: Backup and update commands to copy
-The card SHALL show, in this order and each with a copy button: the backup of the volume `yaar_yaar-data`, the download of
-the Compose file of the new version, `down` of the old and `up -d` of the new Compose file, and below "Without access to
-ghcr.io" the download of the image file and `SHA256SUMS.txt`, the checksum check, `docker load` and the line for
-`YAAR_WEB_IMAGE`. The commands SHALL name the real versions and never contain `down -v`.
+The card SHALL show, in the order of the manual and each with a copy button: the download of the Compose file of the new
+version, `down` of the old Compose file, the backup of the volume `yaar_yaar-data` with YAAR Web stopped, and `up -d` of the
+new Compose file; below "Without access to ghcr.io" the download of the image file and `SHA256SUMS.txt`, the checksum check,
+`docker load` and the line for `YAAR_WEB_IMAGE`. The commands SHALL name the real versions and never contain `down -v`.
 
 #### Scenario: Commands
 - **WHEN** a server admin opens the card for `0.1.0-rc14` on a server running `0.1.0-rc13`
-- **THEN** the first command is the backup and the update commands name `yaar-web-0.1.0-rc13-compose.yml` and
+- **THEN** the backup comes after `down` of `yaar-web-0.1.0-rc13-compose.yml` and before `up -d` of
   `yaar-web-0.1.0-rc14-compose.yml`
 
 ### Requirement: Update check can be off or blocked

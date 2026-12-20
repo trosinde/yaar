@@ -10,8 +10,8 @@ Work on the branch `change/add-web-update-notice`, so plan and code are one pull
   `WebAppTests` with a fake release server; restart keeps the last result.
 
 ## 2. Notice
-- [ ] 2.1 Commands from one template: backup, download Compose file, down old, up new, and the variant without `ghcr.io`
-  (D3). Verify: `UpdateCommandsTests` (real versions, backup first, never `down -v`).
+- [ ] 2.1 Commands from one template: download Compose file, down old, backup, up new, and the variant without `ghcr.io`
+  (D3). Verify: `UpdateCommandsTests` (real versions, backup after `down` and before `up -d`, never `down -v`).
 - [ ] 2.2 Status bar "Update: <version>" and card on Admin › Server with copy buttons, "Checked <time>", "Could not check for
   updates – see the releases", "Update check is off". Verify: end-to-end test with the fake release server as server admin;
   project admin and reviewer see nothing.
