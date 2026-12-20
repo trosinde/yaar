@@ -5,7 +5,7 @@ company network, or on your own computer to try it. It looks and works like the 
 is different: running the container, signing in, roles, users and projects.
 
 You sign in, see the projects you have a role in, go through the findings of reviews, and project admins train the
-rules. Reporting follows later; improving a rule with an AI assistant stays in the manager.
+rules. Everybody with a role reads the reports of the project; improving a rule with an AI assistant stays in the manager.
 
 ## Run the container
 
@@ -18,8 +18,9 @@ What the host needs:
   same network and can reach the host for the webhooks. The host fetches the image from `ghcr.io` (or you bring it as a
   file, see below). The container itself reaches the Azure DevOps Server (git and REST) and the model endpoint of your
   API key.
-- **Backup** of the Docker volume `yaar_yaar-data`: it holds the database, the keys and the certificate. Without the keys
-  the stored access tokens and API keys cannot be read any more.
+- **Backup** of the Docker volume `yaar_yaar-data`, taken while YAAR Web is stopped: it holds the database (with its
+  write-ahead log `yaar.db-wal`), the keys and the certificate. Without the keys the stored access tokens and API keys
+  cannot be read any more.
 
 ### Start from a release
 
@@ -66,22 +67,27 @@ When the host cannot reach `ghcr.io`, bring the image as a file:
 An update keeps users, projects, keys and the certificate: they are in the volume `yaar_yaar-data`, also when YAAR Web
 ran from the source code before.
 
-1. Back up the volume first:
+1. Download the Compose file of the new release (and, without access to `ghcr.io`, its image file; load it and set the
+   new version in `YAAR_WEB_IMAGE`).
+2. Stop the old one in the same folder:
+
+   ```sh
+   docker compose -f yaar-web-<old version>-compose.yml down
+   ```
+
+   Never add `-v` to `down`: it deletes the volume.
+3. Back up the volume while YAAR Web is stopped. The database writes ahead into `yaar.db-wal`; a copy taken while it
+   runs can miss the last changes.
 
    ```sh
    docker run --rm -v yaar_yaar-data:/data -v "$PWD":/backup alpine tar czf /backup/yaar-data.tar.gz -C /data .
    ```
 
-2. Download the Compose file of the new release (and, without access to `ghcr.io`, its image file; load it and set the
-   new version in `YAAR_WEB_IMAGE`).
-3. Stop the old one and start the new one in the same folder with the same `.env`:
+4. Start the new one with the same `.env`:
 
    ```sh
-   docker compose -f yaar-web-<old version>-compose.yml down
    docker compose -f yaar-web-<new version>-compose.yml up -d
    ```
-
-   Never add `-v` to `down`: it deletes the volume.
 
 ### Build from the source code
 
@@ -106,6 +112,7 @@ Everybody else signs in with user name and password:
 |---|---|---|---|
 | Sees | every project | projects with a role | projects with a role |
 | To do, Review, Reporting | yes | yes | yes |
+| Review new pull requests for the quality report, read comment threads, collect statistics | yes | own projects | no |
 | Start a review by hand | yes | own projects | no |
 | Go through findings, post comments | yes | yes | yes |
 | Train: rules, gym, release | yes | own projects | no |
@@ -165,7 +172,11 @@ their own password before anything else opens.
 their last review by severity, how many are decided, and "new commit since" when the pull request changed after it.
 
 - **Who starts a review.** Every review costs money, so only admins of the project start one by hand: tick the pull
-  requests and click **Review selected**. Reviewers have no button; they see the results of the scheduled reviews.
+  requests and click **Review selected**. YAAR first shows what it may cost – "At most 24 model calls · about 0.31 USD",
+  from the project's own earlier calls, or "no cost data yet" before the first review – and starts only when you click
+  **Start**; **Cancel** starts nothing. Reviewers have no button; they see the results of the scheduled reviews.
+- **Today.** To do shows the admins of the project what its reviews cost today and how many model calls they made.
+  Reviewers see no money.
 - **Scheduled reviews.** Under **Admin** › **Settings** › **New pull requests**, a project admin switches on "Review new
   pull requests and new commits automatically" and sets how often YAAR looks. A pull request whose current commit was
   reviewed already is skipped.
@@ -192,8 +203,9 @@ their last review by severity, how many are decided, and "new commit since" when
 **Train** is for project admins and server admins; reviewers do not see it. The role in the chosen project counts: an admin of one
 project who is a reviewer in another has no Train there.
 
-- **Rules** lists the rules of the project with status, level, model, quality and the next step. **Measure** runs the gym
-  for the rule as a job (see **Jobs**); **Results** opens its gym page.
+- **Rules** lists the rules of the project with status, level, model, quality and the next step. **Measure** shows the most model
+  calls and the estimate in USD of the measurement, and **Start** runs the gym for the rule as a job (see **Jobs**);
+  **Results** opens its gym page.
 - The **gym page** of a rule shows the stored result: models, cases, runs and cost. When the gym proposes it, **Release
   as observe** or **Release as released** commits the release in the project's rule folder.
 - **Rule folder** on the page Rules says how many commits wait and which files changed – releases and the cases of
@@ -206,6 +218,24 @@ project who is a reviewer in another has no Train there.
   **Take the rule branch** gives this server the rules of the branch; what it had stays in a branch of the rule folder.
   Reviews go on meanwhile with the rules this server has and say so in their result.
 - Improving a rule with an AI assistant and new rules from review comments stay in the YAAR Manager.
+
+## Reporting
+
+**Reporting** has the reports of the manager ([Reports](10-reports.md)) for the chosen project, from the same numbers as
+`yaar report`. Everybody with a role in the project reads them; reading costs nothing, because the reports count the
+saved reviews only. A project with several code repositories shows one at a time (**Repository**).
+
+- **Quality** – the quality report: period (the last 90 days unless you change it), **Rules** released or released and
+  observe, **with open pull requests**, **Compare periods**, **Group by** path or team when the project has teams. The
+  options are in the address, so a link shows the same report. **Download Markdown** and **Download HTML** give the report
+  as a file; for a PDF print the HTML from the browser. When pull requests of the period have no review with the rules in
+  scope, admins of the project see **Review N new pull requests**: YAAR shows the estimate, **Start** queues one job, and
+  the report counts them when it is done. Reviewers see how many are missing.
+- **Rule effectiveness** – per rule reviews, applicable, findings, decisions, precision and cost, and for observe rules
+  the checklist "From observe to released". Admins of the project also have **Read comment threads** (asks Azure DevOps)
+  and **Collect statistics now** (YAAR Web collects them once a day anyway).
+- **Coverage** – completed pull requests with a review of the reviewer group, per month, and those merged without one
+  although YAAR found critical or major. No report shows numbers per person; "Mine" stays in the manager.
 
 ## Webhook
 
@@ -245,5 +275,5 @@ locked for 15 minutes.
 
 ## What comes next
 
-- Reporting in the browser.
+- Costs and rule development in the browser (today in the manager and with `yaar report costs`).
 - Sign-in with the company account (single sign-on); roles stay in YAAR.

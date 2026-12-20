@@ -3,6 +3,7 @@
 @inherits WebPage
 @inject WorkspaceFactory Workspaces
 @inject ReviewJobs Queue
+@inject Confirmations Confirm
 @* Train · rules as in the manager (change add-web-gym): next step per rule, measure in the container, results, release.
    Only admins of the project change anything; reviewers have no Train at all (decision 81). *@
 
@@ -33,6 +34,19 @@
                         }
                     </div>
                     <ModelAccessNotice Project="Project" Rights="Rights" />
+                    @if (_estimate is not null)
+                    {
+                        <section class="card" aria-label="Confirm the measurement" data-testid="confirm">
+                            <h2>@($"Measure {_measureRule}?")</h2>
+                            <p data-testid="estimate">@_estimate.Text</p>
+                            @if (_estimate.BasisText is { } basis)
+                            {
+                                <p class="hint">@basis</p>
+                            }
+                            <input type="hidden" name="Input.Token" value="@_token" />
+                            <div class="actions"><button type="submit" name="Input.Action" value="@($"start-measure:{_measureRule}")" class="btn primary">Start</button><a class="btn" href="/train">Cancel</a></div>
+                        </section>
+                    }
                     @if (_message is not null)
                     {
                         <div class="notice ok" role="status">@_message</div>
@@ -115,6 +129,9 @@
     private bool _canChange;
     private string? _message;
     private string? _error;
+    private Yaar.Application.CostEstimate? _estimate;
+    private string _token = "";
+    private string _measureRule = "";
 
     [SupplyParameterFromForm]
     private TrainInput Input { get; set; } = default!;
@@ -181,13 +198,13 @@
         var workspace = Workspaces.Open(Project);
         try
         {
-            if (action.StartsWith("measure:", StringComparison.Ordinal))
+            if (action.StartsWith("measure:", StringComparison.Ordinal) || action.StartsWith("start-measure:", StringComparison.Ordinal))
             {
-                var rule = action["measure:".Length..];
-                if (_rows.Any(r => r.Id == rule))
+                var start = action.StartsWith("start-", StringComparison.Ordinal);
+                var rule = action[(action.IndexOf(':', StringComparison.Ordinal) + 1)..];
+                // The id as read from the rule folder, never the posted text.
+                if (_rows.FirstOrDefault(r => r.Id == rule) is { } row && Project.HasModelAccess && Measure(Project, row.Id, start))
                 {
-                    Queue.EnqueueGym(Project, rule, Rights.UserName);
-                    Navigation.NavigateTo("/jobs", forceLoad: true);
                     return;
                 }
             }
@@ -217,8 +234,29 @@
         await LoadAsync(Project);
     }
 
+
+    /// <summary>Shows the estimate of measuring <paramref name="rule"/>, or queues it when the shown estimate was confirmed
+    /// (change add-web-cost-estimate). True when the page moved on to Jobs.</summary>
+    private bool Measure(WebProject project, string rule, bool start)
+    {
+        string[] selection = [rule];
+        if (start && Confirm.Verify(Input.Token, project.Id, "gym", selection, Rights.UserId))
+        {
+            Queue.EnqueueGym(project, rule, Rights.UserName);
+            Navigation.NavigateTo("/jobs", forceLoad: true);
+            return true;
+        }
+
+        _measureRule = rule;
+        _estimate = Workspaces.Open(project).EstimateMeasure(selection);
+        _token = Confirm.Sign(project.Id, "gym", selection, Rights.UserId);
+        return false;
+    }
+
     private sealed class TrainInput
     {
         public string Action { get; set; } = "";
+
+        public string Token { get; set; } = "";
     }
 }
