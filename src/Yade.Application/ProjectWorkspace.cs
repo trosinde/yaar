@@ -288,6 +288,14 @@ public sealed class ProjectWorkspace
         return new RuleRepository(_environment.Git).Push(RulesFolder, _settings.RulesBranch);
     }
 
+    /// <summary>Collects the usage of the saved reviews into the branch <c>yade-stats</c> of the rule repository
+    /// (decision 37), as <c>yade stats collect</c>; the scheduled run calls it once a day.</summary>
+    public StatsCollectResult CollectStats()
+    {
+        EnsureRules();
+        return new StatsService(_environment).Collect(RulesFolder, Path.Join(_settings.Folder, "stats"));
+    }
+
     /// <summary>A rule id is letters, digits, dots, hyphens and underscores; anything else never reaches a path.</summary>
     private static void RequireRuleId(string ruleId)
     {

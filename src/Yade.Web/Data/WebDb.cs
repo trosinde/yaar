@@ -61,6 +61,11 @@ public sealed class WebProject
     /// Off by default: every review costs money.</summary>
     public bool AutoReview { get; set; }
 
+    /// <summary>The webhook of the Azure DevOps service hook answers only while this is on (change add-web-webhook).</summary>
+    public bool WebhookActive { get; set; }
+
+    public string? ProtectedWebhookSecret { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 }
 

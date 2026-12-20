@@ -223,6 +223,7 @@ public sealed partial class ReviewJobs(IServiceScopeFactory scopes, WorkspaceFac
 public sealed class ReviewScheduler(IServiceScopeFactory scopes, WorkspaceFactory workspaces, ReviewJobs jobs, TimeProvider time) : BackgroundService
 {
     private readonly ConcurrentDictionary<int, DateTimeOffset> _lastLook = new();
+    private readonly ConcurrentDictionary<int, DateTimeOffset> _lastStats = new();
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -232,6 +233,7 @@ public sealed class ReviewScheduler(IServiceScopeFactory scopes, WorkspaceFactor
             try
             {
                 await LookAsync(stoppingToken).ConfigureAwait(false);
+                await CollectStatsAsync(stoppingToken).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is InvalidOperationException or DbUpdateException or IOException)
             {
@@ -239,6 +241,28 @@ public sealed class ReviewScheduler(IServiceScopeFactory scopes, WorkspaceFactor
             }
         }
         while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false));
+    }
+
+    /// <summary>Once a day per project with a rule folder: the usage of its reviews into the branch <c>yade-stats</c>.</summary>
+    public async Task CollectStatsAsync(CancellationToken cancel)
+    {
+        using var scope = scopes.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<WebDb>();
+        var now = time.GetUtcNow();
+        foreach (var project in await db.Projects.AsNoTracking().ToListAsync(cancel).ConfigureAwait(false))
+        {
+            if (_lastStats.TryGetValue(project.Id, out var last) && now - last < TimeSpan.FromDays(1))
+            {
+                continue;
+            }
+
+            _lastStats[project.Id] = now;
+            var workspace = workspaces.Open(project);
+            if (Directory.Exists(Path.Join(workspace.RulesFolder, ".git")) && Directory.Exists(Path.Join(workspace.ReviewsFolder)))
+            {
+                await Task.Run(() => workspace.CollectStats(), cancel).ConfigureAwait(false);
+            }
+        }
     }
 
     /// <summary>One look at every project with automatic reviews whose interval has passed; returns the queued jobs.</summary>

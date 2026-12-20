@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Server.Kestrel.Https;
 using Microsoft.EntityFrameworkCore;
 using Yade.Application;
 using Yade.Web.Components;
@@ -69,8 +71,14 @@ builder.Services.AddRazorComponents().AddInteractiveServerComponents();
 builder.WebHost.ConfigureKestrel((context, kestrel) =>
 {
     kestrel.AddServerHeader = false;
-    kestrel.ListenAnyIP(WebPaths.Port(), listen => listen.UseHttps(https =>
-        https.ServerCertificateSelector = (_, _) => kestrel.ApplicationServices.GetRequiredService<CertificateStore>().Current));
+    // The certificate and its chain come from the store for every handshake, so an imported certificate needs no restart.
+    kestrel.ListenAnyIP(WebPaths.Port(), listen => listen.UseHttps(new TlsHandshakeCallbackOptions
+    {
+        OnConnection = _ => ValueTask.FromResult(new System.Net.Security.SslServerAuthenticationOptions
+        {
+            ServerCertificateContext = kestrel.ApplicationServices.GetRequiredService<CertificateStore>().Context,
+        }),
+    }));
 });
 
 var app = builder.Build();
@@ -112,6 +120,79 @@ app.MapGet("/project/select", (string name, string? back, HttpContext context) =
     });
     return Results.LocalRedirect(back is { Length: > 0 } && back.StartsWith('/') && !back.StartsWith("//", StringComparison.Ordinal) ? back : "/");
 }).RequireAuthorization();
+
+// Service hook of Azure DevOps Server per project (change add-web-webhook): checks the project's secret, reads only the
+// pull request id and repository, fetches the pull request with the project's token and queues a review when its
+// current commit has none.
+app.MapPost("/hooks/{name}", async (string name, HttpContext context, WebDb db, SecretBox secrets, WorkspaceFactory workspaces, ReviewJobs jobs) =>
+{
+    // Azure DevOps reads the status code; no HTML error page for a machine.
+    if (context.Features.Get<Microsoft.AspNetCore.Diagnostics.IStatusCodePagesFeature>() is { } pages)
+    {
+        pages.Enabled = false;
+    }
+
+    var project = await db.Projects.AsNoTracking().FirstOrDefaultAsync(p => p.Name == name);
+    if (project is null || !project.WebhookActive || project.ProtectedWebhookSecret is null)
+    {
+        return Results.NotFound();
+    }
+
+    if (!WebhookReceiver.Authorized(context.Request.Headers, secrets.Unprotect(project.ProtectedWebhookSecret)))
+    {
+        return Results.Unauthorized();
+    }
+
+    using var reader = new StreamReader(context.Request.Body);
+    var body = await reader.ReadToEndAsync();
+    var request = WebhookReceiver.Read(body, ProjectStore.Lines(project.CodeRepositories));
+    if (request.Ignored is not null || request.Repository is null)
+    {
+        return Results.Ok(new { result = "ignored", reason = request.Ignored });
+    }
+
+    var workspace = workspaces.Open(project);
+    var open = await Task.Run(() => workspace.OpenPullRequests());
+    var pullRequest = open.PullRequests.FirstOrDefault(p => p.Repository == request.Repository && p.PullRequest.Id == request.PullRequest);
+    if (pullRequest is null)
+    {
+        return Results.Ok(new { result = "ignored", reason = "pull request is not open" });
+    }
+
+    if (!workspace.NeedsReview(pullRequest))
+    {
+        return Results.Ok(new { result = "unchanged" });
+    }
+
+    var job = jobs.Enqueue(project, pullRequest.Repository, pullRequest.PullRequest.Id, pullRequest.PullRequest.Title, ReviewTrigger.Webhook, "webhook");
+    return Results.Accepted(null, new { result = "queued", job = job.Id });
+}).AllowAnonymous().DisableAntiforgery();
+
+// Certificate of the server (change add-web-webhook): signing request for IT with the key of this server, import of the
+// signed certificate with its chain, switched without a restart. Server admins only; the forms carry the antiforgery token.
+app.MapPost("/admin/certificate/csr", async ([FromForm] string host, [FromForm] string? names, [FromForm] string? organisation, [FromForm] string? country,
+    CertificateStore certificate, AccountService accounts, HttpContext context) =>
+{
+    var pem = certificate.SigningRequest(host, ProjectStore.Lines(names), organisation, country);
+    await accounts.AuditAsync(context.User.Identity?.Name ?? "", $"downloaded a signing request for {host}");
+    return Results.File(System.Text.Encoding.ASCII.GetBytes(pem), "application/pkcs10", "yade-web.csr");
+}).RequireAuthorization(policy => policy.RequireRole(WebDb.ServerAdminRole));
+
+app.MapPost("/admin/certificate/import", async (IFormFile certificate, IFormFile? chain, CertificateStore store, AccountService accounts, TimeProvider time, HttpContext context) =>
+{
+    static async Task<byte[]> Read(IFormFile file)
+    {
+        using var stream = new MemoryStream();
+        await file.CopyToAsync(stream);
+        return stream.ToArray();
+    }
+
+    var problem = certificate.Length is 0 or > 1_000_000
+        ? "Choose the certificate file."
+        : store.Import(await Read(certificate), chain is { Length: > 0 and < 1_000_000 } ? await Read(chain) : null, time.GetUtcNow());
+    await accounts.AuditAsync(context.User.Identity?.Name ?? "", problem is null ? "imported a signed certificate" : "tried to import a certificate: " + problem);
+    return Results.LocalRedirect(problem is null ? "/admin/certificate?imported=1" : "/admin/certificate?problem=" + Uri.EscapeDataString(problem));
+}).RequireAuthorization(policy => policy.RequireRole(WebDb.ServerAdminRole));
 
 app.MapStaticAssets();
 app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
