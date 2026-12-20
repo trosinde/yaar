@@ -19,7 +19,7 @@ builder.Services.AddSingleton(_ => new CertificateStore(paths.Tls, WebPaths.Host
 builder.Services.AddSingleton<SetupState>();
 builder.Services.AddSingleton(new ConnectionCheckService());
 builder.Services.AddSingleton<SecretBox>();
-builder.Services.AddDbContext<WebDb>(options => options.UseSqlite($"Data Source={paths.Database}"));
+builder.Services.AddDbContext<WebDb>(options => options.UseSqlite(WebDb.ConnectionString(paths.Database)));
 builder.Services.AddDataProtection().SetApplicationName("Yaar.Web").PersistKeysToFileSystem(new DirectoryInfo(paths.Keys));
 
 builder.Services
