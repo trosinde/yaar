@@ -15,10 +15,12 @@ public sealed record BoardFinding(ReviewFinding Finding, TriageState? State, str
 /// <summary>The review pages of one project (change add-web-review): open pull requests with their saved reviews,
 /// findings with their decisions. Reads the saved reviews from the project folder and the decisions from the
 /// database; deciding is the workflow of <see cref="FindingDecisions"/> in the application layer.</summary>
-public sealed class ReviewBoard(WebDb db, WorkspaceFactory workspaces, ReviewJobs jobs)
+public sealed class ReviewBoard(DbContextOptions<WebDb> options, WorkspaceFactory workspaces, ReviewJobs jobs)
 {
-    private readonly WebDb _db = db ?? throw new ArgumentNullException(nameof(db));
     private readonly WorkspaceFactory _workspaces = workspaces ?? throw new ArgumentNullException(nameof(workspaces));
+    /// <summary>Every read and write here has a context of its own: this service works on other threads, while the frame of the page uses
+    /// the context of the request (change fix-web-findings-race).</summary>
+    private readonly DbContextOptions<WebDb> _options = options ?? throw new ArgumentNullException(nameof(options));
     private readonly ReviewJobs _jobs = jobs ?? throw new ArgumentNullException(nameof(jobs));
 
     /// <summary>Open pull requests of every code repository of the project, with their review state.</summary>
@@ -52,7 +54,8 @@ public sealed class ReviewBoard(WebDb db, WorkspaceFactory workspaces, ReviewJob
     /// <summary>The decisions of the project, read once, by repository and pull request.</summary>
     private async Task<Func<string, int, IReadOnlyList<TriageEntry>>> DecisionsAsync(WebProject project)
     {
-        var rows = await _db.FindingDecisions.AsNoTracking().Where(d => d.ProjectId == project.Id && d.HasPlace).ToListAsync().ConfigureAwait(false);
+        await using var own = new WebDb(_options);
+        var rows = await own.FindingDecisions.AsNoTracking().Where(d => d.ProjectId == project.Id && d.HasPlace).ToListAsync().ConfigureAwait(false);
         var entries = rows.ToLookup(d => (d.Repository, d.PullRequest), DbTriageStore.Entry);
         return (repository, pullRequest) => [.. entries[(repository, pullRequest)].OfType<TriageEntry>()];
     }
@@ -102,8 +105,12 @@ public sealed class ReviewBoard(WebDb db, WorkspaceFactory workspaces, ReviewJob
 
         try
         {
-            var store = new DbTriageStore(_db, project, repository, item.Finding.Number);
-            var outcome = await Task.Run(() => workspace.Decide(repository, change ? item : item with { State = null }, decision, why, store, by)).ConfigureAwait(false);
+            var outcome = await Task.Run(() =>
+            {
+                using var own = new WebDb(_options);
+                return workspace.Decide(repository, change ? item : item with { State = null }, decision, why,
+                    new DbTriageStore(own, project, repository, item.Finding.Number), by);
+            }).ConfigureAwait(false);
             return (null, outcome.Text);
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or HttpRequestException or IOException or TaskCanceledException)
@@ -112,7 +119,6 @@ public sealed class ReviewBoard(WebDb db, WorkspaceFactory workspaces, ReviewJob
         }
         catch (DbUpdateException)
         {
-            _db.ChangeTracker.Clear();
             return ("The decision could not be stored. Open the findings again: a comment that was posted counts as posted.", null);
         }
     }
@@ -120,11 +126,11 @@ public sealed class ReviewBoard(WebDb db, WorkspaceFactory workspaces, ReviewJob
     private async Task<(ReviewResult Review, IReadOnlyList<QueueItem> Items)?> ItemsAsync(ProjectWorkspace workspace, WebProject project, string repository,
         int pullRequest, string by)
     {
-        var store = new DbTriageStore(_db, project, repository, 0);
         return await Task.Run<(ReviewResult, IReadOnlyList<QueueItem>)?>(() =>
         {
+            using var own = new WebDb(_options);
             var review = workspace.Load(repository, pullRequest);
-            return workspace.Findings(review, repository, store, by) is { } items ? (review!, items) : null;
+            return workspace.Findings(review, repository, new DbTriageStore(own, project, repository, 0), by) is { } items ? (review!, items) : null;
         }).ConfigureAwait(false);
     }
 
