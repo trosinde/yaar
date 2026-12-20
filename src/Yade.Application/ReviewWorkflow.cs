@@ -322,28 +322,17 @@ public sealed class ReviewWorkflow : IDisposable
         switch (before.Decision)
         {
             case TriageDecision.Post:
-                var threads = Commented(item.Review, item.Review.Findings);
-                var mine = TriageMatch.Assign(item.Review.SourceCommit, item.Review.Findings, threads, Tolerance())
-                    .GetValueOrDefault(item.Finding.Number, []);
-                var ids = mine.Select(TriageMatch.ThreadOf).OfType<int>().Distinct().ToList();
-                var reply = "Withdrawn: " + (string.IsNullOrWhiteSpace(reason) ? "the decision on this finding changed." : reason.Trim())
-                    + "\n\n_YADE · rule " + item.Finding.RuleId + "_";
+                var ids = TriageMatch.CommentThreads(item.Review, item.Finding, ThreadsOf(pr), Tolerance());
                 foreach (var id in ids)
                 {
-                    _service.Withdraw(pr, id, reply);
+                    _service.Withdraw(pr, id, TriageMatch.WithdrawnReply(item.Finding.RuleId, reason));
                 }
 
                 return ids.Count > 0 ? "Comment withdrawn." : "No YADE comment found to withdraw.";
             case TriageDecision.Wrong when before.Case is { Length: > 0 } relative:
-                var file = Path.GetFullPath(Path.Join(_project.Rules, relative));
-                var root = Path.GetFullPath(_project.Rules) + Path.DirectorySeparatorChar;
-                if (!file.StartsWith(root, StringComparison.OrdinalIgnoreCase) || !File.Exists(file))
-                {
-                    return "The test case " + relative + " is not in your rule folder; remove it in the feedback pull request.";
-                }
-
-                File.Delete(file);
-                return "Test case " + relative + " taken back.";
+                return TriageMatch.TakeBackCase(_project.Rules, relative)
+                    ? "Test case " + relative + " taken back."
+                    : "The test case " + relative + " is not in your rule folder; remove it in the feedback pull request.";
             default:
                 return "";
         }
@@ -373,6 +362,18 @@ public sealed class ReviewWorkflow : IDisposable
 
         added = null;
         return "No test case added.";
+    }
+
+    private IReadOnlyList<PullRequestThread> ThreadsOf(int pullRequest)
+    {
+        try
+        {
+            return _service.Threads(pullRequest);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or IOException)
+        {
+            return [];
+        }
     }
 
     /// <summary>YADE comments on the pull request for <paramref name="findings"/> as "posted" decisions (design D5); none

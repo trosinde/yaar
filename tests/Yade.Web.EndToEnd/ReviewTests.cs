@@ -82,6 +82,17 @@ public sealed partial class ReviewTests : IAsyncDisposable
         }
 
         await Assertions.Expect(reviewer.GetByText("posted by admin").First).ToBeVisibleAsync();
+
+        // The reviewer changes the admin's decision (decision 86): without a reason nothing changes; with one the comment
+        // is answered "Withdrawn" and closed, and the finding is skipped by her.
+        await reviewer.GetByText("Change decision").First.ClickAsync();
+        await reviewer.GetByRole(AriaRole.Button, new() { Name = "Skip instead" }).First.ClickAsync();
+        await Assertions.Expect(reviewer.GetByText("Say why you change the decision of admin")).ToBeVisibleAsync();
+        await reviewer.GetByText("Change decision").First.ClickAsync();
+        await reviewer.GetByLabel("Why do you change the decision of admin?").First.FillAsync("Generated code, not worth a comment.");
+        await reviewer.GetByRole(AriaRole.Button, new() { Name = "Skip instead" }).First.ClickAsync();
+        await Assertions.Expect(reviewer.GetByText("Comment withdrawn.")).ToBeVisibleAsync();
+        await Assertions.Expect(reviewer.GetByText("skipped by vera").First).ToBeVisibleAsync();
         await Browser.SignOutAsync(reviewer);
     }
 

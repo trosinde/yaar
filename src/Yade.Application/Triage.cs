@@ -269,6 +269,40 @@ public static partial class TriageMatch
         return list;
     }
 
+    /// <summary>The answer YADE leaves on a comment it withdraws: "Withdrawn: &lt;reason&gt;" with YADE's mark.</summary>
+    public static string WithdrawnReply(string ruleId, string? reason) =>
+        "Withdrawn: " + (string.IsNullOrWhiteSpace(reason) ? "the decision on this finding changed." : reason.Trim())
+        + "\n\n_YADE · rule " + ruleId + "_";
+
+    /// <summary>The YADE comment threads on the pull request that belong to <paramref name="finding"/> (nearest finding of
+    /// the same rule and file within <paramref name="tolerance"/> lines).</summary>
+    public static IReadOnlyList<int> CommentThreads(ReviewResult review, ReviewFinding finding, IReadOnlyList<PullRequestThread> threads, int tolerance)
+    {
+        ArgumentNullException.ThrowIfNull(review);
+        ArgumentNullException.ThrowIfNull(finding);
+        var comments = FromComments(review.SourceCommit, threads, review.Findings);
+        return [.. Assign(review.SourceCommit, review.Findings, comments, tolerance)
+            .GetValueOrDefault(finding.Number, [])
+            .Select(ThreadOf).OfType<int>().Distinct()];
+    }
+
+    /// <summary>Deletes the test case a "wrong" decision added (<paramref name="relative"/> below the rule folder); false
+    /// when it is not there (any more) or the path leaves the rule folder.</summary>
+    public static bool TakeBackCase(string rulesRoot, string relative)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(rulesRoot);
+        ArgumentException.ThrowIfNullOrWhiteSpace(relative);
+        var file = Path.GetFullPath(Path.Join(rulesRoot, relative));
+        var root = Path.GetFullPath(rulesRoot).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        if (!file.StartsWith(root, StringComparison.OrdinalIgnoreCase) || !File.Exists(file))
+        {
+            return false;
+        }
+
+        File.Delete(file);
+        return true;
+    }
+
     /// <summary>The thread of a decision made from a YADE comment (<see cref="FromComments"/>); null for other decisions.</summary>
     public static int? ThreadOf(TriageEntry entry)
     {

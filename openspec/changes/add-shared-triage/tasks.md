@@ -22,6 +22,10 @@
   else's; manager "Change decision" (C), editable reason, confirmation. Verify:
   `SharedTriageTests.Changing_a_posted_finding_withdraws_the_comment_and_needs_a_reason_for_someone_elses`,
   `Changing_a_wrong_finding_takes_the_test_case_back`, `ReviewPagesTests.Findings_decided_before_are_marked_and_the_queue_starts_at_an_open_one`.
+- [x] 1.7b YADE Web the same: "Change decision" under a decided finding (`ReviewBoard.ChangeAsync`,
+  `ProjectWorkspace.Withdraw` and `TakeBackCase`, column `FindingDecisions.TestCase` with schema upgrade), reason for
+  someone else's, audit keeps the old decision. Verify: end-to-end `ReviewTests` (reviewer changes the admin's posted
+  finding to skipped; without a reason nothing changes), `SchemaUpgradeTests`, `WebDesignTests`.
 - [x] 1.8 UI guideline: no new screen; column State as template column with token styles. Verify: `DesignGuidelineTests`.
 - [x] 1.9 Docs: manual chapters 05, 08, 10, 15, `docs/architecture.md`, concept, roadmap 11i, decision 85. Verify:
   `build/check-docs.py`.

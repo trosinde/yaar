@@ -3,7 +3,8 @@
 Synthetic data only, the same as the tests of the application layer (ReviewFixture): one pull request 42 "Add order
 worker" whose code swallows an exception, and a model that finds it. The code repository is a bare git repository the
 CI job creates and mounts into the YADE container at /e2e; SOURCE_COMMIT and TARGET_COMMIT name its two commits.
-Posted comments are kept and listed at GET /fake/comments.
+Posted comments are kept and listed at GET /fake/comments; they come back as threads, can be answered and closed
+(change add-shared-triage: a changed decision withdraws its comment).
 """
 
 import json
@@ -28,6 +29,18 @@ def pull_request(number):
         "creationDate": "2026-12-17T08:00:00Z",
         "status": "active",
         "repository": {"remoteUrl": CLONE},
+    }
+
+
+def thread(number, posted):
+    """A posted comment as Azure DevOps lists it: the first comment by the token's user, its place and status."""
+    first = (posted.get("comments") or [{}])[0]
+    return {
+        "id": number,
+        "status": posted.get("status", "active"),
+        "threadContext": posted.get("threadContext"),
+        "comments": [{"id": 1, "content": first.get("content", ""), "commentType": "text",
+                      "publishedDate": "2026-12-20T08:00:00Z", "author": {"displayName": "YADE Bot"}}],
     }
 
 
@@ -79,7 +92,7 @@ class Handler(BaseHTTPRequestHandler):
         if path.startswith("/v1/models") or path.endswith("/models"):
             return self._json(200, {"data": [{"id": m} for m in ("model-a", "model-b", "gpt-4.1-mini", "gpt-4.1")]})
         if path.endswith("/threads"):
-            return self._json(200, {"value": []})
+            return self._json(200, {"value": [thread(i + 1, c) for i, c in enumerate(COMMENTS)]})
         if path.lower().endswith("/pullrequests"):
             if "status=completed" in query:
                 return self._json(200, {"value": []})
@@ -99,6 +112,19 @@ class Handler(BaseHTTPRequestHandler):
         if path.endswith("/threads"):
             COMMENTS.append(body)
             return self._json(200, {"id": len(COMMENTS)})
+        if "/threads/" in path and path.endswith("/comments"):
+            number = int(path.split("/threads/")[1].split("/")[0])
+            COMMENTS[number - 1].setdefault("replies", []).append(body.get("content", ""))
+            return self._json(200, {"id": 2})
+        return self._json(200, {})
+
+    def do_PATCH(self):
+        path = self.path.split("?")[0]
+        body = self._body()
+        if "/threads/" in path:
+            number = int(path.split("/threads/")[1].split("/")[0])
+            COMMENTS[number - 1]["status"] = body.get("status", "active")
+            return self._json(200, {"id": number})
         return self._json(200, {})
 
     def log_message(self, fmt, *args):

@@ -197,6 +197,27 @@ public sealed class ProjectWorkspace
         return review.FalsePositive(RulesFolder, pullRequest, [number.ToString(System.Globalization.CultureInfo.InvariantCulture)], reason);
     }
 
+    /// <summary>Answers the YADE comments of a finding "Withdrawn: …" and closes their threads (change add-shared-triage,
+    /// decision 86); returns how many.</summary>
+    public int Withdraw(string repository, int pullRequest, int number, string? reason)
+    {
+        var review = Load(repository, pullRequest) ?? throw new InvalidOperationException("no saved review of this pull request");
+        var finding = review.Findings.FirstOrDefault(f => f.Number == number)
+            ?? throw new InvalidOperationException("finding " + number.ToString(System.Globalization.CultureInfo.InvariantCulture) + " is not in the last review");
+        using var service = new ReviewService(_environment, repository);
+        var tolerance = Directory.Exists(RulesFolder) ? RuleConfigFile.Load(RulesFolder).Triage.LineTolerance : TriageSettings.Default.LineTolerance;
+        var ids = TriageMatch.CommentThreads(review, finding, service.Threads(pullRequest), tolerance);
+        foreach (var id in ids)
+        {
+            service.Withdraw(pullRequest, id, TriageMatch.WithdrawnReply(finding.RuleId, reason));
+        }
+
+        return ids.Count;
+    }
+
+    /// <summary>Deletes a test case a "wrong" decision added; it leaves the rule repository with the next push.</summary>
+    public bool TakeBackCase(string relative) => TriageMatch.TakeBackCase(RulesFolder, relative);
+
     /// <summary>True when the pull request has no saved review of its current source commit: the scheduled run reviews it.</summary>
     public bool NeedsReview(WorkspacePullRequest pullRequest)
     {
