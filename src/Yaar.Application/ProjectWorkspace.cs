@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Globalization;
 using System.Text;
 using Yaar.Core;
 using Yaar.Core.Gym;
@@ -22,6 +24,10 @@ public sealed record SavedReviewInfo(string Repository, int PullRequest, string 
     public int Findings => Critical + Major + Minor;
 }
 
+/// <summary>What "Commit and push" did (change fix-web-rule-publish).</summary>
+/// <param name="Text">For the admin: "Pushed: …", or what the pull request waits for.</param>
+public sealed record RulesPublished(string Text, bool Done);
+
 /// <summary>Result of one review run in the workspace.</summary>
 public sealed record WorkspaceReview(ReviewResult Result, ReviewSaved Saved);
 
@@ -30,6 +36,11 @@ public sealed record WorkspaceReview(ReviewResult Result, ReviewSaved Saved);
 /// secrets, so several projects run side by side in one process.</summary>
 public sealed class ProjectWorkspace
 {
+    /// <summary>One git change at a time per rule folder: the pages and the jobs of the server share it.</summary>
+    private static readonly ConcurrentDictionary<string, Lock> RulesGates = new(StringComparer.Ordinal);
+
+    private Lock RulesGate => RulesGates.GetOrAdd(Path.GetFullPath(RulesFolder), _ => new Lock());
+
     private readonly WorkspaceSettings _settings;
     private readonly YaarEnvironment _environment;
 
@@ -84,7 +95,9 @@ public sealed class ProjectWorkspace
         };
     }
 
-    /// <summary>Clones the rule repository into the project folder or brings the clone up to date.</summary>
+    /// <summary>Clones the rule repository into the project folder or brings the clone up to date. Releases and test cases that
+    /// wait for "Commit and push" stay on top of it; <see cref="RuleConflictException"/> when the branch changed the same
+    /// place.</summary>
     public string SyncRules()
     {
         if (string.IsNullOrWhiteSpace(_settings.RulesRepository))
@@ -92,9 +105,22 @@ public sealed class ProjectWorkspace
             throw new InvalidOperationException("the project has no rules repository");
         }
 
-        var rules = new RuleRepository(_environment.Git);
-        var prepared = rules.CloneOrReuse(_settings.RulesRepository, _settings.RulesBranch, RulesFolder);
-        return prepared == "cloned" ? prepared : rules.Sync(RulesFolder, _settings.RulesBranch);
+        lock (RulesGate)
+        {
+            var rules = new RuleRepository(_environment.Git);
+            if (Directory.Exists(Path.Join(RulesFolder, ".git")))
+            {
+                var origin = _environment.Git.Run(RulesFolder, "config", "--get", "remote.origin.url").Output;
+                var current = rules.CurrentBranch(RulesFolder);
+                if (RuleRepository.SameUrl(origin, _settings.RulesRepository) && (current is null || current == _settings.RulesBranch))
+                {
+                    return rules.SyncKeepingLocal(RulesFolder, _settings.RulesBranch);
+                }
+            }
+
+            var prepared = rules.CloneOrReuse(_settings.RulesRepository, _settings.RulesBranch, RulesFolder);
+            return prepared == "cloned" ? prepared : rules.SyncKeepingLocal(RulesFolder, _settings.RulesBranch);
+        }
     }
 
     /// <summary>Writes the model settings of the project (its endpoint; the key stays in memory).</summary>
@@ -129,12 +155,27 @@ public sealed class ProjectWorkspace
     public WorkspaceReview Review(string repository, int pullRequest, string version, IProgress<ReviewProgress>? progress = null, CancellationToken cancel = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(repository);
-        SyncRules();
+        string? conflict = null;
+        try
+        {
+            SyncRules();
+        }
+        catch (RuleConflictException ex)
+        {
+            // A conflict waits for an admin; the reviews go on with the rules the server has, and say so.
+            conflict = "Reviewed with older rules, because " + ex.Message + ". An admin solves it under Train.";
+        }
+
         WriteModels();
         using var review = new ReviewService(_environment, repository);
         var plan = review.Plan(RulesFolder, pullRequest, new ReviewSelection());
         var options = new ReviewRunOptions(ModelsFile);
         var result = review.Run(plan, options, progress, cancel);
+        if (conflict is not null)
+        {
+            result = result with { Errors = [.. result.Errors, conflict] };
+        }
+
         var saved = review.Save(plan, result, options, version);
         return new WorkspaceReview(result, saved);
     }
@@ -288,7 +329,10 @@ public sealed class ProjectWorkspace
     {
         RequireRuleId(ruleId);
         EnsureRules();
-        return new GymService(_environment).Release(RulesFolder, ruleId, status, null, null, null, commit: true);
+        lock (RulesGate)
+        {
+            return new GymService(_environment).Release(RulesFolder, ruleId, status, null, null, null, commit: true);
+        }
     }
 
     /// <summary>The rule folder against its branch: ahead (commits to push), behind, local changes.</summary>
@@ -307,17 +351,89 @@ public sealed class ProjectWorkspace
         return status.Succeeded ? [.. status.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)] : [];
     }
 
-    /// <summary>Commits the local changes of the rule folder (if any) and pushes the branch to the rule repository.</summary>
-    public string Push(string by)
+    /// <summary>Brings the releases and test cases of this server to the rule branch (change fix-web-rule-publish): commits what
+    /// is not committed, puts it on the newest state of the branch, then publishes it the way the manager does, through a pull
+    /// request that completes by itself (<see cref="PublishService"/>). A rule repository outside Azure DevOps has no such pull
+    /// request; there the branch is pushed.</summary>
+    public RulesPublished Push(string by)
     {
         EnsureRules();
-        if (RulesChanges().Count > 0)
+        lock (RulesGate)
         {
-            _environment.Git.Check(RulesFolder, "add", "--all");
-            _environment.Git.Check(RulesFolder, "commit", "--quiet", "-m", $"YAAR Web: cases and changes from {by}");
-        }
+            if (RulesChanges().Count > 0)
+            {
+                _environment.Git.Check(RulesFolder, "add", "--all");
+                _environment.Git.Check(RulesFolder, "commit", "--quiet", "-m", $"YAAR Web: cases and changes from {by}");
+            }
 
-        return new RuleRepository(_environment.Git).Push(RulesFolder, _settings.RulesBranch);
+            SyncRules();
+            var rules = new RuleRepository(_environment.Git);
+            var (changed, deleted) = rules.OwnFiles(RulesFolder, _settings.RulesBranch);
+            if (changed.Count + deleted.Count == 0)
+            {
+                return new RulesPublished("Nothing to push: everything is on " + _settings.RulesBranch + ".", true);
+            }
+
+            if (!IsAzureDevOps(_settings.RulesRepository))
+            {
+                return new RulesPublished("Pushed: " + rules.Push(RulesFolder, _settings.RulesBranch), true);
+            }
+
+            var publish = new PublishService(_environment) { Wait = PublishWait };
+            if (publish.Open() is [var open, ..])
+            {
+                return new RulesPublished(string.Create(CultureInfo.InvariantCulture,
+                    $"Pull request {open.Id} of this server is still open{Waits(open.Blocking)}. What changed since goes with the next click after it is completed."), false);
+            }
+
+            var outcome = publish.Publish(new Project(Name, _settings.RulesRepository, RulesFolder, null, _settings.RulesRepository, _settings.RulesBranch),
+                changed, deleted, "YAAR Web: rules and test cases from " + by, "Releases, gym results and test cases of YAAR Web. Opened by YAAR; completes by itself.");
+            if (outcome.Problem is { } problem)
+            {
+                throw new InvalidOperationException(problem);
+            }
+
+            if (outcome.PullRequest is not null)
+            {
+                rules.MarkPublished(RulesFolder);
+            }
+
+            if (outcome.Completed)
+            {
+                SyncRules();
+            }
+
+            return new RulesPublished(outcome.Completed ? "Pushed: " + outcome.Describe("Changes", "Changes") : outcome.Describe("Changes", "Changes"), outcome.Completed);
+        }
+    }
+
+    /// <summary>How long "Commit and push" waits for its pull request; tests set it to zero.</summary>
+    public TimeSpan PublishWait { get; init; } = TimeSpan.FromSeconds(10);
+
+    /// <summary>The way out of a conflict: the rule folder gets the state of the branch, the work of this server stays in a local
+    /// branch of the folder. Returns its name.</summary>
+    public string TakeRulesBranch()
+    {
+        EnsureRules();
+        lock (RulesGate)
+        {
+            return new RuleRepository(_environment.Git).TakeBranch(RulesFolder, _settings.RulesBranch, DateTimeOffset.UtcNow);
+        }
+    }
+
+    private static string Waits(IReadOnlyList<string>? blocking) => blocking is { Count: > 0 } ? " and waits for: " + string.Join(", ", blocking) : "";
+
+    private static bool IsAzureDevOps(string url)
+    {
+        try
+        {
+            AzureDevOpsRepo.Parse(url);
+            return true;
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
     }
 
     /// <summary>Collects the usage of the saved reviews into the branch <c>yaar-stats</c> of the rule repository

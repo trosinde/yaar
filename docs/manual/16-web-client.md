@@ -133,8 +133,12 @@ their last review by severity, how many are decided, and "new commit since" when
 - The **gym page** of a rule shows the stored result: models, cases, runs and cost. When the gym proposes it, **Release
   as observe** or **Release as released** commits the release in the project's rule folder.
 - **Rule folder** on the page Rules says how many commits wait and which files changed – releases and the cases of
-  "Wrong". Nothing reaches the rule repository until you click **Commit and push**. **Update rules** fetches what others
-  pushed.
+  "Wrong". Nothing reaches the rule repository until you click **Commit and push**. In Azure DevOps that opens a pull
+  request into the rule branch that completes by itself; when a policy waits for a reviewer, the page names it. **Update
+  rules** fetches what others published and keeps what waits on this server.
+- When the rule branch and this server changed the same place of a rule, nothing is changed and the page names the file.
+  **Take the rule branch** gives this server the rules of the branch; what it had stays in a branch of the rule folder.
+  Reviews go on meanwhile with the rules this server has and say so in their result.
 - Improving a rule with an AI assistant and new rules from review comments stay in the YAAR Manager.
 
 ## Webhook

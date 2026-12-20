@@ -37,6 +37,15 @@
                     {
                         <div class="notice error" role="alert">@_error</div>
                     }
+                    @if (_conflict && _canChange)
+                    {
+                        <section class="card" aria-label="Conflict">
+                            <h2>Two versions of the same rule</h2>
+                            <p>The rule branch and this server changed the same place. Reviews go on with the rules this server has.</p>
+                            <p class="hint">"Take the rule branch" gives this server the rules of the branch. Its own releases and test cases are kept in a branch of the rule folder, and you release or decide again.</p>
+                            <div><button type="submit" name="Input.Action" value="take-branch" class="btn">Take the rule branch</button></div>
+                        </section>
+                    }
                     @foreach (var problem in _problems)
                     {
                         <div class="notice error">@problem</div>
@@ -97,6 +106,7 @@
     private IReadOnlyList<string> _changes = [];
     private string _state = "";
     private bool _toPush;
+    private bool _conflict;
     private bool _canChange;
     private string? _message;
     private string? _error;
@@ -166,8 +176,17 @@
             }
             else if (action == "push")
             {
-                _message = "Pushed: " + await Task.Run(() => workspace.Push(Rights.UserName));
+                _message = (await Task.Run(() => workspace.Push(Rights.UserName))).Text;
             }
+            else if (action == "take-branch")
+            {
+                _message = "The rules are those of the branch now. What this server had is kept in " + await Task.Run(workspace.TakeRulesBranch) + ".";
+            }
+        }
+        catch (Yaar.Core.RuleConflictException ex)
+        {
+            _conflict = true;
+            _error = "Nothing was changed: " + ex.Message + ".";
         }
         catch (Exception ex) when (ex is InvalidOperationException or IOException or ArgumentException)
         {

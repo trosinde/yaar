@@ -96,6 +96,10 @@ and `.`, `_`, `-`. The key is stored with DPAPI for the Windows user. Details: [
 - **Connection test** – `ConnectionCheckService` in the application layer checks repositories with the project's token
   and lists models with the project's key, never from the process environment.
 
+- **Rule folder** – `ProjectWorkspace.SyncRules` puts the server's own commits on the newest rules (`RuleRepository.SyncKeepingLocal`),
+  `Push` publishes through `PublishService` in Azure DevOps and pushes elsewhere; one git change at a time per folder
+  (change `fix-web-rule-publish`).
+
 The container: `src/Yaar.Web/Dockerfile`, `deploy/web/docker-compose.yml`, command `yaar-web` (also `yaar-web
 reset-admin`). End-to-end tests (`tests/Yaar.Web.EndToEnd`, Playwright) run in CI against the started container.
 
