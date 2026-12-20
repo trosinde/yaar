@@ -87,8 +87,14 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
             <TextBlock Style="{StaticResource Subtle}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,10" Text="L1 and L2 can be left to YADE; L3 and L4 show where architects are still needed." />
-            <TextBlock Style="{StaticResource SectionTitle}" Text="Hotspots by path" />
-            <ItemsControl ItemsSource="{Binding Report.Hotspots}" Margin="0,6,0,0">
+            <DockPanel>
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Visibility="{Binding HasTeams, Converter={StaticResource Visible}}">
+                <TextBlock Text="Group by" Style="{StaticResource Subtle}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                <ComboBox ItemsSource="{Binding GroupOptions}" SelectedItem="{Binding GroupBy}" Width="90" AutomationProperties.Name="Group by" />
+              </StackPanel>
+              <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding GroupTitle}" VerticalAlignment="Center" />
+            </DockPanel>
+            <ItemsControl ItemsSource="{Binding Groups}" Margin="0,6,0,0">
               <ItemsControl.ItemTemplate>
                 <DataTemplate>
                   <DockPanel Margin="0,2">
