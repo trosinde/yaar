@@ -927,7 +927,7 @@ public sealed class OverviewTab(OverviewTable table)
 /// <summary>A finding in the list of the findings page: severity, rule, place and what was decided.</summary>
 public sealed class FindingRow(int index, QueueItem item) : ObservableObject
 {
-    private string _decision = item?.State?.Text ?? "open";
+    private string _decision = item.State?.Text ?? "open";
 
     public int Index { get; } = index;
 
