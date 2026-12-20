@@ -125,7 +125,8 @@ times and durations, so every merge that changes the manager brings one screensh
 Push a tag `v<major>.<minor>.<patch>[-pre]` (owner only). The workflow `release.yml` tests, publishes `yaar.exe`
 (self-contained, single file), signs it when the signing certificate secret exists (required for regular releases),
 builds the manual PDF, packs the zip (`yaar.exe`, skills, `docs` without the concept, `demo`, manual, license, README),
-writes and scans the SBOM, and creates the GitHub release with checksums as a draft. The second job `web-image`
+writes and scans the SBOM, checks the files with `build/Test-ReleaseFiles.ps1`, and creates the GitHub release with
+checksums as a draft. The second job `web-image`
 (Linux) builds the image of YAAR Web, starts it on a fresh volume, writes its SBOM and scans it (Grype, high and critical
 with a fix), saves it as `yaar-web-<version>-image.tar.gz` (below 2 GiB), pushes `ghcr.io/trosinde/yaar-web:<version>`,
 writes `yaar-web-<version>-compose.yml` with version and digest (`build/web-compose.sh`), starts the image from that file
@@ -133,6 +134,35 @@ and again from the loaded image file with `--pull never`, uploads the three file
 them (`build/check-web-release.sh`) and only then takes the draft flag off (change publish-web-image). When it fails,
 "Re-run failed jobs" continues with the same draft. After the first release the package `yaar-web` has to be made
 public once in its settings on GitHub; until then servers fetch it only after `docker login ghcr.io`.
+
+The check stops the release before anything is published (change finish-yaar-deliverables):
+
+- **Names.** Every file starts with `yaar-`, `Yaar-` or `YaarManager-`, or is one of `RELEASES`, `releases.win.json`,
+  `assets.win.json` and `SHA256SUMS.txt`.
+- **Signer.** The setup, `YaarManager.exe`, `yaar.exe` and every `Yaar.*.dll` are signed with the certificate whose public
+  part is `build/signing/Yaar.cer`; the script compares the thumbprint of the signer, not the status, because the
+  self-signed certificate is not trusted on the runner. Without the signing secret a pre-release stays unsigned and only
+  the names are checked.
+
+Run it on a release folder by hand:
+
+```powershell
+pwsh ./build/Test-ReleaseFiles.ps1 -Folder <release folder> -Binaries <yaar.exe>, <YaarManager.exe>, <Yaar.*.dll> -Certificate build/signing/Yaar.cer
+```
+
+### Renew the signing certificate
+
+Only the owner, in a local session with `gh` admin rights:
+
+1. `pwsh ./build/Setup-Repository.ps1 -SigningOnly -RenewCertificate`. The script makes the certificate `CN=YAAR` in
+   memory, sets `SIGNING_PFX_BASE64` and `SIGNING_PFX_PASSWORD` through stdin and writes only the public part
+   `build/signing/Yaar.cer`. Never export the PFX, print it or put it into a file, a chat or a pull request.
+2. In the same pull request: the new row in `SECURITY.md` with subject, thumbprint and last day
+   (`SigningCertificateTests` checks it).
+3. The secrets change at once, `Yaar.cer` only with the merge: push no tag in between. If it happens anyway, the check
+   stops the release with both thumbprints.
+
+Whoever trusts the old certificate on a computer has to trust the new one; files signed before stay validly signed.
 
 ### Release checklist
 
