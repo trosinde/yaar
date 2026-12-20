@@ -1,0 +1,233 @@
+@page "/reporting/costs"
+@attribute [Authorize]
+@inherits WebPage
+@using System.Globalization
+@using Yaar.Application
+@using Yaar.Core.Stats
+@inject WorkspaceFactory Workspaces
+@* Reporting › Costs (change add-web-costs): the manager's cost page for the rule repository of the project – execution and
+   training per month and year, projections and rule development. Only admins of the project and server admins. *@
+
+<Shell Area="reporting" Title="Costs">
+    <Side><ReportingSide Active="costs" ShowCosts="true" /></Side>
+    <ChildContent>
+        @if (!Allowed || Project is null)
+        {
+            <h1>No access</h1>
+            <p>@Refusal</p>
+        }
+        else
+        {
+            <div style="display:flex;flex-direction:column;gap:20px">
+                <EditForm Model="Input" method="post" FormName="costs" OnSubmit="RefreshAsync">
+                    <div class="title-row">
+                        <div><h1>Costs</h1><span class="subtle">@Project.Name · @(_overview?.DataText ?? "")</span></div>
+                        <div class="actions">
+                            <button type="submit" name="Input.Action" value="refresh" class="btn">Refresh</button>
+                            <a class="btn" href="@($"/reporting/costs/export?format=md{Planned}")">Download Markdown</a>
+                            <a class="btn" href="@($"/reporting/costs/export?format=csv{Planned}")">Download CSV</a>
+                        </div>
+                    </div>
+                </EditForm>
+                <p class="hint">What do rule execution and training cost, per month and per year, and what is to be expected? All users of the rule repository, from its statistics.</p>
+                @if (_overview?.Warning is { } warning)
+                {
+                    <div class="notice error" role="alert">@warning</div>
+                }
+                @if (_error is not null)
+                {
+                    <div class="notice error" role="alert">@_error</div>
+                }
+                @if (_overview?.Report is { } report)
+                {
+                    var year = report.Years.FirstOrDefault(y => y.Year == _year) ?? report.Years.FirstOrDefault(y => y.Running) ?? (report.Years.Count > 0 ? report.Years[0] : null);
+                    <section class="card" aria-label="Cost per month" data-testid="cost-chart">
+                        <h2>Cost per month</h2>
+                        @if (year is null || year.Months.Count == 0)
+                        {
+                            <p class="hint">No model call counted yet.</p>
+                        }
+                        else
+                        {
+                            var most = Math.Max(0.01m, year.Months.Max(m => m.Cost.TotalUsd));
+                            <div class="bars">
+                                @foreach (var m in year.Months)
+                                {
+                                    <div class="bar-row">
+                                        <span class="mono">@m.Label</span>
+                                        <span class="bar"><i class="accent" style="@Width(m.Cost.ExecutionUsd, most)"></i><i class="minor" style="@Width(m.Cost.TrainingUsd, most)"></i></span>
+                                        <span class="mono subtle">@Usd(m.Cost.TotalUsd)</span>
+                                    </div>
+                                }
+                            </div>
+                            <p class="hint">Each bar: execution first, then training. * running month</p>
+                        }
+                    </section>
+                    <section class="card flush" aria-label="Years">
+                        <h2>Years</h2>
+                        <table class="list" data-testid="cost-years">
+                            <thead><tr><th scope="col">Year</th><th scope="col">Execution USD</th><th scope="col">Training USD</th><th scope="col">Total USD</th><th scope="col">Expected USD</th><th scope="col">Reviewed PRs</th></tr></thead>
+                            <tbody>
+                                @foreach (var y in report.Years)
+                                {
+                                    <tr>
+                                        <th scope="row"><a href="@($"/reporting/costs?year={y.Year}{Planned}")">@(y.Year + (y.Running ? "*" : y.Projected ? " (forecast)" : ""))</a></th>
+                                        <td class="mono">@Usd(y.Actual.ExecutionUsd)</td>
+                                        <td class="mono">@Usd(y.Actual.TrainingUsd)</td>
+                                        <td class="mono">@Usd(y.Actual.TotalUsd)</td>
+                                        <td class="mono">@(y.Expected is { } e ? Usd(e.TotalUsd) : "–")</td>
+                                        <td>@y.Actual.ReviewedPullRequests</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </section>
+                    @if (year is not null)
+                    {
+                        var month = year.Months.FirstOrDefault(m => m.Month == _month) ?? year.Months.FirstOrDefault(m => m.Running) ?? (year.Months.Count > 0 ? year.Months[^1] : null);
+                        <section class="card flush" aria-label="Months">
+                            <h2>@($"Months of {year.Year}")</h2>
+                            <div class="scroll">
+                                <table class="list">
+                                    <thead><tr><th scope="col">Month</th><th scope="col">Execution USD</th><th scope="col">Training USD</th><th scope="col">Total USD</th><th scope="col">Reviewed PRs</th><th scope="col">USD per PR</th><th scope="col">Rules created</th><th scope="col">Rules released</th><th scope="col">Calls without price</th></tr></thead>
+                                    <tbody>
+                                        @foreach (var m in year.Months)
+                                        {
+                                            <tr>
+                                                <th scope="row"><a href="@($"/reporting/costs?year={m.Year}&month={m.Month}{Planned}")">@m.Label</a></th>
+                                                <td class="mono">@Usd(m.Cost.ExecutionUsd)</td>
+                                                <td class="mono">@Usd(m.Cost.TrainingUsd)</td>
+                                                <td class="mono">@Usd(m.Cost.TotalUsd)</td>
+                                                <td>@m.Cost.ReviewedPullRequests</td>
+                                                <td class="mono">@(m.Cost.PerPullRequest is { } per ? per.ToString("0.0000", CultureInfo.InvariantCulture) : "–")</td>
+                                                <td>@m.RulesCreated</td>
+                                                <td>@m.RulesReleased</td>
+                                                <td>@m.Cost.CallsWithoutPrice</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        </section>
+                        @if (month is not null)
+                        {
+                            <section class="card flush" aria-label="Rules of the month">
+                                <h2>@($"Rules of {month.Label}")</h2>
+                                <table class="list">
+                                    <thead><tr><th scope="col">Rule</th><th scope="col">Execution USD</th><th scope="col">Training USD</th><th scope="col">Total USD</th><th scope="col">Reviewed PRs</th><th scope="col">Models</th></tr></thead>
+                                    <tbody>
+                                        @foreach (var rule in month.Rules)
+                                        {
+                                            <tr>
+                                                <th scope="row" class="mono">@rule.RuleId</th>
+                                                <td class="mono">@Usd(rule.Cost.ExecutionUsd)</td>
+                                                <td class="mono">@Usd(rule.Cost.TrainingUsd)</td>
+                                                <td class="mono">@Usd(rule.Cost.TotalUsd)</td>
+                                                <td>@rule.Cost.ReviewedPullRequests</td>
+                                                <td class="mono">@string.Join(", ", rule.Models.Select(x => x.Model))</td>
+                                            </tr>
+                                        }
+                                        @if (month.Rules.Count == 0)
+                                        {
+                                            <tr><td colspan="6">No rule ran in this month.</td></tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </section>
+                        }
+                    }
+                    <section class="card" aria-label="Rule development" data-testid="rule-development">
+                        <h2>Rule development and training budget</h2>
+                        <p>@($"{report.Development.Created} rules created, {report.Development.Released} released, training {Usd(report.Development.TrainingUsd)} USD")
+                            @(report.Development.PerCreatedRule is { } perCreated ? $" · {Usd(perCreated)} USD per created rule" : "")
+                            @(report.Development.PerReleasedRule is { } perReleased ? $" · {Usd(perReleased)} USD per released rule" : "")</p>
+                        <form method="get" action="/reporting/costs" style="display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end">
+                            <label class="field">New rules planned for next year:<input class="input" type="number" min="0" max="10000" name="planned" value="@(_planned?.ToString(CultureInfo.InvariantCulture) ?? "")" /></label>
+                            <button type="submit" class="btn">Use in projection</button>
+                        </form>
+                        @if (report.NextMonth is { } next)
+                        {
+                            <p class="hint">@($"Next month, forecast: {Usd(next.TotalUsd)} USD (execution {Usd(next.ExecutionUsd)}, training {Usd(next.TrainingUsd)})")</p>
+                        }
+                        @if (!report.EnoughData)
+                        {
+                            <p class="hint">Fewer than 14 days of records: no projection yet.</p>
+                        }
+                    </section>
+                    <p class="hint">@CostReport.Estimate</p>
+                    <p class="hint">@CostReport.NotIncluded</p>
+                }
+            </div>
+        }
+    </ChildContent>
+</Shell>
+
+@code {
+    private CostOverview? _overview;
+    private int? _planned;
+    private int? _year;
+    private int? _month;
+    private string? _error;
+
+    [SupplyParameterFromQuery(Name = "planned")] private string? PlannedValue { get; set; }
+    [SupplyParameterFromQuery(Name = "year")] private string? YearValue { get; set; }
+    [SupplyParameterFromQuery(Name = "month")] private string? MonthValue { get; set; }
+
+    [SupplyParameterFromForm]
+    private CostsInput Input { get; set; } = default!;
+
+    private string Planned => _planned is { } p ? "&planned=" + p.ToString(CultureInfo.InvariantCulture) : "";
+
+    protected override async Task OnPageAsync()
+    {
+        Input ??= new CostsInput();
+        if (Project is null || !Rights.CanSeeCosts(Project.Id))
+        {
+            // Reviewers see no money (change add-web-costs).
+            Refuse();
+            return;
+        }
+
+        _planned = Number(PlannedValue, 0, 10_000);
+        _year = Number(YearValue, 2000, 2100);
+        _month = Number(MonthValue, 1, 12);
+        await LoadAsync(Project, refresh: false);
+    }
+
+    private async Task LoadAsync(WebProject project, bool refresh)
+    {
+        var planned = _planned;
+        try
+        {
+            _overview = await Task.Run(() => Workspaces.Open(project).Costs(refresh, planned, DateTimeOffset.Now));
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or ArgumentException)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private async Task RefreshAsync()
+    {
+        if (Project is null || !Rights.CanSeeCosts(Project.Id))
+        {
+            Refuse();
+            return;
+        }
+
+        await LoadAsync(Project, refresh: true);
+    }
+
+    private static int? Number(string? text, int min, int max) =>
+        int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var value) && value >= min && value <= max ? value : null;
+
+    private static string Usd(decimal value) => value.ToString("0.00", CultureInfo.InvariantCulture);
+
+    private static string Width(decimal part, decimal most) =>
+        string.Create(CultureInfo.InvariantCulture, $"width:{100m * part / most:0.#}%");
+
+    private sealed class CostsInput
+    {
+        public string Action { get; set; } = "";
+    }
+}

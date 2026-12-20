@@ -113,6 +113,7 @@ Everybody else signs in with user name and password:
 | Sees | every project | projects with a role | projects with a role |
 | To do, Review, Reporting | yes | yes | yes |
 | Review new pull requests for the quality report, read comment threads, collect statistics | yes | own projects | no |
+| Costs and rule development | all projects, and their sum | own projects | no |
 | Start a review by hand | yes | own projects | no |
 | Go through findings, post comments | yes | yes | yes |
 | Train: rules, gym, release | yes | own projects | no |
@@ -236,6 +237,13 @@ saved reviews only. A project with several code repositories shows one at a time
   and **Collect statistics now** (YAAR Web collects them once a day anyway).
 - **Coverage** – completed pull requests with a review of the reviewer group, per month, and those merged without one
   although YAAR found critical or major. No report shows numbers per person; "Mine" stays in the manager.
+- **Costs** – for admins of the project and server admins only; reviewers see no money. The cost page of the manager
+  for the project's rule repository: execution and training per month and year (all users of the rule repository), the
+  months of a year, the rules of a month, calls without price, projections, and "Rule development and training budget"
+  with **New rules planned for next year** and **Use in projection**. **Refresh** reads the rule repository again;
+  **Download Markdown** and **Download CSV** give the overview as a file.
+- **Admin** › **Costs** shows server admins every project with this month, this year and the expected year, and the sum.
+  Projects that share a rule repository have the same costs; they are marked and count once in the sum.
 
 ## Webhook
 
@@ -275,5 +283,4 @@ locked for 15 minutes.
 
 ## What comes next
 
-- Costs and rule development in the browser (today in the manager and with `yaar report costs`).
 - Sign-in with the company account (single sign-on); roles stay in YAAR.

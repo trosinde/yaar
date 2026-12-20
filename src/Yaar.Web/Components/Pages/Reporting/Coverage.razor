@@ -8,7 +8,7 @@
    and which were merged without one although YAAR found critical or major. No numbers per person. *@
 
 <Shell Area="reporting" Title="Review coverage">
-    <Side><ReportingSide Active="coverage" /></Side>
+    <Side><ReportingSide Active="coverage" ShowCosts="@(Project is not null && Rights.CanSeeCosts(Project.Id))" /></Side>
     <ChildContent>
         @if (!Allowed)
         {

@@ -11,7 +11,7 @@
    repository. Reading costs nothing; reviewing what the scope does not cover yet is for admins after the estimate. *@
 
 <Shell Area="reporting" Title="Quality report">
-    <Side><ReportingSide Active="quality" /></Side>
+    <Side><ReportingSide Active="quality" ShowCosts="@(Project is not null && Rights.CanSeeCosts(Project.Id))" /></Side>
     <ChildContent>
         @if (!Allowed)
         {
