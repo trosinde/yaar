@@ -9,3 +9,10 @@ updates:
     groups:
       actions:
         patterns: ['*']
+  # Base images of YAAR Web, fixed by digest in the Dockerfile (change publish-web-image, D7).
+  - package-ecosystem: docker
+    directory: /src/Yaar.Web
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: Docker

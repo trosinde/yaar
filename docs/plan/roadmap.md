@@ -70,7 +70,7 @@ Status 2026-12-17: changes 0–4 are merged. Changes 1, 3 and 4 wait for the own
 | 14a | `add-github-host` | Pull requests of GitHub in the manager, the command line and YAAR Web; setup offers Azure DevOps or GitHub and asks for the token | 13e | tests with a fake GitHub; owner's test repository | planned; the owner builds it on his computer |
 | 14b | `add-github-publish` | Gym results, releases and wiki pages through pull requests on GitHub | 14a | test repository | idea |
 | 14c | `add-github-webhook` | YAAR Web: webhook of GitHub; template for GitHub Actions | 14a | end-to-end test | idea |
-| 15 | `publish-web-image` | Every release brings YAAR Web: image in the registry of GitHub and as a file, Compose file that names exactly this image | 13d, 13p | end-to-end job starts the filled Compose file and the loaded image; owner starts YAAR Web from a pre-release | planned; the owner builds it on his computer |
+| 15 | `publish-web-image` | Every release brings YAAR Web: image in the registry of GitHub and as a file, Compose file that names exactly this image | 13d, 13p | end-to-end job starts the filled Compose file and the loaded image; owner starts YAAR Web from a pre-release | merged |
 
 Rules for every change: English only, no project data (synthetic data under `demo/` only), every task states
 how it is verified, tests run in CI (`Build and test (Windows)`).

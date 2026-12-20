@@ -197,6 +197,29 @@ jobs:
           echo "$out" | sed -E 's/(password for admin: ).*/\1***/'
           echo "$out" | grep -q '^One-time password for admin: '
 
+      # Change publish-web-image, D3: the Compose file of a release has the same service as docker-compose.yml; only build
+      # and image may differ.
+      - name: Compose file of a release
+        run: |
+          sh build/web-compose.sh yaar-web:local /tmp/yaar-web-compose.yml
+          docker compose -f deploy/web/docker-compose.yml config --format json | jq -S 'del(.services[].build, .services[].image)' > /tmp/source.json
+          docker compose -f /tmp/yaar-web-compose.yml config --format json | jq -S 'del(.services[].build, .services[].image)' > /tmp/release.json
+          diff /tmp/source.json /tmp/release.json
+
+      # Change publish-web-image, D4: the way without registry – the image saved, removed, loaded and started from the filled
+      # Compose file with --pull never, on a volume of its own.
+      - name: Without the registry (saved and loaded image)
+        run: |
+          docker compose -f deploy/web/docker-compose.yml -f tests/Yaar.Web.EndToEnd/docker-compose.e2e.yml down
+          docker save yaar-web:local | gzip > /tmp/yaar-web-image.tar.gz
+          docker image rm yaar-web:local
+          docker load -i /tmp/yaar-web-image.tar.gz
+          export YAAR_WEB_IMAGE=yaar-web:local
+          trap 'docker compose -p yaar-offline -f /tmp/yaar-web-compose.yml logs --no-color' ERR
+          docker compose -p yaar-offline -f /tmp/yaar-web-compose.yml up -d --pull never --wait --wait-timeout 120
+          curl -fsk https://localhost:8443/health
+          docker compose -p yaar-offline -f /tmp/yaar-web-compose.yml down -v
+
       - name: Container log
         if: failure()
         run: docker compose -f deploy/web/docker-compose.yml -f tests/Yaar.Web.EndToEnd/docker-compose.e2e.yml logs --no-color

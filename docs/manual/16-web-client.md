@@ -15,21 +15,78 @@ What the host needs:
 - **A fixed host name** in the company network, for example `yaar.example.local`. The certificate is made for this
   name; if it changes, the certificate has to be made again.
 - **Network**: the browsers of the users reach the host by HTTPS on the chosen port. The Azure DevOps Server lies in the
-  same network and can reach the host for the webhooks. The container itself reaches the Azure
-  DevOps Server (git and REST) and the model endpoint of your API key.
-- **Backup** of the Docker volume `yaar-data`: it holds the database, the keys and the certificate. Without the keys the
-  stored access tokens and API keys cannot be read any more.
+  same network and can reach the host for the webhooks. The host fetches the image from `ghcr.io` (or you bring it as a
+  file, see below). The container itself reaches the Azure DevOps Server (git and REST) and the model endpoint of your
+  API key.
+- **Backup** of the Docker volume `yaar_yaar-data`: it holds the database, the keys and the certificate. Without the keys
+  the stored access tokens and API keys cannot be read any more.
 
-Start it from a copy of the repository:
+### Start from a release
 
-1. In `deploy/web`, copy `.env.example` to `.env` and set `YAAR_WEB_HOSTNAME` to the host name and `YAAR_WEB_PORT` to the
-   port. Never put a token or a key into `.env`.
-2. Run `docker compose up -d --build` in `deploy/web`.
-3. Open `https://<host name>:<port>`. The browser warns once about the certificate: at the first start YAAR made its
+Every release brings YAAR Web: the image `ghcr.io/trosinde/yaar-web:<version>`, the Compose file
+`yaar-web-<version>-compose.yml` that names exactly this image, the image as a file and its SBOM. You need no copy of
+the source code.
+
+1. Download `yaar-web-<version>-compose.yml` from the release into a folder of its own on the host.
+2. Next to it, create a file `.env` with the host name and the port
+   ([`deploy/web/.env.example`](../../deploy/web/.env.example) in the repository shows every setting):
+
+   ```text
+   YAAR_WEB_HOSTNAME=yaar.example.local
+   YAAR_WEB_PORT=8443
+   ```
+
+   Never put a token or a key into `.env`.
+3. Run `docker compose -f yaar-web-<version>-compose.yml up -d`. Docker fetches exactly the image of this release.
+4. Open `https://<host name>:<port>`. The browser warns once about the certificate: at the first start YAAR made its
    own key and a self-signed certificate. On a server, let IT sign it (see "Certificate"); the key never leaves the
    container.
 
-`docker compose ps` shows whether the container is healthy; it answers on `/health`.
+`docker compose -f yaar-web-<version>-compose.yml ps` shows whether the container is healthy; it answers on `/health`.
+The status bar of every page shows the version, for example `YAAR web 0.1.0-rc11`.
+
+### Without access to ghcr.io
+
+When the host cannot reach `ghcr.io`, bring the image as a file:
+
+1. Download `yaar-web-<version>-compose.yml`, `yaar-web-<version>-image.tar.gz` and `SHA256SUMS.txt` from the release,
+   for example on a computer with internet, and copy them to the host.
+2. Check the files: `sha256sum --ignore-missing -c SHA256SUMS.txt` says `OK` for both.
+3. Load the image: `docker load -i yaar-web-<version>-image.tar.gz`.
+4. In `.env`, add the name of the image with its version, so Docker does not ask the registry:
+
+   ```text
+   YAAR_WEB_IMAGE=ghcr.io/trosinde/yaar-web:<version>
+   ```
+
+5. Run `docker compose -f yaar-web-<version>-compose.yml up -d --pull never`.
+
+### Update
+
+An update keeps users, projects, keys and the certificate: they are in the volume `yaar_yaar-data`, also when YAAR Web
+ran from the source code before.
+
+1. Back up the volume first:
+
+   ```sh
+   docker run --rm -v yaar_yaar-data:/data -v "$PWD":/backup alpine tar czf /backup/yaar-data.tar.gz -C /data .
+   ```
+
+2. Download the Compose file of the new release (and, without access to `ghcr.io`, its image file; load it and set the
+   new version in `YAAR_WEB_IMAGE`).
+3. Stop the old one and start the new one in the same folder with the same `.env`:
+
+   ```sh
+   docker compose -f yaar-web-<old version>-compose.yml down
+   docker compose -f yaar-web-<new version>-compose.yml up -d
+   ```
+
+   Never add `-v` to `down`: it deletes the volume.
+
+### Build from the source code
+
+For developers: in a copy of the repository, copy `deploy/web/.env.example` to `deploy/web/.env`, set host name and
+port, and run `docker compose up -d --build` in `deploy/web`. It uses the same volume `yaar_yaar-data` as a release.
 
 ## First start
 

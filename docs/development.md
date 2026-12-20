@@ -125,7 +125,14 @@ times and durations, so every merge that changes the manager brings one screensh
 Push a tag `v<major>.<minor>.<patch>[-pre]` (owner only). The workflow `release.yml` tests, publishes `yaar.exe`
 (self-contained, single file), signs it when the signing certificate secret exists (required for regular releases),
 builds the manual PDF, packs the zip (`yaar.exe`, skills, `docs` without the concept, `demo`, manual, license, README),
-writes and scans the SBOM, and creates the GitHub release with checksums.
+writes and scans the SBOM, and creates the GitHub release with checksums as a draft. The second job `web-image`
+(Linux) builds the image of YAAR Web, starts it on a fresh volume, writes its SBOM and scans it (Grype, high and critical
+with a fix), saves it as `yaar-web-<version>-image.tar.gz` (below 2 GiB), pushes `ghcr.io/trosinde/yaar-web:<version>`,
+writes `yaar-web-<version>-compose.yml` with version and digest (`build/web-compose.sh`), starts the image from that file
+and again from the loaded image file with `--pull never`, uploads the three files, adds them to the checksums, checks
+them (`build/check-web-release.sh`) and only then takes the draft flag off (change publish-web-image). When it fails,
+"Re-run failed jobs" continues with the same draft. After the first release the package `yaar-web` has to be made
+public once in its settings on GitHub; until then servers fetch it only after `docker login ghcr.io`.
 
 ### Release checklist
 
@@ -143,9 +150,9 @@ Before the tag, the owner checks:
 
 | Workflow | When | What |
 |---|---|---|
-| `ci.yml` | pull request, push to `main`, dispatch | build and test (Windows), manual (HTML), OpenSpec validate with "Docs follow the change" on pull requests |
+| `ci.yml` | pull request, push to `main`, dispatch | build and test (Windows), manual (HTML), YAAR Web end-to-end (Linux) with the Compose file of a release and the way without registry, OpenSpec validate with "Docs follow the change" on pull requests |
 | `security.yml` | pull request, push, weekly | CodeQL, dependency scan (SCA) |
-| `release.yml` | tag `v*.*.*` | release as above |
+| `release.yml` | tag `v*.*.*` | release as above: job `release` (Windows, draft), job `web-image` (Linux, image of YAAR Web, publishes the draft) |
 | `screenshots.yml` | pull request or merge to `main` that changes the manager, `tools/Screenshots` or `demo/`; by hand | renders the screenshots with `tools/Screenshots`; on a pull request as artifact `screenshots`; after a merge it brings changed pictures to `main` through the pull request from `bot/screenshots` (see [Screenshots](#screenshots)) |
 
 ## Project layout

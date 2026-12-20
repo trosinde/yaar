@@ -6,6 +6,9 @@ name: Release
 # plus its update feed (full package, RELEASES, releases.win.json, assets.win.json); the manual; SBOM; checksums.
 # Every release must carry the manager files: the manager's update check reads the newest release
 # (change add-manager-shell, requirement "One installer").
+# YAAR Web (change publish-web-image): the job web-image adds the image ghcr.io/trosinde/yaar-web:<version>, the image as a
+# file, its Compose file and its SBOM. The release stays a draft until the image was started, scanned, published and started
+# again from the files of the release (design D1, D2); only then the draft flag goes.
 
 on:
   push:
@@ -189,7 +192,134 @@ jobs:
           $files | ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)" } |
             Set-Content artifacts/release/SHA256SUMS.txt -Encoding ascii
           $assets = @(Get-ChildItem artifacts/release -File | ForEach-Object FullName)
-          $flags = @('--generate-notes', '--verify-tag')
+          # A draft until the job web-image has proven the image (change publish-web-image, D1).
+          $flags = @('--generate-notes', '--verify-tag', '--draft')
           if ($env:TAG.Contains('-')) { $flags += '--prerelease' }
           gh release create $env:TAG @assets --title "YAAR $env:TAG" @flags
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  # YAAR Web (change publish-web-image, design D2), in this order so nothing untested gets out: build, start, scan, save,
+  # push, start from the Compose file of the release, start from the image file without the registry, upload, take the draft
+  # flag off. "Re-run failed jobs" continues with the same draft: every upload replaces what is there.
+  web-image:
+    name: YAAR Web image
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # Design D5: the right to packages only here.
+    permissions:
+      contents: write
+      packages: write
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      YAAR_WEB_PORT: '8443'
+      YAAR_WEB_HOSTNAME: localhost
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: Names
+        run: |
+          version="${TAG#v}"
+          {
+            echo "VERSION=$version"
+            echo "IMAGE=ghcr.io/trosinde/yaar-web:$version"
+            echo "OUT=artifacts/web"
+          } >> "$GITHUB_ENV"
+          mkdir -p artifacts/web
+
+      - name: 1. Build
+        run: |
+          docker build -f src/Yaar.Web/Dockerfile --build-arg "VERSION=$VERSION" \
+            --label org.opencontainers.image.source=https://github.com/trosinde/yaar \
+            --label "org.opencontainers.image.version=$VERSION" \
+            --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" \
+            -t "$IMAGE" .
+
+      - name: 2. Start on a fresh volume
+        run: |
+          export YAAR_WEB_IMAGE="$IMAGE"
+          trap 'docker compose -p yaar-release -f deploy/web/docker-compose.yml logs --no-color' ERR
+          docker compose -p yaar-release -f deploy/web/docker-compose.yml up -d --no-build --wait --wait-timeout 180
+          curl -fsk https://localhost:8443/health
+          docker compose -p yaar-release -f deploy/web/docker-compose.yml down -v
+
+      - name: 3. SBOM of the image (CycloneDX, Alpine packages too)
+        uses: anchore/sbom-action@v0.24.4
+        with:
+          image: ${{ env.IMAGE }}
+          format: cyclonedx-json
+          output-file: artifacts/web/yaar-web-${{ env.VERSION }}-sbom.cdx.json
+          upload-artifact: false
+          upload-release-assets: false
+
+      - name: 3. Scan the image (Grype, fails on high or critical when a fix exists)
+        uses: anchore/scan-action@v7.4.3
+        with:
+          image: ${{ env.IMAGE }}
+          fail-build: true
+          severity-cutoff: high
+          only-fixed: true
+          output-format: table
+
+      - name: 4. Image as a file
+        run: |
+          file="$OUT/yaar-web-$VERSION-image.tar.gz"
+          docker save "$IMAGE" | gzip > "$file"
+          size=$(stat -c %s "$file")
+          echo "$file: $size bytes"
+          if [ "$size" -ge 2147483648 ]; then
+            echo "::error::$file is 2 GiB or more; GitHub takes no bigger files."
+            exit 1
+          fi
+
+      - name: 5. Push to ghcr.io
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE"
+          digest=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$IMAGE" | grep '^ghcr.io/trosinde/yaar-web@' | head -n 1 | cut -d@ -f2)
+          if [ -z "$digest" ]; then echo "::error::No digest of $IMAGE after the push."; exit 1; fi
+          echo "PINNED=$IMAGE@$digest" >> "$GITHUB_ENV"
+          echo "Pushed $IMAGE@$digest"
+
+      - name: 6. Start from the Compose file of the release
+        run: |
+          compose="$OUT/yaar-web-$VERSION-compose.yml"
+          sh build/web-compose.sh "$PINNED" "$compose"
+          docker image ls -q ghcr.io/trosinde/yaar-web | sort -u | xargs -r docker image rm -f
+          trap 'docker compose -p yaar-release -f "$compose" logs --no-color' ERR
+          docker compose -p yaar-release -f "$compose" up -d --wait --wait-timeout 180
+          curl -fsk https://localhost:8443/health
+          docker compose -p yaar-release -f "$compose" down -v
+
+      - name: 7. Start from the image file, without the registry
+        run: |
+          docker logout ghcr.io
+          docker image ls -q ghcr.io/trosinde/yaar-web | sort -u | xargs -r docker image rm -f
+          docker load -i "$OUT/yaar-web-$VERSION-image.tar.gz"
+          # Design D4: without the registry the tag counts, not the digest.
+          export YAAR_WEB_IMAGE="$IMAGE"
+          compose="$OUT/yaar-web-$VERSION-compose.yml"
+          trap 'docker compose -p yaar-release -f "$compose" logs --no-color' ERR
+          docker compose -p yaar-release -f "$compose" up -d --pull never --wait --wait-timeout 180
+          curl -fsk https://localhost:8443/health
+          docker compose -p yaar-release -f "$compose" down -v
+
+      - name: 8. Upload, checksums, publish
+        run: |
+          gh release upload "$TAG" "$OUT"/yaar-web-* --clobber
+          mkdir -p artifacts/sums
+          gh release download "$TAG" -p SHA256SUMS.txt -D artifacts/sums --clobber
+          { grep -v '  yaar-web-' artifacts/sums/SHA256SUMS.txt || true; (cd "$OUT" && sha256sum yaar-web-*); } |
+            LC_ALL=C sort -k 2,2 > artifacts/sums/SHA256SUMS.new
+          mv artifacts/sums/SHA256SUMS.new artifacts/sums/SHA256SUMS.txt
+          gh release upload "$TAG" artifacts/sums/SHA256SUMS.txt --clobber
+          # The names of the release, as files, for the check of the mandatory files (they start with yaar-, so the names
+          # check of the job release – build/Test-ReleaseFiles.ps1 – allows them).
+          rm -rf artifacts/names && mkdir -p artifacts/names
+          gh release view "$TAG" --json assets --jq '.assets[].name' | while read -r name; do : > "artifacts/names/$name"; done
+          cp artifacts/sums/SHA256SUMS.txt artifacts/names/SHA256SUMS.txt
+          sh build/check-web-release.sh artifacts/names "$VERSION"
+          gh release edit "$TAG" --draft=false

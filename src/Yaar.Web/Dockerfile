@@ -1,8 +1,9 @@
 # YAAR Web (change add-web-client). Build from the repository root:
 #   docker build -f src/Yaar.Web/Dockerfile -t yaar-web .
 # or with deploy/web/docker-compose.yml. The SDK builds, the ASP.NET runtime (Alpine) runs; git for the repository cache, curl for
-# the health check. No secrets in the image: tokens and keys are entered in the web page and stored encrypted in /data.
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+# the health check. Both base images are fixed by digest; Dependabot proposes newer ones (change publish-web-image, D7).
+# No secrets in the image: tokens and keys are entered in the web page and stored encrypted in /data.
+FROM mcr.microsoft.com/dotnet/sdk:10.0@sha256:75e4e163eab3277548a21815b44d3ac4aef3ecfd86150ab7543ba9074555dc2e AS build
 ARG VERSION=0.0.0-dev
 WORKDIR /src
 COPY Directory.Build.props Directory.Build.targets Directory.Packages.props .editorconfig ./
@@ -14,7 +15,7 @@ RUN dotnet restore src/Yaar.Web/Yaar.Web.csproj
 RUN dotnet publish src/Yaar.Web/Yaar.Web.csproj -c Release --no-restore -o /app -p:Version=$VERSION
 
 # Alpine: its git is 2.44 or newer, which the repository cache needs (--no-lazy-fetch); the Ubuntu image ships 2.43.
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-alpine
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-alpine@sha256:9dd98219c969bce690111b002347724bbcb903c4604ec3bd09b452ed640b816a
 RUN apk add --no-cache git curl icu-libs \
     && adduser -D -u 10001 -s /sbin/nologin yaar \
     && mkdir -p /data \

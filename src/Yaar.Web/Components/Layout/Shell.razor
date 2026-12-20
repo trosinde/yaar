@@ -94,7 +94,14 @@
 
     private string Initials => _permissions.UserName.Length == 0 ? "?" : _permissions.UserName[..Math.Min(2, _permissions.UserName.Length)].ToUpperInvariant();
 
-    private static string Version => typeof(Shell).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
+    private static string Version => DisplayVersion(typeof(Shell).Assembly
+        .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+        .OfType<System.Reflection.AssemblyInformationalVersionAttribute>().FirstOrDefault()?.InformationalVersion);
+
+    /// <summary>The version of the release as the page shows it: the informational version without the commit after "+", so a
+    /// release candidate stays visible as such (change publish-web-image, D8).</summary>
+    internal static string DisplayVersion(string? informational) =>
+        string.IsNullOrWhiteSpace(informational) ? "0.0.0" : informational.Split('+')[0];
 
     protected override async Task OnInitializedAsync()
     {
