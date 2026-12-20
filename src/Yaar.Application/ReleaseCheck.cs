@@ -57,7 +57,7 @@ public sealed class SemanticVersion
         return new SemanticVersion(major, minor, patch, pre);
     }
 
-    public int CompareTo(SemanticVersion? other)
+    public int ComparePrecedence(SemanticVersion? other)
     {
         if (other is null)
         {
@@ -166,8 +166,8 @@ public static class UpdateCheck
             .Select(r => (Release: r, Version: SemanticVersion.Parse(r.Tag)))
             .Where(r => r.Version is not null && (current.IsPrerelease || !r.Version.IsPrerelease))
             .Where(r => r.Release.Assets.Any(a => a.Name == $"yaar-web-{r.Version}-compose.yml"))
-            .Where(r => r.Version!.CompareTo(current) > 0)
-            .OrderByDescending(r => r.Version, Comparer<SemanticVersion?>.Create((a, b) => a!.CompareTo(b)))
+            .Where(r => r.Version!.ComparePrecedence(current) > 0)
+            .OrderByDescending(r => r.Version, Comparer<SemanticVersion?>.Create((a, b) => a!.ComparePrecedence(b)))
             .Select(r => new ReleaseInfo(r.Version!.ToString(), r.Release.Tag, r.Release.Published, r.Release.Notes ?? ReleasesPage))
             .FirstOrDefault();
     }
@@ -175,7 +175,7 @@ public static class UpdateCheck
     /// <summary>Whether <paramref name="release"/> is still newer than the running version; after an update it is not.</summary>
     public static bool IsNewer(ReleaseInfo? release, string running) =>
         release is not null && SemanticVersion.Parse(release.Version) is { } version && SemanticVersion.Parse(running) is { } current
-        && version.CompareTo(current) > 0;
+        && version.ComparePrecedence(current) > 0;
 
     public static IReadOnlyList<GitHubRelease> ParseReleases(string json) =>
         JsonSerializer.Deserialize<List<GitHubRelease>>(json) ?? [];
@@ -217,6 +217,7 @@ public sealed class ReleaseCheckService : IDisposable
     private readonly TimeProvider _time;
     private readonly object _gate = new();
 
+    /// <summary>Asks the releases of the repository and keeps the last result in a file.</summary>
     /// <param name="repository">Address of the repository in the REST API, <see cref="UpdateCheck.Repository"/> or a fake.</param>
     /// <param name="stateFile">Where the last result is kept, so it survives a restart.</param>
     public ReleaseCheckService(string repository, string stateFile, TimeProvider time, HttpMessageHandler? handler = null)

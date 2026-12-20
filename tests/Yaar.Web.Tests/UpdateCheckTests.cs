@@ -29,8 +29,8 @@ public sealed class UpdateCheckTests : IDisposable
         var a = SemanticVersion.Parse(lower)!;
         var b = SemanticVersion.Parse(higher)!;
 
-        Assert.True(a.CompareTo(b) < 0, $"{lower} < {higher}");
-        Assert.True(b.CompareTo(a) > 0, $"{higher} > {lower}");
+        Assert.True(a.ComparePrecedence(b) < 0, $"{lower} < {higher}");
+        Assert.True(b.ComparePrecedence(a) > 0, $"{higher} > {lower}");
     }
 
     [Theory]
