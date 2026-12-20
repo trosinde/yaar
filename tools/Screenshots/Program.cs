@@ -254,6 +254,25 @@ public static class Program
             throw new InvalidOperationException("Screenshot: Settings › OpenCode shows no way to open OpenCode or no variable.");
         }
 
+        // Export and import, with the preview of a file: only to look at in a pull request.
+        vm.OpenSettings(SettingsViewModel.TransferSection);
+        var transfer = ((SettingsViewModel)vm.Page).Transfer;
+        await Shot(C("settings-export.png"));
+        fx.Shell.FileToOpen = fx.SettingsFileOfAnotherComputer("synthetic password 1");
+        transfer.ChooseCommand.Execute(null);
+        transfer.ImportPassword = "synthetic password 1";
+        await transfer.OpenCommand.ExecuteAsync(null);
+        await SettleAsync();
+        var entries = Find<DataGrid>(host, "Entries of the file");
+        entries.BringIntoView();
+        await Shot(C("settings-import.png"));
+        if (transfer.ImportProblem is not null || entries.Items.Count != 4)
+        {
+            throw new InvalidOperationException($"Screenshot: the preview of the import shows {entries.Items.Count} entries. {transfer.ImportProblem}");
+        }
+
+        transfer.CancelCommand.Execute(null);
+
         // Reporting.
         vm.ShowArea(Area.Reporting);
         vm.Navigate(NavigationMap.QualityReport);
@@ -281,6 +300,15 @@ public static class Program
         await SettleAsync();
         Save(Framed((FrameworkElement)menu.Content), M("tray.png"));
         menu.Close();
+
+        // Without model access the buttons for reviews and training are gone: only to look at in a pull request.
+        fx.RemoveKey();
+        fx.Context.Access.Refresh();
+        vm.OpenToDo();
+        await Shot(C("no-model-access.png"));
+        vm.ShowArea(Area.Train);
+        await Shot(C("no-model-access-rules.png"));
+
         await TitleBarAsync(window, C("title-bar.png"));
         window.Close();
     }
