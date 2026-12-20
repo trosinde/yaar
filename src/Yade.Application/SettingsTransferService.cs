@@ -160,9 +160,11 @@ public sealed class SettingsTransferService
     /// <paramref name="deleteFile"/>, deletes the file.</summary>
     /// <param name="chosen">Keys of the entries to import (<see cref="TransferEntry.Key"/>).</param>
     /// <param name="folders">Rule folders of projects without a rule repository, by project name.</param>
+    /// <param name="written">Called once the settings are written, before the rule repositories are cloned: the manager
+    /// reads its settings again, so it does not write the old ones back.</param>
     public SettingsImported Import(
         SettingsImportPlan plan, IReadOnlyCollection<string> chosen, IReadOnlyDictionary<string, string>? folders = null,
-        bool deleteFile = false, Action<string>? step = null)
+        bool deleteFile = false, Action<string>? step = null, Action? written = null)
     {
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(chosen);
@@ -202,6 +204,7 @@ public sealed class SettingsTransferService
             throw;
         }
 
+        written?.Invoke();
         foreach (var project in clones)
         {
             step?.Invoke("Cloning the rules of " + project.Name + " …");

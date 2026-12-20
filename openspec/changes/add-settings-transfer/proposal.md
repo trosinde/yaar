@@ -21,6 +21,6 @@ GitHub Copilot sign-in must never travel, the API key only when chosen.
 - New capability `settings-transfer`. Code in `Yade.Core` (file format), `Yade.Application` (`SettingsTransferService`),
   `Yade.Manager.Core`, `Yade.Manager`, `Yade.Cli`. No new dependency. YADE Web is not part of it.
 - Needs `change-model-access-optional`: an import without a key ends in "no model access" instead of an error.
-- Screens: new section after "Repository cache" and three dialogs, built from existing components after board "Settings" of
+- Screens: new section after "Repository cache", built from existing components after board "Settings" of
   "4 · Night Ops · alle Screens" (decision 65).
 - Decision 88, roadmap 11k, manual chapters 3, 11, 13 and 15.

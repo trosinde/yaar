@@ -70,6 +70,13 @@ removed. The import SHALL be written completely or not at all, and SHALL be bloc
 - **WHEN** a file with the API key was imported completely and "Delete the file after import" is ticked, as by default
 - **THEN** the file is deleted
 
+### Requirement: Crafted files
+YADE SHALL hold every value of a file to what the settings allow and SHALL show an entry it cannot accept as not possible.
+
+#### Scenario: Project name with a path
+- **WHEN** the file has a project named `../evil` or a rule repository `ext::…`
+- **THEN** the entry cannot be chosen and nothing is written or cloned for it
+
 ### Requirement: Key and endpoint belong together
 YADE SHALL NOT use a stored API key or one from the environment for an imported endpoint before the user confirmed it.
 

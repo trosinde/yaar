@@ -135,6 +135,15 @@ public sealed class ModelSourceFormViewModel : ObservableObject
         }
     }
 
+    /// <summary>Reads the files again and drops typed values: an import wrote them.</summary>
+    public void Reload()
+    {
+        Key = "";
+        Message = null;
+        Problem = null;
+        Load();
+    }
+
     /// <summary>Writes source, endpoint, key variable and a typed key; false with <see cref="Problem"/> when a value is wrong.</summary>
     public bool Save()
     {

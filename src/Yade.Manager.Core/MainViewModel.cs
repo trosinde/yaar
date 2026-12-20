@@ -137,6 +137,11 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
         {
             item.IsVisible = Access.IsAvailable;
         }
+
+        foreach (var item in _groups[Area.Settings].SelectMany(g => g.Items).Where(i => i.Label == SettingsViewModel.TransferSection))
+        {
+            item.IsVisible = SettingsTransferService.IsAvailable;
+        }
     }
 
     public ProjectPickerViewModel Picker { get; }

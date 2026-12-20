@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Globalization;
+using Yade.Application;
 using Yade.Manager.Core.Mvvm;
 
 namespace Yade.Manager.Core;
@@ -32,6 +33,7 @@ public sealed class SetupAssistantViewModel : ObservableObject
         BackCommand = new RelayCommand(() => Open(_step - 1), () => _step > 0);
         GoToCommand = new RelayCommand(s => Open(IndexOf(s)), s => CanOpen(IndexOf(s)));
         DetailsCommand = new RelayCommand(() => DetailsRequested?.Invoke(this, StepTitle));
+        ImportCommand = new RelayCommand(() => DetailsRequested?.Invoke(this, SettingsViewModel.TransferSection));
 
         settings.ModelSource.PropertyChanged += OnFormChanged;
         settings.GymModels.PropertyChanged += OnFormChanged;
@@ -93,6 +95,11 @@ public sealed class SetupAssistantViewModel : ObservableObject
 
     public RelayCommand DetailsCommand { get; }
 
+    /// <summary>"Import settings from a file…" on the first step: somebody who has an export does not type anything again.</summary>
+    public RelayCommand ImportCommand { get; }
+
+    public bool ShowsImport => _step == ModelSourceStep && SettingsTransferService.IsAvailable;
+
     /// <summary>The user clicked "Done".</summary>
     public event EventHandler? Finished;
 
@@ -125,6 +132,7 @@ public sealed class SetupAssistantViewModel : ObservableObject
         OnPropertyChanged(nameof(StepText));
         OnPropertyChanged(nameof(DetailsText));
         OnPropertyChanged(nameof(NextLabel));
+        OnPropertyChanged(nameof(ShowsImport));
         RefreshCommands();
     }
 

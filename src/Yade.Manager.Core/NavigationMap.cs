@@ -70,6 +70,7 @@ public static class NavigationMap
         new(Section("Automation and posting"), "Automation and posting", "Automation", Area.Settings),
         new(Section("Notifications"), "Notifications", "Automation", Area.Settings),
         new(Section("Repository cache"), "Repository cache", "This computer", Area.Settings),
+        new(Section(SettingsViewModel.TransferSection), SettingsViewModel.TransferSection, "This computer", Area.Settings),
         new(Section("About and updates"), "About and updates", "This computer", Area.Settings),
     ];
 

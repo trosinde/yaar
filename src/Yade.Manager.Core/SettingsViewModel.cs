@@ -17,12 +17,13 @@ public sealed class SettingsViewModel : ObservableObject
     public const string ProjectSection = "Project";
     public const string GymModelsSection = "Gym models";
     public const string OpenCodeSection = "OpenCode";
+    public const string TransferSection = "Export and import";
 
     /// <summary>The steps of the setup assistant, in this order.</summary>
     public static readonly IReadOnlyList<string> StepSections = [ModelSourceSection, ModelsSection, ProjectSection, GymModelsSection, OpenCodeSection];
 
     public static readonly IReadOnlyList<string> Sections =
-        [.. StepSections, "Automation and posting", "Notifications", "Repository cache", "About and updates"];
+        [.. StepSections, "Automation and posting", "Notifications", "Repository cache", TransferSection, "About and updates"];
 
     private readonly ManagerContext _context;
     private readonly ProjectPickerViewModel _picker;
@@ -43,6 +44,9 @@ public sealed class SettingsViewModel : ObservableObject
         Cache = new CacheSettingsViewModel(context);
         OpenCode = new OpenCodeViewModel(context, () => picker.Current?.Rules);
         Updates = updates;
+        Transfer = new SettingsTransferViewModel(context);
+        Transfer.Imported += (_, _) => AfterImport();
+        Transfer.AssistantRequested += (_, _) => AssistantRequested?.Invoke(this, 0);
         Steps =
         [
             new SetupStepViewModel(ModelSourceSection, "key variable, clear key", required: true),
@@ -127,6 +131,23 @@ public sealed class SettingsViewModel : ObservableObject
 
     public UpdateViewModel Updates { get; }
 
+    /// <summary>"Export and import" (change add-settings-transfer).</summary>
+    public SettingsTransferViewModel Transfer { get; }
+
+    /// <summary>Everything the window shows follows the imported files, without a restart.</summary>
+    private void AfterImport()
+    {
+        _picker.Reload();
+        ModelSource.Reload();
+        ModelCheck.SourceChanged();
+        Automation.Reload();
+        _context.Access.Refresh();
+        _context.Access.AskSignIn();
+        GymModels.ShowCurrent();
+        Projects.ShowCurrent();
+        RefreshSteps();
+    }
+
     /// <summary>Opens a section (or the step of the same name) with what the files say now; typed values stay. Unknown
     /// names open the first one.</summary>
     public void Show(string section)
@@ -145,6 +166,9 @@ public sealed class SettingsViewModel : ObservableObject
                 break;
             case GymModelsSection:
                 GymModels.ShowCurrent();
+                break;
+            case TransferSection:
+                Transfer.Refresh();
                 break;
         }
 

@@ -58,6 +58,8 @@
       <Button Style="{StaticResource Primary}" Content="{Binding NextLabel}" Command="{Binding NextCommand}" Margin="8,0,0,0" />
       <Button Style="{StaticResource Link}" Content="{Binding DetailsText}" Command="{Binding DetailsCommand}" Margin="12,0,0,0" VerticalAlignment="Center"
               ToolTip="The same form with everything else; typed values stay" />
+      <Button Style="{StaticResource Link}" Content="Import settings from a file…" Command="{Binding ImportCommand}" Margin="12,0,0,0" VerticalAlignment="Center"
+              Visibility="{Binding ShowsImport, Converter={StaticResource Visible}}" ToolTip="You exported the settings on another computer: nothing has to be typed again" />
     </StackPanel>
   </StackPanel>
 </UserControl>

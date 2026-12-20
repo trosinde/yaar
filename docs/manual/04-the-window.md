@@ -99,6 +99,7 @@ the reason stands below the title of the section.
 | Automation and posting | scheduled runs, budget, parallel model calls, posting per author | [9](09-automation.md) |
 | Notifications | tray notifications after automatic runs | [9](09-automation.md) |
 | Repository cache | size per repository, prune old ones | [12](12-troubleshooting.md) |
+| Export and import | your settings as one encrypted file, for another computer or as a backup | [3](03-installation.md#you-have-yade-on-another-computer-already) |
 | About and updates | version, check and install updates, prereleases, **Open log folder** | [12](12-troubleshooting.md) |
 
 The first five show the same form as the step of the assistant; below the line stands what only the settings have. **Open in the

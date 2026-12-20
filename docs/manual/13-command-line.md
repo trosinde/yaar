@@ -35,6 +35,7 @@ installing or updating, so it reads both.
 | Settings › Models | – | `yade models list` |
 | Settings › Model source | – | `yade models key set`, `yade models copilot on`, `yade models copilot login` |
 | Settings › Repository cache | – | `yade cache list`, `yade cache prune` |
+| Settings › Export and import | – | `yade settings export my.yade-settings`, `yade settings import my.yade-settings --dry-run` |
 | Automation › usage statistics | – | `yade stats collect --project demo`, `yade stats show --project demo` |
 
 `--project <name>` stands for the code repository and the rule folder of a project; all commands are in the

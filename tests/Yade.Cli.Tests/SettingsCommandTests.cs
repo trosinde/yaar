@@ -1,0 +1,92 @@
+using System.Globalization;
+using Yade.Application;
+using Yade.Core;
+
+namespace Yade.Cli.Tests;
+
+/// <summary><c>yade settings export</c> and <c>import</c> (change add-settings-transfer), without a key store as on Linux.</summary>
+public sealed class SettingsCommandTests : IDisposable
+{
+    private const string Password = "synthetic password 1";
+    private readonly string _temp = Path.Join(Path.GetTempPath(), "yade-tests", Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+
+    public SettingsCommandTests()
+    {
+        Directory.CreateDirectory(Rules);
+        ProjectSettings.Save(Path.Join(_temp, "a", "projects.json"), new Project("demo", "https://devops.example.local/tfs/Coll/Demo/_git/app", Rules, "main"));
+        SetupService.SetEndpoint(Path.Join(_temp, "a", "models.json"), "https://llm.example.local");
+    }
+
+    private string Rules => Path.Join(_temp, "rules");
+
+    private string File => Path.Join(_temp, "my.yade-settings");
+
+    public void Dispose() => Directory.Delete(_temp, recursive: true);
+
+    private (int? Code, string Output) Run(string computer, string[] args, params string[] passwords)
+    {
+        using var output = new StringWriter(CultureInfo.InvariantCulture);
+        var typed = new Queue<string>(passwords);
+        var environment = new YadeEnvironment(name => name switch
+        {
+            ProjectSettings.EnvironmentVariable => Path.Join(_temp, computer, "projects.json"),
+            "YADE_MODELS" => Path.Join(_temp, computer, "models.json"),
+            "YADE_API_KEY" when computer == "a" => "synthetic-test-key",
+            _ => null,
+        });
+        var code = SettingsCommand.Run(args, output, new SettingsTransferService(environment), (_, _) => typed.Count > 0 ? typed.Dequeue() : null);
+        return (code, output.ToString());
+    }
+
+    [Fact]
+    public void Export_and_import_of_new_entries()
+    {
+        var (code, output) = Run("a", ["export", File, "--include-api-key"], Password, Password);
+        Assert.Equal(0, code);
+        Assert.Contains("API key included, valid until ", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("synthetic-test-key", output, StringComparison.Ordinal);
+
+        var (dry, preview) = Run("b", ["import", File, "--dry-run"], Password);
+        Assert.Equal(0, dry);
+        Assert.Contains("x Model source: new - https://llm.example.local/v1", preview, StringComparison.Ordinal);
+        Assert.Contains("API key: not possible - this system has no key store", preview, StringComparison.Ordinal);
+        Assert.Contains("Nothing was written", preview, StringComparison.Ordinal);
+        Assert.False(System.IO.File.Exists(Path.Join(_temp, "b", "models.json")));
+
+        var (imported, text) = Run("b", ["import", File, "--delete-after"], Password);
+        Assert.Equal(0, imported);
+        Assert.Contains("Imported: Model source.", text, StringComparison.Ordinal);
+        Assert.Contains("Project demo was left out", text, StringComparison.Ordinal);
+        Assert.Equal("https://llm.example.local/v1", SetupService.CurrentEndpoint(Path.Join(_temp, "b", "models.json")));
+        Assert.False(System.IO.File.Exists(File));
+    }
+
+    [Fact]
+    public void Changed_entries_only_with_overwrite()
+    {
+        SetupService.SetEndpoint(Path.Join(_temp, "b", "models.json"), "https://other.example.local");
+        Run("a", ["export", File, "--no-expiry"], Password, Password);
+
+        var (_, kept) = Run("b", ["import", File], Password);
+        Assert.Contains("Model source: changed", kept, StringComparison.Ordinal);
+        Assert.Contains("here: https://other.example.local/v1", kept, StringComparison.Ordinal);
+        Assert.Contains("Nothing was imported.", kept, StringComparison.Ordinal);
+
+        Run("b", ["import", File, "--overwrite"], Password);
+        Assert.Equal("https://llm.example.local/v1", SetupService.CurrentEndpoint(Path.Join(_temp, "b", "models.json")));
+    }
+
+    [Fact]
+    public void Wrong_input_is_explained()
+    {
+        Assert.Contains("the two passwords differ", Run("a", ["export", File], Password, "something else 2").Output, StringComparison.Ordinal);
+        Assert.Contains("error: The password needs at least 12 characters.", Run("a", ["export", File], "short", "short").Output, StringComparison.Ordinal);
+        Assert.Contains("always expires", Run("a", ["export", File, "--include-api-key", "--no-expiry"], Password, Password).Output, StringComparison.Ordinal);
+        Assert.False(System.IO.File.Exists(File));
+        Run("a", ["export", File], Password, Password);
+        Assert.Contains("exists already", Run("a", ["export", File], Password, Password).Output, StringComparison.Ordinal);
+        Assert.Equal((1, "error: Wrong password or damaged file."), (Run("b", ["import", File], "another password").Code, Run("b", ["import", File], "another password").Output.Trim()));
+        Assert.Null(Run("a", ["export", File, "--password", "x"]).Code);
+        Assert.Null(Run("a", ["export"]).Code);
+    }
+}

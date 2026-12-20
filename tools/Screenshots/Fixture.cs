@@ -643,6 +643,12 @@ public sealed class QuietShell : IShell
     public void Start(string program, IReadOnlyList<string> arguments, string workingDirectory)
     {
     }
+
+    public string? ChooseFileToSave(string suggestedName) => null;
+
+    public string? ChooseFileToOpen() => null;
+
+    public string? ChooseFolder(string title) => null;
 }
 
 /// <summary>Key store in memory.</summary>

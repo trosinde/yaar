@@ -22,6 +22,9 @@ assistant:
 - **Key variable** – the name of the environment variable that may hold the key (default `YADE_API_KEY`, saved with
   **Save** as `apiKeyEnv` in `models.json`). A key stored for the old name is not moved: enter it again.
 
+An imported settings file can bring another endpoint. Then YADE does not use your stored key there by itself: the endpoint
+arrives switched off until you have looked at the address, chosen the source again and saved.
+
 Settings › **Models** tests the models: **Check models** lists them and sends each endpoint model a tiny question. With GitHub
 Copilot, **Sign in to GitHub Copilot** signs you in once per computer, with a code in the browser.
 

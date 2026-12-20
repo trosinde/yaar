@@ -258,6 +258,15 @@ internal sealed class FakeShell : IShell
         Questions.Add(question);
         return Answer;
     }
+
+    /// <summary>What the next file and folder dialogs return; null cancels.</summary>
+    public string? Chosen { get; set; }
+
+    public string? ChooseFileToSave(string suggestedName) => Chosen;
+
+    public string? ChooseFileToOpen() => Chosen;
+
+    public string? ChooseFolder(string title) => Chosen;
 }
 
 /// <summary>Key store in memory.</summary>

@@ -174,6 +174,13 @@ public sealed class AutomationSettingsViewModel : ObservableObject
 
     public RelayCommand RemoveAuthorCommand { get; }
 
+    /// <summary>Takes over what an import wrote: the fields, and the Windows task, which an import always switches off.</summary>
+    public void Reload()
+    {
+        _automation.Save(_automation.Settings);
+        Load();
+    }
+
     private void Load()
     {
         var s = _automation.Settings;

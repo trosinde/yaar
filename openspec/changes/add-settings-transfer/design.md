@@ -51,20 +51,26 @@ A test lists every property of the settings records; a new one must be put on on
 effective key is exported (variable before store, like `ApiKey.Read`).
 
 ### D7: Import
-Preview (new, changed, same) from the decrypted records, then all or nothing: copies of the old files, write, restore on error.
+Preview (new, changed, same) from the decrypted records, then all or nothing: copies of the old files in memory, write, restore on error.
 Blocked while jobs run. Scheduled run and polling are switched off, values stay. Rule repositories are cloned to the default
 folder; without a rule repository the manager asks for the folder, else the project is left out and named. A failed clone keeps the
 project for "Refresh".
 
 ### D8: A key never goes to a new endpoint unseen
-When endpoint or key variable change and the file has no key, the endpoint is imported switched off. "Model source" shows the new
-address and "Use the stored key for this endpoint"; saving switches it on. The state in between is "no model access"
-(change-model-access-optional). So a foreign file cannot send the key elsewhere.
+When endpoint or key variable change and the key in use would not be the one of the file – from the key store or an environment
+variable – the endpoint is imported switched off. The result says so; "Model source" keeps the new address, and choosing the source
+again and saving switches it on. The state in between is "no model access" (change-model-access-optional). So a foreign file cannot
+send the key elsewhere. The key of the file is imported only together with its model source.
 
 ### D9: Layers
 `Yade.Core` knows the container, not the settings. `SettingsTransferService` owns records, preview and import (decision 43).
-`ManagerSettings` is in `Yade.Manager.Core` today; the parts that travel move to `Yade.Application`, so the command line exports the
-same.
+`manager.json` belongs to the manager; the service reads and merges the travelling properties as JSON by name, so manager and command
+line export the same without moving types. A manager test holds every property of the settings against the lists. The manager reads
+its settings again as soon as they are written, so it does not write old ones back.
+
+### D10: Values of a file are not trusted
+Project names must be valid folder names, code repositories Azure DevOps addresses, rule repositories http, https, ssh or a local
+folder; numbers are held to their range and unknown names dropped. Anything else is shown as "not possible".
 
 ## Risks / Trade-offs
 
