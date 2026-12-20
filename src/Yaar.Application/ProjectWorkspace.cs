@@ -45,6 +45,7 @@ public sealed class ProjectWorkspace
     private readonly WorkspaceSettings _settings;
     private readonly YaarEnvironment _environment;
 
+    /// <summary>The workspace of one project; creates its folder.</summary>
     /// <param name="settings">Project, folder and secrets.</param>
     /// <param name="handler">HTTP handler for tests; null uses the network.</param>
     /// <param name="cancel">Stops git when the job is stopped.</param>
