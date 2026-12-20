@@ -1,0 +1,109 @@
+"""Fake Azure DevOps Server and fake model endpoint for the end-to-end tests of YADE Web (change add-web-review).
+
+Synthetic data only, the same as the tests of the application layer (ReviewFixture): one pull request 42 "Add order
+worker" whose code swallows an exception, and a model that finds it. The code repository is a bare git repository the
+CI job creates and mounts into the YADE container at /e2e; SOURCE_COMMIT and TARGET_COMMIT name its two commits.
+Posted comments are kept and listed at GET /fake/comments.
+"""
+
+import json
+import os
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+SOURCE = os.environ.get("SOURCE_COMMIT", "")
+TARGET = os.environ.get("TARGET_COMMIT", "")
+CLONE = os.environ.get("CLONE_URL", "file:///e2e/code.git")
+COMMENTS = []
+
+
+def pull_request(number):
+    return {
+        "pullRequestId": number,
+        "title": "Add order worker",
+        "createdBy": {"displayName": "Demo Author"},
+        "sourceRefName": "refs/heads/feature",
+        "targetRefName": "refs/heads/main",
+        "lastMergeSourceCommit": {"commitId": SOURCE},
+        "lastMergeTargetCommit": {"commitId": TARGET},
+        "creationDate": "2026-12-17T08:00:00Z",
+        "status": "active",
+        "repository": {"remoteUrl": CLONE},
+    }
+
+
+def model_answer(body):
+    messages = body.get("messages", [])
+    user = messages[1]["content"] if len(messages) > 1 else ""
+    if isinstance(user, list):
+        user = " ".join(part.get("text", "") for part in user if isinstance(part, dict))
+    if "// ignored" in user:
+        content = json.dumps({"findings": [{
+            "file": "src/Demo/OrderWorker.cs",
+            "line": 11,
+            "code": "catch (InvalidOperationException)",
+            "message": "Exception is swallowed.",
+            "fix": "Log the InvalidOperationException.",
+        }]})
+    else:
+        content = json.dumps({"findings": []})
+    return {
+        "choices": [{"message": {"role": "assistant", "content": content}}],
+        "usage": {"prompt_tokens": 1000, "completion_tokens": 100},
+    }
+
+
+class Handler(BaseHTTPRequestHandler):
+    def _json(self, status, payload):
+        data = json.dumps(payload).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _body(self):
+        length = int(self.headers.get("Content-Length") or 0)
+        raw = self.rfile.read(length) if length else b"{}"
+        try:
+            return json.loads(raw or b"{}")
+        except json.JSONDecodeError:
+            return {}
+
+    def do_GET(self):
+        path = self.path.split("?")[0]
+        query = self.path.partition("?")[2]
+        if path == "/health":
+            return self._json(200, {"ok": True})
+        if path == "/fake/comments":
+            return self._json(200, {"value": COMMENTS})
+        if path.startswith("/v1/models") or path.endswith("/models"):
+            return self._json(200, {"data": [{"id": m} for m in ("model-a", "model-b", "gpt-4.1-mini", "gpt-4.1")]})
+        if path.endswith("/threads"):
+            return self._json(200, {"value": []})
+        if path.lower().endswith("/pullrequests"):
+            if "status=completed" in query:
+                return self._json(200, {"value": []})
+            return self._json(200, {"value": [pull_request(42)]})
+        if "/pullrequests/" in path.lower():
+            number = int([p for p in path.split("/") if p.isdigit()][-1])
+            return self._json(200, pull_request(number))
+        if "/refs" in path:
+            return self._json(200, {"value": [{"name": "refs/heads/main"}, {"name": "refs/heads/feature"}]})
+        return self._json(200, {"defaultBranch": "refs/heads/main", "remoteUrl": CLONE})
+
+    def do_POST(self):
+        path = self.path.split("?")[0]
+        body = self._body()
+        if path.endswith("/chat/completions") or path.startswith("/v1"):
+            return self._json(200, model_answer(body))
+        if path.endswith("/threads"):
+            COMMENTS.append(body)
+            return self._json(200, {"id": len(COMMENTS)})
+        return self._json(200, {})
+
+    def log_message(self, fmt, *args):
+        print("fake:", self.command, self.path, flush=True)
+
+
+if __name__ == "__main__":
+    ThreadingHTTPServer(("0.0.0.0", 8080), Handler).serve_forever()

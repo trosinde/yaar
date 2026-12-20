@@ -170,8 +170,12 @@ Benutzerverwaltung".
 | `Components/Pages/Setup.razor` | Zugang · erster Start, erster Server-Admin, Zertifikat erzeugt |
 | `Components/Pages/Login.razor` | Zugang · Anmelden |
 | `Components/Pages/Todo.razor` | To do (board "To do" of "YADE Navigation"), blocks Review and Train |
-| `Components/Pages/Review.razor` | Arbeiten · Review im Web (content with add-web-review) |
-| `Components/Pages/Train.razor` | Train (content with add-web-gym) |
+| `Components/Pages/Review.razor` | Arbeiten · Review im Web: open pull requests, "Review selected" only for admins of the project |
+| `Components/Pages/LastRun.razor` | Review · last run (as in the manager) |
+| `Components/Pages/Findings.razor` | Review · going through findings: Post, Wrong with a reason, Skip |
+| `Components/Pages/Jobs.razor` | jobs list: reviews running in the container |
+| `Components/Pages/Train.razor` | Train · rules (as in the manager): next step, measure, update, commit and push |
+| `Components/Pages/RuleGym.razor` | Train · gym of one rule: result table, release as observe or released |
 | `Components/Pages/Reporting.razor` | Reporting (content later) |
 | `Components/Pages/Account/MyAccount.razor` | Arbeiten · Mein Konto |
 | `Components/Pages/Account/ChangePassword.razor` | Arbeiten · Mein Konto, change password |
@@ -181,6 +185,7 @@ Benutzerverwaltung".
 | `Components/Pages/Admin/UserEdit.razor` | Server-Admin · Alle Benutzer, one user |
 | `Components/Pages/Admin/ProjectsList.razor` | Server-Admin · Projects |
 | `Components/Pages/Admin/ProjectSettings.razor` | Projekt-Admin · Projekt-Settings (Azure DevOps, API-Key, Webhook) |
+| `Components/Pages/Admin/Certificate.razor` | Server-Admin · Zertifikat (Signing-Request, Import) |
 | `Components/Pages/Admin/Members.razor` | Projekt-Admin · Mitglieder des eigenen Projekts |
 | `Components/Pages/Denied.razor` | no access |
 | `Components/Pages/NotFound.razor` | page not found |

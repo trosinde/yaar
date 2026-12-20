@@ -1,6 +1,7 @@
 @page "/"
 @attribute [Authorize]
 @inherits WebPage
+@inject ReviewBoard Board
 @* To do as in the manager (decision 79): one block for Review and one for Train. Content comes with add-web-review and
    add-web-gym; phase 1 shows where it will be and what the person can already do. *@
 
@@ -27,12 +28,19 @@
     {
         <section class="card">
             <h2>Review</h2>
-            <p>Nothing waits for you.</p>
+            @if (_undecided > 0)
+            {
+                <p>@_undecided finding(s) wait for a decision.</p>
+                <div style="display:flex;flex-wrap:wrap;gap:10px"><a class="btn primary" href="/review/last">Go through @_undecided findings</a><a class="btn" href="/review">Open Review</a></div>
+            }
+            else
+            {
+                <p>Nothing waits for you.</p>
+                <div><a class="btn" href="/review">Open Review</a></div>
+            }
             <p class="hint">
-                Findings of scheduled and webhook reviews appear here with the review phase.
                 @(Project is not null && Rights.CanStartReview(Project.Id) ? "As admin of this project you can also start a review by hand there." : "Reviews start by schedule or webhook; you go through their findings.")
             </p>
-            <div><a class="btn" href="/review">Open Review</a></div>
         </section>
         @if (Rights.CanSeeTrain)
         {
@@ -45,3 +53,15 @@
         }
     }
 </Shell>
+
+@code {
+    private int _undecided;
+
+    protected override async Task OnPageAsync()
+    {
+        if (Project is not null)
+        {
+            _undecided = await Board.UndecidedAsync(Project);
+        }
+    }
+}

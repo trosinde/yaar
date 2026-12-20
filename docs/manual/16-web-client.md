@@ -4,8 +4,8 @@
 company network, or on your own computer to try it. It looks and works like the YADE Manager; this chapter covers what
 is different: running the container, signing in, roles, users and projects.
 
-Phase 1 is the frame: sign-in, roles, users, projects and their connection test. Review, gym and reports follow in the
-next phases; until then the pages Review, Train and Reporting say what comes, and you train and review in the manager.
+You sign in, see the projects you have a role in, go through the findings of reviews, and project admins train the
+rules. Reporting follows later; improving a rule with an AI assistant stays in the manager.
 
 ## Run the container
 
@@ -15,7 +15,7 @@ What the host needs:
 - **A fixed host name** in the company network, for example `yade.example.local`. The certificate is made for this
   name; if it changes, the certificate has to be made again.
 - **Network**: the browsers of the users reach the host by HTTPS on the chosen port. The Azure DevOps Server lies in the
-  same network and can reach the host (for the webhooks of a later phase). The container itself reaches the Azure
+  same network and can reach the host for the webhooks. The container itself reaches the Azure
   DevOps Server (git and REST) and the model endpoint of your API key.
 - **Backup** of the Docker volume `yade-data`: it holds the database, the keys and the certificate. Without the keys the
   stored access tokens and API keys cannot be read any more.
@@ -26,8 +26,8 @@ Start it from a copy of the repository:
    port. Never put a token or a key into `.env`.
 2. Run `docker compose up -d --build` in `deploy/web`.
 3. Open `https://<host name>:<port>`. The browser warns once about the certificate: at the first start YADE made its
-   own key and a self-signed certificate. On a server, IT signs it later (certificate page, comes with the webhook
-   phase); the key never leaves the container.
+   own key and a self-signed certificate. On a server, let IT sign it (see "Certificate"); the key never leaves the
+   container.
 
 `docker compose ps` shows whether the container is healthy; it answers on `/health`.
 
@@ -81,6 +81,59 @@ key. Only server admins delete a project; the rules stay in the rule repository.
 YADE sends no e-mail. Give the one-time password to the person yourself; at the first sign-in they have to choose
 their own password before anything else opens.
 
+## Review
+
+**Review** › **Open pull requests** lists the open pull requests of every code repository of the project: the findings of
+their last review by severity, how many are decided, and "new commit since" when the pull request changed after it.
+
+- **Who starts a review.** Every review costs money, so only admins of the project start one by hand: tick the pull
+  requests and click **Review selected**. Reviewers have no button; they see the results of the scheduled reviews.
+- **Scheduled reviews.** Under **Admin** › **Settings** › **New pull requests**, a project admin switches on "Review new
+  pull requests and new commits automatically" and sets how often YADE looks. A pull request whose current commit was
+  reviewed already is skipped.
+- **Jobs.** Reviews run in the container one after the other, also when you close the browser. **Jobs** shows who or what
+  started each one, its state and its step.
+- **Findings.** **Last run** lists every reviewed pull request; **Findings** shows each finding with its place, the code
+  and the fix. **Post** writes it as a comment into the pull request (under the project's technical user), **Wrong (false
+  positive)** needs a reason and becomes a test case for the gym, **Skip** leaves it. To do counts what nobody decided.
+
+## Train
+
+**Train** is for project admins and server admins; reviewers do not see it.
+
+- **Rules** lists the rules of the project with status, level, model, quality and the next step. **Measure** runs the gym
+  for the rule as a job (see **Jobs**); **Results** opens its gym page.
+- The **gym page** of a rule shows the stored result: models, cases, runs and cost. When the gym proposes it, **Release
+  as observe** or **Release as released** commits the release in the project's rule folder.
+- **Rule folder** on the page Rules says how many commits wait and which files changed – releases and the cases of
+  "Wrong". Nothing reaches the rule repository until you click **Commit and push**. **Update rules** fetches what others
+  pushed.
+- Improving a rule with an AI assistant and new rules from review comments stay in the YADE Manager.
+
+## Webhook
+
+On the server, new pull requests are reviewed without a click when Azure DevOps calls YADE:
+
+1. Under **Admin** › **Settings** › **New pull requests**, click **New secret**. YADE shows the secret once; copy it.
+2. Tick **Webhook active** and **Save**.
+3. In Azure DevOps: **Project settings** › **Service hooks** › **Web Hooks**, once for "Pull request created" and once
+   for "Pull request updated". URL: the address shown in the settings (`https://<host name>:<port>/hooks/<project>`).
+   HTTP header: `X-YADE-Secret: <secret>` (or the secret as basic-auth password).
+
+YADE reads only the number and the repository of the pull request from the call, fetches the pull request itself and
+reviews it when its current commit was not reviewed yet. A new secret makes the old one invalid at once.
+
+## Certificate
+
+**Admin** › **Certificate** (server admins) shows the certificate in use. To get one that browsers trust:
+
+1. Check the host name and the other names, then **Download signing request (.csr)**. It is made with the key of this
+   server; send the file to IT.
+2. When IT sends the signed certificate and its chain, choose both files and click **Switch to this certificate**. YADE
+   checks that the certificate belongs to this server's key and is valid, and uses it at once, without a restart.
+
+30 days before the certificate ends, the page says so: send a new signing request.
+
 ## Forgotten password
 
 Ask your project admin or a server admin for a one-time password. If the last server admin cannot sign in any more,
@@ -93,7 +146,5 @@ locked for 15 minutes.
 
 ## What comes next
 
-- Review: open pull requests, results of scheduled and webhook reviews, going through findings, posting.
-- Train: rules and gym as in the manager; "Improve in OpenCode" stays in the manager.
-- Webhook per project and the certificate page with signing request and import.
-- Later: sign-in with the company account (single sign-on); roles stay in YADE.
+- Reporting in the browser.
+- Sign-in with the company account (single sign-on); roles stay in YADE.

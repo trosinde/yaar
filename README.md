@@ -116,7 +116,8 @@ Done:
 - **New rules from review comments** – Train › New rules: choose reviewers, collect their comments of a period, group
   them into candidates, write the chosen ones as draft rules with test cases and measure them in the gym
 
-In progress: **YADE Web** – the web client in a Docker container, phase 1 with sign-in, roles, users and projects.
+In progress: **YADE Web** – the web client in a Docker container: sign-in, roles, users, projects, reviews, gym,
+webhooks and a certificate signed by IT.
 
 Next: new rules from free text and architecture documents. Details: [roadmap](docs/plan/roadmap.md).
 

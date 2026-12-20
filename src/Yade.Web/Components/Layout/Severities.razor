@@ -1,0 +1,31 @@
+@* Findings by severity as in the manager: critical, major, minor; "clean" without any. *@
+@if (Critical + Major + Minor == 0)
+{
+    <span class="sev clean"><i></i>clean</span>
+}
+else
+{
+    @if (Critical > 0)
+    {
+        <span class="sev critical" aria-label="@($"{Critical} critical")"><i></i>@Critical</span>
+    }
+    @if (Major > 0)
+    {
+        <span class="sev major" aria-label="@($"{Major} major")"><i></i>@Major</span>
+    }
+    @if (Minor > 0)
+    {
+        <span class="sev minor" aria-label="@($"{Minor} minor")"><i></i>@Minor</span>
+    }
+}
+
+@code {
+    [Parameter]
+    public int Critical { get; set; }
+
+    [Parameter]
+    public int Major { get; set; }
+
+    [Parameter]
+    public int Minor { get; set; }
+}

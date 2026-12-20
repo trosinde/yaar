@@ -19,6 +19,8 @@ public class ProjectSettingsInput
     public string ModelEndpoint { get; set; } = "";
     public string NewApiKey { get; set; } = "";
     public int PollMinutes { get; set; } = 15;
+    public bool AutoReview { get; set; }
+    public bool WebhookActive { get; set; }
 }
 
 /// <summary>Result of "Test connection" of one project.</summary>
@@ -89,6 +91,8 @@ public sealed partial class ProjectStore(WebDb db, UserManager<WebUser> users, S
         project.CodeRepositories = string.Join('\n', Lines(input.CodeRepositories));
         project.ModelEndpoint = input.ModelEndpoint.Trim();
         project.PollMinutes = Math.Clamp(input.PollMinutes, 1, 1440);
+        project.AutoReview = input.AutoReview;
+        project.WebhookActive = input.WebhookActive && project.ProtectedWebhookSecret is not null;
         if (!string.IsNullOrWhiteSpace(input.NewToken))
         {
             project.ProtectedToken = _secrets.Protect(input.NewToken.Trim());
@@ -101,6 +105,17 @@ public sealed partial class ProjectStore(WebDb db, UserManager<WebUser> users, S
 
         await _db.SaveChangesAsync().ConfigureAwait(false);
         await AuditAsync(by, $"saved settings of {project.Name}").ConfigureAwait(false);
+    }
+
+    /// <summary>A new webhook secret for the project, stored encrypted; returned once to be shown.</summary>
+    public async Task<string> NewWebhookSecretAsync(WebProject project, string by)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        var secret = WebhookReceiver.NewSecret();
+        project.ProtectedWebhookSecret = _secrets.Protect(secret);
+        await _db.SaveChangesAsync().ConfigureAwait(false);
+        await AuditAsync(by, $"made a new webhook secret for {project.Name}").ConfigureAwait(false);
+        return secret;
     }
 
     /// <summary>Deletes a project and its memberships; the rules stay in the rule repository.</summary>

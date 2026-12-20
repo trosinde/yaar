@@ -1,0 +1,18 @@
+# End-to-end tests only (change add-web-review): a fake Azure DevOps and a fake model endpoint next to YADE Web, and the
+# bare repositories of make-repos.sh at /e2e. Use together with deploy/web/docker-compose.yml:
+#   docker compose -f deploy/web/docker-compose.yml -f tests/Yade.Web.EndToEnd/docker-compose.e2e.yml up -d --build
+services:
+  yade-web:
+    depends_on:
+      - fake
+    volumes:
+      - ${YADE_E2E_REPOS:-/tmp/yade-e2e}:/e2e
+
+  fake:
+    image: python:3.13-slim
+    command: ["python", "-u", "/fake/fake.py"]
+    environment:
+      SOURCE_COMMIT: ${SOURCE_COMMIT:-}
+      TARGET_COMMIT: ${TARGET_COMMIT:-}
+    volumes:
+      - ../../tests/Yade.Web.EndToEnd/fake:/fake:ro
