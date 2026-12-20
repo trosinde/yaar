@@ -51,7 +51,7 @@ public sealed class WebhookTests : IAsyncDisposable
         var caRequest = new CertificateRequest("CN=YADE Test CA", caKey, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
         caRequest.CertificateExtensions.Add(new X509BasicConstraintsExtension(true, false, 0, true));
         using var ca = caRequest.CreateSelfSigned(now.AddDays(-1), now.AddYears(5));
-        var request = CertificateRequest.LoadSigningRequestPem(csr, HashAlgorithmName.SHA256, CertificateRequestLoadOptions.UnsafeLoadCertificateExtensions);
+        var request = CertificateRequest.LoadSigningRequestPem(csr, HashAlgorithmName.SHA256, CertificateRequestLoadOptions.UnsafeLoadCertificateExtensions, RSASignaturePadding.Pkcs1);
         using var signed = request.Create(ca, now.AddMinutes(-5), now.AddYears(1), [9, 8, 7, 6, 5, 4, 3, 2]);
         var certificateFile = Path.Join(folder, "yade-web.cer");
         var chainFile = Path.Join(folder, "chain.pem");

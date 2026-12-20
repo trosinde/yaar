@@ -57,7 +57,7 @@ public sealed class CertificateStoreTests : IDisposable
         var caRequest = new CertificateRequest("CN=YADE Test CA", caKey, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
         caRequest.CertificateExtensions.Add(new X509BasicConstraintsExtension(true, false, 0, true));
         using var ca = caRequest.CreateSelfSigned(now.AddDays(-1), now.AddYears(5));
-        var request = CertificateRequest.LoadSigningRequestPem(pem, HashAlgorithmName.SHA256, CertificateRequestLoadOptions.UnsafeLoadCertificateExtensions);
+        var request = CertificateRequest.LoadSigningRequestPem(pem, HashAlgorithmName.SHA256, CertificateRequestLoadOptions.UnsafeLoadCertificateExtensions, RSASignaturePadding.Pkcs1);
         using var signed = request.Create(ca, now.AddMinutes(-5), now.AddYears(1), [1, 2, 3, 4, 5, 6, 7, 8]);
 
         var problem = store.Import(Encoding.ASCII.GetBytes(signed.ExportCertificatePem()), Encoding.ASCII.GetBytes(ca.ExportCertificatePem()), now);
