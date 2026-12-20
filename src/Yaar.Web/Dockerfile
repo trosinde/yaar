@@ -16,7 +16,7 @@ RUN dotnet restore src/Yaar.Web/Yaar.Web.csproj
 RUN dotnet publish src/Yaar.Web/Yaar.Web.csproj -c Release --no-restore -o /app -p:Version=$VERSION
 
 # Alpine: its git is 2.44 or newer, which the repository cache needs (--no-lazy-fetch); the Ubuntu image ships 2.43.
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-alpine@sha256:9dd98219c969bce690111b002347724bbcb903c4604ec3bd09b452ed640b816a
+FROM mcr.microsoft.com/dotnet/aspnet:11.0-alpine@sha256:2ed709f1f77e0d3fd033bbf28d8b183ad636e0fe7aae11eb6a58c78b5d5ea11c
 RUN apk upgrade --no-cache \
     && apk add --no-cache git curl icu-libs \
     && adduser -D -u 10001 -s /sbin/nologin yaar \
