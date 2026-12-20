@@ -49,6 +49,24 @@ public sealed class Browser : IAsyncDisposable
         return await context.NewPageAsync();
     }
 
+    /// <summary>Every style sheet and script of the page arrives with content, and the style is applied. The pages render on the
+    /// server and work without them, so without this check an image that serves them empty passes every other test.</summary>
+    public static async Task ExpectStylesAndScriptsAsync(IPage page)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        var files = await page.EvaluateAsync<string[]>(
+            "() => [...document.querySelectorAll('link[rel=stylesheet][href], script[src]')].map(e => e.href || e.src)");
+        Assert.NotEmpty(files);
+        foreach (var file in files)
+        {
+            var response = await page.APIRequest.GetAsync(file);
+            Assert.True(response.Ok, $"{file}: HTTP {response.Status}");
+            Assert.True((await response.BodyAsync()).Length > 0, $"{file} is empty");
+        }
+
+        await Assertions.Expect(page.Locator("body")).ToHaveCSSAsync("font-size", "14px");
+    }
+
     public static async Task SignInAsync(IPage page, string user, string password)
     {
         ArgumentNullException.ThrowIfNull(page);

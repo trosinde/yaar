@@ -23,6 +23,8 @@ RUN apk upgrade --no-cache \
     && mkdir -p /data \
     && chown yaar:yaar /data
 COPY --from=build /app /app
+# The content root is the working folder: without it ASP.NET looks for wwwroot in / and serves CSS and scripts empty.
+WORKDIR /app
 COPY src/Yaar.Web/yaar-web.sh /usr/local/bin/yaar-web
 RUN chmod 0755 /usr/local/bin/yaar-web
 ENV YAAR_WEB_DATA=/data \

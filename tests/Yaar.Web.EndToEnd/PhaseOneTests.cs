@@ -21,6 +21,7 @@ public sealed partial class PhaseOneTests : IAsyncDisposable
         await admin.GotoAsync("/admin/users");
         await Assertions.Expect(admin).ToHaveURLAsync(SetupUrl());
         await Assertions.Expect(admin.GetByRole(AriaRole.Heading, new() { Name = "Create the first server admin" })).ToBeVisibleAsync();
+        await Browser.ExpectStylesAndScriptsAsync(admin);
         await admin.GetByLabel("User name", new() { Exact = true }).FillAsync("admin");
         await admin.GetByLabel("Display name", new() { Exact = true }).FillAsync("Ada Admin");
         await admin.GetByLabel("Password", new() { Exact = true }).FillAsync(Browser.AdminPassword);
