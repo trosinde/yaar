@@ -56,7 +56,7 @@ nothing. **Start review** runs as a job: you can leave the page. Each pull reque
 clean, the number of findings, or the error; the number of the pull request opens its findings. **Stop** ends the run;
 reviews finished before stay saved. While the run goes on you can open other pages: a bar above them leads back.
 
-**Usage statistics** go to the rule repository right after the run: one push to the branch `yade-stats` per run, so
+**Usage statistics** go to the rule repository right after the run: one push to the branch `yaar-stats` per run, so
 the costs in Reporting › Costs include it for the whole team. Without network or rights they stay on this computer and
 the daily collection ([chapter 9](09-automation.md)) tries again; the run itself is never marked as failed for it.
 
@@ -73,7 +73,7 @@ in that pull request, the PR or title the findings of the whole pull request –
 minor with the number of findings · × not run · ° rule in observe · **Hits**: pull requests with a finding / pull
 requests checked. **Full matrix** shows every pull request and every rule in one wide table per category; **Only hits**
 goes back. The command line also writes the overview as
-a page for the browser (`yade review overview --open`).
+a page for the browser (`yaar review overview --open`).
 
 ## Going through findings
 
@@ -106,7 +106,7 @@ pull request again.
 ## Working on the same pull requests as a team
 
 When several people go through the findings, each sees what the others decided. Every decision – posted, wrong or
-skipped, with the reason – goes to the branch `yade-stats` of the rule repository, together with your name in Azure DevOps
+skipped, with the reason – goes to the branch `yaar-stats` of the rule repository, together with your name in Azure DevOps
 and the time. No code and no finding text go there. Everyone who opens the findings of that pull request then sees them:
 
 - The column **State** shows the decision, and the name when someone else made it: `wrong · Demo Reviewer`. The tooltip
@@ -114,7 +114,7 @@ and the time. No code and no finding text go there. Everyone who opens the findi
   exception."
 - **Go through** starts at the first open finding and moves over the decided ones; To do and the tray count only the open
   ones. The buttons are off for a decided finding until you press **Change decision** (C).
-- A YADE comment that is already on the pull request at the place of a finding counts as posted, also when it came from
+- A YAAR comment that is already on the pull request at the place of a finding counts as posted, also when it came from
   the pipeline. **Post** never posts the same comment twice; it says "Already on pull request 42." instead.
 - Two people who decide the same finding differently: the newer decision counts, the list shows `⚠ different decisions`.
 - Each of you reviews the pull request on your own computer, so the model may put the same finding one or two lines
@@ -131,20 +131,20 @@ repository untick **Share decisions with the team** in the project settings; the
 Select a decided finding, press **Change decision** (C) and then P, F or S. Changing a decision of someone else asks
 first ("Marked wrong by Demo Reviewer … Change to posted?") and needs a reason. What the old decision did is taken back:
 
-| Before | After | What YADE does |
+| Before | After | What YAAR does |
 |---|---|---|
 | posted | wrong or skip | answers the comment "Withdrawn: <reason>" and closes its thread; the comment is not deleted |
 | wrong | post or skip | deletes the test case that "wrong" added and publishes the deletion with the next review feedback |
 | skipped | post or wrong | posts the comment or adds the test case, as for an open finding |
 
-The old decision stays in the history on `yade-stats`; the newest one counts, also for the precision in the reports.
+The old decision stays in the history on `yaar-stats`; the newest one counts, also for the precision in the reports.
 
 ## Why a finding is wrong
 
 **Wrong** opens a field for your comment: say in a sentence or two why the finding is wrong, for example "The caller logs the
 exception." **Save as false positive** (Ctrl+Enter) stores it, **Cancel** (Esc) goes back.
 
-YADE writes a file into `evaluation/feedback/<rule>/` of the rule repository: the place in the pull request, what the rule said
+YAAR writes a file into `evaluation/feedback/<rule>/` of the rule repository: the place in the pull request, what the rule said
 and your comment – no code and not your name, but everyone with access to the repository can read it. Then it brings the file to the
 rule branch by itself, through a pull request that completes on its own like gym results; the line below the buttons says when
 it is there. Go on with the next finding meanwhile.
@@ -168,10 +168,10 @@ The catch block swallows the InvalidOperationException of Process(), so a failin
 
 **Fix:** Log the InvalidOperationException with the order, or remove the catch block.
 
-[Rule DEMO-001 in the wiki](https://…/?pagePath=/code/DEMO-001) · YADE · rules at 0123456789ab
+[Rule DEMO-001 in the wiki](https://…/?pagePath=/code/DEMO-001) · YAAR · rules at 0123456789ab
 ```
 
-The line stands in a code block. YADE checks without a model that it really stands in the file and that the text names
+The line stands in a code block. YAAR checks without a model that it really stands in the file and that the text names
 something of the code there; the line number follows the quoted line. If something is missing, the model is asked once more.
 If it still quotes no real line, the finding stays and says **"The model quoted no line that stands in the file. Check the
 place before you post."** – the comment then has no code block.
@@ -179,5 +179,5 @@ place before you post."** – the comment then has no code block.
 ## Without a click
 
 Reviews can run on a schedule, and findings of released rules can be posted for the authors you allow:
-[Automation and posting](09-automation.md). In the build pipeline, `yade review pipeline` runs the released rules on
+[Automation and posting](09-automation.md). In the build pipeline, `yaar review pipeline` runs the released rules on
 every pull request: [Pull request check in the pipeline](14-pipeline.md).

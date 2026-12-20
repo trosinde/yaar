@@ -25,7 +25,7 @@
     <!-- Version: a release build passes -p:Version=<tag>; local builds are 0.0.0-dev. -->
     <Version Condition="'$(Version)' == ''">0.0.0-dev</Version>
     <Authors>Thorsten Rosin</Authors>
-    <Product>YADE</Product>
+    <Product>YAAR</Product>
     <Company>Thorsten Rosin</Company>
     <Copyright>© Thorsten Rosin</Copyright>
     <NeutralLanguage>en</NeutralLanguage>

@@ -1,13 +1,13 @@
 schema: spec-driven
 
 context: |
-  YADE (Yet Another Digital Expert): reviews pull requests against rules with large language models, one model
+  YAAR (Yet Another AI Reviewer): reviews pull requests against rules with large language models, one model
   per rule, and measures rules in a gym before they review real pull requests.
-  - Concept: docs/konzept/yade-konzept.md (German).
+  - Concept: docs/konzept/yaar-konzept.md (German).
   - Platform: .NET 10. Core as a command-line tool; local use from OpenCode or GitHub Copilot CLI, pipeline use
     without them; a .NET tray app comes last.
   - Rules: the existing rule repository format (one Markdown file per rule under rules/<category>/, front matter
-    id, title, enabled, level, severity critical|major|minor, tags, sources, applies_to), plus optional YADE fields
+    id, title, enabled, level, severity critical|major|minor, tags, sources, applies_to), plus optional YAAR fields
     model, status (draft, observe, released, deprecated), sets. Rules live in their own repository.
   - Model access: one API key, OpenAI-format endpoint, models of several vendors. Costs are estimated from tokens.
   - No project data anywhere: only synthetic demo data under demo/, placeholders such as

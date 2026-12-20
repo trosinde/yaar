@@ -1,6 +1,6 @@
 {
   "baseUrl": "https://llm.example.local/v1",
-  "apiKeyEnv": "YADE_API_KEY",
+  "apiKeyEnv": "YAAR_API_KEY",
   "prices": {
     "model-a": { "inputPerMillion": 1.0, "outputPerMillion": 4.0 },
     "model-b": { "inputPerMillion": 0.2, "outputPerMillion": 0.8 }

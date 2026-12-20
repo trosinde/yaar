@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Incomplete pull requests
-YADE SHALL accept pull requests from Azure DevOps that lack optional fields and SHALL name the pull request and the
+YAAR SHALL accept pull requests from Azure DevOps that lack optional fields and SHALL name the pull request and the
 field when a required one is missing.
 
 #### Scenario: Merge commit missing in the list
@@ -13,7 +13,7 @@ field when a required one is missing.
 - **THEN** the error names the pull request id and `targetRefName`
 
 #### Scenario: Review without merge commits
-- **WHEN** `yade review run` is started for a pull request without merge commits
+- **WHEN** `yaar review run` is started for a pull request without merge commits
 - **THEN** it stops before cloning and says the merge is not computed yet
 
 ### Requirement: Access check independent of pull requests

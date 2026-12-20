@@ -7,7 +7,7 @@ The glyph lives in a 24 × 24 frame on the tile `x 1, y 1, 22 × 22, radius 5`, 
 - white stroke 2.7, round caps and joins.
 
 `TrayIcon.CreateIcon` scales it with `size / 24` (GDI+ `DrawLines`, no font, so it no longer depends on Segoe UI);
-`MainWindow.xaml` uses the same path data in a `Viewbox`; `Assets/yade.ico` is rendered from the same numbers
+`MainWindow.xaml` uses the same path data in a `Viewbox`; `Assets/yaar.ico` is rendered from the same numbers
 (PNG-compressed entries, 16 to 256 px).
 
 ## D2 Status marks unchanged
@@ -17,9 +17,9 @@ dot sits over the end of the long arm; the glyph stays readable because the stem
 ## D3 Everywhere, set explicitly
 Owner feedback: taskbar and start menu kept showing the default icon. So the icon is set at every place instead of
 relying on defaults:
-- `ApplicationIcon` on `YadeManager.exe` and `yade.exe`: Explorer, start menu shortcut (Velopack points it to the
+- `ApplicationIcon` on `YaarManager.exe` and `yaar.exe`: Explorer, start menu shortcut (Velopack points it to the
   exe), task manager, terminal.
-- `Icon` as a WPF resource with the full pack URI (`pack://application:,,,/YadeManager;component/Assets/yade.ico`, so it also resolves when another assembly loads the window, as the screenshot renderer does) on every window: title bar, taskbar button, Alt+Tab.
+- `Icon` as a WPF resource with the full pack URI (`pack://application:,,,/YaarManager;component/Assets/yaar.ico`, so it also resolves when another assembly loads the window, as the screenshot renderer does) on every window: title bar, taskbar button, Alt+Tab.
 - Notifications without a stock icon (`ToolTipIcon.None`), so Windows shows the tray icon in them.
 - Velopack `--icon` for `Setup.exe`, `Update.exe` and the entry under "Installed apps".
 - Explorer caches icons per path, and the start menu shortcut keeps its path across updates. After install and

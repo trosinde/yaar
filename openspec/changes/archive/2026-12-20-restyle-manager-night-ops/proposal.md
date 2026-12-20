@@ -35,7 +35,7 @@ point it out, and a fixed test checks every screen in every pull request.
 _None._ Behaviour of the pages stays; only look and shell layout change.
 
 ## Impact
-- Code: `src/Yade.Manager` (themes, styles, main window, views, tray icon, app start), `tools/Screenshots`.
-- Tests: `tests/Yade.Manager.Tests/DesignGuidelineTests.cs`.
+- Code: `src/Yaar.Manager` (themes, styles, main window, views, tray icon, app start), `tools/Screenshots`.
+- Tests: `tests/Yaar.Manager.Tests/DesignGuidelineTests.cs`.
 - Docs: `docs/design/`, `docs/decisions.md` (65), `docs/manual/04-the-window.md`, `CLAUDE.md`, `openspec/config.yaml`.
 - CI: `.github/workflows/ci.yml` step "UI guideline (all screens)".

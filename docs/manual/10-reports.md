@@ -26,17 +26,17 @@ The report shows:
 - the share of pull requests with critical or major findings, findings per reviewed pull request, **fixed before merge**
   and the cost,
 - pull requests per month by their worst finding (red critical, yellow major, grey minor, green clean),
-- findings by level – L1 and L2 can be left to YADE; L3 and L4 show where architects are still needed,
+- findings by level – L1 and L2 can be left to YAAR; L3 and L4 show where architects are still needed,
 - hotspots by folder – or, with teams in the project settings, **Group by** team: findings and pull requests per team
   (files of no team as "no team") –, a table by rule with the share of findings you confirmed, and the most notable
   pull requests.
 
-**Fixed before merge** looks at the completed pull requests that YADE also reviewed at an earlier commit – for example
+**Fixed before merge** looks at the completed pull requests that YAAR also reviewed at an earlier commit – for example
 by the automation while the pull request was open. Of the findings of the released rules in those earlier commits, it
 counts how many were gone at the merge: no finding of the same rule in the same file within three lines. A finding seen
 in several commits counts once. The card says on how many pull requests the number rests; the table by rule has the
 same column. A pull request reviewed only once does not count, so the number needs reviews while pull requests are open.
-YADE keeps one review per commit and pull request, at most 20.
+YAAR keeps one review per commit and pull request, at most 20.
 
 **Compare periods** also reads the period of the same length directly before – from the saved reviews only, nothing is
 reviewed for it. The cards then say how the share with critical or major changed ("▼ 9 pts against 2026-09-01 –
@@ -59,8 +59,8 @@ Per rule in review: reviews, how often it was applicable (a changed file matched
 your decisions (posted / wrong / skipped) with the **precision** posted ÷ (posted + wrong), and the cost. **Read comment
 threads** adds the state of the posted comments in Azure DevOps (fixed, won't fix, active); threads that are still
 active or "won't fix" appear in the checklist of an observe rule as a hint to read them before you decide. **Collect
-statistics now** moves the usage records of this computer into the rule repository's branch `yade-stats` (as
-`yade stats collect`); the line below the filters says how many are not collected yet.
+statistics now** moves the usage records of this computer into the rule repository's branch `yaar-stats` (as
+`yaar stats collect`); the line below the filters says how many are not collected yet.
 
 | Mark | When |
 |---|---|
@@ -74,7 +74,7 @@ release; the report counts the period you chose, so its numbers can be lower.
 
 The panel on the right shows the checklist of the selected observe rule with **Release as released** and **Back to
 gym**. It is a hint, not a gate: releasing a rule that is not ready asks first. The thresholds are your team's, in
-`yade.json` of the rule repository, so everybody decides with the same numbers:
+`yaar.json` of the rule repository, so everybody decides with the same numbers:
 
 ```json
 "release": {
@@ -87,14 +87,14 @@ gym**. It is a hint, not a gate: releasing a rule that is not ready asks first. 
 
 ## Review coverage
 
-How many completed pull requests had a human review – and what did YADE find where nobody looked?
+How many completed pull requests had a human review – and what did YAAR find where nobody looked?
 
-![Review coverage: 7 completed pull requests, 57 % with a review of the group Demo Architects, pull requests per month with and without a review of the group, and the pull requests merged without such a review where YADE found critical or major](images/coverage.png)
+![Review coverage: 7 completed pull requests, 57 % with a review of the group Demo Architects, pull requests per month with and without a review of the group, and the pull requests merged without such a review where YAAR found critical or major](images/coverage.png)
 
 **Reviewer group** is a group of Azure DevOps, picked from the groups that voted in the period (or typed, for example
 `[Demo]\Architecture`); it is kept per project. Without a group the card says **With a human review**. A pull request counts as reviewed when the group voted, or someone voted for it; without a group, any vote but
-the author's counts. **Mine** keeps only your own pull requests. Per month: with a review of the group, or YADE only. The
-table lists pull requests merged without such a review where YADE found critical or major, with their folder and, with
+the author's counts. **Mine** keeps only your own pull requests. Per month: with a review of the group, or YAAR only. The
+table lists pull requests merged without such a review where YAAR found critical or major, with their folder and, with
 teams in the project settings, their team. Persons are not ranked.
 
 ## Costs
@@ -102,7 +102,7 @@ teams in the project settings, their team. Persons are not ranked.
 What do rule execution and training cost, per month and per year, and what is to be expected – for everyone who works
 with the rule repository, not only this computer.
 
-The page reads the usage statistics of the branch `yade-stats` and the gym results under `evaluation/results/` of the
+The page reads the usage statistics of the branch `yaar-stats` and the gym results under `evaluation/results/` of the
 rule branch. It fetches them when it opens, at most every five minutes; **Refresh** fetches at once. The line under the
 title says when the data was read and how many notes of this computer are not pushed yet (they count all the same).
 When the rule repository cannot be reached, the page shows the last data with a warning instead of only your own.
@@ -124,7 +124,7 @@ How it projects: execution takes the mean of the last three full months; trainin
 last three full months × the training cost per created rule. The running month is extrapolated from its days so far.
 Below 14 days of data there is no projection. All amounts are estimates from tokens and the price list
 (`models.json`); calls of GitHub Copilot models are counted but not priced. Not included: grouping review comments
-into rule candidates in OpenCode (Train › New rules) runs outside YADE; only measuring the drafts in the gym is counted.
+into rule candidates in OpenCode (Train › New rules) runs outside YAAR; only measuring the drafts in the gym is counted.
 
 **Export Markdown and CSV** writes both files into the folder `reports` next to `projects.json` and opens the Markdown
 file.

@@ -12,7 +12,7 @@ pull request's current commit has none. A wrong secret SHALL be answered with 40
 
 ### Requirement: Certificate signed by IT
 Server admins SHALL download a signing request made with the key of the server and SHALL import the signed certificate
-with its chain. YADE SHALL refuse a certificate of another key with "The certificate does not belong to the key of this
+with its chain. YAAR SHALL refuse a certificate of another key with "The certificate does not belong to the key of this
 server. Send the signing request of this server to IT." and SHALL use an accepted one without a restart.
 
 #### Scenario: Import
@@ -20,9 +20,9 @@ server. Send the signing request of this server to IT." and SHALL use an accepte
 - **THEN** the page says "The signed certificate is in use." and HTTPS presents it at once and after a restart
 
 ### Requirement: Usage statistics every day
-YADE Web SHALL collect the usage of the reviews of each project once a day into the branch `yade-stats` of its rule
+YAAR Web SHALL collect the usage of the reviews of each project once a day into the branch `yaar-stats` of its rule
 repository.
 
 #### Scenario: Daily run
 - **WHEN** a day has passed since the last collection of a project with saved reviews
-- **THEN** the usage records are pushed to `yade-stats`
+- **THEN** the usage records are pushed to `yaar-stats`

@@ -7,7 +7,7 @@ The rule templates of the rule repository, kept in the current rule format (deci
 ## Requirements
 
 ### Requirement: Rule template in the current format
-YADE SHALL write the rule template in `templates/` from the current rule format, SHALL keep the text between the own
+YAAR SHALL write the rule template in `templates/` from the current rule format, SHALL keep the text between the own
 markers, and SHALL keep a hand-written template as a copy before it replaces it.
 
 #### Scenario: Own text
@@ -19,7 +19,7 @@ markers, and SHALL keep a hand-written template as a copy before it replaces it.
 - **THEN** the update keeps its name, writes the old text to `<name>.previous.md` and says so
 
 ### Requirement: Category instructions
-YADE SHALL add a section with the id prefix to `templates/categories.md` for every category of a rule that has none,
+YAAR SHALL add a section with the id prefix to `templates/categories.md` for every category of a rule that has none,
 SHALL never change an existing section, and SHALL name the categories without instructions.
 
 #### Scenario: New category

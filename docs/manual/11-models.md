@@ -19,23 +19,23 @@ assistant:
 - **API key** – paste it; **Save** stores it encrypted for your Windows user, never in a repository, and it is never shown.
   The line below the field says where the key comes from; an environment variable with the key variable's name takes
   precedence over the stored key. **Clear key** removes the stored key.
-- **Key variable** – the name of the environment variable that may hold the key (default `YADE_API_KEY`, saved with
+- **Key variable** – the name of the environment variable that may hold the key (default `YAAR_API_KEY`, saved with
   **Save** as `apiKeyEnv` in `models.json`). A key stored for the old name is not moved: enter it again.
 
-An imported settings file can bring another endpoint. Then YADE does not use your stored key there by itself: the endpoint
+An imported settings file can bring another endpoint. Then YAAR does not use your stored key there by itself: the endpoint
 arrives switched off until you have looked at the address, chosen the source again and saved.
 
 Settings › **Models** tests the models: **Check models** lists them and sends each endpoint model a tiny question. With GitHub
 Copilot, **Sign in to GitHub Copilot** signs you in once per computer, with a code in the browser.
 
 With **both**, the endpoint is used first. Only when an endpoint call fails – its budget is used up, the network is
-gone, a time-out – YADE asks the same model through your Copilot license. A wrong answer of a model is not retried
+gone, a time-out – YAAR asks the same model through your Copilot license. A wrong answer of a model is not retried
 elsewhere.
 
 ## Without model access
 
 Key and GitHub Copilot are both optional. Choose **None for now** under Settings › **Model source**, or leave the key or the
-sign-in out. Then YADE hides every button that would call a model and says so in one line, "No model access: reviews and
+sign-in out. Then YAAR hides every button that would call a model and says so in one line, "No model access: reviews and
 training are off.", with **Set up model access**.
 
 | | with model access | without |
@@ -51,11 +51,11 @@ As soon as a key is stored or GitHub Copilot is signed in, the buttons are back,
 not answer or refuses the key is something else: the buttons stay and the call says what is wrong.
 
 Results of a review stay on the computer that made it. Without model access you therefore see no findings of your
-colleagues in the YADE Manager; in YADE Web you do.
+colleagues in the YAAR Manager; in YAAR Web you do.
 
 ## The same model from both sources
 
-A rule keeps the model it was released with. If that source is not set up on a computer, YADE uses the **same model
+A rule keeps the model it was released with. If that source is not set up on a computer, YAAR uses the **same model
 from the other source**: `copilot/claude-sonnet-5.5` and `azure_ai/claude-sonnet-5-5` count as the same model (the
 part after the last `/`, ignoring upper/lower case and `.`, `_`, `-`). So you can measure with your Copilot license and
 the pipeline runs the rule through the endpoint.
@@ -67,7 +67,7 @@ their price in USD per million tokens (input and output):
 
 ![Settings › Models: the model check and below the line the prices of model-a, model-b, gpt-4.1-mini and gpt-4.1 per million input and output tokens](images/settings-prices.png)
 
-**Update pricing** fills the public list price of every model YADE knows (Anthropic and OpenAI models, also behind a
+**Update pricing** fills the public list price of every model YAAR knows (Anthropic and OpenAI models, also behind a
 provider prefix such as `azure_ai/`), as of the date in the column **Source**. These are list prices of the standard
 tier – an order of magnitude; your company's agreement, Azure region or cached tokens can differ. Models without a list
 price are named; GitHub Copilot models get none, because the Copilot plan bills them by premium requests.

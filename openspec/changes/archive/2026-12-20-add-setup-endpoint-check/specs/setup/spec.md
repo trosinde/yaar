@@ -12,7 +12,7 @@ The model endpoint SHALL accept the host alone and SHALL reduce known vendor pat
 - **THEN** the stored endpoint is `https://llm.example.local/v1`
 
 ### Requirement: Model check in setup
-`yade setup` SHALL send every listed model a tiny request and SHALL print per model OK or FAIL with the reason and the
+`yaar setup` SHALL send every listed model a tiny request and SHALL print per model OK or FAIL with the reason and the
 number of available models.
 
 #### Scenario: One model fails
@@ -24,7 +24,7 @@ number of available models.
 - **THEN** setup says the host name cannot be resolved (DNS) and that the company network or VPN is the usual cause
 
 ### Requirement: First project with the dialogue
-`yade setup` SHALL add the first project with the guided dialogue of `yade projects add`.
+`yaar setup` SHALL add the first project with the guided dialogue of `yaar projects add`.
 
 #### Scenario: First project
 - **WHEN** no project exists and a name is given

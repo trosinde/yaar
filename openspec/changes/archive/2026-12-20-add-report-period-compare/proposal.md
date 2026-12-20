@@ -13,7 +13,7 @@ reconciliation of plan and software (owner, 20.12.2026).
 - "Rule changes in the period": commits of the rule repository that changed a rule file, below the monthly chart.
 - Markdown export with a section "Compared with …". Decision 91, roadmap 11o.
 
-Not part of it: the command line (`yade report quality` gets `--compare` once add-report-cli is merged), YADE Web.
+Not part of it: the command line (`yaar report quality` gets `--compare` once add-report-cli is merged), YAAR Web.
 
 ## Capabilities
 

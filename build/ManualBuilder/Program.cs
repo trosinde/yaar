@@ -14,7 +14,7 @@ using Markdig.Syntax.Inlines;
 // screenshots as visible placeholders, links between chapters rewritten to anchors inside the document, links to
 // other documents of the repository ("../gym.md") rewritten to their page on GitHub.
 // Exit code 0 = written, 1 = error, 2 = wrong usage.
-namespace Yade.ManualBuilder;
+namespace Yaar.ManualBuilder;
 
 public static partial class Program
 {
@@ -200,7 +200,7 @@ public static partial class Program
     [GeneratedRegex(@"^\.\./([A-Za-z0-9_-][A-Za-z0-9_./-]*\.md(?:#[A-Za-z0-9_-]+)?)$")]
     private static partial Regex RepositoryLink();
 
-    private const string RepositoryUrl = "https://github.com/trosinde/yade/blob/main/docs/";
+    private const string RepositoryUrl = "https://github.com/trosinde/yaar/blob/main/docs/";
 
     private const string Template = """
         <!doctype html>
@@ -231,7 +231,7 @@ public static partial class Program
         @page {
           size: A4;
           margin: 20mm 18mm 22mm 20mm;
-          @bottom-left { content: "YADE – User Manual"; font: 8pt "Segoe UI", Arial, sans-serif; color: #666; }
+          @bottom-left { content: "YAAR – User Manual"; font: 8pt "Segoe UI", Arial, sans-serif; color: #666; }
           @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 8pt "Segoe UI", Arial, sans-serif; color: #666; }
         }
         @page :first { @bottom-left { content: none; } @bottom-right { content: none; } }

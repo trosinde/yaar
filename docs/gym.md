@@ -3,7 +3,7 @@
 Before a rule reviews real pull requests, the gym measures whether it finds what it should.
 
 ```text
-yade gym measure <root> <rule-id> [--models <id,id>] [--runs <n>] [--parallel <n>] [--models-file <file>] [--cache <dir>]
+yaar gym measure <root> <rule-id> [--models <id,id>] [--runs <n>] [--parallel <n>] [--models-file <file>] [--cache <dir>]
 ```
 
 `<root>` is the rule repository. Exit code 0 when at least one model passes gate 1, 1 otherwise, 2 for usage errors.
@@ -24,23 +24,23 @@ By default `gym measure` saves money:
 ## Showing a result again
 
 ```text
-yade gym show <root> <rule-id> [--list]
+yaar gym show <root> <rule-id> [--list]
 ```
 
 prints the last measurement as one table from its result file, without any model call: one row per model with the
 boxes per case, total percent, gate 1, cost in USD and mean time, then the total cost and the proposal. A cost the
 measurement could not compute (no price then) is computed from today's prices in the model settings and marked `≈`.
 `--list` lists every measurement of the rule, newest first, with date, proposal and percent per model. The skill
-`yade-gym-results` does this for "show the gym results of API-001".
+`yaar-gym-results` does this for "show the gym results of API-001".
 
 ## Progress and several measurements
 
 `gym measure` prints one line per model call while it runs, e.g.
 `[7/40] model-a · bad: exception swallowed · run 3/5 · hit · 2.1 s · about 2 min left`, and the view at the end.
-Each measurement also writes a status file (`%LOCALAPPDATA%\yade\gym-runs`, or `YADE_GYM_RUNS`, or `--runs-dir`).
+Each measurement also writes a status file (`%LOCALAPPDATA%\yaar\gym-runs`, or `YAAR_GYM_RUNS`, or `--runs-dir`).
 
 ```text
-yade gym status [<root>]
+yaar gym status [<root>]
 ```
 
 shows running measurements and those of the last day: rule, progress, start, time left, state (running, finished,
@@ -94,7 +94,7 @@ back.
 
 Unknown fields and text between the fields are ignored. Example: `demo/evaluation/expected-findings.md`.
 
-## Settings in `yade.json`
+## Settings in `yaar.json`
 
 ```json
 { "gym": { "minBadCases": 1, "minGoodCases": 1, "models": ["cheap-model", "medium-model", "strong-model"] } }
@@ -102,7 +102,7 @@ Unknown fields and text between the fields are ignored. Example: `demo/evaluatio
 
 - A rule needs at least `minBadCases` bad and `minGoodCases` good cases (default 1 and 1).
 - Models measured: `--models`, else `gym.models` plus the rule's own `model`, else only the rule's `model`. Every id
-  must be in the catalog (`yade models list`); an unknown id stops before any call.
+  must be in the catalog (`yaar models list`); an unknown id stops before any call.
 
 ## What the model gets
 
@@ -114,7 +114,7 @@ must be `{"findings":[{"file":…,"line":…,"code":…,"message":…,"fix":…}
 
 The prompt ends with what each finding must say: the quoted line (`code`), why this place breaks the rule (`message`) and
 the concrete change (`fix`). It wins over the section `## Finding` of a rule, so existing rules need no edit. After the
-answer YADE checks without a model (`CodeReference`):
+answer YAAR checks without a model (`CodeReference`):
 
 - the quoted line stands in the file (spaces do not count; the line number follows the quote, the nearest one when the line
   stands there more than once),
@@ -127,7 +127,7 @@ Gate 1 and gate 2 count as before, by file and line. The result file says `corre
 never the code itself.
 
 `promptVersion` in the result file is the version of the prompt. Results of an older version are offered for measuring again
-(`yade rules list`: `measure again (older prompt)`); they do not block a release.
+(`yaar rules list`: `measure again (older prompt)`); they do not block a release.
 
 ## Gate 1 and view
 
@@ -151,12 +151,12 @@ The result file holds every run with hit, findings, tokens, cost and time. Commi
 ## Release
 
 ```text
-yade gym classify <root> <rule-id> [--model <id>] [--models-file <file>]
-yade gym release <root> <rule-id> [--status observe|released] [--model <id>] [--level <id>] [--severity <s>] [--no-commit]
-yade gym add-case <root> <rule-id> --name <name> --expect finding|clean --file <path> --from <local file> [--line <n>]
+yaar gym classify <root> <rule-id> [--model <id>] [--models-file <file>]
+yaar gym release <root> <rule-id> [--status observe|released] [--model <id>] [--level <id>] [--severity <s>] [--no-commit]
+yaar gym add-case <root> <rule-id> --name <name> --expect finding|clean --file <path> --from <local file> [--line <n>]
 ```
 
-- **classify** proposes level and severity: it compares the rule with the definitions and examples in `yade.json`
+- **classify** proposes level and severity: it compares the rule with the definitions and examples in `yaar.json`
   (`levels[].definition`, `levels[].examples`, `severities[]`; built-in texts otherwise) and with the up to five most
   similar `observe` or `released` rules (shared tags, then same category). One model call.
 - **release** reads the newest result file. Gate 1: every bad case hit in 4 of 5 runs. Gate 2: no finding on any good
@@ -170,5 +170,5 @@ yade gym add-case <root> <rule-id> --name <name> --expect finding|clean --file <
   sets the status (and level or severity, if given) and commits `Demote <id> to observe`.
 - **add-case** appends a dry-run case, e.g. a false positive from a review as a new good case.
 
-The skill `skills/yade-gym/SKILL.md` walks through measure, improve, classify and release in OpenCode or Copilot CLI;
+The skill `skills/yaar-gym/SKILL.md` walks through measure, improve, classify and release in OpenCode or Copilot CLI;
 copy it into the skill folder of the tool.

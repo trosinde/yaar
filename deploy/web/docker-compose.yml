@@ -1,21 +1,21 @@
-# YADE Web (change add-web-client): docker compose up -d --build
-# Data, keys and the certificate live in the volume yade-data; back it up. No secrets in this file or in .env.
-name: yade
+# YAAR Web (change add-web-client): docker compose up -d --build
+# Data, keys and the certificate live in the volume yaar-data; back it up. No secrets in this file or in .env.
+name: yaar
 
 services:
-  yade-web:
+  yaar-web:
     build:
       context: ../..
-      dockerfile: src/Yade.Web/Dockerfile
-    image: ${YADE_WEB_IMAGE:-yade-web:local}
-    container_name: yade-web
+      dockerfile: src/Yaar.Web/Dockerfile
+    image: ${YAAR_WEB_IMAGE:-yaar-web:local}
+    container_name: yaar-web
     restart: unless-stopped
     ports:
-      - "${YADE_WEB_PORT:-8443}:8443"
+      - "${YAAR_WEB_PORT:-8443}:8443"
     environment:
-      YADE_WEB_HOSTNAME: ${YADE_WEB_HOSTNAME:-localhost}
+      YAAR_WEB_HOSTNAME: ${YAAR_WEB_HOSTNAME:-localhost}
     volumes:
-      - yade-data:/data
+      - yaar-data:/data
 
 volumes:
-  yade-data:
+  yaar-data:

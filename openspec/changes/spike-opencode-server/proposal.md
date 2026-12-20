@@ -2,7 +2,7 @@
 
 ## Why
 
-Owner request of 19.12.2026: the gym card should have a prompt field that improves the rule with the installed YADE skills
+Owner request of 19.12.2026: the gym card should have a prompt field that improves the rule with the installed YAAR skills
 in the manager itself. Today "Improve in OpenCode" opens another program and leaves the prompt on the clipboard; the manager
 learns nothing about the result.
 

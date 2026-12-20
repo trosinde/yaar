@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Yaar.Manager.Core</RootNamespace>
+  </PropertyGroup>
+  <!-- View models of the YAAR Manager (change add-manager-shell, design D1): no WPF, testable on any OS. Only on the
+       application layer (decision 43). -->
+  <ItemGroup>
+    <ProjectReference Include="..\Yaar.Application\Yaar.Application.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Yaar.Manager.Tests" />
+  </ItemGroup>
+</Project>

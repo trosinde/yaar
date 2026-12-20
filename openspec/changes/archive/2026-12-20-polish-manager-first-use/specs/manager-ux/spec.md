@@ -11,7 +11,7 @@ nothing is found.
 
 ### Requirement: Update wiki publishes the examples
 "Update wiki" SHALL write the examples of every rule, write the wiki pages, commit the rule files whose examples
-changed together with the wiki folder and `yade.json`, push the rule branch and name every rule without examples with
+changed together with the wiki folder and `yaar.json`, push the rule branch and name every rule without examples with
 the reason.
 
 #### Scenario: Rule without a good case

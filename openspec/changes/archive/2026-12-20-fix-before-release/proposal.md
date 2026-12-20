@@ -17,4 +17,4 @@ were missing in the list prices.
 ## Impact
 
 - Capability `manager-shell` (delta). Manager views, `ReferencePrices`, `tools/Screenshots`, README, manual chapters 06, 07, 08, 10.
-- Boards: "Train", "Review" of the design canvas "YADE Navigation"; no new screen.
+- Boards: "Train", "Review" of the design canvas "YAAR Navigation"; no new screen.

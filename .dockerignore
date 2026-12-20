@@ -1,4 +1,4 @@
-# Docker build context of YADE Web: only what the image needs.
+# Docker build context of YAAR Web: only what the image needs.
 **/bin/
 **/obj/
 .git/

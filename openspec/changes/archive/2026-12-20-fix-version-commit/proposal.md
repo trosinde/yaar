@@ -1,7 +1,7 @@
 # Proposal: fix-version-commit
 
 ## Why
-The owner's local build prints `yade 0.0.0-dev (built ...)` without the commit. Change `add-version-details` relied on
+The owner's local build prints `yaar 0.0.0-dev (built ...)` without the commit. Change `add-version-details` relied on
 the .NET SDK appending the commit to the informational version; the SDK does that only when its Source Link git reader
 works, and on the owner's computer it silently did not. Without the commit the owner cannot tell which build runs.
 
@@ -13,4 +13,4 @@ works, and on the owner's computer it silently did not. Without the commit the o
 - Without git or outside a checkout the build still succeeds, the version just has no commit.
 
 ## Impact
-`Directory.Build.targets` (new), `docs/development.md`, test. No code change in `yade --version`.
+`Directory.Build.targets` (new), `docs/development.md`, test. No code change in `yaar --version`.

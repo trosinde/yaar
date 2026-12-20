@@ -20,7 +20,7 @@
 #>
 [CmdletBinding(SupportsShouldProcess)]
 param(
-    [string] $Repository = 'trosinde/yade',
+    [string] $Repository = 'trosinde/yaar',
     [switch] $SkipSigning,
     [switch] $SigningOnly,
     [switch] $RenewCertificate
@@ -30,8 +30,8 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'RepositoryState.ps1')
 . (Join-Path $PSScriptRoot 'Test-RepositorySetup.ps1') -Repository $Repository
 
-$CertSubject = 'CN=YADE'
-$CerPath = Join-Path $PSScriptRoot 'signing/Yade.cer'
+$CertSubject = 'CN=YAAR'
+$CerPath = Join-Path $PSScriptRoot 'signing/Yaar.cer'
 $SecretNames = 'SIGNING_PFX_BASE64', 'SIGNING_PFX_PASSWORD'
 
 if ($SkipSigning -and $SigningOnly) { throw 'Use either -SkipSigning or -SigningOnly, not both.' }
@@ -84,7 +84,7 @@ function Set-SigningCertificate {
 
     if ($haveSecrets -and -not $RenewCertificate) {
         if (-not (Test-Path $CerPath)) {
-            Write-Host 'Signing secrets exist but build/signing/Yade.cer is missing – pass -RenewCertificate'
+            Write-Host 'Signing secrets exist but build/signing/Yaar.cer is missing – pass -RenewCertificate'
             return $false
         }
         $pub = [Security.Cryptography.X509Certificates.X509Certificate2]::new($CerPath)
@@ -116,7 +116,7 @@ function Set-SigningCertificate {
     [IO.File]::WriteAllBytes($CerPath, $cert.Export([Security.Cryptography.X509Certificates.X509ContentType]::Cert))
     Write-Host "Signing certificate: created $($cert.Thumbprint) (valid until $($cert.NotAfter.ToString('yyyy-MM-dd'))); secrets set."
     Write-Host "Public certificate written to $CerPath"
-    Write-Host 'Next: commit build/signing/Yade.cer and add the thumbprint to SECURITY.md.'
+    Write-Host 'Next: commit build/signing/Yaar.cer and add the thumbprint to SECURITY.md.'
     $cert.Dispose()
     return $true
 }

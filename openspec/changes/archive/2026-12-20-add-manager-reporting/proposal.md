@@ -1,8 +1,8 @@
 # Proposal: add-manager-reporting
 
 ## Why
-Phase 5 of the YADE Manager (roadmap 11e): the "Reporting" area with the three reports of the design boards –
-quality report, rule effectiveness, review coverage. Source: project document "YADE – Fat Client «YADE Manager»",
+Phase 5 of the YAAR Manager (roadmap 11e): the "Reporting" area with the three reports of the design boards –
+quality report, rule effectiveness, review coverage. Source: project document "YAAR – Fat Client «YAAR Manager»",
 phase 5, and the boards "Quality report", "Rule effectiveness", "Review coverage". Persons are not ranked (section 1
 of the document).
 
@@ -19,11 +19,11 @@ of the document).
   posted comment threads from Azure DevOps (fixed, won't fix, active). Marks: "ready for released", "noisy · back to
   gym", "works", "never applicable", "no finding". Readiness of an observe rule with "Release as released" and "Back
   to gym".
-- **Thresholds** in `yade.json` under `release` (global and per rule): `minPullRequests` (10), `minPrecision` (0.8),
+- **Thresholds** in `yaar.json` under `release` (global and per rule): `minPullRequests` (10), `minPrecision` (0.8),
   `noisyPrecision` (0.7). A hint only: releasing an observe rule as released that is not ready asks "release
   anyway?".
 - **Review coverage**: completed pull requests of a period, those with a vote of the reviewer group (or, without a
-  group, of anyone but the author), per month, and the pull requests merged without such a review where YADE found
+  group, of anyone but the author), per month, and the pull requests merged without such a review where YAAR found
   critical or major, with their path. Comparing human comments with rules comes with roadmap 7.
 - Core: Azure DevOps completed pull requests with reviewers, comment threads. Application: `ReportingService`.
 
@@ -36,6 +36,6 @@ of the document).
 _None._
 
 ## Impact
-- Code: `src/Yade.Core/Review/AzureDevOps.cs`, `src/Yade.Core/YadeConfig.cs`, `src/Yade.Application/ReportingService.cs`,
-  `ReviewService.cs`, `ReviewWorkflow.cs`, `src/Yade.Manager.Core` (pages, release question), `src/Yade.Manager` (views).
+- Code: `src/Yaar.Core/Review/AzureDevOps.cs`, `src/Yaar.Core/YaarConfig.cs`, `src/Yaar.Application/ReportingService.cs`,
+  `ReviewService.cs`, `ReviewWorkflow.cs`, `src/Yaar.Manager.Core` (pages, release question), `src/Yaar.Manager` (views).
 - Tests: application end to end with a fake Azure DevOps (completed pull requests, votes, threads); manager pages.

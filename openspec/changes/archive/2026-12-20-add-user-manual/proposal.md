@@ -2,7 +2,7 @@
 
 ## Why
 The owner found the documentation too technical and of lower quality than his MCP servers (AzDO-mcp): a user without
-experience could not set YADE up from it. The docs were reference notes for developers, with no path from download to
+experience could not set YAAR up from it. The docs were reference notes for developers, with no path from download to
 a first review and no help when something goes wrong.
 
 ## What Changes
@@ -14,9 +14,9 @@ a first review and no help when something goes wrong.
 - `docs/README.md` (table of documents) and `docs/development.md` (build, tests, manual, release, layout, OpenSpec).
 - `docs/guide.md` is replaced by the manual.
 - Manual as PDF: `build/ManualBuilder` (Markdig, same tool as the MCP servers) and `build/Build-Manual.ps1`; CI builds
-  the HTML for every pull request; the release attaches `Yade-Manual-<version>.pdf` and puts it into the zip.
-- Tests keep the manual consistent: links resolve, the index lists every chapter, every `yade …` command exists.
+  the HTML for every pull request; the release attaches `Yaar-Manual-<version>.pdf` and puts it into the zip.
+- Tests keep the manual consistent: links resolve, the index lists every chapter, every `yaar …` command exists.
 
 ## Impact
 `README.md`, `docs/`, `build/ManualBuilder/`, `build/Build-Manual.ps1`, `Directory.Packages.props` (Markdig 1.6.0, build
-tool only, not shipped), `ci.yml`, `release.yml`, `tests/Yade.Cli.Tests/ManualTests.cs`. No product code changes.
+tool only, not shipped), `ci.yml`, `release.yml`, `tests/Yaar.Cli.Tests/ManualTests.cs`. No product code changes.

@@ -13,9 +13,9 @@ Everything else – measuring, releasing, reviewing, reports – works without O
 
 ## Sign-in to Azure DevOps
 
-YADE uses your Windows sign-in to Azure DevOps Server. If that does not work (for example Azure DevOps Services, or a
+YAAR uses your Windows sign-in to Azure DevOps Server. If that does not work (for example Azure DevOps Services, or a
 server outside your domain), create a personal access token with the scope **Code (Read)** – plus **Code (Read &
-write)** if you want to post comments – and put it into the user environment variable `YADE_AZDO_TOKEN`
+write)** if you want to post comments – and put it into the user environment variable `YAAR_AZDO_TOKEN`
 (Windows Settings › System › About › Advanced system settings › Environment Variables). Start the manager again
 afterwards.
 

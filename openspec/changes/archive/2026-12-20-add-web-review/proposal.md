@@ -2,7 +2,7 @@
 
 ## Why
 
-Phase 2 of YADE Web (concept `docs/konzept/yade-web-client.md`, decision 81): reviewers and architects go through the
+Phase 2 of YAAR Web (concept `docs/konzept/yaar-web-client.md`, decision 81): reviewers and architects go through the
 findings of their projects in the browser. Owner decision (19.12.2026): reviewers never start a review – every review by
 hand costs money, especially on pull requests that were reviewed already. They see the results of scheduled reviews (and
 of webhook reviews, phase 4); only admins of a project start one by hand.
@@ -12,7 +12,7 @@ of webhook reviews, phase 4); only admins of a project start one by hand.
 - **Application layer**: `ProjectWorkspace` – the workflows of one project with its own token and API key: rule folder
   (clone and update), model settings, open pull requests of all code repositories, review and save, saved reviews,
   posting, false positives. `GitRunner` takes an environment of its own, so git uses the project's token as access header
-  (`YadeEnvironment` passes it on).
+  (`YaarEnvironment` passes it on).
 - **Jobs in the container**: reviews run in a queue of the server, one after the other, also when the browser is closed;
   page "Jobs" with state and step, reloading itself while one runs.
 - **Scheduled reviews**: per project "Review new pull requests and new commits automatically" with an interval (off by
@@ -27,6 +27,6 @@ of webhook reviews, phase 4); only admins of a project start one by hand.
 ## Impact
 
 - Capability `web-client` (delta). Decision 82, roadmap 13b, manual chapter 16, guideline section 7 (new pages).
-- Boards: "Arbeiten · Review im Web" of the design canvas "YADE Web-Client – UI-Design"; Last run and findings as in the
+- Boards: "Arbeiten · Review im Web" of the design canvas "YAAR Web-Client – UI-Design"; Last run and findings as in the
   manager.
-- `Yade.Core`: `GitRunner.Environment` (empty by default, no change for command line and manager).
+- `Yaar.Core`: `GitRunner.Environment` (empty by default, no change for command line and manager).

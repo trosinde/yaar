@@ -2,21 +2,21 @@
 
 ## D1 Layers
 ```
-Yade.Cli   Yade.Tray (later)   Yade.Web (optional)     input and output only
+Yaar.Cli   Yaar.Tray (later)   Yaar.Web (optional)     input and output only
         \        |        /
-          Yade.Application                              workflows, wiring, settings
+          Yaar.Application                              workflows, wiring, settings
           /            \
-   Yade.Copilot ───→ Yade.Core                          domain, no wiring
+   Yaar.Copilot ───→ Yaar.Core                          domain, no wiring
 ```
 Rules, checked by `ArchitectureTests`:
-1. `Yade.Core` references no other YADE project and does not know Copilot.
-2. `Yade.Copilot` references only `Yade.Core`.
-3. `Yade.Application` references `Yade.Core` and `Yade.Copilot`.
-4. A client references only `Yade.Application`. It may use core types as data, but never builds infrastructure
+1. `Yaar.Core` references no other YAAR project and does not know Copilot.
+2. `Yaar.Copilot` references only `Yaar.Core`.
+3. `Yaar.Application` references `Yaar.Core` and `Yaar.Copilot`.
+4. A client references only `Yaar.Application`. It may use core types as data, but never builds infrastructure
    (`GitRunner`, `RepoCache`, `HttpClient`, `ModelGateway`, `CopilotBackend`, `AzureDevOpsHost`, …).
 
 ## D2 Service contracts
-- Constructed with a `YadeEnvironment`; static where a step needs no environment.
+- Constructed with a `YaarEnvironment`; static where a step needs no environment.
 - Results are records (`GymPreparation`, `ReviewPlan`, `ReviewSaved`, `StatsCollectResult`, `RulesOverview`, …).
 - Long runs report progress: `GymService.Run` takes an `IProgress<GymEvent>` (`GymRunFinished` with done, total and the
   remaining time, `GymCasePreparing`, `GymCacheMessage`); events arrive one at a time. Posting comments and adding test
@@ -32,6 +32,6 @@ answer are services: branches and rule clones (`ProjectService.Rules`, `AzureCon
 same questions in its own UI.
 
 ## D4 What stays in the command line
-Argument parsing, usage text, table rendering (`TextTable`), the version of the running `yade.exe` (`SetupCommand.Version`,
+Argument parsing, usage text, table rendering (`TextTable`), the version of the running `yaar.exe` (`SetupCommand.Version`,
 passed into `ReviewService.Save` for usage records) and `Reporter<T>`, which reports progress synchronously so lines keep
 their order (`Progress<T>` would post to the thread pool).

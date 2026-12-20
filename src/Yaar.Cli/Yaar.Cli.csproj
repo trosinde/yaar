@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>yaar</AssemblyName>
+    <RootNamespace>Yaar.Cli</RootNamespace>
+    <!-- Same check-Y as the manager (decision 63): Explorer, terminal tabs and the task manager show it. -->
+    <ApplicationIcon>..\Yaar.Manager\Assets\yaar.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Only the application layer (decision 43): it brings the core and the Copilot backend along. -->
+    <ProjectReference Include="..\Yaar.Application\Yaar.Application.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Yaar.Cli.Tests" />
+  </ItemGroup>
+  <!-- The skills ship next to yaar.exe; yaar setup copies them to ~/.agents/skills (change add-release). -->
+  <ItemGroup>
+    <None Include="..\..\skills\**\SKILL.md" LinkBase="skills" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

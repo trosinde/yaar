@@ -9,17 +9,17 @@ worktree per commit.
 
 ## What Changes
 
-- `Yade.Core`: `RepoCache` gives a read-only working copy of a commit: `Checkout(repositoryUrl, commit, ref)`.
+- `Yaar.Core`: `RepoCache` gives a read-only working copy of a commit: `Checkout(repositoryUrl, commit, ref)`.
   - One bare, blobless clone per repository and machine; later calls fetch only what is missing.
   - A commit that is already in the clone is not fetched again.
   - One worktree per commit, shared by all runs that need that commit (gym: five runs, one checkout).
   - Cleanup by age and size limit; worktrees in use are never removed.
 - Credentials are never stored: no user or token in a cached URL, Git's credential helper supplies them.
-- `yade cache list` and `yade cache prune [--older-than <days>] [--max-size <GB>]`.
+- `yaar cache list` and `yaar cache prune [--older-than <days>] [--max-size <GB>]`.
 - Not in this change: reading pull requests from a host (Azure DevOps, GitHub), diffs (change 8).
 
 ## Impact
 
 - New capability `repo-cache`.
 - Uses the `git` command line (2.44 or newer) as a process; no new package.
-- Needs `Yade.Cli` from `add-rule-format` (pull request #4) for the commands.
+- Needs `Yaar.Cli` from `add-rule-format` (pull request #4) for the commands.

@@ -59,7 +59,7 @@ was made on.
 - **THEN** its findings are undecided again
 
 ### Requirement: Missed problem
-"Report a missed problem" SHALL add a bad test case for a rule, file and line of the pull request (as `yade review
+"Report a missed problem" SHALL add a bad test case for a rule, file and line of the pull request (as `yaar review
 missed`).
 
 #### Scenario: Missed problem

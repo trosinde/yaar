@@ -1,0 +1,98 @@
+<UserControl x:Class="Yaar.Manager.Views.EffectivenessView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Yaar.Manager.Core;assembly=Yaar.Manager.Core"
+             xmlns:views="clr-namespace:Yaar.Manager.Views">
+  <!-- Reporting › Rule effectiveness (change add-manager-reporting), as the design board "Rule effectiveness". -->
+  <StackPanel>
+    <TextBlock Style="{StaticResource PageTitle}" Text="Rule effectiveness" />
+    <TextBlock Style="{StaticResource Subtle}" Text="Which rules earn their tokens on real pull requests? From your reviews and decisions and the comment threads in Azure DevOps." Margin="0,2,0,10" TextWrapping="Wrap" />
+    <WrapPanel Margin="0,0,0,10">
+      <DatePicker SelectedDate="{Binding FromDate, Mode=TwoWay}" SelectedDateFormat="Short" Width="140" AutomationProperties.Name="From" ToolTip="First day of the period" />
+      <TextBlock Text=" – " VerticalAlignment="Center" />
+      <DatePicker SelectedDate="{Binding ToDate, Mode=TwoWay}" SelectedDateFormat="Short" Width="140" AutomationProperties.Name="To" ToolTip="Last day of the period" />
+      <Button Content="Apply" Command="{Binding ApplyCommand}" Margin="8,0,0,0" />
+      <Button Content="Read comment threads" Command="{Binding ThreadsCommand}" Margin="8,0,0,0" ToolTip="States of the posted comments from Azure DevOps" />
+      <Button Content="Collect statistics now" Command="{Binding CollectCommand}" Margin="8,0,0,0"
+              ToolTip="Moves the usage records of this computer into the branch yaar-stats of the rule repository (yaar stats collect)" />
+    </WrapPanel>
+    <TextBlock Text="{Binding PendingText}" Style="{StaticResource Subtle}" Margin="0,0,0,6" Visibility="{Binding PendingText, Converter={StaticResource Visible}}" />
+    <TextBlock Text="{Binding Message}" Margin="0,0,0,6" TextWrapping="Wrap" Visibility="{Binding Message, Converter={StaticResource Visible}}" />
+    <views:BusyBar />
+    <TextBlock Text="{Binding Problem}" Foreground="{DynamicResource RedFgBrush}" Margin="0,0,0,10" TextWrapping="Wrap" Visibility="{Binding Problem, Converter={StaticResource Visible}}" />
+    <DockPanel>
+      <Border DockPanel.Dock="Right" Style="{StaticResource Card}" Width="340" Margin="12,0,0,0" VerticalAlignment="Top"
+              Visibility="{Binding HasSelected, Converter={StaticResource Visible}}">
+        <StackPanel>
+          <TextBlock Style="{StaticResource Subtle}" FontSize="12" Text="FROM OBSERVE TO RELEASED" />
+          <TextBlock FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,8"><Run Text="{Binding Selected.Row.RuleId, Mode=OneWay}" /><Run Text=" " /><Run Text="{Binding Selected.Row.Title, Mode=OneWay}" /></TextBlock>
+          <ItemsControl ItemsSource="{Binding Selected.Row.Readiness}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <DockPanel Margin="0,3">
+                  <TextBlock Width="20" FontWeight="Bold">
+                    <TextBlock.Style>
+                      <Style TargetType="TextBlock">
+                        <Setter Property="Text" Value="!" />
+                        <Setter Property="Foreground" Value="{StaticResource MajorBrush}" />
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding Met}" Value="True">
+                            <Setter Property="Text" Value="✓" />
+                            <Setter Property="Foreground" Value="{DynamicResource GreenFgBrush}" />
+                          </DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </TextBlock.Style>
+                  </TextBlock>
+                  <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                </DockPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+            <Button Style="{StaticResource Primary}" Content="Release as released" Command="{Binding ReleaseCommand}" />
+            <Button Content="Back to gym" Command="{Binding GymCommand}" Margin="8,0,0,0" Visibility="{Binding Access.IsAvailable, Converter={StaticResource Visible}}" />
+          </StackPanel>
+          <TextBlock Style="{StaticResource Subtle}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"
+                     Text="Thresholds live in yaar.json of the rule repository (release), so the team decides with the same numbers. The release itself stays your decision." />
+        </StackPanel>
+      </Border>
+      <StackPanel>
+        <DataGrid ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" SelectionMode="Single">
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="Rule" Binding="{Binding Row.RuleId}" MinWidth="100" />
+            <DataGridTemplateColumn Header="Status" MinWidth="104" SortMemberPath="Status">
+              <DataGridTemplateColumn.CellTemplate><DataTemplate><views:StatusPill Status="{Binding Status}" /></DataTemplate></DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTextColumn Header="Reviews" Binding="{Binding Row.Reviews}" MinWidth="84" />
+            <DataGridTextColumn Header="Applicable" Binding="{Binding Applicable}" MinWidth="106" />
+            <DataGridTextColumn Header="Findings" Binding="{Binding Row.Findings}" MinWidth="90" />
+            <DataGridTextColumn Header="Your decisions" Binding="{Binding Decisions}" MinWidth="134" />
+            <DataGridTextColumn Header="Precision" Binding="{Binding Precision}" MinWidth="98" />
+            <DataGridTextColumn Header="In Azure DevOps" Binding="{Binding Threads}" MinWidth="140" />
+            <DataGridTextColumn Header="USD" Binding="{Binding Cost}" MinWidth="64" />
+            <DataGridTemplateColumn Header="Mark" Width="*" MinWidth="120">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding Mark}" FontWeight="SemiBold">
+                    <TextBlock.Style>
+                      <Style TargetType="TextBlock">
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding IsNoisy}" Value="True"><Setter Property="Foreground" Value="{StaticResource CriticalBrush}" /></DataTrigger>
+                          <DataTrigger Binding="{Binding IsReady}" Value="True"><Setter Property="Foreground" Value="{DynamicResource GreenFgBrush}" /></DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </TextBlock.Style>
+                  </TextBlock>
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+          </DataGrid.Columns>
+        </DataGrid>
+        <TextBlock Text="{Binding Summary}" Style="{StaticResource Subtle}" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap" />
+        <TextBlock Style="{StaticResource Subtle}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"
+                   Text="Applicable: a changed file matched applies_to · Your decisions: post / wrong / skip · In Azure DevOps: state of the posted comment threads (after 'Read comment threads')" />
+      </StackPanel>
+    </DockPanel>
+  </StackPanel>
+</UserControl>

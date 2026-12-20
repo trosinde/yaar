@@ -1,7 +1,7 @@
 # Tasks: add-manager-train
 
 ## 1. Application and core additions
-- [x] 1.1 `RuleRow.Action` (D1) in `ProjectService.Overview`; `Next` text unchanged. Verify: `ManagerTrainTests` in `Yade.Application.Tests` over the demo rules and a temporary rule folder; `Yade.Cli.Tests` unchanged and green.
+- [x] 1.1 `RuleRow.Action` (D1) in `ProjectService.Overview`; `Next` text unchanged. Verify: `ManagerTrainTests` in `Yaar.Application.Tests` over the demo rules and a temporary rule folder; `Yaar.Cli.Tests` unchanged and green.
 - [x] 1.2 `GymService.Run` with cancellation (D2). Verify: test with a fake endpoint that cancels after the first call: `OperationCanceledException`, status file "failed".
 - [x] 1.3 `TrainService`: `Untested` with calls (D3), `Detail` (rule, text, cases), `State`, `Push`, `History` (D6). Verify: tests with a temporary bare repository and clone (ahead, behind, push refused when not fast-forward).
 - [x] 1.4 `AssistantService.OpenCodeStart` (D5). Verify: tests for desktop, PATH only and none.

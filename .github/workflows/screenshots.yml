@@ -1,9 +1,9 @@
 name: Screenshots
 
 # Renders the real manager views with synthetic demo data (tools/Screenshots) on a Windows runner, as in the owner's
-# MCP servers, and the pages that only YADE Web has (stage "screenshots" of tests/Yade.Web.EndToEnd, add-web-screenshots),
-# so the pictures of README and manual follow every change of the manager and of YADE Web without anyone asking:
-# - pull request that changes the manager or YADE Web: renders and uploads artifact "screenshots" (shows that the tool still runs),
+# MCP servers, and the pages that only YAAR Web has (stage "screenshots" of tests/Yaar.Web.EndToEnd, add-web-screenshots),
+# so the pictures of README and manual follow every change of the manager and of YAAR Web without anyone asking:
+# - pull request that changes the manager or YAAR Web: renders and uploads artifact "screenshots" (shows that the tool still runs),
 # - merge of such a change into main: renders again, puts changed pictures on the branch bot/screenshots, opens or
 #   updates its pull request and squash-merges it when its checks are green. Without the secret SCREENSHOTS_TOKEN
 #   GitHub holds those checks until the owner approves them (build/merge-screenshots.sh),
@@ -11,20 +11,20 @@ name: Screenshots
 on:
   pull_request:
     paths:
-      - 'src/Yade.Web/**'
-      - 'tests/Yade.Web.EndToEnd/**'
-      - 'src/Yade.Manager/**'
-      - 'src/Yade.Manager.Core/**'
+      - 'src/Yaar.Web/**'
+      - 'tests/Yaar.Web.EndToEnd/**'
+      - 'src/Yaar.Manager/**'
+      - 'src/Yaar.Manager.Core/**'
       - 'tools/Screenshots/**'
       - 'demo/**'
       - '.github/workflows/screenshots.yml'
   push:
     branches: [main]
     paths:
-      - 'src/Yade.Web/**'
-      - 'tests/Yade.Web.EndToEnd/**'
-      - 'src/Yade.Manager/**'
-      - 'src/Yade.Manager.Core/**'
+      - 'src/Yaar.Web/**'
+      - 'tests/Yaar.Web.EndToEnd/**'
+      - 'src/Yaar.Manager/**'
+      - 'src/Yaar.Manager.Core/**'
       - 'tools/Screenshots/**'
       - 'demo/**'
       - '.github/workflows/screenshots.yml'
@@ -79,15 +79,15 @@ jobs:
           path: artifacts/controls/*.png
           if-no-files-found: warn
 
-  # YADE Web runs from its published output on the Windows runner, not in the container: the browser then has the fonts
+  # YAAR Web runs from its published output on the Windows runner, not in the container: the browser then has the fonts
   # of a user on Windows. Fresh data folder, example addresses only; nothing outside the runner is contacted.
   render-web:
     name: Render web screenshots (Windows)
     runs-on: windows-latest
     timeout-minutes: 20
     env:
-      YADE_WEB_URL: https://yade.example.local:8443
-      YADE_WEB_E2E_STAGE: screenshots
+      YAAR_WEB_URL: https://yaar.example.local:8443
+      YAAR_WEB_E2E_STAGE: screenshots
     steps:
       - uses: actions/checkout@v7
 
@@ -98,36 +98,36 @@ jobs:
       - name: Build
         shell: pwsh
         run: |
-          dotnet publish src/Yade.Web/Yade.Web.csproj -c Release -o "$env:RUNNER_TEMP/yade-web-app"
-          dotnet build tests/Yade.Web.EndToEnd/Yade.Web.EndToEnd.csproj -c Release
+          dotnet publish src/Yaar.Web/Yaar.Web.csproj -c Release -o "$env:RUNNER_TEMP/yaar-web-app"
+          dotnet build tests/Yaar.Web.EndToEnd/Yaar.Web.EndToEnd.csproj -c Release
 
       - name: Install Chromium
         shell: pwsh
-        run: tests/Yade.Web.EndToEnd/bin/Release/net10.0/playwright.ps1 install chromium
+        run: tests/Yaar.Web.EndToEnd/bin/Release/net10.0/playwright.ps1 install chromium
 
       # One step: Windows ends the processes a step started when the step ends.
-      - name: Start YADE Web (fresh data folder) and render
+      - name: Start YAAR Web (fresh data folder) and render
         shell: pwsh
         run: |
           # The pages show the server's address (webhook) as the browser reached it.
-          Add-Content "$env:windir\System32\drivers\etc\hosts" "`n127.0.0.1 yade.example.local"
-          $env:YADE_WEB_DATA = Join-Path $env:RUNNER_TEMP 'yade-web-data'
-          $env:YADE_WEB_HOSTNAME = 'yade.example.local'
-          $env:YADE_WEB_PORT = '8443'
-          $app = Join-Path $env:RUNNER_TEMP 'yade-web-app'
-          Start-Process dotnet -ArgumentList 'Yade.Web.dll' -WorkingDirectory $app `
+          Add-Content "$env:windir\System32\drivers\etc\hosts" "`n127.0.0.1 yaar.example.local"
+          $env:YAAR_WEB_DATA = Join-Path $env:RUNNER_TEMP 'yaar-web-data'
+          $env:YAAR_WEB_HOSTNAME = 'yaar.example.local'
+          $env:YAAR_WEB_PORT = '8443'
+          $app = Join-Path $env:RUNNER_TEMP 'yaar-web-app'
+          Start-Process dotnet -ArgumentList 'Yaar.Web.dll' -WorkingDirectory $app `
             -RedirectStandardOutput (Join-Path $env:RUNNER_TEMP 'web.log') -RedirectStandardError (Join-Path $env:RUNNER_TEMP 'web.err')
           $up = $false
           for ($i = 0; $i -lt 60 -and -not $up; $i++) {
-            try { Invoke-WebRequest "$env:YADE_WEB_URL/health" -SkipCertificateCheck -UseBasicParsing | Out-Null; $up = $true }
+            try { Invoke-WebRequest "$env:YAAR_WEB_URL/health" -SkipCertificateCheck -UseBasicParsing | Out-Null; $up = $true }
             catch { Start-Sleep -Seconds 2 }
           }
-          if (-not $up) { Write-Error 'YADE Web did not start.'; exit 1 }
-          $env:YADE_WEB_SCREENSHOTS = Join-Path $env:GITHUB_WORKSPACE 'docs/manual/images'
-          dotnet test --project tests/Yade.Web.EndToEnd/Yade.Web.EndToEnd.csproj -c Release --no-build
+          if (-not $up) { Write-Error 'YAAR Web did not start.'; exit 1 }
+          $env:YAAR_WEB_SCREENSHOTS = Join-Path $env:GITHUB_WORKSPACE 'docs/manual/images'
+          dotnet test --project tests/Yaar.Web.EndToEnd/Yaar.Web.EndToEnd.csproj -c Release --no-build
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Log of YADE Web
+      - name: Log of YAAR Web
         if: failure()
         shell: pwsh
         run: Get-Content (Join-Path $env:RUNNER_TEMP 'web.log'), (Join-Path $env:RUNNER_TEMP 'web.err') -ErrorAction SilentlyContinue

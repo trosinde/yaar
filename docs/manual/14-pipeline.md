@@ -1,6 +1,6 @@
 # Pull request check in the pipeline
 
-`yade review pipeline` is the pull request check for the build pipeline (roadmap 10, decision 57): it runs only the
+`yaar review pipeline` is the pull request check for the build pipeline (roadmap 10, decision 57): it runs only the
 **released** rules, posts each finding as a comment (once – a later run does not comment the same finding at the same
 line again) and ends with exit code **2** when a finding is `major` or `critical`, so the build validation fails and the
 pull request cannot be completed. Severities in the comments: 🔴 critical, 🟠 major, 🟡 minor.
@@ -13,7 +13,7 @@ pull request cannot be completed. Severities in the comments: 🔴 critical, �
 
 ## How the pieces fit
 
-1. A **build pipeline** in the code repository runs `yade review pipeline` on the pull request.
+1. A **build pipeline** in the code repository runs `yaar review pipeline` on the pull request.
 2. A **branch policy "Build validation"** on the target branch (for example `main`) starts that pipeline for every
    pull request into the branch and blocks the merge while it fails.
 3. The pipeline's **build service identity** reads the pull request and posts the comments; it needs the permission
@@ -23,15 +23,15 @@ pull request cannot be completed. Severities in the comments: 🔴 critical, �
 
 Azure Repos does not start YAML pipelines through a `pr:` trigger; pull request validation runs through the branch
 policy (step 2). Keep the pipeline from running on every push with `trigger: none`. The step template
-`templates/azure-pipelines/yade-pr-check.yml` of the YADE repository holds the YADE step; copy it into the code
+`templates/azure-pipelines/yaar-pr-check.yml` of the YAAR repository holds the YAAR step; copy it into the code
 repository (or a shared template repository) and use it like this:
 
 ```yaml
-# azure-pipelines/yade-review.yml in the code repository
+# azure-pipelines/yaar-review.yml in the code repository
 trigger: none            # started by the branch policy "Build validation" only
 
 pool:
-  name: Default          # a Windows agent; yade.exe is a Windows program
+  name: Default          # a Windows agent; yaar.exe is a Windows program
 
 resources:
   repositories:
@@ -43,7 +43,7 @@ resources:
 steps:
 - checkout: self
 - checkout: rules        # into $(Build.SourcesDirectory)\<rule repository>
-- template: templates/yade-pr-check.yml
+- template: templates/yaar-pr-check.yml
   parameters:
     rules: $(Build.SourcesDirectory)\<rule repository>
     failOn: major        # critical, major, minor or none
@@ -52,16 +52,16 @@ steps:
 The template runs, in PowerShell:
 
 ```powershell
-& "$(Agent.ToolsDirectory)\yade\yade.exe" review pipeline <rules folder> --fail-on major
+& "$(Agent.ToolsDirectory)\yaar\yaar.exe" review pipeline <rules folder> --fail-on major
 exit $LASTEXITCODE
 ```
 
-with `SYSTEM_ACCESSTOKEN: $(System.AccessToken)` and `YADE_API_KEY: $(YADE_API_KEY)` in `env`. In the build, YADE
+with `SYSTEM_ACCESSTOKEN: $(System.AccessToken)` and `YAAR_API_KEY: $(YAAR_API_KEY)` in `env`. In the build, YAAR
 takes the repository and the pull request from `BUILD_REPOSITORY_URI` and `SYSTEM_PULLREQUEST_PULLREQUESTID`, and signs
-in with `SYSTEM_ACCESSTOKEN` as bearer token (a `YADE_AZDO_TOKEN` would win). Each finding also appears as an error
+in with `SYSTEM_ACCESSTOKEN` as bearer token (a `YAAR_AZDO_TOKEN` would win). Each finding also appears as an error
 (at the gate) or warning (below) in the build summary, with file and line.
 
-Options of `yade review pipeline <rules folder>`:
+Options of `yaar review pipeline <rules folder>`:
 
 | Option | Default | |
 |---|---|---|
@@ -71,13 +71,13 @@ Options of `yade review pipeline <rules folder>`:
 | `--repo <url>`, `--pr <id>` | from the build | for a run outside a build |
 | `--models-file`, `--cache`, `--parallel`, `--reviews`, `--stats` | as `review run` | |
 
-What YADE needs on the agent:
+What YAAR needs on the agent:
 
 | Item | Where it comes from |
 |---|---|
-| `yade.exe` | the release zip `yade-<version>-win-x64.zip` (see [Installation](13-command-line.md#install-with-the-zip)) |
+| `yaar.exe` | the release zip `yaar-<version>-win-x64.zip` (see [Installation](13-command-line.md#install-with-the-zip)) |
 | Rule repository | checked out as a second repository (above); on Azure DevOps Server it must be in the same collection |
-| Model endpoint and key | `models.json` (endpoint) and the key as a **secret** pipeline variable `YADE_API_KEY`; the pipeline uses the endpoint, not GitHub Copilot ([Models and costs](11-models.md)) |
+| Model endpoint and key | `models.json` (endpoint) and the key as a **secret** pipeline variable `YAAR_API_KEY`; the pipeline uses the endpoint, not GitHub Copilot ([Models and costs](11-models.md)) |
 | Access to Azure DevOps | the build identity's token `System.AccessToken`, passed to the step in `env` |
 
 ## 2. Branch policy "Build validation"
@@ -90,7 +90,7 @@ In the code repository: **Project settings › Repositories › <repository> ›
 - Policy requirement: **Required** (the merge waits for a green run)
 - Build expiration: for example "Immediately when main is updated", so a new run checks against the newest target
 
-From then on every pull request into `main` runs the pipeline; when the YADE step fails on `critical` or `major`
+From then on every pull request into `main` runs the pipeline; when the YAAR step fails on `critical` or `major`
 findings, the pull request cannot be completed until they are fixed (or the policy is bypassed by someone allowed to).
 
 ## 3. Permissions of the build identity

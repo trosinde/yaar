@@ -1,0 +1,96 @@
+<UserControl x:Class="Yaar.Manager.Views.CostsPageView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Yaar.Manager.Core;assembly=Yaar.Manager.Core"
+             xmlns:views="clr-namespace:Yaar.Manager.Views">
+  <!-- Reporting › Costs (change add-direct-push), as the design board "Reporting · Costs" and "Rule development". -->
+  <StackPanel>
+    <DockPanel>
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+        <Button Content="Refresh" Command="{Binding RefreshCommand}" ToolTip="Fetch the rule repository now" Margin="0,0,8,0" />
+        <Button Content="Export Markdown and CSV" Command="{Binding ExportCommand}" />
+      </StackPanel>
+      <TextBlock Style="{StaticResource PageTitle}" Text="Costs" />
+    </DockPanel>
+    <TextBlock Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,2,0,6"
+               Text="What do rule execution and training cost, per month and per year, and what is to be expected? All users, from the rule repository." />
+    <TextBlock Style="{StaticResource Subtle}" FontSize="12" Text="{Binding DataText}" Margin="0,0,0,10" TextWrapping="Wrap" />
+    <views:BusyBar />
+    <TextBlock Text="{Binding Problem}" Foreground="{DynamicResource RedFgBrush}" Margin="0,0,0,10" TextWrapping="Wrap" Visibility="{Binding Problem, Converter={StaticResource Visible}}" />
+    <TextBlock Text="{Binding Message}" Margin="0,0,0,10" TextWrapping="Wrap" Visibility="{Binding Message, Converter={StaticResource Visible}}" />
+    <StackPanel Visibility="{Binding HasReport, Converter={StaticResource Visible}}">
+      <ItemsControl ItemsSource="{Binding Cards}">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate DataType="{x:Type vm:ReportCard}">
+            <Border Style="{StaticResource Card}" Margin="0,0,12,12">
+              <StackPanel>
+                <TextBlock Text="{Binding Title}" Style="{StaticResource Subtle}" FontSize="13" />
+                <TextBlock Text="{Binding Value}" FontSize="24" FontWeight="Bold" />
+                <TextBlock Text="{Binding Note}" Style="{StaticResource Subtle}" FontSize="12" TextWrapping="Wrap" />
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+        <StackPanel>
+          <TextBlock Style="{StaticResource Subtle}" FontSize="12" TextWrapping="Wrap" Text="{Binding EstimateText}" />
+          <TextBlock Style="{StaticResource Subtle}" FontSize="12" TextWrapping="Wrap" Text="{Binding NotIncludedText}" Margin="0,4,0,0" />
+        </StackPanel>
+      </Border>
+      <TextBlock Style="{StaticResource SectionTitle}" Text="Years" Margin="0,0,0,6" />
+      <DataGrid ItemsSource="{Binding Years}" SelectedItem="{Binding SelectedYear}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column"
+                SelectionMode="Single" AutomationProperties.Name="Years">
+        <DataGrid.Columns>
+          <DataGridTextColumn Header="Year" Binding="{Binding Year}" Width="*" />
+          <DataGridTextColumn Header="Execution USD" Binding="{Binding Execution}" />
+          <DataGridTextColumn Header="Training USD" Binding="{Binding Training}" />
+          <DataGridTextColumn Header="Total USD" Binding="{Binding Total}" />
+          <DataGridTextColumn Header="Reviewed PRs" Binding="{Binding PullRequests}" />
+          <DataGridTextColumn Header="" Binding="{Binding Note}" />
+        </DataGrid.Columns>
+      </DataGrid>
+      <TextBlock Style="{StaticResource Subtle}" FontSize="12" Text="{Binding ProjectionText}" TextWrapping="Wrap" Margin="0,6,0,12" />
+      <TextBlock Style="{StaticResource SectionTitle}" Text="Months of the selected year" Margin="0,0,0,6" />
+      <DataGrid ItemsSource="{Binding Months}" SelectedItem="{Binding SelectedMonth}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column"
+                SelectionMode="Single" AutomationProperties.Name="Months">
+        <DataGrid.Columns>
+          <DataGridTextColumn Header="Month" Binding="{Binding Month}" Width="*" />
+          <DataGridTextColumn Header="Execution USD" Binding="{Binding Execution}" />
+          <DataGridTextColumn Header="Training USD" Binding="{Binding Training}" />
+          <DataGridTextColumn Header="Total USD" Binding="{Binding Total}" />
+          <DataGridTextColumn Header="Reviewed PRs" Binding="{Binding PullRequests}" />
+          <DataGridTextColumn Header="USD per PR" Binding="{Binding PerPullRequest}" />
+          <DataGridTextColumn Header="Rules created" Binding="{Binding Created}" />
+          <DataGridTextColumn Header="Rules released" Binding="{Binding Released}" />
+          <DataGridTextColumn Header="Calls without price" Binding="{Binding WithoutPrice}" />
+        </DataGrid.Columns>
+      </DataGrid>
+      <TextBlock Style="{StaticResource Subtle}" FontSize="12" Text="* month not over · → expected at the month's end" Margin="0,4,0,12" />
+      <TextBlock Style="{StaticResource SectionTitle}" Text="Rules of the selected month" Margin="0,0,0,6" />
+      <DataGrid ItemsSource="{Binding Rules}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" AutomationProperties.Name="Rules of the month">
+        <DataGrid.Columns>
+          <DataGridTextColumn Header="Rule" Binding="{Binding RuleId}" />
+          <DataGridTextColumn Header="Execution USD" Binding="{Binding Execution}" />
+          <DataGridTextColumn Header="Training USD" Binding="{Binding Training}" />
+          <DataGridTextColumn Header="Total USD" Binding="{Binding Total}" />
+          <DataGridTextColumn Header="Reviewed PRs" Binding="{Binding PullRequests}" />
+          <DataGridTextColumn Header="Models" Binding="{Binding Models}" Width="*" />
+        </DataGrid.Columns>
+      </DataGrid>
+      <Border Style="{StaticResource Card}" Margin="0,12,0,0">
+        <StackPanel>
+          <TextBlock Style="{StaticResource SectionTitle}" Text="Rule development and training budget" />
+          <TextBlock Text="{Binding DevelopmentText}" TextWrapping="Wrap" Margin="0,6,0,8" />
+          <WrapPanel>
+            <TextBlock Text="New rules planned for next year:" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <TextBox Text="{Binding PlannedRules, UpdateSourceTrigger=PropertyChanged}" Width="80" AutomationProperties.Name="New rules planned for next year"
+                     ToolTip="Empty takes the history of the last three full months" />
+            <Button Content="Use in projection" Command="{Binding PlanCommand}" Margin="8,0,0,0" />
+          </WrapPanel>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </StackPanel>
+</UserControl>

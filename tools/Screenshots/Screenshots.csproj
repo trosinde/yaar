@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    Dev tool, not shipped and not in Yade.slnx: renders the real WPF views of the YADE Manager with synthetic demo
+    Dev tool, not shipped and not in Yaar.slnx: renders the real WPF views of the YAAR Manager with synthetic demo
     data to PNG files for the manual and the README. Windows only; run it from the repository root with
     dotnet run (project tools/Screenshots, configuration Release). See docs/development.md.
   -->
@@ -10,7 +10,7 @@
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
-    <RootNamespace>Yade.Screenshots</RootNamespace>
+    <RootNamespace>Yaar.Screenshots</RootNamespace>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
@@ -20,8 +20,8 @@
     <Using Include="System.Net.Http" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\src\Yade.Application\Yade.Application.csproj" />
-    <ProjectReference Include="..\..\src\Yade.Manager.Core\Yade.Manager.Core.csproj" />
-    <ProjectReference Include="..\..\src\Yade.Manager\Yade.Manager.csproj" />
+    <ProjectReference Include="..\..\src\Yaar.Application\Yaar.Application.csproj" />
+    <ProjectReference Include="..\..\src\Yaar.Manager.Core\Yaar.Manager.Core.csproj" />
+    <ProjectReference Include="..\..\src\Yaar.Manager\Yaar.Manager.csproj" />
   </ItemGroup>
 </Project>

@@ -6,7 +6,7 @@ collecting the usage statistics from the report, the data state, active comment 
 as a page to print. Gap A9 of the reconciliation of plan and software (owner, 20.12.2026).
 
 ## What Changes
-- Rule effectiveness: button "Collect statistics now" (as `yade stats collect`, a job), line "N usage records of this computer
+- Rule effectiveness: button "Collect statistics now" (as `yaar stats collect`, a job), line "N usage records of this computer
   not collected yet".
 - Checklist observe → released: "N threads still active · read them before you decide" after "Read comment threads", like the
   existing hint for "won't fix"; still no gate (decision 49).

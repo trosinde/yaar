@@ -15,7 +15,7 @@ import re
 import subprocess
 import sys
 
-USER_VISIBLE = ("src/Yade.Manager/", "src/Yade.Manager.Core/", "src/Yade.Cli/", "skills/", "templates/")
+USER_VISIBLE = ("src/Yaar.Manager/", "src/Yaar.Manager.Core/", "src/Yaar.Cli/", "skills/", "templates/")
 NOT_AFFECTED = re.compile(r"^\s*(?:[-*]\s*(?:\[[ x]\]\s*)?)?Docs:\s*not affected\b", re.IGNORECASE | re.MULTILINE)
 
 

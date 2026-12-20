@@ -9,7 +9,7 @@ state.
 
 ### D1 Data
 Reports read the saved reviews and triage decisions of the project's repository on this computer. Team-wide numbers
-stay with `yade stats show`. Thread states are read only on request (one call per pull request with posted comments).
+stay with `yaar stats show`. Thread states are read only on request (one call per pull request with posted comments).
 
 ### D2 Quality report
 Pull requests of the period: completed by close date, open by creation. "New" = no saved review at the current source

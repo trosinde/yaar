@@ -2,19 +2,19 @@
 
 ## D1 Settings file
 
-`models.json`, location: `--models <file>`, else environment variable `YADE_MODELS`, else
-`<LocalApplicationData>/yade/models.json`.
+`models.json`, location: `--models <file>`, else environment variable `YAAR_MODELS`, else
+`<LocalApplicationData>/yaar/models.json`.
 
 ```json
 {
   "baseUrl": "https://llm.example.local/v1",
-  "apiKeyEnv": "YADE_API_KEY",
+  "apiKeyEnv": "YAAR_API_KEY",
   "prices": { "model-a": { "inputPerMillion": 1.0, "outputPerMillion": 4.0 } }
 }
 ```
 
 `baseUrl` is required (http or https, no user information). `apiKeyEnv` is the name of the environment variable
-with the key (default `YADE_API_KEY`); the key itself is never in the file. Prices are USD per million tokens,
+with the key (default `YAAR_API_KEY`); the key itself is never in the file. Prices are USD per million tokens,
 never negative. The file holds no real prices in the repository; the owner fills them locally.
 
 ## D2 Catalog
@@ -49,7 +49,7 @@ Neither messages nor results contain the key; it is only set as a header on the 
 
 ## D6 Key source
 
-Order: environment variable (name from `apiKeyEnv`), then the YADE key store, key
-`yade/<variable>` of the current user: a file in `%LOCALAPPDATA%\yade\keys\`, encrypted with DPAPI (`ProtectedData`, first-party package `System.Security.Cryptography.ProtectedData`; a P/Invoke to `advapi32` was rejected by CodeQL).
-The store sits behind `IKeyStore`; other systems have none and use the environment. `yade models key set` reads
+Order: environment variable (name from `apiKeyEnv`), then the YAAR key store, key
+`yaar/<variable>` of the current user: a file in `%LOCALAPPDATA%\yaar\keys\`, encrypted with DPAPI (`ProtectedData`, first-party package `System.Security.Cryptography.ProtectedData`; a P/Invoke to `advapi32` was rejected by CodeQL).
+The store sits behind `IKeyStore`; other systems have none and use the environment. `yaar models key set` reads
 one line from standard input (not an argument, so the key stays out of shell history).

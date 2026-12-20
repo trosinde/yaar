@@ -6,7 +6,7 @@ report" and "Reporting · review coverage" with "Group by"). Today the reports g
 plan and software (owner, 20.12.2026).
 
 ## What Changes
-- `yade.json` gets `reporting.teams`: a list of teams, each a name and code paths. Settings › Projects edits it as text, one
+- `yaar.json` gets `reporting.teams`: a list of teams, each a name and code paths. Settings › Projects edits it as text, one
   team per line `name: path, path`; a wrong line is not saved and says what is wrong.
 - Quality report: "Group by" path or team (shown only with teams); "Findings by team" with findings and pull requests per team,
   files of no team as "no team"; Markdown export with a section "By team".
@@ -22,6 +22,6 @@ None.
 - `manager-reporting`: new requirement "Group by team".
 
 ## Impact
-`YadeConfig` (`ReportingSettings`, `ReportTeam`), `RuleConfigFile` (`Teams`, `ParseTeams`, `TeamsText`), `ReportingService`
+`YaarConfig` (`ReportingSettings`, `ReportTeam`), `RuleConfigFile` (`Teams`, `ParseTeams`, `TeamsText`), `ReportingService`
 (`ByTeam`, quality and coverage), Settings › Projects (one text box), quality report (combo box "Group by"), review coverage
 (one column), manual chapters 5 and 10.

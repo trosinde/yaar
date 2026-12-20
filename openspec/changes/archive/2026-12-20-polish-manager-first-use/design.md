@@ -9,8 +9,8 @@ surest sign, because the manager opens OpenCode Desktop through it.
 ## D2 Update wiki commits the examples
 `PublishWiki` calls `WriteExamples(root, null)` before `WriteWiki`, adds the rule files with outcome `Written` to the
 paths it commits and returns the examples in `WikiPublishResult.Examples`. Only these files, the wiki folder and
-`yade.json` are committed (`git commit -- <paths>`); other changes in the work tree stay untouched. Errors in
-`expected-findings.md` now stop the publish with the error, as `yade rules examples` does.
+`yaar.json` are committed (`git commit -- <paths>`); other changes in the work tree stay untouched. Errors in
+`expected-findings.md` now stop the publish with the error, as `yaar rules examples` does.
 
 ## D3 Run review stays
 `MainViewModel` keeps the current `RunReviewViewModel` per project (reset when the project changes). `ShowRunBar` is

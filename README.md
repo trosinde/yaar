@@ -1,10 +1,10 @@
 <div align="center">
 
-# YADE – Yet Another Digital Expert
+# YAAR – Yet Another AI Reviewer
 
 **Your team's review rules, checked on every pull request – so reviewers keep up with AI-sized change.**
 
-<img src="docs/assets/hero.png" width="860" alt="The YADE Manager, page To do: three findings in two pull requests waiting for a decision, Run review now, and a rule waiting in training">
+<img src="docs/assets/hero.png" width="860" alt="The YAAR Manager, page To do: three findings in two pull requests waiting for a decision, Run review now, and a rule waiting in training">
 
 </div>
 
@@ -12,21 +12,21 @@ With AI coding assistants, the review load grows sharply: they write more code t
 in a pull request. Architects and senior developers become the bottleneck, and many pull requests get merged with a
 quick glance or none at all.
 
-YADE takes the repeatable part of that load off the reviewers. Each of your team's review rules – "catch blocks do not
+YAAR takes the repeatable part of that load off the reviewers. Each of your team's review rules – "catch blocks do not
 swallow exceptions", "disposable fields are disposed", "names follow the guideline" – is a short Markdown file, and a
 language model checks every pull request against it, with file, line and a suggested fix. Before a rule checks real
 code, it is measured in a **gym** until it is reliable, with the cheapest model that is good enough. You decide which
-finding becomes a comment. People review design; YADE checks the rules.
+finding becomes a comment. People review design; YAAR checks the rules.
 
-All of it in the **YADE Manager**, a window and a tray icon on your Windows computer, without admin rights. The command
-line `yade` and the skills for OpenCode and GitHub Copilot CLI do the same, for those who prefer a terminal or a
+All of it in the **YAAR Manager**, a window and a tray icon on your Windows computer, without admin rights. The command
+line `yaar` and the skills for OpenCode and GitHub Copilot CLI do the same, for those who prefer a terminal or a
 chat, and for the build pipeline.
 
 > **Status: preview.** The newest version is under
-> [Releases](https://github.com/trosinde/yade/releases/latest) – with the setup, the zip for pipelines and the manual
+> [Releases](https://github.com/trosinde/yaar/releases/latest) – with the setup, the zip for pipelines and the manual
 > as PDF.
 
-## Why YADE
+## Why YAAR
 
 ### Measured before it comments
 
@@ -51,7 +51,7 @@ posted automatically for the authors you allow; everything else waits for you.
 ### See where quality stands
 
 The quality report shows how many pull requests have critical or major findings, per month, level and folder. Rule
-effectiveness shows which rules earn their tokens, review coverage what YADE found where nobody looked.
+effectiveness shows which rules earn their tokens, review coverage what YAAR found where nobody looked.
 
 <img src="docs/assets/feature-report.png" width="720" alt="The quality report: share of pull requests with critical or major findings, findings per pull request, cost, pull requests per month by worst finding, findings by level, hotspots">
 
@@ -60,14 +60,14 @@ effectiveness shows which rules earn their tokens, review coverage what YADE fou
 **Before:** a senior developer opens every pull request, looks for swallowed exceptions, undisposed streams and wrong
 names – again and again – and has no time left for the design.
 
-**After:** YADE has checked the open pull requests at 07:10. "To do" says "Go through 3 findings"; three clicks later
+**After:** YAAR has checked the open pull requests at 07:10. "To do" says "Go through 3 findings"; three clicks later
 the comments are in the pull requests, and the reviewer looks at the design.
 
 ## Get started
 
-1. **Download and install** – `Yade-win-Setup.exe` from the
-   [newest release](https://github.com/trosinde/yade/releases/latest), start it with a double-click. No admin prompt
-   appears; the YADE Manager starts and adds itself to "Start with Windows".
+1. **Download and install** – `YaarManager-win-Setup.exe` from the
+   [newest release](https://github.com/trosinde/yaar/releases/latest), start it with a double-click. No admin prompt
+   appears; the YAAR Manager starts and adds itself to "Start with Windows".
 2. **Follow the setup assistant** – where the models come from (GitHub Copilot or an API key), the model check, and
    your first project: the code repository in Azure DevOps and your rule repository.
 3. **Train a rule** – on the page **Rules**, press the next step of a rule: **Measure**, then **Release as observe**.
@@ -78,26 +78,26 @@ manager finds it. Step by step: [Installation and first start](docs/manual/03-in
 
 ## Learn more
 
-- **Manual** – as PDF `Yade-Manual-<version>.pdf` in the [newest release](https://github.com/trosinde/yade/releases/latest);
+- **Manual** – as PDF `Yaar-Manual-<version>.pdf` in the [newest release](https://github.com/trosinde/yaar/releases/latest);
   source in [docs/manual](docs/manual/index.md)
-- **Command line and AI assistant** – the zip, `yade setup`, the skills and a command for every page:
+- **Command line and AI assistant** – the zip, `yaar setup`, the skills and a command for every page:
   [chapter 13](docs/manual/13-command-line.md)
 - **In the build pipeline** – released rules on every pull request: [chapter 14](docs/manual/14-pipeline.md)
-- **In the browser** – YADE Web for several projects in one Docker container, with roles for server admins, project
+- **In the browser** – YAAR Web for several projects in one Docker container, with roles for server admins, project
   admins and reviewers: [chapter 16](docs/manual/16-web-client.md)
 - **Something does not work** – [Updates, log and troubleshooting](docs/manual/12-troubleshooting.md)
 - **Write rules** – [rule format](docs/rules.md) · **test cases and gates** – [gym](docs/gym.md)
 - **How it works inside** – [Architecture](docs/architecture.md) · all documents: [docs/README.md](docs/README.md)
 - **Development** – build, tests, screenshots and release: [docs/development.md](docs/development.md)
 
-## What YADE promises
+## What YAAR promises
 
 - **Never more model than a rule needs.** Simple rules run on a cheap model, hard ones on a strong one.
 - **Measured before it comments.** No rule reviews real code before it passed the gym.
 - **Your models.** An API key endpoint in the OpenAI format, your own GitHub Copilot license, or both – or
   none for now: rules, results and reports can be read without one.
-- **Nothing behind your back.** YADE never changes code and never posts a comment you did not choose or allow. Keys are
-  stored encrypted for your Windows user; nothing of your project ends up in YADE's repository.
+- **Nothing behind your back.** YAAR never changes code and never posts a comment you did not choose or allow. Keys are
+  stored encrypted for your Windows user; nothing of your project ends up in YAAR's repository.
 
 ## Roadmap
 
@@ -109,7 +109,7 @@ Done:
 - **Review** – run the rules on pull requests, go through the findings, post the chosen ones; overview of pull
   requests × rules
 - **Model access** – one endpoint in the OpenAI format for models of all vendors, or your GitHub Copilot license
-- **YADE Manager** – window and tray: setup assistant, training, review, jobs, settings, updates
+- **YAAR Manager** – window and tray: setup assistant, training, review, jobs, settings, updates
 - **Automation** – scheduled runs, budget, posting per author, notifications
 - **Reports** – quality report, rule effectiveness, review coverage
 - **Pipeline** – pull request check with the released rules in Azure Pipelines
@@ -117,7 +117,7 @@ Done:
 - **New rules from review comments** – Train › New rules: choose reviewers, collect their comments of a period, group
   them into candidates, write the chosen ones as draft rules with test cases and measure them in the gym
 
-In progress: **YADE Web** – the web client in a Docker container: sign-in, roles, users, projects, reviews, gym,
+In progress: **YAAR Web** – the web client in a Docker container: sign-in, roles, users, projects, reviews, gym,
 webhooks and a certificate signed by IT.
 
 Next: new rules from free text and architecture documents. Details: [roadmap](docs/plan/roadmap.md).
@@ -128,13 +128,13 @@ Every change is first described in [`openspec/changes/`](openspec/changes) and t
 ## Sister project: PR-Agent
 
 [PR-Agent](https://github.com/The-PR-Agent/pr-agent) is the open-source AI pull request reviewer, originally from
-Qodo and now maintained by the community. YADE reads the rule files of an existing PR-Agent setup unchanged and only
+Qodo and now maintained by the community. YAAR reads the rule files of an existing PR-Agent setup unchanged and only
 adds optional fields (`model`, `status`, `sets`), so one rule repository serves both: PR-Agent keeps reviewing as
-before, and YADE measures the same rules in the gym and runs them with the cheapest model that is good enough.
+before, and YAAR measures the same rules in the gym and runs them with the cheapest model that is good enough.
 Details: [rule format](docs/rules.md).
 
 ## Project
 
-Privacy: YADE talks only to your Azure DevOps and to your model source; no telemetry.
+Privacy: YAAR talks only to your Azure DevOps and to your model source; no telemetry.
 · [Contributing](CONTRIBUTING.md) · [Report a vulnerability](SECURITY.md) · License: [MIT](LICENSE)
-· Concept (German): [docs/konzept/yade-konzept.md](docs/konzept/yade-konzept.md)
+· Concept (German): [docs/konzept/yaar-konzept.md](docs/konzept/yaar-konzept.md)

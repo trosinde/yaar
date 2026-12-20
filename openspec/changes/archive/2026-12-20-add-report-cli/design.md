@@ -1,8 +1,8 @@
 # Design: add-report-cli
 
 ## D1 Only input and output in the command line
-`ReportCommand` reads the options, builds a `Project` and a `YadeEnvironment` (with `--reviews`, `--cache` and `--models-file`
-as the variables `YADE_REVIEWS`, `YADE_CACHE`, `YADE_MODELS`) and calls `ReportingService` or `CostService`. Markdown comes
+`ReportCommand` reads the options, builds a `Project` and a `YaarEnvironment` (with `--reviews`, `--cache` and `--models-file`
+as the variables `YAAR_REVIEWS`, `YAAR_CACHE`, `YAAR_MODELS`) and calls `ReportingService` or `CostService`. Markdown comes
 from the report records (`ToMarkdown`), JSON is the record serialized with camelCase names and enums as strings.
 
 ## D2 Money only with --yes

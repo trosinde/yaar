@@ -2,9 +2,9 @@
 
 ## D1 Project and layers
 
-`src/Yade.Web` is a `Microsoft.NET.Sdk.Web` project. It references only `Yade.Application`; the architecture tests check
+`src/Yaar.Web` is a `Microsoft.NET.Sdk.Web` project. It references only `Yaar.Application`; the architecture tests check
 the reference and that it builds no infrastructure (no `new HttpClient`, `GitRunner`, …). The connection test lives in a
-new application service `ConnectionCheckService`: it builds a `YadeEnvironment` whose variables give the project's PAT
+new application service `ConnectionCheckService`: it builds a `YaarEnvironment` whose variables give the project's PAT
 and calls `ProjectService.CheckCodeRepository` for the code and rule repositories, and opens the model endpoint with the
 project's key to list the models. Nothing is read from the process environment, so projects never see each other's
 secrets.
@@ -17,7 +17,7 @@ server rendering is switched on in the pipeline already; `add-web-review` uses i
 
 ## D3 Data
 
-`WebDb : IdentityDbContext<WebUser>` on SQLite, file `/data/yade.db` (`YADE_WEB_DATA`, default `/data`). Tables of
+`WebDb : IdentityDbContext<WebUser>` on SQLite, file `/data/yaar.db` (`YAAR_WEB_DATA`, default `/data`). Tables of
 Identity plus `Projects`, `Memberships` (user, project, role) and `AuditEntries` (who did what, metadata only). The schema
 is created with `EnsureCreated` in phase 1; EF Core migrations come with the first schema change, before Postgres.
 `WebUser` adds `DisplayName`, `CompanyId` (UPN, for single sign-on later), `MustChangePassword`, `CreatedBy`,
@@ -25,15 +25,15 @@ is created with `EnsureCreated` in phase 1; EF Core migrations come with the fir
 
 ## D4 Secrets
 
-ASP.NET Data Protection with keys in `/data/keys`; one protector "Yade.Web.Secrets". PAT and API key are stored only
+ASP.NET Data Protection with keys in `/data/keys`; one protector "Yaar.Web.Secrets". PAT and API key are stored only
 encrypted, never shown again: the form shows "stored" and an empty field replaces it only when typed. Secrets never go to
 logs or the audit table.
 
 ## D5 HTTPS
 
-`CertificateStore` loads `/data/tls/yade.pfx`, or creates it at the first start: RSA 3072, SHA-256, valid two years,
-subject `CN=<host>`, alternative names host (`YADE_WEB_HOSTNAME`, default the machine name), `localhost`, `127.0.0.1`.
-Kestrel listens on `YADE_WEB_PORT` (default 8443) with a certificate selector that asks the store, so `add-web-webhook`
+`CertificateStore` loads `/data/tls/yaar.pfx`, or creates it at the first start: RSA 3072, SHA-256, valid two years,
+subject `CN=<host>`, alternative names host (`YAAR_WEB_HOSTNAME`, default the machine name), `localhost`, `127.0.0.1`.
+Kestrel listens on `YAAR_WEB_PORT` (default 8443) with a certificate selector that asks the store, so `add-web-webhook`
 can switch the certificate without a restart. The file is readable only by the app user.
 
 ## D6 Roles and rights
@@ -51,7 +51,7 @@ navigation uses it to hide entries.
 - One-time password: 16 characters from a generator without look-alike letters; the user must change it at the next
   sign-in (middleware sends every request to `/account/password` until done).
 - Lockout: 5 failed attempts, 15 minutes. Session cookie 14 days sliding, `Secure`, `HttpOnly`, `SameSite=Lax`.
-- `yade-web reset-admin [user]` (no user: the only server admin) prints a one-time password, unlocks the account and
+- `yaar-web reset-admin [user]` (no user: the only server admin) prints a one-time password, unlocks the account and
   writes an audit entry; it runs inside the container with access to `/data`.
 - A project admin who adds an unknown user name creates the account; the account gets only this project.
 
@@ -63,7 +63,7 @@ that every page is listed in section 7 of the guideline. Fonts: the token famili
 
 ## D9 End-to-end tests
 
-`tests/Yade.Web.EndToEnd` (xunit v3, Microsoft.Playwright). Tests run only when `YADE_WEB_URL` is set, otherwise they are
+`tests/Yaar.Web.EndToEnd` (xunit v3, Microsoft.Playwright). Tests run only when `YAAR_WEB_URL` is set, otherwise they are
 skipped, so the Windows job stays green without a container. The Linux job: build image, `docker compose up -d` with a
 fresh volume, wait for `/health`, install Chromium, run the tests in order (first start → users → projects → roles →
 restart keeps data), upload traces on failure. HTTPS errors are ignored only for the self-signed test certificate.
@@ -71,4 +71,4 @@ restart keeps data), upload traces on failure. HTTPS errors are ignored only for
 ## D10 Container
 
 Base images pinned by digest are set in the release change; phase 1 uses the `10.0` tags. Runtime image adds git and
-curl (health check), user `yade` (uid 10001), `/data` owned by it, `ENTRYPOINT ["yade-web"]`.
+curl (health check), user `yaar` (uid 10001), `/data` owned by it, `ENTRYPOINT ["yaar-web"]`.
