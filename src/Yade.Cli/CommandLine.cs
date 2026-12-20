@@ -56,6 +56,8 @@ internal static class CommandLine
                 yade settings import <file> [--dry-run] [--overwrite] [--delete-after]   (new entries; --overwrite also changed ones)
                 yade stats collect [<root>]   (usage records of reviews into the rule repository's branch yade-stats)
                 yade stats show <root> [--since <yyyy-MM-dd>] [--json]   (per rule: applicable, findings, tokens, cost)
+                yade report quality|effectiveness|coverage|costs <root> --repo <url> [--from <date>] [--to <date>]
+                                 [--format md|json] [--out <file>]   (the reports of the manager; yade report for all options)
 
         --project <name> replaces <root> and --repo with the project's rule folder and repository
         (yade projects; file projects.json in the local application data folder, or YADE_PROJECTS).
@@ -108,6 +110,7 @@ internal static class CommandLine
         ["settings", .. var rest] => SettingsCommand.Run(rest, output, new SettingsTransferService(YadeEnvironment.ForCurrentUser()), SettingsCommand.ReadPassword,
             confirm: !Console.IsInputRedirected) ?? PrintUsage(output),
         ["stats", .. var rest] => StatsCommand.Run(rest, output, Environment.GetEnvironmentVariable) ?? PrintUsage(output),
+        ["report", .. var rest] => ReportCommand.Run(rest, output, Environment.GetEnvironmentVariable, store: Store) ?? PrintUsage(output),
         ["models", .. var rest] => ModelsCommand.Run(
             rest, output, Environment.GetEnvironmentVariable,
             store: Store) ?? PrintUsage(output),

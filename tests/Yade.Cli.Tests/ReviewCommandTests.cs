@@ -170,6 +170,52 @@ public sealed class ReviewCommandTests : IDisposable
         Assert.Contains("DEMO-001 No silent catch", post.Body, StringComparison.Ordinal);
     }
 
+    private (int ExitCode, string Text) Report(params string[] args)
+    {
+        using var output = new StringWriter(CultureInfo.InvariantCulture);
+        string[] all = [.. args, "--repo", Repo, "--reviews", Path.Join(_temp, "reviews"), "--cache", Path.Join(_temp, "cache"),
+            "--models-file", Path.Join(_rules, "models", "models.json")];
+        var code = ReportCommand.Run(all, output, n => n == "YADE_API_KEY" ? "test-key" : null, _handler,
+            now: new DateTimeOffset(2026, 12, 19, 12, 0, 0, TimeSpan.Zero));
+        return (code ?? -1, output.ToString());
+    }
+
+    [Fact]
+    public void Report_effectiveness_after_a_review_as_markdown_and_json()
+    {
+        UseKnownModelForDemo003();
+        Assert.Equal(0, Run("run", _rules, "--pr", "42").ExitCode);
+
+        var (code, markdown) = Report("effectiveness", _rules);
+        Assert.Equal(0, code);
+        Assert.StartsWith("# Rule effectiveness · app", markdown, StringComparison.Ordinal);
+        Assert.Contains("| DEMO-004 | released | 1 |", markdown, StringComparison.Ordinal);
+
+        var (jsonCode, json) = Report("effectiveness", _rules, "--format", "json");
+        Assert.Equal(0, jsonCode);
+        var rules = System.Text.Json.Nodes.JsonNode.Parse(json)!["rules"]!.AsArray();
+        Assert.Contains(rules, r => r!["ruleId"]!.GetValue<string>() == "DEMO-004");
+
+        var file = Path.Join(_temp, "effectiveness.md");
+        var (outCode, written) = Report("effectiveness", _rules, "--out", file);
+        Assert.Equal(0, outCode);
+        Assert.StartsWith("Written: ", written, StringComparison.Ordinal);
+        Assert.StartsWith("# Rule effectiveness", File.ReadAllText(file), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Report_refuses_wrong_options()
+    {
+        Assert.Equal((1, "error: --format expects md or json"), First(Report("quality", _rules, "--format", "csv")));
+        Assert.Equal((1, "error: --format expects md or csv"), First(Report("costs", _rules, "--format", "json")));
+        Assert.Equal((1, "error: --from is after --to"), First(Report("coverage", _rules, "--from", "2026-12-31", "--to", "2026-12-01")));
+        Assert.Equal((1, "error: --to: expected a date like 2026-12-31"), First(Report("coverage", _rules, "--to", "31.12.2026")));
+        Assert.Equal((1, "error: unknown option --bogus"), First(Report("quality", _rules, "--bogus")));
+        Assert.Equal(1, Report("trend", _rules).ExitCode);
+
+        static (int, string) First((int ExitCode, string Text) result) => (result.ExitCode, result.Text.Split('\n')[0].TrimEnd('\r'));
+    }
+
     /// <summary>DEMO-003 uses gpt-4.1, which the fake endpoint does not list; the active rules need a known model.</summary>
     private void UseKnownModelForDemo003()
     {
