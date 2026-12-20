@@ -74,6 +74,7 @@ public sealed class RepositorySettingsViewModel : BusyViewModel
     private string _minReviews = "20";
     private bool _shareDecisions = true;
     private string _lineTolerance = "3";
+    private string _teams = "";
     private string? _message;
     private string? _stored;
 
@@ -145,6 +146,13 @@ public sealed class RepositorySettingsViewModel : BusyViewModel
         set => Set(ref _shareDecisions, value);
     }
 
+    /// <summary>Teams of the reports, one per line: "Weighing: src/Weighing/, src/Tare/" (change add-report-grouping).</summary>
+    public string Teams
+    {
+        get => _teams;
+        set => Set(ref _teams, value ?? "");
+    }
+
     /// <summary>Lines a shared decision may be off from the finding of another review of the same commit.</summary>
     public string LineTolerance
     {
@@ -189,7 +197,14 @@ public sealed class RepositorySettingsViewModel : BusyViewModel
             StatsEnabled, Whole(MinReviews, "Reviews before statistics marks"),
             [.. Levels.Select(l => new LevelSetting(l.Id, l.Label, l.Definition, l.Examples))],
             [.. Severities.Select(s => new SeveritySetting(s.Id, s.Definition, s.Examples))],
-            ShareDecisions, Tolerance(LineTolerance));
+            ShareDecisions, Tolerance(LineTolerance), TeamsChecked(Teams));
+    }
+
+    /// <summary>The teams text, checked so the form says what is wrong before anything is written.</summary>
+    private static string TeamsChecked(string text)
+    {
+        RuleConfigFile.ParseTeams(text);
+        return text;
     }
 
     /// <summary>A whole number from 0 to 50 lines.</summary>
@@ -201,7 +216,7 @@ public sealed class RepositorySettingsViewModel : BusyViewModel
     private string Snapshot()
     {
         List<string> parts = [WikiFolder, WikiPageUrl, MinPullRequests, MinPrecision, NoisyPrecision, StatsEnabled ? "1" : "0", MinReviews,
-            ShareDecisions ? "1" : "0", LineTolerance];
+            ShareDecisions ? "1" : "0", LineTolerance, Teams];
         parts.AddRange(Levels.SelectMany(l => new[] { l.Id, l.Label, l.Definition, l.Examples }));
         parts.AddRange(Severities.SelectMany(s => new[] { s.Id, s.Definition, s.Examples }));
         return string.Join('\u001f', parts);
@@ -220,6 +235,7 @@ public sealed class RepositorySettingsViewModel : BusyViewModel
         MinReviews = Text(settings.MinReviews);
         ShareDecisions = settings.ShareDecisions;
         LineTolerance = Text(settings.LineTolerance);
+        Teams = settings.Teams;
         Levels.Clear();
         foreach (var level in settings.Levels)
         {

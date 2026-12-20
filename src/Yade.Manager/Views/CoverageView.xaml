@@ -59,6 +59,7 @@
                 <DataGridTemplateColumn.CellTemplate><DataTemplate><views:SeverityMark Severity="{Binding Severity}" /></DataTemplate></DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
               <DataGridTextColumn Header="Path" Binding="{Binding Path}" MinWidth="120" ElementStyle="{StaticResource CellText}" />
+              <DataGridTextColumn Header="Team" Binding="{Binding Team, TargetNullValue=–}" />
             </DataGrid.Columns>
           </DataGrid>
           <Border Style="{StaticResource Card}" Margin="0,10,0,0">

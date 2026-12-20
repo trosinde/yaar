@@ -80,7 +80,9 @@ the right; click another one in the list, or move with **‹ Previous** / **Next
 ![Going through findings: the list of three findings, the chosen one critical DEMO-003 Dispose disposable fields in src/Shop/InvoiceExport.cs line 5 with the code around the line and the comment as it will appear in the pull request](images/finding.png)
 
 You see the rule, file and line, why the code at this place breaks the rule, the concrete change, the code around the line
-with syntax colours and the line marked, and the comment as it will look in the pull request (its Markdown source below). Decide with a button or a
+with syntax colours and the line marked, and the comment as it will look in the pull request (its Markdown source below).
+**Rules in this review** says what every rule of the review did on this pull request – "DEMO-001 1 finding · DEMO-004
+nothing found · DEMO-003 no matching file" –, so a rule that stayed silent is not mistaken for one that never ran. Decide with a button or a
 key; the list shows the decision and the next open finding comes up:
 
 | Key | Button | What happens |
