@@ -21,13 +21,20 @@ skipped, so a stopped run continues next time. Nothing is posted.
 
 The report shows:
 
-- the share of pull requests with critical or major findings, findings per reviewed pull request and the cost,
+- the share of pull requests with critical or major findings, findings per reviewed pull request, **fixed before merge**
+  and the cost,
 - pull requests per month by their worst finding (red critical, yellow major, grey minor, green clean),
 - findings by level – L1 and L2 can be left to YADE; L3 and L4 show where architects are still needed,
 - hotspots by folder, a table by rule with the share of findings you confirmed, and the most notable pull requests.
 
-**Export Markdown** writes the report as a Markdown file and opens it – for a mail or a wiki page. "Fixed before merge"
-is not measured yet.
+**Fixed before merge** looks at the completed pull requests that YADE also reviewed at an earlier commit – for example
+by the automation while the pull request was open. Of the findings of the released rules in those earlier commits, it
+counts how many were gone at the merge: no finding of the same rule in the same file within three lines. A finding seen
+in several commits counts once. The card says on how many pull requests the number rests; the table by rule has the
+same column. A pull request reviewed only once does not count, so the number needs reviews while pull requests are open.
+YADE keeps one review per commit and pull request, at most 20.
+
+**Export Markdown** writes the report as a Markdown file and opens it – for a mail or a wiki page.
 
 ## Rule effectiveness
 

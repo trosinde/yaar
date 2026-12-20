@@ -179,7 +179,9 @@ public sealed class QualityReportViewModel : ReportPageViewModel
     [
         new("PRs with critical or major", r.SevereShare.ToString("P0", CultureInfo.InvariantCulture), string.Create(CultureInfo.InvariantCulture, $"{r.WithSevere} of {r.Reviewed} reviewed")),
         new("Findings per reviewed PR", r.FindingsPerPullRequest.ToString("0.0", CultureInfo.InvariantCulture), string.Create(CultureInfo.InvariantCulture, $"critical {r.Critical} · major {r.Major} · minor {r.Minor}")),
-        new("Fixed before merge", "–", "needs the review history of a pull request (later)"),
+        new("Fixed before merge", r.Fixed.Total.Share is { } share ? share.ToString("P0", CultureInfo.InvariantCulture) : "–",
+            r.Fixed.Total.Share is null ? "no completed PR was reviewed at an earlier commit"
+                : string.Create(CultureInfo.InvariantCulture, $"gone in a later commit · {r.Fixed.Total.Gone} of {r.Fixed.Total.Earlier} · {r.Fixed.PullRequests} PRs")),
         new("Cost of the report", r.CostUsd.ToString("0.00", CultureInfo.InvariantCulture) + " USD", r.NotDone > 0 ? string.Create(CultureInfo.InvariantCulture, $"{r.NotDone} runs not done") : "all runs done"),
     ];
 

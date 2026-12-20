@@ -109,6 +109,7 @@
           <DataGridTextColumn Header="PRs with finding" Binding="{Binding PrsWithFinding}" />
           <DataGridTextColumn Header="Applicable" Binding="{Binding PrsApplicable}" />
           <DataGridTextColumn Header="Confirmed" Binding="{Binding Confirmed, StringFormat=P0, TargetNullValue=–}" />
+          <DataGridTextColumn Header="Fixed before merge" Binding="{Binding Fixed, TargetNullValue=–}" />
           <DataGridTextColumn Header="USD" Binding="{Binding CostUsd, StringFormat=0.00}" />
         </DataGrid.Columns>
       </DataGrid>

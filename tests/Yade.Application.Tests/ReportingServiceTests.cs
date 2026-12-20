@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Yade.Core;
+using Yade.Core.Review;
 
 namespace Yade.Application.Tests;
 
@@ -41,6 +42,36 @@ public sealed class ReportingServiceTests : IDisposable
         Assert.Equal("src/Demo/", Assert.Single(report.Hotspots).Name);
         Assert.Equal(3, report.Levels.Sum(l => l.Count));
         Assert.Contains("# Quality report · demo", report.ToMarkdown(), StringComparison.Ordinal);
+        Assert.Equal(0, report.Fixed.PullRequests);
+        Assert.Equal("no completed PR was reviewed at an earlier commit", report.FixedText);
+    }
+
+    [Fact]
+    public void Fixed_before_merge_counts_findings_of_earlier_commits_that_are_gone_at_the_merge()
+    {
+        static ReviewFinding F(string rule, string file, int line) =>
+            new(1, rule, "t", "L2", Severity.Major, RuleStatus.Released, file, line, "m", null);
+        static ReviewResult R(int pr, string commit, params ReviewFinding[] findings) =>
+            new(ReviewFixture.Repo, pr, "t", "refs/heads/f", commit, "base", "file:///x", null, ["DEMO-001", "DEMO-004"], [], [], findings, 0m);
+
+        // PR 1: two findings at commit a, one moved by two lines at b, the other gone at the merge commit c.
+        var oneFinal = R(1, "c", F("DEMO-001", "src/A.cs", 12));
+        var oneHistory = new[] { R(1, "a", F("DEMO-001", "src/A.cs", 10), F("DEMO-004", "src/B.cs", 5)), R(1, "b", F("DEMO-001", "src/A.cs", 11)), oneFinal };
+        // PR 2: only reviewed at the merge commit – not in the base.
+        var twoFinal = R(2, "z", F("DEMO-001", "src/C.cs", 3));
+        // PR 3: a finding of a rule that is not released is not counted.
+        var threeFinal = R(3, "y");
+        var threeHistory = new[] { R(3, "x", F("DEMO-003", "src/D.cs", 1), F("DEMO-004", "src\\E.cs", 7)), threeFinal };
+
+        var result = ReportingService.CountFixed(
+            [(oneFinal, oneHistory), (twoFinal, new[] { twoFinal }), (threeFinal, threeHistory)],
+            new HashSet<string>(["DEMO-001", "DEMO-004"], StringComparer.Ordinal));
+
+        Assert.Equal(2, result.PullRequests);
+        Assert.Equal(new FixedCount(3, 2), result.Total);
+        Assert.Equal(new FixedCount(1, 0), result.Rules["DEMO-001"]);
+        Assert.Equal(new FixedCount(2, 2), result.Rules["DEMO-004"]);
+        Assert.Equal("67 % (2 of 3)", result.Total.ToString());
     }
 
     [Fact]
