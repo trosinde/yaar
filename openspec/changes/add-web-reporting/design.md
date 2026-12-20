@@ -23,14 +23,15 @@ admins after confirmation.
   itself (decision 103, architecture tests).
 - **D2 Computed when opened, not stored.** The plan proposed storing the last quality report per project so reviewers see it
   without cost. Reading saved reviews costs nothing (decision 90), so the page computes the report from the saved reviews on
-  every request instead, in the background with a "Reading saved reviews …" state; a result is cached in memory per project,
-  period and options for 5 minutes. A reviewer therefore always sees the newest saved reviews, also those of the latest
-  scheduled run. Claude Code may store the result if the request takes too long against a real project and records why.
+  every request instead, in the background of the request. A reviewer therefore always sees the newest saved reviews, also those
+  of the latest scheduled run. No cache: the reports read local files and one list of pull requests; add one only if a real
+  project shows it is needed. One code repository at a time (**Repository**), because the reports of the application layer
+  take one repository; a project with one repository shows no choice.
 - **D3 Options in the address.** Period and options are query parameters (`/reporting/quality?from=…&to=…&open=1&scope=…&
   compare=1&group=team`), so a link shows the same report; the server validates every value and caps the period at 3 years.
 - **D4 Review new pull requests as a job.** Kind "quality" in `ReviewJobs`, started only after the signed confirmation of
-  `add-web-cost-estimate` with the plan's calls and USD; the job calls `RunQuality` with the queue's parallel limit and shows
-  progress on Jobs. Rights through a new `Permissions.CanRunPaidWork(projectId)` (= `CanStartReview`).
+  `add-web-cost-estimate` with the plan's calls and USD; period and options are kept as text in the job's rule field, so the job
+  survives a restart, plans again when it runs and calls `RunQuality`; progress on Jobs. Rights: `CanStartReview`.
 - **D5 Effectiveness actions.** "Collect statistics now" queues the existing statistics job; "Read comment threads" calls
   `Effectiveness(threads: true)` in the background. Both admins only, because they use the project's token on the server.
 - **D6 Downloads.** `GET /reporting/quality/export?format=md|html&…` with the same parameters and rights check; filename

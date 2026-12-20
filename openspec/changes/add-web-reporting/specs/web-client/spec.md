@@ -14,9 +14,9 @@ The quality report SHALL read saved reviews only and SHALL NOT call a model when
   same saved reviews and period
 - **THEN** reviewed pull requests, the share with critical or major and the rows of "By rule" are equal
 
-#### Scenario: Other project
-- **WHEN** a reviewer opens a report with the address of a project without a role
-- **THEN** the page says "You have no access to this page." with status 403
+#### Scenario: Only projects with a role
+- **WHEN** a person opens a report or its download
+- **THEN** it shows the chosen project among those the person has a role in, never another one
 
 ### Requirement: Options of the quality report
 The quality report SHALL offer the period, "with open pull requests", rules "released" or "released and observe",

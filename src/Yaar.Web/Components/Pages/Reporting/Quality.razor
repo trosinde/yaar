@@ -1,0 +1,335 @@
+@page "/reporting"
+@page "/reporting/quality"
+@attribute [Authorize]
+@inherits WebPage
+@using System.Globalization
+@using Yaar.Application
+@inject WorkspaceFactory Workspaces
+@inject ReviewJobs Jobs
+@inject Confirmations Confirm
+@* Reporting › Quality (change add-web-reporting): the quality report of the manager from the saved reviews of a code
+   repository. Reading costs nothing; reviewing what the scope does not cover yet is for admins after the estimate. *@
+
+<Shell Area="reporting" Title="Quality report">
+    <Side><ReportingSide Active="quality" /></Side>
+    <ChildContent>
+        @if (!Allowed)
+        {
+            <h1>No access</h1>
+            <p>@Refusal</p>
+        }
+        else if (Project is null)
+        {
+            <h1>Quality report</h1>
+            <p class="hint">No project yet.</p>
+        }
+        else
+        {
+            <div style="display:flex;flex-direction:column;gap:20px">
+                <div class="title-row">
+                    <div><h1>Quality report</h1><span class="subtle">@Project.Name · @_query.Period · rules @(_report?.ScopeText ?? _plan?.ScopeText ?? "released")</span></div>
+                    @if (_report is not null)
+                    {
+                        <div class="actions">
+                            <a class="btn" href="@($"/reporting/quality/export?format=md&{_query.ToQuery()}")">Download Markdown</a>
+                            <a class="btn" href="@($"/reporting/quality/export?format=html&{_query.ToQuery()}")">Download HTML</a>
+                        </div>
+                    }
+                </div>
+                <form method="get" action="/reporting/quality" class="card" aria-label="Options">
+                    <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end">
+                        <label class="field">From<input class="input" type="date" name="from" value="@_query.Period.From.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" /></label>
+                        <label class="field">To<input class="input" type="date" name="to" value="@_query.Period.To.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" /></label>
+                        <label class="field">Rules
+                            <select class="input" name="scope">
+                                <option value="" selected="@(_query.Scope is null)">default</option>
+                                <option value="released" selected="@(_query.Scope == QualityScope.Released)">released</option>
+                                <option value="observe" selected="@(_query.Scope == QualityScope.ReleasedAndObserve)">released and observe</option>
+                            </select>
+                        </label>
+                        @if (_repositories.Count > 1)
+                        {
+                            <label class="field">Repository
+                                <select class="input" name="repo">
+                                    @for (var i = 0; i < _repositories.Count; i++)
+                                    {
+                                        var index = i;
+                                        <option value="@index" selected="@(index == _query.Repository)">@_repositories[index]</option>
+                                    }
+                                </select>
+                            </label>
+                        }
+                        @if (_report is { Teams.Count: > 0 })
+                        {
+                            <label class="field">Group by
+                                <select class="input" name="group">
+                                    <option value="path" selected="@(_query.Group == "path")">path</option>
+                                    <option value="team" selected="@(_query.Group == "team")">team</option>
+                                </select>
+                            </label>
+                        }
+                        <label class="check"><input type="checkbox" class="check-box" name="open" value="1" checked="@_query.IncludeOpen" />with open pull requests</label>
+                        <label class="check"><input type="checkbox" class="check-box" name="compare" value="1" checked="@_query.Compare" />Compare periods</label>
+                        <button type="submit" class="btn">Apply</button>
+                    </div>
+                </form>
+                @if (_error is not null)
+                {
+                    <div class="notice error" role="alert">@_error</div>
+                }
+                @if (_plan is { New.Count: > 0 } plan)
+                {
+                    <EditForm Model="Input" method="post" FormName="quality-review" OnSubmit="ReviewNew">
+                        <section class="card" aria-label="Pull requests not covered" data-testid="review-new">
+                            <h2>@(plan.New.Count == 1 ? "1 pull request of the period is not covered yet" : $"{plan.New.Count} pull requests of the period are not covered yet")</h2>
+                            @if (!_canStart)
+                            {
+                                <p class="hint">They have no review with the rules in scope at their current commit. Admins of the project review them; the report counts them after that.</p>
+                            }
+                            else if (_estimate is null)
+                            {
+                                <p class="hint">The report counts only reviewed pull requests. Reviewing them costs money; YAAR shows the estimate first.</p>
+                                <div><button type="submit" name="Input.Action" value="estimate" class="btn">@($"Review {plan.New.Count} new pull request{(plan.New.Count == 1 ? "" : "s")}")</button></div>
+                            }
+                            else
+                            {
+                                <p data-testid="estimate">@_estimate.Text</p>
+                                <input type="hidden" name="Input.Token" value="@_token" />
+                                <div class="actions"><button type="submit" name="Input.Action" value="start" class="btn primary">Start</button><a class="btn" href="@($"/reporting/quality?{_query.ToQuery()}")">Cancel</a></div>
+                            }
+                        </section>
+                    </EditForm>
+                }
+                @if (_report is { } r)
+                {
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px" data-testid="quality-cards">
+                        @foreach (var card in Cards(r))
+                        {
+                            <section class="card"><span class="hint">@card.Title</span><span class="stat">@card.Value</span><span class="hint">@card.Note</span></section>
+                        }
+                    </div>
+                    <section class="card" aria-label="Months">
+                        <h2>Pull requests per month by worst finding</h2>
+                        @if (r.Months.Count == 0)
+                        {
+                            <p class="hint">@r.EmptyText</p>
+                        }
+                        else
+                        {
+                            var most = Math.Max(1, r.Months.Max(m => m.Total));
+                            <div class="bars">
+                                @foreach (var m in r.Months)
+                                {
+                                    <div class="bar-row">
+                                        <span class="mono">@(m.Month + (m.Partial ? "*" : ""))</span>
+                                        <span class="bar"><i class="critical" style="@Width(m.Critical, most)"></i><i class="major" style="@Width(m.Major, most)"></i><i class="minor" style="@Width(m.Minor, most)"></i><i class="clean" style="@Width(m.Clean, most)"></i></span>
+                                        <span class="mono subtle">@($"{m.Total} · {m.SevereShare.ToString("P0", CultureInfo.InvariantCulture)}")</span>
+                                    </div>
+                                }
+                            </div>
+                            <p class="hint">* month not complete</p>
+                        }
+                        @if (_comparison is { Changes.Count: > 0 } changes)
+                        {
+                            <h2>Rule changes in the period</h2>
+                            @foreach (var change in changes.Changes)
+                            {
+                                <p class="hint mono">@($"{change.Day:yyyy-MM-dd} {change.RuleId} · {change.Subject}")</p>
+                            }
+                        }
+                    </section>
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px">
+                        <section class="card" aria-label="Levels">
+                            <h2>Findings by level</h2>
+                            @{ var levels = Math.Max(1, r.Levels.Count == 0 ? 1 : r.Levels.Max(l => l.Count)); }
+                            <div class="bars">
+                                @foreach (var level in r.Levels)
+                                {
+                                    <div class="bar-row"><span class="mono">@level.Name</span><span class="bar"><i class="accent" style="@Width(level.Count, levels)"></i></span><span class="mono subtle">@level.Count</span></div>
+                                }
+                            </div>
+                        </section>
+                        <section class="card flush" aria-label="Groups">
+                            <h2>@(_query.Group == "team" && r.Teams.Count > 0 ? "Findings by team" : "Hotspots by path")</h2>
+                            <table class="list">
+                                <thead><tr><th scope="col">@(_query.Group == "team" && r.Teams.Count > 0 ? "Team" : "Path")</th><th scope="col">Findings</th><th scope="col">PRs</th></tr></thead>
+                                <tbody>
+                                    @foreach (var row in _query.Group == "team" && r.Teams.Count > 0 ? r.Teams : r.Hotspots)
+                                    {
+                                        <tr><td class="mono">@row.Name</td><td>@row.Count</td><td>@row.PullRequests</td></tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </section>
+                    </div>
+                    <section class="card flush" aria-label="By rule">
+                        <h2>By rule</h2>
+                        <div class="scroll">
+                            <table class="list" data-testid="quality-rules">
+                                <thead><tr><th scope="col">Rule</th><th scope="col">Title</th><th scope="col">Level</th><th scope="col">Severity</th><th scope="col">PRs with finding</th><th scope="col">Applicable</th>@if (_comparison is not null) { <th scope="col">Trend</th> }<th scope="col">Confirmed</th><th scope="col">Fixed before merge</th><th scope="col">USD</th></tr></thead>
+                                <tbody>
+                                    @foreach (var rule in r.Rules)
+                                    {
+                                        <tr>
+                                            <th scope="row" class="mono">@rule.Label</th>
+                                            <td>@rule.Title</td>
+                                            <td>@rule.Level</td>
+                                            <td><span class="@($"sev {rule.Severity.ToString().ToLowerInvariant()}")"><i></i>@rule.Severity.ToString().ToLowerInvariant()</span></td>
+                                            <td>@rule.PrsWithFinding</td>
+                                            <td>@rule.PrsApplicable</td>
+                                            @if (_comparison is { } c)
+                                            {
+                                                <td class="mono">@(c.TrendOf(rule.RuleId) ?? "–")</td>
+                                            }
+                                            <td>@(rule.Confirmed is { } confirmed ? confirmed.ToString("P0", CultureInfo.InvariantCulture) : "–")</td>
+                                            <td>@(rule.Fixed?.ToString() ?? "–")</td>
+                                            <td class="mono">@rule.CostUsd.ToString("0.00", CultureInfo.InvariantCulture)</td>
+                                        </tr>
+                                    }
+                                    @if (r.Rules.Count == 0)
+                                    {
+                                        <tr><td colspan="10">@r.EmptyText</td></tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+                    <section class="card flush" aria-label="Most notable pull requests">
+                        <h2>Most notable pull requests</h2>
+                        <table class="list">
+                            <thead><tr><th scope="col">Pull request</th><th scope="col">Title</th><th scope="col">Rules</th><th scope="col">Merged</th><th scope="col">Critical</th><th scope="col">Major</th></tr></thead>
+                            <tbody>
+                                @foreach (var pr in r.Notable)
+                                {
+                                    <tr><td class="mono">@($"#{pr.PullRequest}")</td><td>@pr.Title</td><td>@pr.Mark</td><td>@(pr.Completed ? "yes" : "no")</td><td>@pr.Critical</td><td>@pr.Major</td></tr>
+                                }
+                                @if (r.Notable.Count == 0)
+                                {
+                                    <tr><td colspan="6">@r.EmptyText</td></tr>
+                                }
+                            </tbody>
+                        </table>
+                    </section>
+                    <p class="hint">Completed pull requests are reviewed with the rules in scope at their last merge commit, open ones at their current commit. Only saved reviews count; reading this report costs nothing.</p>
+                }
+            </div>
+        }
+    </ChildContent>
+</Shell>
+
+@code {
+    private ReportQuery _query = ReportQuery.Read(null, null, null, null, null, null, null, DateOnly.FromDateTime(DateTime.Now), 1);
+    private IReadOnlyList<string> _repositories = [];
+    private QualityPlan? _plan;
+    private QualityReport? _report;
+    private QualityComparison? _comparison;
+    private CostEstimate? _estimate;
+    private string _token = "";
+    private bool _canStart;
+    private string? _error;
+
+    [SupplyParameterFromQuery(Name = "from")] private string? From { get; set; }
+    [SupplyParameterFromQuery(Name = "to")] private string? To { get; set; }
+    [SupplyParameterFromQuery(Name = "open")] private string? Open { get; set; }
+    [SupplyParameterFromQuery(Name = "scope")] private string? Scope { get; set; }
+    [SupplyParameterFromQuery(Name = "compare")] private string? CompareValue { get; set; }
+    [SupplyParameterFromQuery(Name = "group")] private string? Group { get; set; }
+    [SupplyParameterFromQuery(Name = "repo")] private string? Repo { get; set; }
+
+    [SupplyParameterFromForm]
+    private QualityInput Input { get; set; } = default!;
+
+    protected override async Task OnPageAsync()
+    {
+        Input ??= new QualityInput();
+        if (Project is null)
+        {
+            return;
+        }
+
+        _canStart = Rights.CanStartReview(Project.Id) && Project.HasModelAccess;
+        var workspace = Workspaces.Open(Project);
+        _repositories = workspace.CodeRepositories;
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        _query = ReportQuery.Read(From, To, Open, Scope, CompareValue, Group, Repo, today, _repositories.Count);
+        if (_repositories.Count == 0)
+        {
+            _error = "The project has no code repository yet.";
+            return;
+        }
+
+        var query = _query;
+        try
+        {
+            (_plan, _report, _comparison) = await Task.Run(() =>
+            {
+                var plan = workspace.PlanQuality(query.Repository, query.Period, query.IncludeOpen, query.Scope);
+                var report = workspace.Quality(query.Repository, plan, today);
+                var comparison = query.Compare ? workspace.CompareQuality(query.Repository, report, query.IncludeOpen, today) : null;
+                return (plan, report, comparison);
+            });
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or ArgumentException or HttpRequestException)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    /// <summary>First the estimate, then "Start" queues one job that reviews what the scope does not cover yet.</summary>
+    private void ReviewNew()
+    {
+        if (Project is null || _plan is null || !Rights.CanStartReview(Project.Id))
+        {
+            // Reviewing costs money: only admins of the project, also when the button is bypassed.
+            Refuse();
+            return;
+        }
+
+        if (!Project.HasModelAccess)
+        {
+            _error = ModelAccessRule.Hint;
+            return;
+        }
+
+        string[] selection = [_query.ToQuery(), _plan.New.Count.ToString(CultureInfo.InvariantCulture)];
+        if (Input.Action == "start" && Confirm.Verify(Input.Token, Project.Id, "quality", selection, Rights.UserId))
+        {
+            Jobs.EnqueueQuality(Project, _repositories[_query.Repository], new QualityJob(_query.Period, _query.IncludeOpen, _query.Scope),
+                _plan.New.Count, Rights.UserName);
+            Navigation.NavigateTo("/jobs", forceLoad: true);
+            return;
+        }
+
+        _estimate = new CostEstimate(_plan.Calls, _plan.EstimatedUsd, 0);
+        _token = Confirm.Sign(Project.Id, "quality", selection, Rights.UserId);
+    }
+
+    /// <summary>The four cards of the manager: share with critical or major, findings per PR, fixed before merge, cost.</summary>
+    private IReadOnlyList<(string Title, string Value, string Note)> Cards(QualityReport r)
+    {
+        var c = CultureInfo.InvariantCulture;
+        if (r.NoRuleInScope)
+        {
+            return [("PRs with critical or major", "–", "no rule in scope"), ("Findings per reviewed PR", "–", "no rule in scope"),
+                ("Fixed before merge", "–", "no rule in scope"), ("Cost of the report", r.CostText, "nothing reviewed")];
+        }
+
+        return
+        [
+            ("PRs with critical or major", r.SevereShare.ToString("P0", c), string.Create(c, $"{r.WithSevere} of {r.Reviewed} reviewed")
+                + (_comparison is { } cmp ? " · " + cmp.SevereText(r) : "")),
+            ("Findings per reviewed PR", r.FindingsPerPullRequest.ToString("0.0", c), string.Create(c, $"critical {r.Critical} · major {r.Major} · minor {r.Minor}")),
+            ("Fixed before merge", r.Fixed.Total.Share is { } share ? share.ToString("P0", c) : "–", r.FixedText),
+            ("Cost of the report", r.CostText, r.NotDone > 0 ? string.Create(c, $"{r.NotDone} runs not done") : "all runs done"),
+        ];
+    }
+
+    private static string Width(int part, int most) => string.Create(CultureInfo.InvariantCulture, $"width:{100.0 * part / most:0.#}%");
+
+    private sealed class QualityInput
+    {
+        public string Action { get; set; } = "";
+
+        public string Token { get; set; } = "";
+    }
+}
