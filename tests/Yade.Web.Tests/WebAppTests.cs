@@ -148,6 +148,7 @@ public sealed class WebAppTests : IDisposable
         using var scope = _factory.Services.CreateScope();
         var store = scope.ServiceProvider.GetRequiredService<ProjectStore>();
         var box = scope.ServiceProvider.GetRequiredService<SecretBox>();
+        Assert.True((await scope.ServiceProvider.GetRequiredService<AccountService>().CreateFirstServerAdminAsync("admin", "Admin", "Secret-Passw0rd")).Ok);
         var db = scope.ServiceProvider.GetRequiredService<Yade.Web.Data.WebDb>();
         var (project, _) = await store.CreateAsync("demo", "test");
         await store.SaveAsync(project!, new ProjectSettingsInput { CodeRepositories = "https://dev.example.local/tfs/Coll/Demo/_git/app" }, "test");
