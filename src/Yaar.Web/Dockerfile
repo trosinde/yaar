@@ -4,7 +4,7 @@
 # the health check. Both base images are fixed by digest; Dependabot proposes newer ones (change publish-web-image, D7).
 # apk upgrade takes the fixes Alpine has before the base image has them (change patch-web-base-packages).
 # No secrets in the image: tokens and keys are entered in the web page and stored encrypted in /data.
-FROM mcr.microsoft.com/dotnet/sdk:10.0@sha256:75e4e163eab3277548a21815b44d3ac4aef3ecfd86150ab7543ba9074555dc2e AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0@sha256:2a660309f71c98a08ed4f643fa97af262918c1ceb692121c05b08ad9b5e36e01 AS build
 ARG VERSION=0.0.0-dev
 WORKDIR /src
 COPY Directory.Build.props Directory.Build.targets Directory.Packages.props .editorconfig ./
