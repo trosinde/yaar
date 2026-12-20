@@ -88,6 +88,30 @@ public sealed class CacheMaintenanceTests : IDisposable
     }
 
     [Fact]
+    public void Size_limit_removes_clones_too_when_worktrees_are_not_enough()
+    {
+        var lease = Checkout(_source.Commit());
+        lease.Dispose();
+
+        var result = _maintenance.Prune(TimeSpan.FromDays(30), 0);
+
+        Assert.Equal(new[] { $"{lease.Key}/{lease.Commit}", lease.Key }, result.Removed);
+        Assert.False(Directory.Exists(_layout.Repo(lease.Key)));
+        Checkout(lease.Commit).Dispose();
+    }
+
+    [Fact]
+    public void Size_limit_keeps_the_clone_of_a_worktree_in_use()
+    {
+        using var lease = Checkout(_source.Commit());
+
+        var result = _maintenance.Prune(TimeSpan.FromDays(30), 0);
+
+        Assert.Empty(result.Removed);
+        Assert.True(Directory.Exists(_layout.Repo(lease.Key)));
+    }
+
+    [Fact]
     public void Unused_clone_without_worktrees_is_removed()
     {
         var lease = Checkout(_source.Commit());

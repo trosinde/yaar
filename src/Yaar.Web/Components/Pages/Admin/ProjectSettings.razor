@@ -119,7 +119,7 @@
                     {
                         <section class="card">
                             <h2>Delete project</h2>
-                            <p class="hint">Deletes the project, its members and its secrets from this server. The rules stay in the rule repository. Type the project's name to confirm.</p>
+                            <p class="hint">Deletes the project, its members, secrets, reviews and decisions from this server and stops its jobs. The rules stay in the rule repository; releases not pushed yet are lost. Type the project's name to confirm.</p>
                             <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end">
                                 <label class="field" style="flex:0 1 260px">Name of the project<InputText class="input" @bind-Value="Input.Confirm" /></label>
                                 <button type="submit" name="Input.Action" value="delete" class="btn danger">Delete project</button>

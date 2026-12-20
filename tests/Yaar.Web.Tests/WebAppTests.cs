@@ -175,6 +175,25 @@ public sealed class WebAppTests : IDisposable
     }
 
     [Fact]
+    public async Task A_deleted_project_leaves_no_files_for_the_next_one_of_the_same_name()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var store = scope.ServiceProvider.GetRequiredService<ProjectStore>();
+        var folder = scope.ServiceProvider.GetRequiredService<WebPaths>().ProjectFolder("demo");
+        var (project, _) = await store.CreateAsync("demo", "test");
+        Directory.CreateDirectory(Path.Join(folder, "reviews"));
+        await File.WriteAllTextAsync(Path.Join(folder, "reviews", "old.json"), "{}", TestContext.Current.CancellationToken);
+
+        await store.DeleteAsync(project!, "test");
+
+        Assert.False(Directory.Exists(folder));
+        var (again, error) = await store.CreateAsync("demo", "test");
+        Assert.NotNull(again);
+        Assert.Null(error);
+        Assert.False(Directory.Exists(folder));
+    }
+
+    [Fact]
     public async Task Webhook_without_an_api_key_answers_success_and_queues_nothing()
     {
         using var scope = _factory.Services.CreateScope();

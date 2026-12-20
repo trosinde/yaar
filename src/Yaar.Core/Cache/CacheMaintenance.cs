@@ -36,8 +36,10 @@ public sealed class CacheMaintenance(CacheLayout layout, GitRunner git, TimeProv
             .ToList();
     }
 
-    /// <summary>Removes worktrees older than <paramref name="olderThan"/>, then the least recently used ones until the
-    /// cache is at most <paramref name="maxBytes"/>, then clones without worktrees unused for <see cref="RepoMaxAge"/>.</summary>
+    /// <summary>Removes worktrees older than <paramref name="olderThan"/> and clones without worktrees unused for
+    /// <see cref="RepoMaxAge"/>; then, until the cache is at most <paramref name="maxBytes"/>, the least recently used worktrees
+    /// and after them the least recently used clones without one (change fix-cache-limits: a clone fills with file contents
+    /// over time and is often the larger part). What is in use stays.</summary>
     public PruneResult Prune(TimeSpan olderThan, long maxBytes)
     {
         var now = _time.GetUtcNow().UtcDateTime;
@@ -58,6 +60,11 @@ public sealed class CacheMaintenance(CacheLayout layout, GitRunner git, TimeProv
             candidates.Remove(worktree);
         }
 
+        foreach (var repo in List().Where(r => r.Worktrees == 0 && now - r.LastUsedUtc > RepoMaxAge))
+        {
+            freed += Remove(repo, removed);
+        }
+
         var total = CacheFiles.Size(layout.Root);
         foreach (var worktree in candidates)
         {
@@ -71,20 +78,16 @@ public sealed class CacheMaintenance(CacheLayout layout, GitRunner git, TimeProv
             freed += size;
         }
 
-        foreach (var repo in List().Where(r => r.Worktrees == 0 && now - r.LastUsedUtc > RepoMaxAge))
+        foreach (var repo in total > maxBytes ? List().Where(r => r.Worktrees == 0).OrderBy(r => r.LastUsedUtc) : Enumerable.Empty<CachedRepo>())
         {
-            using (CacheFiles.Lock(layout, repo.Key, LockTimeout))
+            if (total <= maxBytes)
             {
-                if (Worktrees(repo.Key).Any())
-                {
-                    continue;
-                }
-
-                CacheFiles.DeleteDirectory(layout.Repo(repo.Key));
-                CacheFiles.DeleteFile(layout.RepoLastUsed(repo.Key));
-                freed += repo.Bytes;
-                removed.Add(repo.Key);
+                break;
             }
+
+            var size = Remove(repo, removed);
+            total -= size;
+            freed += size;
         }
 
         return new PruneResult(removed, freed);
@@ -119,6 +122,26 @@ public sealed class CacheMaintenance(CacheLayout layout, GitRunner git, TimeProv
     private DateTime RepoLastUsed(string key) => File.Exists(layout.RepoLastUsed(key))
         ? File.GetLastWriteTimeUtc(layout.RepoLastUsed(key))
         : Directory.GetLastWriteTimeUtc(layout.Repo(key));
+
+    /// <summary>Removes a clone under the repository lock unless it got a worktree meanwhile; returns the bytes freed.</summary>
+    private long Remove(CachedRepo repo, List<string> removed)
+    {
+        using (CacheFiles.Lock(layout, repo.Key, LockTimeout))
+        {
+            if (Worktrees(repo.Key).Any())
+            {
+                return 0;
+            }
+
+            CacheFiles.DeleteDirectory(layout.Repo(repo.Key));
+            CacheFiles.DeleteFile(layout.RepoLastUsed(repo.Key));
+            removed.Add(repo.Key);
+            return repo.Bytes;
+        }
+    }
+
+    /// <summary>Deletes a folder with everything in it, also read-only files as git writes them on Windows.</summary>
+    public static void DeleteFolder(string folder) => CacheFiles.DeleteDirectory(folder);
 
     /// <summary>Removes one worktree under the repository lock unless it came into use; returns the bytes freed.</summary>
     private long Remove(Worktree worktree, List<string> removed)
