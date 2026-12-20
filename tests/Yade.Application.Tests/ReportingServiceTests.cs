@@ -145,6 +145,30 @@ public sealed class ReportingServiceTests : IDisposable
     }
 
     [Fact]
+    public void Pulse_of_to_do_compares_8_weeks_and_counts_today()
+    {
+        var now = new DateTimeOffset(2026, 12, 19, 15, 0, 0, TimeSpan.Zero);
+        static ReviewResult R(int pr, Severity? severe, decimal usd, int calls) => new(ReviewFixture.Repo, pr, "t", "f", "s", "b", "file:///x", null, [], [], [],
+            severe is { } s ? [new ReviewFinding(1, "DEMO-004", "t", "L2", s, RuleStatus.Released, "a.cs", 1, "m", null)] : [], usd,
+            [.. Enumerable.Range(0, calls).Select(i => new RuleRun("DEMO-004", RuleOutcome.Checked, 0, "m", 1, 1, 0m)), new RuleRun("DEMO-001", RuleOutcome.NotApplicable, 0, null, 0, 0, null)]);
+        var saved = new List<(ReviewResult, DateTimeOffset)>
+        {
+            (R(1, Severity.Critical, 0.10m, 2), now.AddHours(-2)),
+            (R(2, null, 0.05m, 1), now.AddHours(-1)),
+            (R(3, Severity.Minor, 0.20m, 3), now.AddDays(-3)),
+            (R(4, Severity.Major, 0m, 0), now.AddDays(-60)),
+            (R(5, null, 0m, 0), now.AddDays(-70)),
+        };
+
+        var pulse = ReportingService.Pulse(saved, new HashSet<string>(["DEMO-004"], StringComparer.Ordinal), now);
+
+        Assert.Equal((3, "33 %"), (pulse.Reviewed, pulse.SevereText));
+        Assert.Equal("▼ 17 pts against the 8 weeks before · 3 PRs", pulse.SevereNote);
+        Assert.Equal(("0.15 USD", "3 model calls in reviews"), (pulse.TodayText, pulse.TodayNote));
+        Assert.Equal("no reviewed PR in the last 8 weeks", ReportingService.Pulse([], new HashSet<string>(StringComparer.Ordinal), now).SevereNote);
+    }
+
+    [Fact]
     public void The_period_before_has_the_same_length()
     {
         Assert.Equal(new ReportPeriod(new DateOnly(2026, 10, 31), new DateOnly(2026, 11, 30)), ReportingService.Before(December));

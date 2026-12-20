@@ -16,6 +16,10 @@ saves the findings on your computer. **Nothing is posted** until you decide, fin
 - **Train** – rules waiting for you, with their next step (for example **Release** for a rule that passed the gym).
   Observe rules that are **ready for released** stand on top; the others say what is missing.
   **Open Train** goes to all rules.
+- Two numbers from the saved reviews on this computer, without asking Azure DevOps: **Critical or major · last 8
+  weeks** – the share of reviewed pull requests with a critical or major finding of a released rule, against the 8 weeks
+  before; **Open reporting →** opens the [quality report](10-reports.md#quality-report) – and **Reviews today** – what
+  the reviews of today cost and how many model calls they made.
 
 ## Open pull requests
 

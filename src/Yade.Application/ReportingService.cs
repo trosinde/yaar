@@ -207,6 +207,40 @@ public sealed record QualityComparison(QualityReport Before, IReadOnlyList<RuleT
     }
 }
 
+/// <summary>The two numbers on To do (change add-todo-report-tiles): the share of reviewed pull requests with critical or
+/// major findings of released rules in the last 8 weeks and in the 8 weeks before, and what reviews cost today.</summary>
+public sealed record ReviewPulse(double? Severe, double? SevereBefore, int Reviewed, decimal TodayUsd, int TodayCalls)
+{
+    /// <summary>"23 %", or "–" without a reviewed pull request.</summary>
+    public string SevereText => Severe is { } s ? s.ToString("P0", CultureInfo.InvariantCulture) : "–";
+
+    /// <summary>"▼ 8 pts against the 8 weeks before · 31 PRs", "31 PRs", or "no reviewed PR in the last 8 weeks".</summary>
+    public string SevereNote
+    {
+        get
+        {
+            var c = CultureInfo.InvariantCulture;
+            if (Severe is not { } now)
+            {
+                return "no reviewed PR in the last 8 weeks";
+            }
+
+            var prs = string.Create(c, $"{Reviewed} PRs");
+            if (SevereBefore is not { } before)
+            {
+                return prs;
+            }
+
+            var points = (int)Math.Round((now - before) * 100);
+            return string.Create(c, $"{(points < 0 ? "▼" : points > 0 ? "▲" : "=")} {Math.Abs(points)} pts against the 8 weeks before · {prs}");
+        }
+    }
+
+    public string TodayText => TodayUsd.ToString("0.00", CultureInfo.InvariantCulture) + " USD";
+
+    public string TodayNote => TodayCalls == 1 ? "1 model call in reviews" : string.Create(CultureInfo.InvariantCulture, $"{TodayCalls} model calls in reviews");
+}
+
 /// <summary>Counts of the comment threads YADE posted for a rule.</summary>
 public sealed record ThreadCounts(int Fixed, int WontFix, int Active, int Other)
 {
@@ -436,6 +470,37 @@ public sealed class ReportingService(YadeEnvironment environment)
         {
             Fixed = fixedBefore,
         };
+    }
+
+    /// <summary>The numbers on To do from the saved reviews of the open <paramref name="workflow"/>, without a call to Azure
+    /// DevOps (change add-todo-report-tiles).</summary>
+    public static ReviewPulse Pulse(ReviewWorkflow workflow, Project project, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(workflow);
+        ArgumentNullException.ThrowIfNull(project);
+        IReadOnlySet<string> released = Directory.Exists(project.Rules)
+            ? RuleLoader.Load(project.Rules).Rules.Where(r => r.Enabled && r.Status == RuleStatus.Released).Select(r => r.Id).ToHashSet(StringComparer.Ordinal)
+            : new HashSet<string>(StringComparer.Ordinal);
+        return Pulse(workflow.SavedReviews(), released, now);
+    }
+
+    /// <summary>See <see cref="Pulse(ReviewWorkflow, Project, DateTimeOffset)"/>; the saved reviews with the time they were saved.</summary>
+    public static ReviewPulse Pulse(IReadOnlyList<(ReviewResult Review, DateTimeOffset Saved)> saved, IReadOnlySet<string> released, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(saved);
+        ArgumentNullException.ThrowIfNull(released);
+        var start = now.AddDays(-56);
+        var before = start.AddDays(-56);
+        bool Severe((ReviewResult Review, DateTimeOffset Saved) s) =>
+            s.Review.Findings.Any(f => released.Contains(f.RuleId) && f.Severity is Severity.Critical or Severity.Major);
+        static double? Share(List<(ReviewResult Review, DateTimeOffset Saved)> list, Func<(ReviewResult Review, DateTimeOffset Saved), bool> severe) =>
+            list.Count == 0 ? null : (double)list.Count(severe) / list.Count;
+        var recent = saved.Where(s => s.Saved > start && s.Saved <= now).ToList();
+        var earlier = saved.Where(s => s.Saved > before && s.Saved <= start).ToList();
+        var today = saved.Where(s => s.Saved.ToOffset(now.Offset).Date == now.Date).ToList();
+        return new ReviewPulse(Share(recent, Severe), Share(earlier, Severe), recent.Count,
+            today.Sum(s => s.Review.CostUsd ?? 0m),
+            today.Sum(s => s.Review.Runs?.Count(r => r.Outcome != RuleOutcome.NotApplicable) ?? 0));
     }
 
     /// <summary>The period of the same length directly before <paramref name="period"/>.</summary>

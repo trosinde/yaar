@@ -61,6 +61,9 @@ public sealed class ReviewPagesTests : IDisposable
         Assert.EndsWith(" in 1 pull request", todo.Summary, StringComparison.Ordinal);
         Assert.Equal(findings + todo.Rules.Count, main.Areas.Single(a => a.Area == Area.ToDo).Count);
         Assert.Equal(findings, main.Areas.Single(a => a.Area == Area.Review).Count);
+        Assert.True(todo.HasPulse);
+        Assert.Equal(1, todo.Pulse!.Reviewed);
+        Assert.True(todo.Pulse.TodayCalls > 0);
 
         todo.GoThroughCommand.Execute(null);
         var queue = Assert.IsType<FindingQueueViewModel>(main.Page);

@@ -683,6 +683,9 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
 
     public void OpenLastRun() => Navigate(NavigationMap.LastRun);
 
+    /// <summary>Reporting › Quality report.</summary>
+    public void OpenQualityReport() => Navigate(NavigationMap.QualityReport);
+
     /// <summary>The queue of undecided findings, under "Review".</summary>
     public void OpenQueue(IReadOnlyList<int> pullRequests)
     {
