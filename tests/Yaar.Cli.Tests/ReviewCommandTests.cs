@@ -170,6 +170,26 @@ public sealed class ReviewCommandTests : IDisposable
         Assert.Contains("DEMO-001 No silent catch", post.Body, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Apply_does_not_post_a_comment_again_and_keeps_the_decision_for_the_manager()
+    {
+        Run("run", _rules, "--pr", "42", "--rule", "DEMO-001");
+        Assert.Equal(0, Run("apply", "--pr", "42", "--finding", "1").ExitCode);
+
+        var (code, lines) = Run("apply", "--pr", "42", "--finding", "1");
+
+        Assert.Equal(0, code);
+        Assert.Equal("Already on pull request 42: [1] [major | L2] DEMO-001 src/Demo/OrderWorker.cs:11 Exception is swallowed.", lines[0]);
+        Assert.Single(_azure.Posted);
+        var kept = Assert.Single(Directory.EnumerateFiles(Path.Join(_temp, "reviews"), "*-triage.json"));
+        Assert.Contains("\"Decision\": \"Post\"", File.ReadAllText(kept), StringComparison.Ordinal);
+
+        // Without the file of this computer the comment on the pull request alone says it.
+        File.Delete(kept);
+        Assert.StartsWith("Already on pull request 42: ", Run("apply", "--pr", "42", "--finding", "1").Lines[0], StringComparison.Ordinal);
+        Assert.Single(_azure.Posted);
+    }
+
     private (int ExitCode, string Text) Report(params string[] args)
     {
         using var output = new StringWriter(CultureInfo.InvariantCulture);

@@ -152,6 +152,9 @@ internal sealed class ReviewFixture : IDisposable
         /// <summary>A YAAR comment of "Carla Reviewer" for DEMO-001 at src/Demo/OrderWorker.cs line 12 (change add-shared-triage).</summary>
         public bool YaarComment { get; set; }
 
+        /// <summary>Azure DevOps does not answer about the comment threads (change unify-finding-decisions).</summary>
+        public bool ThreadsFail { get; set; }
+
         /// <summary>The YAAR comment was withdrawn: its thread was closed with a PATCH.</summary>
         public bool YaarCommentClosed { get; private set; }
 
@@ -222,6 +225,11 @@ internal sealed class ReviewFixture : IDisposable
             if (request.Method == HttpMethod.Patch && path.EndsWith("/threads/21", StringComparison.Ordinal))
             {
                 YaarCommentClosed = true;
+            }
+
+            if (ThreadsFail && request.Method == HttpMethod.Get && path.EndsWith("/threads", StringComparison.Ordinal))
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable) { Content = new StringContent("busy") });
             }
 
             var id = int.TryParse(path.Split('/').Reverse().FirstOrDefault(p => p.All(char.IsDigit) && p.Length > 0), out var n) ? n : 42;

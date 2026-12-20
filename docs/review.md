@@ -98,7 +98,10 @@ The skill `yaar-review-batch` runs the open pull requests and ends with this ove
 ## Apply and false positives
 
 `apply` posts each chosen finding as a comment thread on its file and line, under your account. It refuses when the
-pull request got new commits since the review. `false-positive` stores the location as a good case
+pull request got new commits since the review. A finding that has a YAAR comment already is not posted again ("Already on pull
+request 42: …"), and nothing is posted when Azure DevOps does not say which comments are there. The decision is kept next to the
+saved review, so the manager on this computer shows the finding as posted; changing somebody else's decision needs
+`--reason`. `false-positive` stores the location as a good case
 (`expect: clean`, pull request reference, no code copied) with the message of the finding and `--reason "<why it is
 wrong>"` in `evaluation/feedback/<rule-id>/` ([gym.md](gym.md)); measure the rule again.
 

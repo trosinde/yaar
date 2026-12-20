@@ -12,6 +12,19 @@ public static class SchemaUpgrade
         ("Projects", "WebhookActive", "INTEGER NOT NULL DEFAULT 0"),
         ("Projects", "ProtectedWebhookSecret", "TEXT NULL"),
         ("FindingDecisions", "TestCase", "TEXT NULL"),
+        ("FindingDecisions", "File", "TEXT NULL"),
+        ("FindingDecisions", "Line", "INTEGER NULL"),
+        ("FindingDecisions", "Occurrence", "INTEGER NOT NULL DEFAULT 0"),
+        ("FindingDecisions", "HasPlace", "INTEGER NOT NULL DEFAULT 0"),
+    ];
+
+    /// <summary>Run after the columns are there. Decisions were unique by the finding's number before change
+    /// unify-finding-decisions; now they are by its place.</summary>
+    private static readonly string[] _indexes =
+    [
+        "DROP INDEX IF EXISTS \"IX_FindingDecisions_ProjectId_Repository_PullRequest_SourceCommit_Number\"",
+        "CREATE UNIQUE INDEX IF NOT EXISTS \"" + WebDb.DecisionIndex + "\" ON \"FindingDecisions\" "
+            + "(\"ProjectId\", \"Repository\", \"PullRequest\", \"SourceCommit\", \"RuleId\", \"File\", \"Line\", \"Occurrence\")",
     ];
 
     private static readonly (string Table, string Create)[] _tables =
@@ -30,8 +43,6 @@ public static class SchemaUpgrade
                 "By" TEXT NOT NULL,
                 "At" TEXT NOT NULL,
                 CONSTRAINT "FK_FindingDecisions_Projects_ProjectId" FOREIGN KEY ("ProjectId") REFERENCES "Projects" ("Id") ON DELETE CASCADE);
-            CREATE UNIQUE INDEX "IX_FindingDecisions_ProjectId_Repository_PullRequest_SourceCommit_Number"
-                ON "FindingDecisions" ("ProjectId", "Repository", "PullRequest", "SourceCommit", "Number");
             """),
     ];
 
@@ -56,6 +67,11 @@ public static class SchemaUpgrade
                 {
                     await ExecuteAsync(connection, $"ALTER TABLE \"{table}\" ADD COLUMN \"{column}\" {definition}").ConfigureAwait(false);
                 }
+            }
+
+            foreach (var index in _indexes)
+            {
+                await ExecuteAsync(connection, index).ConfigureAwait(false);
             }
         }
         finally

@@ -108,6 +108,13 @@ usage records and the shared decisions on findings.
 
 ## Shared decisions on findings
 
+Deciding is one workflow for every client, `FindingDecisions` (change `unify-finding-decisions`, decision 97): it looks at the
+decisions and at the YAAR comments on the pull request, posts, adds the test case or skips, takes back what the old decision did
+and keeps the new one. A lock per pull request makes two people act one after the other. Where decisions are kept is
+`ITriageStore`: the manager's store reads local and shared decisions and writes the local file, `LocalTriageStore` (command line)
+uses the same file, `DbTriageStore` (YAAR Web) one row per finding. A finding is known by commit, rule, file, line and occurrence
+(`TriageMatch`); `KeyOf` makes a short key of it for the web page. `ArchitectureTests` fails when a client does any of this itself.
+
 Change `add-shared-triage`. `ReviewWorkflow.Decide` writes the decision to the local file next to the saved review
 (`TriageStore`, now also the outbox) and pushes it in the background through `TriageSharing` into `triage/` of the branch
 `yaar-stats` – one file per decision (`TriageRecord`), never changed, through `StatsBranch.Store` with its own clone below
@@ -117,7 +124,7 @@ comments already on the pull request into "posted" (a closed YAAR thread counts 
 finding takes the old decision back first: the comment thread is answered and closed (`CloseThreadAsync`), the test case of
 "wrong" (path kept in the record) is deleted and `RulePublisher` publishes the deletion. `Findings` returns every finding with its `TriageState`; `Queue` only
 the open ones. The signed-in person comes from `connectionData` (`AzureDevOpsHost.CurrentUserAsync`). YAAR Web keeps its
-decisions in its own database.
+decisions in its own database; `DecisionPlaces` gives rows from the time of numbers the place of their finding at the start.
 
 ## Diagnostic log
 

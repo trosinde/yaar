@@ -86,6 +86,7 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     await WebDb.InitializeAsync(scope.ServiceProvider.GetRequiredService<WebDb>(), scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>());
+    await DecisionPlaces.FillAsync(scope.ServiceProvider.GetRequiredService<WebDb>(), app.Services.GetRequiredService<WorkspaceFactory>(), app.Logger);
 }
 
 if (args.Length > 0 && args[0] == "reset-admin")

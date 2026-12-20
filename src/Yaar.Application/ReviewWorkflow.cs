@@ -61,6 +61,7 @@ public sealed class ReviewWorkflow : IDisposable
     private readonly Project _project;
     private readonly YaarEnvironment _environment;
     private readonly TriageSharing _sharing;
+    private readonly FindingDecisions _decisions;
     private readonly Lock _local = new();
     private readonly Lock _sharedGate = new();
     private readonly Lock _shareGate = new();
@@ -78,6 +79,22 @@ public sealed class ReviewWorkflow : IDisposable
         _environment = environment;
         _service = new ReviewService(environment, project.Repository, apiVersion, reviewsFolder);
         _sharing = new TriageSharing(environment, project.Rules);
+        _decisions = new FindingDecisions(_service, new TeamStore(this), project.Rules, Me, () => Wiki().Settings);
+    }
+
+    /// <summary>The decisions of this computer and of the team (change unify-finding-decisions): read together, kept in the
+    /// local file, which is also the outbox for the branch.</summary>
+    private sealed class TeamStore(ReviewWorkflow workflow) : ITriageStore
+    {
+        public IReadOnlyList<TriageEntry> Load(int pullRequest) => workflow.Decisions(pullRequest);
+
+        public void Record(int pullRequest, TriageEntry entry, TriageEntry? replaced)
+        {
+            lock (workflow._local)
+            {
+                TriageStore.Record(workflow.Reviews, workflow._project.Repository, pullRequest, entry);
+            }
+        }
     }
 
     public string Reviews => _service.Reviews;
@@ -247,25 +264,13 @@ public sealed class ReviewWorkflow : IDisposable
     {
         ArgumentNullException.ThrowIfNull(pullRequests);
         Sync();
-        var tolerance = Tolerance();
         var items = new List<QueueItem>();
         foreach (var id in pullRequests.Distinct())
         {
-            if (SavedReview(id) is not { } review)
+            if (SavedReview(id) is { } review)
             {
-                continue;
+                items.AddRange(_decisions.Items(review));
             }
-
-            var decisions = Decisions(id).ToList();
-            if (review.Findings.Count > 0)
-            {
-                decisions.AddRange(Commented(review, review.Findings));
-            }
-
-            var decided = TriageMatch.Assign(review.SourceCommit, review.Findings, decisions, tolerance);
-            var findings = ReviewService.WikiLinks(review.Findings, _project.Rules);
-            items.AddRange(findings.Select(f => new QueueItem(review, f,
-                decided.TryGetValue(f.Number, out var list) ? TriageMatch.State(list, IsMe) : null)));
         }
 
         return [.. items
@@ -289,169 +294,20 @@ public sealed class ReviewWorkflow : IDisposable
         return [.. items.Select((item, i) => item with { Finding = findings[i] })];
     }
 
-    /// <summary>Posts (after the check that the pull request did not change), turns into a good case, or skips; then
-    /// records the decision with the signed-in person and shares it in the background (change add-shared-triage). A finding
-    /// that a YAAR comment already covers is not posted again. A finding decided before gets the new decision: a posted
-    /// comment is withdrawn (thread answered "Withdrawn: …" and closed), a test case from "wrong" is taken back; changing
-    /// someone else's decision needs a <paramref name="reason"/>. Returns what happened, for the user.</summary>
+    /// <summary>Decides on a finding through <see cref="FindingDecisions"/>, the workflow of every client, and shares the
+    /// decision in the background (change add-shared-triage). Returns what happened, for the user.</summary>
     public string Decide(QueueItem item, TriageDecision decision, string? reason)
     {
-        ArgumentNullException.ThrowIfNull(item);
-        var number = item.Finding.Number.ToString(CultureInfo.InvariantCulture);
-        var pr = item.Review.PullRequest;
-        var before = StateOf(item);
-        if (before is not null && before.Latest.Decision == decision)
-        {
-            return decision == TriageDecision.Post
-                ? string.Create(CultureInfo.InvariantCulture, $"Already on pull request {pr}.")
-                : "Already " + before.Word + (before.ByOther && before.Latest.By is { Length: > 0 } by ? " by " + by : "") + ".";
-        }
-
-        if (before is { ByOther: true } && string.IsNullOrWhiteSpace(reason))
-        {
-            throw new ArgumentException("A reason is needed to change a decision of " + (before.Latest.By ?? "someone else") + ".", nameof(reason));
-        }
-
-        var undone = before is null ? "" : Undo(item, before.Latest, reason);
-        string? added = null;
-        var text = decision switch
-        {
-            TriageDecision.Post => PostOne(item, number),
-            TriageDecision.Wrong => WrongOne(pr, number, reason, out added),
-            _ => "Skipped.",
-        };
-        var me = Me();
-        lock (_local)
-        {
-            TriageStore.Record(Reviews, _project.Repository, pr,
-                new TriageEntry(item.Review.SourceCommit, item.Finding.RuleId, item.Finding.File, item.Finding.Line, decision, reason,
-                    DateTimeOffset.UtcNow, me.Name, me.Id, TriageRecord.NewId(), Case: added));
-        }
-
+        var outcome = _decisions.Decide(item, decision, reason);
         ShareInBackground();
-        return undone.Length > 0 ? undone + " " + text : text;
-    }
-
-    /// <summary>What counts for the finding right now: the decisions on this computer and of the team, and YAAR comments on
-    /// the pull request; null while open.</summary>
-    private TriageState? StateOf(QueueItem item)
-    {
-        var decisions = Decisions(item.Review.PullRequest).Concat(Commented(item.Review, item.Review.Findings));
-        var assigned = TriageMatch.Assign(item.Review.SourceCommit, item.Review.Findings, decisions, Tolerance());
-        return assigned.TryGetValue(item.Finding.Number, out var list) ? TriageMatch.State(list, IsMe) : null;
-    }
-
-    /// <summary>Takes back what the decision before did: a posted comment is answered "Withdrawn: …" and closed, the test
-    /// case of "wrong" is deleted from the rule folder (published with the next feedback). Skip leaves nothing to take back.</summary>
-    private string Undo(QueueItem item, TriageEntry before, string? reason)
-    {
-        var pr = item.Review.PullRequest;
-        switch (before.Decision)
-        {
-            case TriageDecision.Post:
-                var ids = TriageMatch.CommentThreads(item.Review, item.Finding, ThreadsOf(pr), Tolerance());
-                foreach (var id in ids)
-                {
-                    _service.Withdraw(pr, id, TriageMatch.WithdrawnReply(item.Finding.RuleId, reason));
-                }
-
-                return ids.Count > 0 ? "Comment withdrawn." : "No YAAR comment found to withdraw.";
-            case TriageDecision.Wrong when before.Case is { Length: > 0 } relative:
-                return TriageMatch.TakeBackCase(_project.Rules, relative)
-                    ? "Test case " + relative + " taken back."
-                    : "The test case " + relative + " is not in your rule folder; remove it in the feedback pull request.";
-            default:
-                return "";
-        }
-    }
-
-    private string PostOne(QueueItem item, string number)
-    {
-        var pr = item.Review.PullRequest;
-        var comments = Commented(item.Review, [item.Finding]);
-        if (comments.Count > 0 && TriageMatch.Assign(item.Review.SourceCommit, [item.Finding], comments, Tolerance()).Count > 0)
-        {
-            return string.Create(CultureInfo.InvariantCulture, $"Already on pull request {pr}.");
-        }
-
-        var posted = 0;
-        _service.Apply(pr, [number], _ => posted++, _project.Rules, Wiki().Settings);
-        return posted == 1 ? string.Create(CultureInfo.InvariantCulture, $"Posted on pull request {pr}.") : "Nothing posted.";
-    }
-
-    private string WrongOne(int pr, string number, string? reason, out string? added)
-    {
-        if (_service.FalsePositive(_project.Rules, pr, [number], reason) is [var first, ..])
-        {
-            added = first.File;
-            return $"{first.RuleId}: test case '{first.Name}' added.";
-        }
-
-        added = null;
-        return "No test case added.";
-    }
-
-    private IReadOnlyList<PullRequestThread> ThreadsOf(int pullRequest)
-    {
-        try
-        {
-            return _service.Threads(pullRequest);
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or IOException)
-        {
-            return [];
-        }
-    }
-
-    /// <summary>YAAR comments on the pull request for <paramref name="findings"/> as "posted" decisions (design D5); none
-    /// when Azure DevOps does not answer.</summary>
-    private IReadOnlyList<TriageEntry> Commented(ReviewResult review, IReadOnlyList<ReviewFinding> findings)
-    {
-        try
-        {
-            return TriageMatch.FromComments(review.SourceCommit, _service.Threads(review.PullRequest), findings);
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or IOException)
-        {
-            return [];
-        }
+        return outcome.Text;
     }
 
     /// <summary>The lines a shared decision may be off, from <c>triage.lineTolerance</c>.</summary>
-    private int Tolerance() => Directory.Exists(_project.Rules) ? RuleConfigFile.Load(_project.Rules).Triage.LineTolerance : TriageSettings.Default.LineTolerance;
+    private int Tolerance() => FindingDecisions.ToleranceOf(_project.Rules);
 
-    /// <summary>The person signed in to Azure DevOps; the Windows user when the server names none (design D6).</summary>
-    public SignedInUser Me()
-    {
-        if (_me is { } known)
-        {
-            return known;
-        }
-
-        SignedInUser? user = null;
-        try
-        {
-            user = _service.CurrentUser();
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or IOException)
-        {
-            // The name of the computer's user is enough to show who decided.
-        }
-
-        return _me = user ?? new SignedInUser(System.Environment.UserName, null);
-    }
-
-    private bool IsMe(TriageEntry entry)
-    {
-        if (entry.By is null && entry.ById is null)
-        {
-            return true;
-        }
-
-        var me = Me();
-        return (entry.ById is not null && me.Id is not null && entry.ById.Equals(me.Id, StringComparison.OrdinalIgnoreCase))
-            || string.Equals(entry.By, me.Name, StringComparison.OrdinalIgnoreCase);
-    }
+    /// <summary>The person who decides, asked once (<see cref="ReviewService.Person"/>).</summary>
+    public SignedInUser Me() => _me ??= _service.Person();
 
     /// <summary>Why decisions are not shared right now (no answer from the rule repository, no rights); null when they are,
     /// or when they stay on the computer by choice.</summary>
@@ -683,7 +539,7 @@ public sealed class ReviewWorkflow : IDisposable
 
         var ids = local.Select(e => e.Id).OfType<string>().ToHashSet(StringComparer.Ordinal);
         return [.. local.Concat(shared.Where(e => e.Id is null || !ids.Contains(e.Id)))
-            .GroupBy(e => (Commit: e.SourceCommit.ToUpperInvariant(), e.RuleId, e.File, e.Line, Person: (e.ById ?? e.By ?? "").ToUpperInvariant()))
+            .GroupBy(e => (Commit: e.SourceCommit.ToUpperInvariant(), e.RuleId, e.File, e.Line, e.Occurrence, Person: (e.ById ?? e.By ?? "").ToUpperInvariant()))
             .Select(g => g.MaxBy(e => e.At)!)];
     }
 

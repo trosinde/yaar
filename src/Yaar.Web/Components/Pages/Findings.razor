@@ -16,7 +16,7 @@
         else
         {
             <div class="title-row">
-                <div><h1>#@_review.PullRequest @_review.Title</h1><span class="subtle">@_review.Author · @_review.SourceRef.Replace("refs/heads/", "", StringComparison.Ordinal) · @_findings.Count(f => f.Decision is not null) of @_findings.Count decided</span></div>
+                <div><h1>#@_review.PullRequest @_review.Title</h1><span class="subtle">@_review.Author · @_review.SourceRef.Replace("refs/heads/", "", StringComparison.Ordinal) · @_findings.Count(f => f.State is not null) of @_findings.Count decided</span></div>
             </div>
             @if (_error is not null)
             {
@@ -36,7 +36,7 @@
             }
             <EditForm Model="Input" method="post" FormName="findings" OnSubmit="DecideAsync">
                 <div style="display:flex;flex-direction:column;gap:20px">
-                    @foreach (var (finding, decision) in _findings)
+                    @foreach (var (finding, state, key) in _findings)
                     {
                         <section class="card finding" aria-label="@($"Finding {finding.Number}")">
                             <div class="finding-head">
@@ -62,26 +62,26 @@
                             {
                                 <div class="notice info">@warning</div>
                             }
-                            @if (decision is not null)
+                            @if (state is not null)
                             {
-                                <span class="state @(decision.Decision == "posted" ? "ok" : decision.Decision == "wrong" ? "bad" : "off")" data-testid="decision">@decision.Decision by @decision.By@(decision.Reason is null ? "" : $": {decision.Reason}")</span>
+                                <span class="state @(state.Word == "posted" ? "ok" : state.Word == "wrong" ? "bad" : "off")" data-testid="decision">@state.Word by @(state.Latest.By ?? "someone")@(state.Latest.Reason is null ? "" : $": {state.Latest.Reason}")</span>
                                 @* Change decision (decision 86): someone else's needs a reason; posted → other withdraws the comment,
                                    wrong → other takes the test case back. *@
                                 <details class="change-decision">
                                     <summary>Change decision</summary>
                                     <div class="decision">
-                                        <label class="field" style="flex:1 1 260px">@(decision.By == Rights.UserName ? "Why? (needed for wrong)" : $"Why do you change the decision of {decision.By}?")<input class="input" name="@($"reason-{finding.Number}")" /></label>
-                                        @if (decision.Decision != "posted")
+                                        <label class="field" style="flex:1 1 260px">@(state.ByOther ? $"Why do you change the decision of {state.Latest.By}?" : "Why? (needed for wrong)")<input class="input" name="@($"reason-{finding.Number}")" /></label>
+                                        @if (state.Word != "posted")
                                         {
-                                            <button type="submit" name="Input.Action" value="@($"change-posted:{finding.Number}")" class="btn primary">Post instead</button>
+                                            <button type="submit" name="Input.Action" value="@($"change-posted:{finding.Number}:{key}")" class="btn primary">Post instead</button>
                                         }
-                                        @if (decision.Decision != "wrong")
+                                        @if (state.Word != "wrong")
                                         {
-                                            <button type="submit" name="Input.Action" value="@($"change-wrong:{finding.Number}")" class="btn">Wrong instead</button>
+                                            <button type="submit" name="Input.Action" value="@($"change-wrong:{finding.Number}:{key}")" class="btn">Wrong instead</button>
                                         }
-                                        @if (decision.Decision != "skipped")
+                                        @if (state.Word != "skipped")
                                         {
-                                            <button type="submit" name="Input.Action" value="@($"change-skipped:{finding.Number}")" class="btn">Skip instead</button>
+                                            <button type="submit" name="Input.Action" value="@($"change-skipped:{finding.Number}:{key}")" class="btn">Skip instead</button>
                                         }
                                     </div>
                                     <p class="hint">A posted comment is answered "Withdrawn: …" and closed; a test case of "wrong" is taken back and leaves the rule repository with the next push.</p>
@@ -90,10 +90,10 @@
                             else
                             {
                                 <div class="decision">
-                                    <button type="submit" name="Input.Action" value="@($"posted:{finding.Number}")" class="btn primary">Post</button>
+                                    <button type="submit" name="Input.Action" value="@($"posted:{finding.Number}:{key}")" class="btn primary">Post</button>
                                     <label class="field" style="flex:1 1 260px">Why is it wrong?<input class="input" name="@($"reason-{finding.Number}")" /></label>
-                                    <button type="submit" name="Input.Action" value="@($"wrong:{finding.Number}")" class="btn">Wrong (false positive)</button>
-                                    <button type="submit" name="Input.Action" value="@($"skipped:{finding.Number}")" class="btn">Skip</button>
+                                    <button type="submit" name="Input.Action" value="@($"wrong:{finding.Number}:{key}")" class="btn">Wrong (false positive)</button>
+                                    <button type="submit" name="Input.Action" value="@($"skipped:{finding.Number}:{key}")" class="btn">Skip</button>
                                 </div>
                             }
                         </section>
@@ -141,7 +141,7 @@
             return;
         }
 
-        if (await Board.FindingsAsync(Project, _repository, PullRequest) is { } found)
+        if (await Board.FindingsAsync(Project, _repository, PullRequest, Rights.UserName) is { } found)
         {
             (_review, _findings) = found;
         }
@@ -154,25 +154,17 @@
             return;
         }
 
+        // <decision>:<number>:<key>; the number is only for the words, the key says which finding the person saw.
         var parts = (Input.Action ?? "").Split(':');
-        if (parts.Length != 2 || !int.TryParse(parts[1], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var number))
+        var change = parts[0].StartsWith("change-", StringComparison.Ordinal);
+        if (parts.Length != 3 || Yaar.Application.TriageState.DecisionOf(change ? parts[0]["change-".Length..] : parts[0]) is not { } decision
+            || !int.TryParse(parts[1], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var number))
         {
             return;
         }
 
-        var reason = FormValues.Get(HttpContext, $"reason-{number}");
-        if (parts[0].StartsWith("change-", StringComparison.Ordinal))
-        {
-            var decision = parts[0]["change-".Length..];
-            (_error, var done) = await Board.ChangeAsync(Project, _repository, PullRequest, number, decision, reason, Rights.UserName);
-            _message = _error is null ? $"Finding {number} changed to {decision}. {done}" : null;
-        }
-        else
-        {
-            _error = await Board.DecideAsync(Project, _repository, PullRequest, number, parts[0], reason, Rights.UserName);
-            _message = _error is null ? $"Finding {number}: {parts[0]}." : null;
-        }
-
+        (_error, var done) = await Board.DecideAsync(Project, _repository, PullRequest, parts[2], decision, FormValues.Get(HttpContext, $"reason-{number}"), change, Rights.UserName);
+        _message = _error is null ? $"Finding {number}: {done}" : null;
         await LoadAsync();
     }
 

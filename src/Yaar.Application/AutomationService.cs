@@ -167,8 +167,16 @@ public sealed class AutomationService(YaarEnvironment environment)
 
                     break;
                 case PostingRule.Block:
-                    workflow.Decide(item, TriageDecision.Skip, "automatic: Block for " + author);
-                    blocked++;
+                    try
+                    {
+                        workflow.Decide(item, TriageDecision.Skip, "automatic: Block for " + author);
+                        blocked++;
+                    }
+                    catch (InvalidOperationException)
+                    {
+                        // Someone decided the finding meanwhile: their decision stays.
+                    }
+
                     break;
                 default:
                     waiting++;

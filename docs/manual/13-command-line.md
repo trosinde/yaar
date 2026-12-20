@@ -166,7 +166,7 @@ status; `--category <name>`, `--status released|observe` and `--set <name>` narr
 
 ```text
 yaar review show --project demo --pr 42 --finding 1      the finding with its code
-yaar review apply --project demo --pr 42 --finding 1     post it as a comment
+yaar review apply --project demo --pr 42 --finding 1     post it as a comment, once
 yaar review false-positive --project demo --pr 42 --finding 1 --reason "The caller logs it."   wrong: a good test case
 yaar review overview --project demo --pr 42,43,44,45     the table of the page Last run
 yaar review overview --project demo --open               the same as a page in the browser

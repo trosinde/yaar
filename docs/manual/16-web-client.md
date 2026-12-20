@@ -120,6 +120,9 @@ their last review by severity, how many are decided, and "new commit since" when
   changing the decision of someone else needs a reason; posted → wrong or skip answers the comment "Withdrawn: …" and
   closes its thread; wrong → post or skip takes the test case back, which leaves the rule repository with the next
   **Commit and push**. The decision is replaced; the audit log keeps the old one.
+  A comment that is on the pull request already, from the manager or the pipeline, shows the finding as posted and is never
+  posted a second time. If someone decided a finding after you opened the page, YAAR tells you and changes nothing. A decision
+  stays with its finding when the pull request is reviewed again.
 
 ## Train
 

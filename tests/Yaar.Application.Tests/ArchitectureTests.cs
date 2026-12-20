@@ -72,16 +72,31 @@ public sealed partial class ArchitectureTests
         Assert.Empty(InfrastructureIn("Yaar.Manager"));
     }
 
-    private static List<string> InfrastructureIn(string project) =>
-        Directory.EnumerateFiles(Path.Join(Root, "src", project), "*.cs", SearchOption.AllDirectories)
+    /// <summary>Change unify-finding-decisions: deciding on a finding is one workflow, <c>FindingDecisions</c>. A client that
+    /// matches decisions to findings, withdraws comments or writes the decision file itself starts a second one.</summary>
+    [Theory]
+    [InlineData("Yaar.Cli")]
+    [InlineData("Yaar.Manager.Core")]
+    [InlineData("Yaar.Manager")]
+    [InlineData("Yaar.Web")]
+    public void Clients_decide_findings_only_through_the_application_layer(string project) => Assert.Empty(LinesIn(project, OwnDecisions()));
+
+    private static List<string> InfrastructureIn(string project) => LinesIn(project, Infrastructure());
+
+    private static List<string> LinesIn(string project, Regex pattern) =>
+        Directory.EnumerateFiles(Path.Join(Root, "src", project), "*", SearchOption.AllDirectories)
+            .Where(f => Path.GetExtension(f) is ".cs" or ".razor")
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
             .SelectMany(f => File.ReadLines(f).Select((line, i) => (File: Path.GetFileName(f), Number: i + 1, Line: line)))
-            .Where(l => Infrastructure().IsMatch(l.Line))
+            .Where(l => pattern.IsMatch(l.Line))
             .Select(l => $"{l.File}:{l.Number}: {l.Line.Trim()}")
             .ToList();
 
     [GeneratedRegex(@"new\s+(GitRunner|RepoCache|CacheMaintenance|HttpClient|HttpClientHandler|ModelGateway|ModelAccess|CopilotBackend|ProtectedKeyStore|AzureDevOpsHost|RuleRepository|UsageOutbox|StatsBranch|GymRuns|GymMeasure|GymRelease|GymClassify|Reviewer)\b|Yaar\.Copilot")]
     private static partial Regex Infrastructure();
+
+    [GeneratedRegex(@"\bTriageStore\.|\bTriageMatch\.(Assign|FromComments|CommentThreads|TakeBackCase|State)\b|\.Withdraw\(|\bPostCommentAsync\b|\bCloseThreadAsync\b")]
+    private static partial Regex OwnDecisions();
 
     private static string[] References(string project) =>
         XDocument.Load(Path.Join(Root, project)).Descendants("ProjectReference")

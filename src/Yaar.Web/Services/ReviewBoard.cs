@@ -8,12 +8,13 @@ namespace Yaar.Web.Services;
 /// <summary>A pull request on the page "Open pull requests": its last review and how many findings are decided.</summary>
 public sealed record BoardRow(int Index, string Repository, PullRequestInfo PullRequest, SavedReviewInfo? Review, bool Current, int Findings, int Decided, bool Active);
 
-/// <summary>A finding with what was decided about it.</summary>
-public sealed record BoardFinding(ReviewFinding Finding, FindingDecision? Decision);
+/// <summary>A finding with what counts for it, null while it is open. <paramref name="Key"/> says which finding it is, whatever
+/// its number: the page sends it back with the decision.</summary>
+public sealed record BoardFinding(ReviewFinding Finding, TriageState? State, string Key);
 
 /// <summary>The review pages of one project (change add-web-review): open pull requests with their saved reviews,
-/// findings with their decisions, posting, false positives. Reads the saved reviews from the project folder and the
-/// decisions from the database.</summary>
+/// findings with their decisions. Reads the saved reviews from the project folder and the decisions from the
+/// database; deciding is the workflow of <see cref="FindingDecisions"/> in the application layer.</summary>
 public sealed class ReviewBoard(WebDb db, WorkspaceFactory workspaces, ReviewJobs jobs)
 {
     private readonly WebDb _db = db ?? throw new ArgumentNullException(nameof(db));
@@ -26,16 +27,13 @@ public sealed class ReviewBoard(WebDb db, WorkspaceFactory workspaces, ReviewJob
         ArgumentNullException.ThrowIfNull(project);
         var workspace = _workspaces.Open(project);
         var (open, problems) = await Task.Run(() => workspace.OpenPullRequests()).ConfigureAwait(false);
-        var saved = workspace.SavedReviews();
-        var decisions = await _db.FindingDecisions.AsNoTracking().Where(d => d.ProjectId == project.Id).ToListAsync().ConfigureAwait(false);
+        var saved = workspace.SavedReviews(await DecisionsAsync(project).ConfigureAwait(false));
         var repositories = workspace.CodeRepositories;
         var rows = open.Select(p =>
         {
             var review = saved.FirstOrDefault(s => s.Repository == p.Repository && s.PullRequest == p.PullRequest.Id);
             var current = review is not null && string.Equals(review.SourceCommit, p.PullRequest.SourceCommit, StringComparison.OrdinalIgnoreCase);
-            var findings = review is null ? 0 : review.Critical + review.Major + review.Minor;
-            var decided = review is null ? 0 : decisions.Count(d => d.Repository == p.Repository && d.PullRequest == p.PullRequest.Id && d.SourceCommit == review.SourceCommit);
-            return new BoardRow(IndexOf(repositories, p.Repository), p.Repository, p.PullRequest, review, current, findings, decided,
+            return new BoardRow(IndexOf(repositories, p.Repository), p.Repository, p.PullRequest, review, current, review?.Findings ?? 0, review?.Decided ?? 0,
                 _jobs.IsActive(project.Id, p.Repository, p.PullRequest.Id));
         }).ToList();
         return (rows, problems);
@@ -46,191 +44,89 @@ public sealed class ReviewBoard(WebDb db, WorkspaceFactory workspaces, ReviewJob
     {
         ArgumentNullException.ThrowIfNull(project);
         var workspace = _workspaces.Open(project);
-        var decisions = await _db.FindingDecisions.AsNoTracking().Where(d => d.ProjectId == project.Id).ToListAsync().ConfigureAwait(false);
-        return workspace.SavedReviews()
-            .Select(r => (IndexOf(workspace.CodeRepositories, r.Repository), r,
-                decisions.Count(d => d.Repository == r.Repository && d.PullRequest == r.PullRequest && d.SourceCommit == r.SourceCommit)))
+        return workspace.SavedReviews(await DecisionsAsync(project).ConfigureAwait(false))
+            .Select(r => (IndexOf(workspace.CodeRepositories, r.Repository), r, r.Decided))
             .ToList();
+    }
+
+    /// <summary>The decisions of the project, read once, by repository and pull request.</summary>
+    private async Task<Func<string, int, IReadOnlyList<TriageEntry>>> DecisionsAsync(WebProject project)
+    {
+        var rows = await _db.FindingDecisions.AsNoTracking().Where(d => d.ProjectId == project.Id && d.HasPlace).ToListAsync().ConfigureAwait(false);
+        var entries = rows.ToLookup(d => (d.Repository, d.PullRequest), DbTriageStore.Entry);
+        return (repository, pullRequest) => [.. entries[(repository, pullRequest)].OfType<TriageEntry>()];
     }
 
     /// <summary>Findings of the project that nobody decided yet, for To do.</summary>
     public async Task<int> UndecidedAsync(WebProject project)
     {
         var saved = await SavedAsync(project).ConfigureAwait(false);
-        return saved.Sum(s => Math.Max(0, s.Review.Critical + s.Review.Major + s.Review.Minor - s.Decided));
+        return saved.Sum(s => Math.Max(0, s.Review.Findings - s.Decided));
     }
 
-    /// <summary>The saved review of a pull request with the decisions about its findings, or null.</summary>
-    public async Task<(ReviewResult Review, IReadOnlyList<BoardFinding> Findings)?> FindingsAsync(WebProject project, string repository, int pullRequest)
+    /// <summary>The saved review of a pull request with what counts for its findings, as <paramref name="by"/> sees it, or null.</summary>
+    public async Task<(ReviewResult Review, IReadOnlyList<BoardFinding> Findings)?> FindingsAsync(WebProject project, string repository, int pullRequest, string by)
     {
         ArgumentNullException.ThrowIfNull(project);
-        var review = _workspaces.Open(project).Load(repository, pullRequest);
-        if (review is null)
-        {
-            return null;
-        }
-
-        var decisions = await _db.FindingDecisions.AsNoTracking()
-            .Where(d => d.ProjectId == project.Id && d.Repository == repository && d.PullRequest == pullRequest && d.SourceCommit == review.SourceCommit)
-            .ToListAsync().ConfigureAwait(false);
-        IReadOnlyList<BoardFinding> findings = [.. review.Findings.Select(f => new BoardFinding(f, decisions.FirstOrDefault(d => d.Number == f.Number)))];
-        return (review, findings);
-    }
-
-    /// <summary>Posts, marks as wrong (a test case in the rule folder) or skips one finding, and stores the decision.</summary>
-    public async Task<string?> DecideAsync(WebProject project, string repository, int pullRequest, int number, string decision, string? reason, string by)
-    {
-        ArgumentNullException.ThrowIfNull(project);
-        var found = await FindingsAsync(project, repository, pullRequest).ConfigureAwait(false);
-        if (found is not { } review || review.Findings.FirstOrDefault(f => f.Finding.Number == number) is not { } finding)
-        {
-            return "This finding is not in the last review any more.";
-        }
-
-        if (finding.Decision is not null)
-        {
-            return $"Finding {number} is decided already: {finding.Decision.Decision}.";
-        }
-
         var workspace = _workspaces.Open(project);
-        string? testCase = null;
-        try
-        {
-            switch (decision)
-            {
-                case "posted":
-                    await Task.Run(() => workspace.Post(repository, pullRequest, [number])).ConfigureAwait(false);
-                    break;
-                case "wrong":
-                    if (string.IsNullOrWhiteSpace(reason))
-                    {
-                        return "Say why the finding is wrong; without a reason it is not stored.";
-                    }
-
-                    testCase = FirstCase(await Task.Run(() => workspace.FalsePositive(repository, pullRequest, number, reason.Trim())).ConfigureAwait(false));
-                    break;
-                case "skipped":
-                    break;
-                default:
-                    return "Unknown decision.";
-            }
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or HttpRequestException or IOException)
-        {
-            return ex.Message;
-        }
-
-        _db.FindingDecisions.Add(new FindingDecision
-        {
-            ProjectId = project.Id,
-            Repository = repository,
-            PullRequest = pullRequest,
-            SourceCommit = review.Review.SourceCommit,
-            Number = number,
-            RuleId = finding.Finding.RuleId,
-            Decision = decision,
-            Reason = decision == "wrong" ? reason?.Trim() : null,
-            TestCase = testCase,
-            By = by,
-            At = DateTimeOffset.UtcNow,
-        });
-        _db.AuditEntries.Add(new AuditEntry { At = DateTimeOffset.UtcNow, Who = by, What = $"{decision} finding {number} of pull request {pullRequest} in {project.Name}" });
-        await _db.SaveChangesAsync().ConfigureAwait(false);
-        return null;
+        var items = await ItemsAsync(workspace, project, repository, pullRequest, by).ConfigureAwait(false);
+        return items is { } found
+            ? (found.Review, [.. found.Items.Select(i => new BoardFinding(i.Finding, i.State, TriageMatch.KeyOf(i.Review, i.Finding)))])
+            : null;
     }
 
-    /// <summary>Gives a decided finding a new decision (change add-shared-triage, decision 86), the way the manager does:
-    /// leaving "posted" answers the YAAR comment "Withdrawn: …" and closes its thread, leaving "wrong" takes its test case
-    /// back (it leaves the rule repository with the next push). Changing the decision of someone else needs a reason. The
-    /// decision is replaced; the audit keeps the old one. Returns an error, or null and what happened.</summary>
-    public async Task<(string? Error, string? Done)> ChangeAsync(WebProject project, string repository, int pullRequest, int number, string decision,
-        string? reason, string by)
+    /// <summary>Posts a finding, marks it as wrong or skips it, also when it was decided before. <paramref name="key"/> is the
+    /// finding the person saw: a review that ran again meanwhile may have given its number to another one. With
+    /// <paramref name="change"/> the person saw the decision that is there. Returns an error, or null and what happened.</summary>
+    public async Task<(string? Error, string? Done)> DecideAsync(WebProject project, string repository, int pullRequest, string key, TriageDecision decision,
+        string? reason, bool change, string by)
     {
         ArgumentNullException.ThrowIfNull(project);
-        var found = await FindingsAsync(project, repository, pullRequest).ConfigureAwait(false);
-        if (found is not { } review || review.Findings.FirstOrDefault(f => f.Finding.Number == number) is not { } finding)
+        var workspace = _workspaces.Open(project);
+        var found = await ItemsAsync(workspace, project, repository, pullRequest, by).ConfigureAwait(false);
+        if (found?.Items.FirstOrDefault(i => TriageMatch.KeyOf(i.Review, i.Finding) == key) is not { } item)
         {
-            return ("This finding is not in the last review any more.", null);
-        }
-
-        if (finding.Decision is not { } before)
-        {
-            return (await DecideAsync(project, repository, pullRequest, number, decision, reason, by).ConfigureAwait(false), null);
-        }
-
-        if (decision is not ("posted" or "wrong" or "skipped"))
-        {
-            return ("Unknown decision.", null);
-        }
-
-        if (before.Decision == decision)
-        {
-            return ($"Finding {number} is {decision} already.", null);
+            return ("The pull request was reviewed again meanwhile and this finding is not in the last review any more. Look at the findings again.", null);
         }
 
         var why = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
-        if (why is null && (decision == "wrong" || !string.Equals(before.By, by, StringComparison.Ordinal)))
+        if (decision == TriageDecision.Wrong && why is null)
         {
-            return (decision == "wrong"
-                ? "Say why the finding is wrong; without a reason it is not stored."
-                : $"Say why you change the decision of {before.By}; without a reason nothing changes.", null);
+            return ("Say why the finding is wrong; without a reason it is not stored.", null);
         }
 
-        var workspace = _workspaces.Open(project);
-        var done = new List<string>();
-        string? testCase = null;
+        if (change && why is null && item.State is { ByOther: true } other && other.Latest.Decision != decision)
+        {
+            return ($"Say why you change the decision of {other.Latest.By}; without a reason nothing changes.", null);
+        }
+
         try
         {
-            if (before.Decision == "posted")
-            {
-                var closed = await Task.Run(() => workspace.Withdraw(repository, pullRequest, number, why)).ConfigureAwait(false);
-                done.Add(closed > 0 ? "Comment withdrawn." : "No YAAR comment found to withdraw.");
-            }
-            else if (before.Decision == "wrong" && before.TestCase is { Length: > 0 } added)
-            {
-                done.Add(workspace.TakeBackCase(added)
-                    ? $"Test case {added} taken back; it leaves the rule repository with the next push."
-                    : $"The test case {added} is not in the rule folder any more.");
-            }
-
-            switch (decision)
-            {
-                case "posted":
-                    await Task.Run(() => workspace.Post(repository, pullRequest, [number])).ConfigureAwait(false);
-                    done.Add("Posted.");
-                    break;
-                case "wrong":
-                    testCase = FirstCase(await Task.Run(() => workspace.FalsePositive(repository, pullRequest, number, why!)).ConfigureAwait(false));
-                    done.Add("Test case added.");
-                    break;
-                default:
-                    done.Add("Skipped.");
-                    break;
-            }
+            var store = new DbTriageStore(_db, project, repository, item.Finding.Number);
+            var outcome = await Task.Run(() => workspace.Decide(repository, change ? item : item with { State = null }, decision, why, store, by)).ConfigureAwait(false);
+            return (null, outcome.Text);
         }
-        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or HttpRequestException or IOException)
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or HttpRequestException or IOException or TaskCanceledException)
         {
-            return (ex.Message, done.Count > 0 ? string.Join(" ", done) : null);
+            return (ex.Message, null);
         }
-
-        var row = await _db.FindingDecisions.SingleAsync(d => d.Id == before.Id).ConfigureAwait(false);
-        var old = $"{row.Decision} by {row.By}";
-        row.Decision = decision;
-        row.Reason = why;
-        row.TestCase = testCase;
-        row.By = by;
-        row.At = DateTimeOffset.UtcNow;
-        _db.AuditEntries.Add(new AuditEntry
+        catch (DbUpdateException)
         {
-            At = DateTimeOffset.UtcNow,
-            Who = by,
-            What = $"changed finding {number} of pull request {pullRequest} in {project.Name} from {old} to {decision}: {why ?? "no reason"}",
-        });
-        await _db.SaveChangesAsync().ConfigureAwait(false);
-        return (null, string.Join(" ", done));
+            _db.ChangeTracker.Clear();
+            return ("The decision could not be stored. Open the findings again: a comment that was posted counts as posted.", null);
+        }
     }
 
-    private static string? FirstCase(IReadOnlyList<AddedCase> added) => added.Count > 0 ? added[0].File : null;
+    private async Task<(ReviewResult Review, IReadOnlyList<QueueItem> Items)?> ItemsAsync(ProjectWorkspace workspace, WebProject project, string repository,
+        int pullRequest, string by)
+    {
+        var store = new DbTriageStore(_db, project, repository, 0);
+        return await Task.Run<(ReviewResult, IReadOnlyList<QueueItem>)?>(() =>
+        {
+            var review = workspace.Load(repository, pullRequest);
+            return workspace.Findings(review, repository, store, by) is { } items ? (review!, items) : null;
+        }).ConfigureAwait(false);
+    }
 
     /// <summary>The code repository of an index of the project's list, or null.</summary>
     public static string? Repository(WebProject project, int index)
