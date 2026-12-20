@@ -29,7 +29,7 @@ h2 { margin: 0; font-family: var(--HeadingFont); font-size: 16px; font-weight: 6
 
 .column { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
 .header { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 12px 28px; border-bottom: 1px solid var(--RowBorderBrush); }
-.header .search { margin: 0 auto; }
+.header .search { margin: 0 auto; width: 340px; max-width: 100%; }
 .picker { position: relative; }
 .picker summary { list-style: none; }
 .picker summary::-webkit-details-marker { display: none; }
@@ -55,6 +55,7 @@ h2 { margin: 0; font-family: var(--HeadingFont); font-size: 16px; font-weight: 6
 .btn.primary:hover { background: var(--AccentHoverBrush); color: var(--OnAccentBrush); }
 .btn.small { min-height: 30px; padding: 0 10px; font-size: 12px; }
 .btn.danger { color: var(--RedFgBrush); }
+h1:focus { outline: none; }
 .btn:focus-visible, .input:focus-visible, .rail-item:focus-visible, .side-item:focus-visible { outline: 2px solid var(--AccentBrush); outline-offset: 2px; }
 
 label.field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500; color: var(--SubtleTextBrush); min-width: 0; }

@@ -2,9 +2,9 @@ using Microsoft.Playwright;
 
 namespace Yade.Web.EndToEnd;
 
-/// <summary>Chromium against the container at <c>YADE_WEB_URL</c>. <c>YADE_WEB_E2E_STAGE</c> says which run this is: "first"
-/// on a fresh volume, "restart" after the container was restarted. The self-signed test certificate is accepted only
-/// here.</summary>
+/// <summary>Chromium against the server at <c>YADE_WEB_URL</c>. <c>YADE_WEB_E2E_STAGE</c> says which run this is: "first"
+/// on a fresh volume, "restart" after the container was restarted, "screenshots" for the pictures of the manual. The
+/// self-signed test certificate is accepted only here.</summary>
 public sealed class Browser : IAsyncDisposable
 {
     public const string AdminPassword = "Admin-Passw0rd-e2e";
@@ -25,11 +25,26 @@ public sealed class Browser : IAsyncDisposable
     }
 
     /// <summary>A fresh browser context: no cookies, nobody signed in.</summary>
-    public async Task<IPage> NewPageAsync()
+    public Task<IPage> NewPageAsync() =>
+        NewPageAsync(new BrowserNewContextOptions { IgnoreHTTPSErrors = true, BaseURL = Url });
+
+    /// <summary>A fresh browser context for the pictures of the manual: 1280 × 800 at twice the size, as the pictures of
+    /// the manager.</summary>
+    public Task<IPage> NewScreenshotPageAsync() =>
+        NewPageAsync(new BrowserNewContextOptions
+        {
+            IgnoreHTTPSErrors = true,
+            BaseURL = Url,
+            ViewportSize = new ViewportSize { Width = 1280, Height = 800 },
+            DeviceScaleFactor = 2,
+            ColorScheme = ColorScheme.Dark,
+        });
+
+    private async Task<IPage> NewPageAsync(BrowserNewContextOptions options)
     {
         _playwright ??= await Playwright.CreateAsync();
         _browser ??= await _playwright.Chromium.LaunchAsync();
-        var context = await _browser.NewContextAsync(new BrowserNewContextOptions { IgnoreHTTPSErrors = true, BaseURL = Url });
+        var context = await _browser.NewContextAsync(options);
         context.SetDefaultTimeout(20_000);
         return await context.NewPageAsync();
     }
