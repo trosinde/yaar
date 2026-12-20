@@ -133,6 +133,8 @@ public sealed class QualityReportViewModel : ReportPageViewModel
 {
     private readonly ITrainNavigator _navigator;
     private bool _includeOpen = true;
+    private bool _mine;
+    private string? _me;
     private QualityPlan? _plan;
     private QualityReport? _report;
     private string? _message;
@@ -147,6 +149,22 @@ public sealed class QualityReportViewModel : ReportPageViewModel
     }
 
     public bool IncludeOpen { get => _includeOpen; set => Set(ref _includeOpen, value); }
+
+    /// <summary>"Mine": only the pull requests of the person signed in to Azure DevOps (change add-report-mine).</summary>
+    public bool Mine
+    {
+        get => _mine;
+        set
+        {
+            if (Set(ref _mine, value))
+            {
+                Reload();
+            }
+        }
+    }
+
+    /// <summary>"Only pull requests of Ada Example", or null without "Mine".</summary>
+    public string? MineText => _mine && _me is { } me ? "Only pull requests of " + me : null;
 
     public QualityReport? Report
     {
@@ -231,11 +249,21 @@ public sealed class QualityReportViewModel : ReportPageViewModel
         }
 
         var reporting = Context.Reporting;
+        var mine = _mine;
         var (project, includeOpen) = (Project, _includeOpen);
         Loading = LoadAsJob(Context.Jobs, "Read quality report of " + project.Name, (step, cancel) =>
         {
             step.Report("reading the pull requests of the period …");
             var plan = reporting.PlanQuality(project, period, includeOpen);
+            string? me = null;
+            if (mine)
+            {
+                me = reporting.Me(project);
+                plan = ReportingService.Mine(plan, me);
+            }
+
+            _me = me;
+
             cancel.ThrowIfCancellationRequested();
             step.Report("evaluating the saved reviews …");
             return (plan, report: reporting.Quality(project, plan, Today));
@@ -245,6 +273,7 @@ public sealed class QualityReportViewModel : ReportPageViewModel
     private void Apply(QualityPlan? plan, QualityReport? report, string? problem)
     {
         _plan = plan;
+        OnPropertyChanged(nameof(MineText));
         Report = report;
         Problem = problem;
         OnPropertyChanged(nameof(PlanText));
@@ -429,6 +458,8 @@ public sealed class CoverageViewModel : ReportPageViewModel
 {
     private string _group;
     private CoverageReport? _report;
+    private bool _mine;
+    private string? _me;
 
     public CoverageViewModel(ManagerContext context, Project project, Action? open = null) : base(context, project, 90, open)
     {
@@ -453,6 +484,22 @@ public sealed class CoverageViewModel : ReportPageViewModel
 
     /// <summary>Reviewer groups that voted in the period, to pick from.</summary>
     public ObservableCollection<string> Groups { get; } = [];
+
+    /// <summary>"Mine": only the pull requests of the person signed in to Azure DevOps (change add-report-mine).</summary>
+    public bool Mine
+    {
+        get => _mine;
+        set
+        {
+            if (Set(ref _mine, value))
+            {
+                Reload();
+            }
+        }
+    }
+
+    /// <summary>"Only pull requests of Ada Example", or null without "Mine".</summary>
+    public string? MineText => _mine && _me is { } me ? "Only pull requests of " + me : null;
 
     /// <summary>"With a human review" without a group (anyone but the author counts), else "With a review of &lt;group&gt;"
     /// (owner test 19.12.2026: "of the group" with no group was confusing).</summary>
@@ -497,10 +544,13 @@ public sealed class CoverageViewModel : ReportPageViewModel
         Context.Settings = Context.Settings with { CoverageGroups = groups };
         var reporting = Context.Reporting;
         var project = Project;
+        var mine = _mine;
         Loading = LoadAsJob(Context.Jobs, "Read review coverage of " + project.Name, (step, _) =>
         {
             step.Report("reading the completed pull requests and their votes …");
-            return reporting.Coverage(project, period, group, Today);
+            var me = mine ? reporting.Me(project) : null;
+            _me = me;
+            return reporting.Coverage(project, period, group, Today, me);
         }, report => Apply(report, null), problem => Apply(null, problem), open: OpenPage);
     }
 
@@ -519,5 +569,6 @@ public sealed class CoverageViewModel : ReportPageViewModel
 
         OnPropertyChanged(nameof(ShareTitle));
         OnPropertyChanged(nameof(ShareNote));
+        OnPropertyChanged(nameof(MineText));
     }
 }

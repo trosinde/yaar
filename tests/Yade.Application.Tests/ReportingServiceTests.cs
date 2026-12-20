@@ -92,6 +92,29 @@ public sealed class ReportingServiceTests : IDisposable
 
         var anyone = Service().Coverage(_fixture.Project, December, null, Today);
         Assert.Equal(0, anyone.WithGroupReview);
+
+        // "Mine" (change add-report-mine): only the signed-in person's pull requests.
+        _fixture.Azure.User = "Demo Author";
+        var me = Service().Me(_fixture.Project);
+        Assert.Equal("Demo Author", me);
+        Assert.Equal(2, Service().Coverage(_fixture.Project, December, null, Today, me).Completed);
+        Assert.Equal(0, Service().Coverage(_fixture.Project, December, null, Today, "Someone Else").Completed);
+    }
+
+    [Fact]
+    public void Mine_keeps_the_own_pull_requests_and_scales_the_estimate()
+    {
+        static ReportPullRequest Pr(int id, string author) => new(
+            new PullRequestInfo(id, "t", author, "refs/heads/f", "refs/heads/main", "s", "t", new DateTimeOffset(2026, 12, 2, 0, 0, 0, TimeSpan.Zero), "file:///x"),
+            true, new DateTimeOffset(2026, 12, 3, 0, 0, 0, TimeSpan.Zero), []);
+        var all = new[] { Pr(1, "Ada Example"), Pr(2, "Ben Example"), Pr(3, "ada example"), Pr(4, "Ben Example") };
+        var plan = new QualityPlan(December, all, [all[0], all[1]], 10, 2.0m);
+
+        var mine = ReportingService.Mine(plan, "Ada Example");
+
+        Assert.Equal(new[] { 1, 3 }, mine.PullRequests.Select(p => p.PullRequest.Id));
+        Assert.Equal(1, Assert.Single(mine.New).PullRequest.Id);
+        Assert.Equal((5, 1.0m), (mine.Calls, mine.EstimatedUsd));
     }
 
     [Fact]

@@ -13,6 +13,8 @@
       <TextBlock Text=" – " VerticalAlignment="Center" />
       <DatePicker SelectedDate="{Binding ToDate, Mode=TwoWay}" SelectedDateFormat="Short" Width="140" AutomationProperties.Name="To" ToolTip="Last day of the period" />
         <CheckBox IsChecked="{Binding IncludeOpen}" Content="with open pull requests" VerticalAlignment="Center" Margin="12,0,0,0" />
+        <CheckBox IsChecked="{Binding Mine}" Content="Mine" VerticalAlignment="Center" Margin="12,0,0,0"
+                  ToolTip="Only your own pull requests (the person signed in to Azure DevOps)" />
         <Button Content="Apply" Command="{Binding ApplyCommand}" Margin="8,0,0,0" />
         <TextBlock Text="{Binding PlanText}" VerticalAlignment="Center" Margin="16,0,0,0" Style="{StaticResource Subtle}" />
         <Button Style="{StaticResource Primary}" Content="{Binding ReviewNewLabel}" Command="{Binding ReviewNewCommand}" Margin="16,0,0,0"
@@ -24,6 +26,7 @@
     <TextBlock Text="{Binding Problem}" Foreground="{DynamicResource RedFgBrush}" Margin="0,0,0,10" TextWrapping="Wrap" Visibility="{Binding Problem, Converter={StaticResource Visible}}" />
     <TextBlock Text="{Binding Message}" Margin="0,0,0,10" TextWrapping="Wrap" Visibility="{Binding Message, Converter={StaticResource Visible}}" />
     <StackPanel Visibility="{Binding HasReport, Converter={StaticResource Visible}}">
+      <TextBlock Text="{Binding MineText}" Style="{StaticResource Subtle}" Margin="0,0,0,8" Visibility="{Binding MineText, Converter={StaticResource Visible}}" />
       <ItemsControl ItemsSource="{Binding Cards}">
         <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
