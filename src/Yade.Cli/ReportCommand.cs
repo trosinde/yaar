@@ -15,9 +15,9 @@ namespace Yade.Cli;
 internal static class ReportCommand
 {
     public const string Usage = """
-        Usage:  yade report quality <root> --repo <url> [--from <date>] [--to <date>] [--open-prs] [--review-new [--yes]]
+        Usage:  yade report quality <root> --repo <url> [--from <date>] [--to <date>] [--open-prs] [--mine] [--review-new [--yes]]
                 yade report effectiveness <root> --repo <url> [--from <date>] [--threads]
-                yade report coverage <root> --repo <url> [--from <date>] [--to <date>] [--group <reviewer group>]
+                yade report coverage <root> --repo <url> [--from <date>] [--to <date>] [--group <reviewer group>] [--mine]
                 yade report costs <root> --repo <url> [--planned-rules <n>] [--refresh]
                 common: [--format md|json] (costs: md|csv) [--out <file>] [--name <project>] [--target-branch <b>]
                         [--reviews <dir>] [--cache <dir>] [--models-file <file>]
@@ -29,7 +29,7 @@ internal static class ReportCommand
     private static readonly string[] ValueOptions =
         ["--repo", "--from", "--to", "--group", "--format", "--out", "--name", "--target-branch", "--reviews", "--cache", "--models-file", "--planned-rules"];
 
-    private static readonly string[] Switches = ["--open-prs", "--review-new", "--yes", "--threads", "--refresh"];
+    private static readonly string[] Switches = ["--open-prs", "--review-new", "--yes", "--threads", "--refresh", "--mine"];
 
     private static readonly JsonSerializerOptions Json = new()
     {
@@ -97,7 +97,7 @@ internal static class ReportCommand
             {
                 "quality" => Quality(new ReportingService(yade), project, period, switches, format, today, output),
                 "effectiveness" => Format(new ReportingService(yade).Effectiveness(project, period.Start, switches.Contains("--threads")), format, r => r.ToMarkdown()),
-                "coverage" => Format(new ReportingService(yade).Coverage(project, period, options.GetValueOrDefault("--group"), today), format, r => r.ToMarkdown()),
+                "coverage" => Format(Coverage(new ReportingService(yade), project, period, options.GetValueOrDefault("--group"), switches.Contains("--mine"), today), format, r => r.ToMarkdown()),
                 _ => Costs(new CostService(yade), project, options, switches, format, now ?? DateTimeOffset.Now, output),
             };
             if (text is null)
@@ -127,7 +127,8 @@ internal static class ReportCommand
     private static string? Quality(ReportingService reporting, Project project, ReportPeriod period, HashSet<string> switches, string format,
         DateOnly today, TextWriter output)
     {
-        var plan = reporting.PlanQuality(project, period, switches.Contains("--open-prs"));
+        var mine = switches.Contains("--mine") ? reporting.Me(project) : null;
+        var plan = Plan(reporting, project, period, switches.Contains("--open-prs"), mine);
         if (plan.New.Count > 0)
         {
             var estimate = plan.EstimatedUsd is { } usd ? string.Create(CultureInfo.InvariantCulture, $"≈ {usd:0.00} USD") : string.Create(CultureInfo.InvariantCulture, $"{plan.Calls} model calls");
@@ -148,12 +149,21 @@ internal static class ReportCommand
                 var lines = reporting.RunQuality(project, plan, 4, SetupCommand.FullVersion);
                 output.WriteLine(string.Create(CultureInfo.InvariantCulture,
                     $"{lines.Count(l => !l.Skipped && !l.Failed)} reviewed, {lines.Count(l => l.Skipped)} unchanged, {lines.Count(l => l.Failed)} failed."));
-                plan = reporting.PlanQuality(project, period, switches.Contains("--open-prs"));
+                plan = Plan(reporting, project, period, switches.Contains("--open-prs"), mine);
             }
         }
 
         return Format(reporting.Quality(project, plan, today), format, r => r.ToMarkdown());
     }
+
+    private static QualityPlan Plan(ReportingService reporting, Project project, ReportPeriod period, bool open, string? mine)
+    {
+        var plan = reporting.PlanQuality(project, period, open);
+        return mine is null ? plan : ReportingService.Mine(plan, mine);
+    }
+
+    private static CoverageReport Coverage(ReportingService reporting, Project project, ReportPeriod period, string? group, bool mine, DateOnly today) =>
+        reporting.Coverage(project, period, group, today, mine ? reporting.Me(project) : null);
 
     private static string Costs(CostService costs, Project project, Dictionary<string, string> options, HashSet<string> switches, string format,
         DateTimeOffset now, TextWriter output)
