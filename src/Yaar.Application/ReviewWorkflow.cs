@@ -62,7 +62,6 @@ public sealed class ReviewWorkflow : IDisposable
     private readonly YaarEnvironment _environment;
     private readonly TriageSharing _sharing;
     private readonly FindingDecisions _decisions;
-    private readonly Lock _local = new();
     private readonly Lock _sharedGate = new();
     private readonly Lock _shareGate = new();
     private Dictionary<int, List<TriageEntry>> _shared = [];
@@ -88,13 +87,8 @@ public sealed class ReviewWorkflow : IDisposable
     {
         public IReadOnlyList<TriageEntry> Load(int pullRequest) => workflow.Decisions(pullRequest);
 
-        public void Record(int pullRequest, TriageEntry entry, TriageEntry? replaced)
-        {
-            lock (workflow._local)
-            {
-                TriageStore.Record(workflow.Reviews, workflow._project.Repository, pullRequest, entry);
-            }
-        }
+        public void Record(int pullRequest, TriageEntry entry, TriageEntry? replaced) =>
+            TriageStore.Record(workflow.Reviews, workflow._project.Repository, pullRequest, entry);
     }
 
     public string Reviews => _service.Reviews;
@@ -331,11 +325,8 @@ public sealed class ReviewWorkflow : IDisposable
             return 0;
         }
 
-        lock (_local)
-        {
-            return TriageStore.PullRequests(Reviews, _project.Repository)
-                .Sum(pr => TriageStore.Load(Reviews, _project.Repository, pr).Count(e => !e.Shared));
-        }
+        return TriageStore.PullRequests(Reviews, _project.Repository)
+            .Sum(pr => TriageStore.Load(Reviews, _project.Repository, pr).Count(e => !e.Shared));
     }
 
     /// <summary>The sharing that runs after the last decision; tests and the scheduled run wait for it.</summary>
@@ -438,30 +429,20 @@ public sealed class ReviewWorkflow : IDisposable
     {
         foreach (var pr in TriageStore.PullRequests(Reviews, _project.Repository))
         {
-            List<TriageEntry> pending;
-            lock (_local)
+            if (TriageStore.Load(Reviews, _project.Repository, pr).All(e => e.Shared))
             {
-                var entries = TriageStore.Load(Reviews, _project.Repository, pr);
-                if (entries.All(e => e.Shared))
-                {
-                    continue;
-                }
-
-                var me = Me();
-                var complete = entries
-                    .Select(e => e.Shared ? e : e with { Id = e.Id ?? TriageRecord.NewId(), By = e.By ?? me.Name, ById = e.ById ?? me.Id })
-                    .ToList();
-                TriageStore.Save(Reviews, _project.Repository, pr, complete);
-                pending = [.. complete.Where(e => !e.Shared)];
+                continue;
             }
+
+            var me = Me();
+            List<TriageEntry> pending = [.. TriageStore.Update(Reviews, _project.Repository, pr, entries =>
+                [.. entries.Select(e => e.Shared ? e : e with { Id = e.Id ?? TriageRecord.NewId(), By = e.By ?? me.Name, ById = e.ById ?? me.Id })])
+                .Where(e => !e.Shared)];
 
             _sharing.Push(remote, [.. pending.Select(e => TriageRecord.From(_project.Repository, pr, e))]);
             var pushed = pending.Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
-            lock (_local)
-            {
-                var now = TriageStore.Load(Reviews, _project.Repository, pr);
-                TriageStore.Save(Reviews, _project.Repository, pr, [.. now.Select(e => e.Id is not null && pushed.Contains(e.Id) ? e with { Shared = true } : e)]);
-            }
+            TriageStore.Update(Reviews, _project.Repository, pr, now =>
+                [.. now.Select(e => e.Id is not null && pushed.Contains(e.Id) ? e with { Shared = true } : e)]);
         }
     }
 
@@ -525,11 +506,7 @@ public sealed class ReviewWorkflow : IDisposable
     /// line, so a report does not count a decision twice.</summary>
     public IReadOnlyList<TriageEntry> Decisions(int pullRequest)
     {
-        IReadOnlyList<TriageEntry> local;
-        lock (_local)
-        {
-            local = TriageStore.Load(Reviews, _project.Repository, pullRequest);
-        }
+        var local = TriageStore.Load(Reviews, _project.Repository, pullRequest);
 
         List<TriageEntry> shared;
         lock (_sharedGate)

@@ -299,7 +299,7 @@ public static class ReviewStore
         var file = PathOf(folder, result.RepositoryUrl, result.PullRequest);
         Directory.CreateDirectory(folder);
         var json = JsonSerializer.Serialize(result, Options);
-        File.WriteAllText(file, json);
+        SharedFile.WriteText(file, json);
         SaveHistory(folder, result, json);
         return file;
     }
@@ -341,7 +341,7 @@ public static class ReviewStore
 
         var history = HistoryFolderOf(folder, result.RepositoryUrl, result.PullRequest);
         Directory.CreateDirectory(history);
-        File.WriteAllText(Path.Join(history, name + ".json"), json);
+        SharedFile.WriteText(Path.Join(history, name + ".json"), json);
         foreach (var old in new DirectoryInfo(history).EnumerateFiles("*.json").OrderByDescending(f => f.LastWriteTimeUtc).Skip(HistoryLimit))
         {
             old.Delete();
@@ -352,7 +352,7 @@ public static class ReviewStore
     {
         try
         {
-            return JsonSerializer.Deserialize<ReviewResult>(File.ReadAllText(file), Options);
+            return JsonSerializer.Deserialize<ReviewResult>(SharedFile.ReadText(file), Options);
         }
         catch (Exception ex) when (ex is JsonException or IOException)
         {
@@ -372,7 +372,7 @@ public static class ReviewStore
 
         try
         {
-            return JsonSerializer.Deserialize<ReviewResult>(File.ReadAllText(file), Options)
+            return JsonSerializer.Deserialize<ReviewResult>(SharedFile.ReadText(file), Options)
                 ?? throw new JsonException("empty file");
         }
         catch (JsonException ex)

@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using Yaar.Core;
 using Yaar.Core.Cache;
 using Yaar.Core.Review;
 using Yaar.Core.Stats;
@@ -105,16 +106,21 @@ public static class TriageStore
     public static string PathOf(string reviews, string repositoryUrl, int pullRequest) =>
         Path.Join(reviews, CacheLayout.Key(new Uri(repositoryUrl)) + "-pr" + pullRequest.ToString(CultureInfo.InvariantCulture) + "-triage.json");
 
+    /// <summary>The decisions of a pull request. A file that is none is set aside as <c>&lt;name&gt;.damaged</c>, never read as "no
+    /// decision yet" and written over (change lock-shared-files).</summary>
     public static IReadOnlyList<TriageEntry> Load(string reviews, string repositoryUrl, int pullRequest)
     {
         var file = PathOf(reviews, repositoryUrl, pullRequest);
         try
         {
-            return File.Exists(file) ? JsonSerializer.Deserialize<List<TriageEntry>>(File.ReadAllText(file), Json) ?? [] : [];
+            return Read(file);
         }
         catch (JsonException)
         {
-            return [];
+            using (Lock(reviews, repositoryUrl, pullRequest))
+            {
+                return ReadOrSetAside(file);
+            }
         }
     }
 
@@ -122,19 +128,42 @@ public static class TriageStore
     public static void Record(string reviews, string repositoryUrl, int pullRequest, TriageEntry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
-        var all = Load(reviews, repositoryUrl, pullRequest)
-            .Where(e => !e.SameFinding(entry))
-            .Append(entry)
-            .ToList();
-        Save(reviews, repositoryUrl, pullRequest, all);
+        Update(reviews, repositoryUrl, pullRequest, all => [.. all.Where(e => !e.SameFinding(entry)), entry]);
     }
 
-    /// <summary>Writes the decisions of a pull request as they are.</summary>
-    public static void Save(string reviews, string repositoryUrl, int pullRequest, IReadOnlyList<TriageEntry> entries)
+    /// <summary>Reads, changes and writes the decisions in one step, so a decision another process makes at the same time is
+    /// kept; returns what was written.</summary>
+    public static IReadOnlyList<TriageEntry> Update(string reviews, string repositoryUrl, int pullRequest,
+        Func<IReadOnlyList<TriageEntry>, IReadOnlyList<TriageEntry>> change)
     {
-        ArgumentNullException.ThrowIfNull(entries);
-        Directory.CreateDirectory(reviews);
-        File.WriteAllText(PathOf(reviews, repositoryUrl, pullRequest), JsonSerializer.Serialize(entries, Json));
+        ArgumentNullException.ThrowIfNull(change);
+        using (Lock(reviews, repositoryUrl, pullRequest))
+        {
+            var file = PathOf(reviews, repositoryUrl, pullRequest);
+            var changed = change(ReadOrSetAside(file));
+            SharedFile.WriteText(file, JsonSerializer.Serialize(changed, Json));
+            return changed;
+        }
+    }
+
+    private static IDisposable Lock(string reviews, string repositoryUrl, int pullRequest) => SharedFile.Lock(
+        Path.Join(reviews, "locks", Path.GetFileNameWithoutExtension(PathOf(reviews, repositoryUrl, pullRequest)) + ".lock"),
+        string.Create(CultureInfo.InvariantCulture, $"decisions of pull request {pullRequest}"), TimeSpan.FromSeconds(30));
+
+    private static List<TriageEntry> Read(string file) =>
+        File.Exists(file) ? JsonSerializer.Deserialize<List<TriageEntry>>(SharedFile.ReadText(file), Json) ?? [] : [];
+
+    private static List<TriageEntry> ReadOrSetAside(string file)
+    {
+        try
+        {
+            return Read(file);
+        }
+        catch (JsonException)
+        {
+            File.Move(file, file + ".damaged", overwrite: true);
+            return [];
+        }
     }
 
     /// <summary>The pull requests of the repository that have a decision file on this computer.</summary>
@@ -381,11 +410,10 @@ public static partial class TriageMatch
 }
 
 /// <summary>The decisions of the team on the branch <c>yaar-stats</c> of the rule repository, through a clone of its own
-/// below the statistics folder (change add-shared-triage, design D1). One push or read at a time per process.</summary>
+/// below the statistics folder (change add-shared-triage, design D1). <see cref="StatsBranch"/> lets one push or read at a time
+/// into the clone.</summary>
 public sealed class TriageSharing(YaarEnvironment environment, string rulesRoot, string? statsFolder = null)
 {
-    private static readonly Lock Gate = new();
-
     /// <summary>The rule repository's <c>origin</c>, or null when decisions stay on the computer: <c>triage.shared</c> is
     /// false, or the rule folder has no remote.</summary>
     public string? Remote()
@@ -404,34 +432,28 @@ public sealed class TriageSharing(YaarEnvironment environment, string rulesRoot,
     /// <paramref name="problems"/>.</summary>
     public IReadOnlyList<TriageRecord> Read(string remote, string repositoryUrl, ICollection<string>? problems = null)
     {
-        lock (Gate)
+        var list = new List<TriageRecord>();
+        foreach (var file in Branch().ReadFolder(remote, TriageRecord.FolderOf(repositoryUrl)))
         {
-            var list = new List<TriageRecord>();
-            foreach (var file in Branch().ReadFolder(remote, TriageRecord.FolderOf(repositoryUrl)))
+            if (TriageRecord.TryParse(file.Text) is { } record)
             {
-                if (TriageRecord.TryParse(file.Text) is { } record)
-                {
-                    list.Add(record);
-                }
-                else
-                {
-                    problems?.Add(file.Path + ": not a decision");
-                }
+                list.Add(record);
             }
-
-            return list;
+            else
+            {
+                problems?.Add(file.Path + ": not a decision");
+            }
         }
+
+        return list;
     }
 
     /// <summary>Pushes the records; returns how many were new on the branch.</summary>
     public int Push(string remote, IReadOnlyList<TriageRecord> records)
     {
         ArgumentNullException.ThrowIfNull(records);
-        lock (Gate)
-        {
-            return Branch().Store(remote, "triage", [.. records.Select(r => new BranchFile(r.BranchPath, r.ToJson()))],
-                n => string.Create(CultureInfo.InvariantCulture, $"yaar triage: {n} decisions"));
-        }
+        return Branch().Store(remote, "triage", [.. records.Select(r => new BranchFile(r.BranchPath, r.ToJson()))],
+            n => string.Create(CultureInfo.InvariantCulture, $"yaar triage: {n} decisions"));
     }
 
     private StatsBranch Branch() => new(environment.Git, Path.Join(UsageOutbox.ResolveFolder(statsFolder, environment.Variables), "triage"));

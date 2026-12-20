@@ -229,7 +229,7 @@ public sealed class PublishService(YaarEnvironment environment)
         try
         {
             Directory.CreateDirectory(folder);
-            File.WriteAllText(Path.Join(folder, ListFile), JsonSerializer.Serialize(list, Json));
+            SharedFile.WriteText(Path.Join(folder, ListFile), JsonSerializer.Serialize(list, Json));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

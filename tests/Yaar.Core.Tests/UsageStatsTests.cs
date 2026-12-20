@@ -196,6 +196,16 @@ public sealed class UsageStatsTests : IDisposable
     }
 
     [Fact]
+    public void Several_at_once_in_the_same_clone_lose_nothing()
+    {
+        var records = Enumerable.Range(1, 6).Select(day => Record(day, ("DEMO-001", RuleOutcome.Checked, 0))).ToList();
+
+        Parallel.ForEach(records, record => Branch().Collect(_url, [record]));
+
+        Assert.Equal(records.Select(r => r.Id).Order(StringComparer.Ordinal), Branch().Read(_url).Select(r => r.Id).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
     public void Unreachable_repository_is_an_error_and_read_of_a_new_repository_is_empty()
     {
         var missing = new Uri(Path.Join(_temp.Root, "missing.git")).AbsoluteUri;

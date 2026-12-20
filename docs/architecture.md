@@ -110,6 +110,9 @@ All under `%LOCALAPPDATA%\yaar` unless set otherwise by an environment variable;
 `yaar.json` (gym models, default model, levels, release thresholds, wiki link, triage) and the branch `yaar-stats` with the
 usage records and the shared decisions on findings.
 
+Several programs use them at once, so every shared file is read, written and locked through `SharedFile` (`Yaar.Core`, change
+`lock-shared-files`): written next to the file and put in place in one step, changed under a lock in the folder `locks`.
+
 ## Shared decisions on findings
 
 Deciding is one workflow for every client, `FindingDecisions` (change `unify-finding-decisions`, decision 97): it looks at the
