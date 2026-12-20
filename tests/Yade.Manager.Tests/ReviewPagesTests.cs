@@ -71,6 +71,8 @@ public sealed class ReviewPagesTests : IDisposable
         Assert.Equal("1 of " + findings, queue.Position);
         Assert.Contains(queue.Current!.Finding.RuleId, queue.Comment, StringComparison.Ordinal);
         Assert.StartsWith("#42 Add order worker", queue.PullRequest, StringComparison.Ordinal);
+        Assert.StartsWith("Rules in this review: ", queue.RulesInReview, StringComparison.Ordinal);
+        Assert.Contains(queue.Current!.Finding.RuleId + " ", queue.RulesInReview, StringComparison.Ordinal);
 
         await queue.PostCommand.ExecuteAsync(null);
         Assert.Contains(azure.Requests, r => r.Method == HttpMethod.Post && r.Path.EndsWith("/threads", StringComparison.Ordinal));

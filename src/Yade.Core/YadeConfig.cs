@@ -33,6 +33,9 @@ public sealed record YadeConfig(IReadOnlyList<RuleLevel> Levels, string? Default
     /// <summary>Rule discovery from review comments, key <c>discovery</c> (change add-rule-discovery, decision 66).</summary>
     public DiscoverySettings Discovery { get; init; } = DiscoverySettings.Default;
 
+    /// <summary>Reports, key <c>reporting</c>: teams as groups of paths (change add-report-grouping).</summary>
+    public ReportingSettings Reporting { get; init; } = ReportingSettings.Default;
+
     /// <summary>Used when the root has no <c>yade.json</c>: levels L1 to L4, no default model.</summary>
     public static YadeConfig Default { get; } = new(
         [
@@ -91,6 +94,7 @@ public sealed record YadeConfig(IReadOnlyList<RuleLevel> Levels, string? Default
                 Triage = ReadTriage(json, errors),
                 Wiki = ReadWiki(json, errors),
                 Discovery = ReadDiscovery(json, errors),
+                Reporting = ReadReporting(json, errors),
             };
         }
     }
@@ -470,6 +474,48 @@ public sealed record YadeConfig(IReadOnlyList<RuleLevel> Levels, string? Default
         _ => null,
     };
 
+    private static ReportingSettings ReadReporting(JsonElement json, ICollection<RuleError> errors)
+    {
+        if (!json.TryGetProperty("reporting", out var reporting) || reporting.ValueKind == JsonValueKind.Null)
+        {
+            return ReportingSettings.Default;
+        }
+
+        const string expected = "reporting.teams: expected a list of { \"name\": \"Weighing\", \"paths\": [\"src/Weighing/\"] }";
+        if (reporting.ValueKind != JsonValueKind.Object
+            || (reporting.TryGetProperty("teams", out var teams) && teams.ValueKind != JsonValueKind.Array))
+        {
+            errors.Add(new RuleError(FileName, null, expected));
+            return ReportingSettings.Default;
+        }
+
+        var list = new List<ReportTeam>();
+        if (reporting.TryGetProperty("teams", out teams))
+        {
+            foreach (var entry in teams.EnumerateArray())
+            {
+                if (entry.ValueKind != JsonValueKind.Object
+                    || !entry.TryGetProperty("name", out var name) || name.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(name.GetString())
+                    || !entry.TryGetProperty("paths", out var paths) || paths.ValueKind != JsonValueKind.Array
+                    || paths.EnumerateArray().Any(p => p.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(p.GetString())))
+                {
+                    errors.Add(new RuleError(FileName, null, expected));
+                    return ReportingSettings.Default;
+                }
+
+                list.Add(new ReportTeam(name.GetString()!.Trim(), [.. paths.EnumerateArray().Select(p => ReportTeam.Normalize(p.GetString()!))]));
+            }
+        }
+
+        if (list.GroupBy(t => t.Name, StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Count() > 1) is { } twice)
+        {
+            errors.Add(new RuleError(FileName, null, $"reporting.teams: the name '{twice.Key}' is used twice"));
+            return ReportingSettings.Default;
+        }
+
+        return new ReportingSettings(list);
+    }
+
     private static DiscoverySettings ReadDiscovery(JsonElement json, ICollection<RuleError> errors)
     {
         if (!json.TryGetProperty("discovery", out var discovery) || discovery.ValueKind == JsonValueKind.Null)
@@ -604,6 +650,42 @@ public sealed record WikiSettings(string Folder, string? PageUrl, bool HyphensAs
     }
 
     private string Part(string name) => Uri.EscapeDataString(HyphensAsSpaces ? name.Replace('-', ' ') : name);
+}
+
+/// <summary>A team in the reports: the paths of the code it owns ("src/Weighing/"); a file belongs to the team with the
+/// longest matching path (change add-report-grouping).</summary>
+public sealed record ReportTeam(string Name, IReadOnlyList<string> Paths)
+{
+    /// <summary>"\\src\\Weighing" → "src/Weighing/".</summary>
+    public static string Normalize(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        var trimmed = path.Trim().Replace('\\', '/').TrimStart('/');
+        return trimmed.Length == 0 || trimmed.EndsWith('/') ? trimmed : trimmed + "/";
+    }
+}
+
+/// <summary>Settings of the reports: the teams; without teams the reports group by path only.</summary>
+public sealed record ReportingSettings(IReadOnlyList<ReportTeam> Teams)
+{
+    public static ReportingSettings Default { get; } = new([]);
+
+    /// <summary>The team owning <paramref name="file"/> (longest matching path), or null.</summary>
+    public string? TeamOf(string? file)
+    {
+        if (file is null)
+        {
+            return null;
+        }
+
+        var path = file.Replace('\\', '/').TrimStart('/');
+        return Teams
+            .SelectMany(t => t.Paths.Select(p => (t.Name, Path: p)))
+            .Where(t => t.Path.Length > 0 && path.StartsWith(t.Path, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(t => t.Path.Length)
+            .Select(t => t.Name)
+            .FirstOrDefault();
+    }
 }
 
 /// <summary>A person whose review comments rule discovery reads: display name and identity (unique name) from Azure DevOps.</summary>
