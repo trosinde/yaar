@@ -60,12 +60,22 @@ public sealed partial class ReviewTests : IAsyncDisposable
         await Assertions.Expect(admin.GetByText("Add order worker")).ToBeVisibleAsync();
         await admin.GetByLabel("Select 42").CheckAsync();
         await admin.GetByRole(AriaRole.Button, new() { Name = "Review selected", Exact = true }).ClickAsync();
+
+        // First the estimate (change add-web-cost-estimate): nothing is queued before "Start".
+        await Assertions.Expect(admin.GetByRole(AriaRole.Heading, new() { Name = "Review 1 pull request?" })).ToBeVisibleAsync();
+        await Assertions.Expect(admin.GetByTestId("estimate")).ToContainTextAsync("model call");
+        await Assertions.Expect(admin).Not.ToHaveURLAsync(JobsUrl());
+        await admin.GetByRole(AriaRole.Button, new() { Name = "Start", Exact = true }).ClickAsync();
         await Assertions.Expect(admin).ToHaveURLAsync(JobsUrl());
         await Assertions.Expect(admin.GetByTestId("job-state").First).ToHaveTextAsync(Done(), new() { Timeout = 180_000 });
         if (await admin.GetByTestId("job-state").First.InnerTextAsync() != "done")
         {
             Assert.Fail("The review failed: " + await admin.Locator("tbody tr").First.InnerTextAsync());
         }
+
+        // Today's cost on To do, for the admin of the project only.
+        await admin.GotoAsync("/");
+        await Assertions.Expect(admin.GetByTestId("today")).ToContainTextAsync("model calls in reviews");
 
         // The finding of the fake model; the admin posts the first one to the fake Azure DevOps.
         await admin.GotoAsync("/review/findings?repo=0&pr=42");
@@ -78,6 +88,9 @@ public sealed partial class ReviewTests : IAsyncDisposable
         var reviewer = await _browser.NewPageAsync();
         await Browser.SignInAsync(reviewer, "vera", vera);
         await Browser.ChangePasswordAsync(reviewer, vera);
+        await reviewer.GotoAsync("/");
+        await Assertions.Expect(reviewer.GetByRole(AriaRole.Heading, new() { Name = "To do", Exact = true })).ToBeVisibleAsync();
+        await Assertions.Expect(reviewer.GetByTestId("today")).ToHaveCountAsync(0);
         await reviewer.GotoAsync("/review");
         await Assertions.Expect(reviewer.GetByText("Add order worker")).ToBeVisibleAsync();
         await Assertions.Expect(reviewer.GetByRole(AriaRole.Button, new() { Name = "Review selected" })).ToHaveCountAsync(0);

@@ -30,12 +30,12 @@ the calls and "no cost data yet – the first runs set it" instead of a USD figu
   page." for the person without the right
 
 ### Requirement: Today's cost of the project
-To do SHALL show admins of the project and server admins what the project's model calls cost today, reviews and gym together,
-with the number of calls; calls without a price SHALL be named, never added as 0. Reviewers SHALL see no money.
+To do SHALL show admins of the project and server admins what the project's reviews cost today, with the number of model
+calls; calls without a price SHALL be named, never added as 0. Reviewers SHALL see no money.
 
 #### Scenario: Admin
-- **WHEN** a project admin opens To do after reviews today
-- **THEN** a card "Today" shows "<X> USD · <N> model calls"
+- **WHEN** a project admin opens To do after a review today
+- **THEN** a card "Today" shows the cost and "<N> model calls in reviews"
 
 #### Scenario: Reviewer
 - **WHEN** a reviewer opens To do

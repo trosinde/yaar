@@ -15,8 +15,8 @@ own API key (decision 81), so they need the price before they click and the mone
 - **Confirm before paying** in YAAR Web: "Review selected" and "Measure" (rules list and gym page) first show the estimate
   with "Start" and "Cancel"; only "Start" queues the job. The server checks again that the confirmation belongs to the same
   selection.
-- **Today in the project**: admins of a project see on To do what the project's model calls cost today (reviews and gym), with
-  the number of calls. Reviewers do not see money.
+- **Today in the project**: admins of a project see on To do what the project's reviews cost today, with the number of
+  model calls (gym runs are on the cost page). Reviewers do not see money.
 - The manager keeps its pages; it may use the shared estimate where it shows calls today (no new screen there).
 
 ## Capabilities

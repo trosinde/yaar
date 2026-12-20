@@ -33,8 +33,9 @@ scheduled reviews (they start without a person and stay as they are).
   with the ASP.NET Data Protection key of the container, valid 10 minutes. "Start" verifies signature, rights and that the
   selection still exists, then queues. An invalid or old signature shows the estimate again. No server-side state per user.
   Alternative "JavaScript confirm()" rejected: no number from the server and nothing checked.
-- **D4 Today.** `ProjectWorkspace` exposes today's cost from the usage records of the project's stats folder (reviews and gym,
-  decision 95), same source as the cost page. Shown on To do only to `CanEditProject`.
+- **D4 Today.** `ProjectWorkspace.Today` gives the cost and calls of today's saved reviews (`ReportingService.Pulse`, as the
+  manager's To do tile). Gym runs are not in it: they write no usage record per call, and the cost page has them. Shown on To
+  do only to `CanEditProject`. Deviation from the proposal ("reviews and gym"), decided while building.
 - **D5 Look.** The confirmation is a `card` with the primary button "Start" and a plain "Cancel" link back; no new colours or
   components beyond the guideline. If a new component is needed it goes into `docs/design/ui-guideline.md` first.
 

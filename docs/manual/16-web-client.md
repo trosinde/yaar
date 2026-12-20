@@ -171,7 +171,11 @@ their own password before anything else opens.
 their last review by severity, how many are decided, and "new commit since" when the pull request changed after it.
 
 - **Who starts a review.** Every review costs money, so only admins of the project start one by hand: tick the pull
-  requests and click **Review selected**. Reviewers have no button; they see the results of the scheduled reviews.
+  requests and click **Review selected**. YAAR first shows what it may cost – "At most 24 model calls · about 0.31 USD",
+  from the project's own earlier calls, or "no cost data yet" before the first review – and starts only when you click
+  **Start**; **Cancel** starts nothing. Reviewers have no button; they see the results of the scheduled reviews.
+- **Today.** To do shows the admins of the project what its reviews cost today and how many model calls they made.
+  Reviewers see no money.
 - **Scheduled reviews.** Under **Admin** › **Settings** › **New pull requests**, a project admin switches on "Review new
   pull requests and new commits automatically" and sets how often YAAR looks. A pull request whose current commit was
   reviewed already is skipped.
@@ -198,8 +202,9 @@ their last review by severity, how many are decided, and "new commit since" when
 **Train** is for project admins and server admins; reviewers do not see it. The role in the chosen project counts: an admin of one
 project who is a reviewer in another has no Train there.
 
-- **Rules** lists the rules of the project with status, level, model, quality and the next step. **Measure** runs the gym
-  for the rule as a job (see **Jobs**); **Results** opens its gym page.
+- **Rules** lists the rules of the project with status, level, model, quality and the next step. **Measure** shows the most model
+  calls and the estimate in USD of the measurement, and **Start** runs the gym for the rule as a job (see **Jobs**);
+  **Results** opens its gym page.
 - The **gym page** of a rule shows the stored result: models, cases, runs and cost. When the gym proposes it, **Release
   as observe** or **Release as released** commits the release in the project's rule folder.
 - **Rule folder** on the page Rules says how many commits wait and which files changed – releases and the cases of
