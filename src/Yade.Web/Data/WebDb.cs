@@ -113,6 +113,10 @@ public sealed class FindingDecision
 
     public string? Reason { get; set; }
 
+    /// <summary>The test case a "wrong" decision added, path below the rule folder; taken back when the decision changes
+    /// (change add-shared-triage, decision 86).</summary>
+    public string? TestCase { get; set; }
+
     public string By { get; set; } = "";
 
     public DateTimeOffset At { get; set; }

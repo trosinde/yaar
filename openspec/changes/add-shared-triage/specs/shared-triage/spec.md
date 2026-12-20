@@ -70,3 +70,14 @@ new decision SHALL be a new record; the newest SHALL count, also for precision.
 #### Scenario: Take back a test case
 - **WHEN** a finding marked wrong is changed to skip
 - **THEN** its test case under `feedback/` is deleted and the next review feedback removes it from the rule branch
+
+### Requirement: Changing a decision in YADE Web
+YADE Web SHALL offer "Change decision" under a decided finding to every member of the project. Changing someone else's
+decision SHALL need a reason. The comment and the test case SHALL be taken back as in the manager; the test case SHALL
+leave the rule repository with the next "Commit and push". The decision row SHALL be replaced and the audit log SHALL keep
+the old decision.
+
+#### Scenario: Reviewer changes the admin's decision
+- **WHEN** vera opens "Change decision" on the finding admin posted, writes a reason and clicks "Skip instead"
+- **THEN** the comment is answered "Withdrawn: <reason>" and closed, the finding shows "skipped by vera" and the audit log
+  says "changed finding 1 … from posted by admin to skipped"

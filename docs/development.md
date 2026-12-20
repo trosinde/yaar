@@ -89,12 +89,18 @@ in-memory models – really measures, releases and reviews, and renders each pag
 dotnet run -c Release --project tools/Screenshots -- .
 ```
 
-The argument is the repository root. Nobody needs to run it by hand – the workflow "Screenshots" keeps the pictures up
-to date:
+The argument is the repository root.
+
+The pictures of YADE Web (`web-*.png`, manual chapter 16) show only the pages the manager does not have. The job
+"Render web screenshots (Windows)" publishes `src/Yade.Web`, starts it on a fresh data folder on the Windows runner
+(Windows fonts, as in the users' browsers) and runs the stage "screenshots" of `tests/Yade.Web.EndToEnd`
+(`ScreenshotTests`), which writes the pictures to `YADE_WEB_SCREENSHOTS`.
+
+Nobody needs to run either by hand – the workflow "Screenshots" keeps the pictures up to date:
 
 | When | What it does |
 |---|---|
-| pull request that changes the manager, `tools/Screenshots` or `demo/` | renders the pictures and uploads them as artifact `screenshots` – shows that the tool still runs with the change; commits nothing, so parallel pull requests never conflict on pictures |
+| pull request that changes the manager, YADE Web, `tools/Screenshots` or `demo/` | renders the pictures and uploads them as artifact `screenshots` – shows that the tool still runs with the change; commits nothing, so parallel pull requests never conflict on pictures |
 | merge of such a change into `main` | renders again; when a picture changed, puts them on the branch `bot/screenshots`, opens or updates its pull request "Screenshots: rendered again …" and squash-merges it when its checks are green, see below (main moved on meanwhile: updates the branch and checks again, up to three times) |
 | by hand on `main` | the same as a merge |
 | by hand on another branch with **commit** | commits the pictures to that branch (push once more afterwards, so the checks run on the new commit) |

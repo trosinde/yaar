@@ -30,5 +30,10 @@
   closed YADE thread no longer counts as posted. Leaving "wrong": the record keeps the path of its test case
   (`case`), the file is deleted in the rule folder and `RulePublisher` publishes the deletion with the next feedback. The
   newest decision counts, also for precision.
-- **Not part of this change:** the web client (own database, pull request #101), the command line (it records no
+- **D10 YADE Web** (owner: "after the principle of the web app"): decisions stay one row per finding in its database, so a
+  change replaces the row and the audit log keeps the old decision; no confirmation dialog (pages work without script),
+  "Change decision" is a fold-out under the decision with the reason field; the test case is deleted in the project's
+  rule clone and leaves with the next "Commit and push". Comment and test case are taken back with the same helpers as
+  the manager (`TriageMatch.CommentThreads`, `WithdrawnReply`, `TakeBackCase`).
+- **Not part of this change:** sharing between manager and YADE Web (two stores), the command line (it records no
   decisions).

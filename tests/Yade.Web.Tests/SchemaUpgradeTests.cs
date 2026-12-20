@@ -41,7 +41,7 @@ public sealed class SchemaUpgradeTests : IDisposable
             await SchemaUpgrade.ApplyAsync(db);
             db.Projects.Add(new WebProject { Name = "demo", AutoReview = true, CreatedAt = DateTimeOffset.UtcNow });
             await db.SaveChangesAsync(TestContext.Current.CancellationToken);
-            db.FindingDecisions.Add(new FindingDecision { ProjectId = db.Projects.Single().Id, Repository = "r", PullRequest = 42, SourceCommit = "c", Number = 1, RuleId = "DEMO-001", Decision = "posted", By = "test", At = DateTimeOffset.UtcNow });
+            db.FindingDecisions.Add(new FindingDecision { ProjectId = db.Projects.Single().Id, Repository = "r", PullRequest = 42, SourceCommit = "c", Number = 1, RuleId = "DEMO-001", Decision = "posted", TestCase = "feedback/DEMO-001/pr42-0000aaaa.md", By = "test", At = DateTimeOffset.UtcNow });
             await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 

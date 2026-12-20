@@ -37,6 +37,12 @@ As long as the server has no user, every address leads to **Create the first ser
 name and a password twice (at least 12 characters with upper case, lower case and a digit) and click **Create server
 admin and sign in**. Add a second server admin soon, so somebody can always get in.
 
+![First start of YADE Web: Create the first server admin with user name, display name and the password twice](images/web-first-start.png)
+
+Everybody else signs in with user name and password:
+
+![The sign-in page of YADE Web](images/web-sign-in.png)
+
 ## Roles
 
 | | Server admin | Project admin | Reviewer |
@@ -53,6 +59,8 @@ admin and sign in**. Add a second server admin soon, so somebody can always get 
 A review started by hand costs money, so reviewers never start one: they go through the findings of scheduled reviews
 and of reviews started by a webhook. Developers need no account; they get the findings as comments in their pull
 requests. What a role may not do is not shown at all, and the server refuses it even when the address is typed.
+
+![A reviewer after signing in: the page To do of the project demo, with To do, Review and Reporting in the navigation and no Train and no Admin](images/web-reviewer.png)
 
 ## Projects
 
@@ -71,6 +79,8 @@ Access token and API key are stored encrypted and never shown again; the field s
 replace the value. **Test connection** checks every repository with the project's token and lists the models with its
 key. Only server admins delete a project; the rules stay in the rule repository.
 
+![Admin › Settings of the project demo: Azure DevOps with the technical user and the stored access token, the repositories, model access with the stored API key, new pull requests and webhook](images/web-project-settings.png)
+
 ## Users and members
 
 - **Server admins**: **Admin** › **Users** lists everybody with roles, last sign-in and status. **Add user** creates an
@@ -80,8 +90,16 @@ key. Only server admins delete a project; the rules stay in the rule repository.
   existing account, or creates it with a one-time password shown once. They change roles in their project, remove
   people and set one-time passwords for people who have no rights outside their projects.
 
+![Admin › Users: the server admin, a project admin and a reviewer with their roles, last sign-in and status](images/web-users.png)
+
+![Add user: the account paul was created as project admin of demo; its one-time password is shown once](images/web-user-new.png)
+
+![Admin › Members of the project demo, as its project admin: rob was added as reviewer with a one-time password](images/web-members.png)
+
 YADE sends no e-mail. Give the one-time password to the person yourself; at the first sign-in they have to choose
 their own password before anything else opens.
+
+![Change password at the first sign-in: current one-time password, new password twice](images/web-change-password.png)
 
 ## Review
 
@@ -98,6 +116,10 @@ their last review by severity, how many are decided, and "new commit since" when
 - **Findings.** **Last run** lists every reviewed pull request; **Findings** shows each finding with its place, the code
   and the fix. **Post** writes it as a comment into the pull request (under the project's technical user), **Wrong (false
   positive)** needs a reason and becomes a test case for the gym, **Skip** leaves it. To do counts what nobody decided.
+  **Change decision** under a decided finding gives it a new one, as in the manager ([Review](08-review.md#changing-a-decision)):
+  changing the decision of someone else needs a reason; posted → wrong or skip answers the comment "Withdrawn: …" and
+  closes its thread; wrong → post or skip takes the test case back, which leaves the rule repository with the next
+  **Commit and push**. The decision is replaced; the audit log keeps the old one.
 
 ## Train
 
@@ -135,6 +157,8 @@ reviews it when its current commit was not reviewed yet. A new secret makes the 
    checks that the certificate belongs to this server's key and is valid, and uses it at once, without a restart.
 
 30 days before the certificate ends, the page says so: send a new signing request.
+
+![Admin › Certificate: the certificate in use, the signing request to download and the import of the certificate IT signed](images/web-certificate.png)
 
 ## Forgotten password
 

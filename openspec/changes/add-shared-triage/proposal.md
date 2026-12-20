@@ -33,6 +33,8 @@ the rule repository, like the usage statistics.
 - A decided finding can get a new decision ("Change decision", key C): someone else's needs a confirmation and a reason;
   leaving "posted" answers the YADE comment "Withdrawn: <reason>" and closes its thread, leaving "wrong" takes its test
   case back (deleted and published with the next review feedback).
+- YADE Web gets the same "Change decision" under a decided finding, after its own principle: the row in its database is
+  replaced, the audit log keeps the old decision.
 - `yade.json` gets `triage.shared` (default true) and `triage.lineTolerance` (default 3); Settings › Project › rule
   repository settings edits both.
 - Reports say "decisions of the team" when shared.
