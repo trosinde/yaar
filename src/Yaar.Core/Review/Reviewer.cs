@@ -178,7 +178,7 @@ public sealed class Reviewer(ModelGateway gateway, RepoCache cache, GitRunner gi
             await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
-                var answer = await RuleCall.AskAsync(gateway, models[rule.Id], GymMeasure.SystemPrompt(rule), "Change:\n```diff\n" + diff + "\n```\n",
+                var answer = await RuleCall.AskAsync(gateway, models[rule.Id], GymMeasure.SystemPrompt(rule), GymMeasure.UserPrompt(diff),
                     tool, cancellationToken).ConfigureAwait(false);
                 var parsed = answer.Findings;
                 lock (raw)

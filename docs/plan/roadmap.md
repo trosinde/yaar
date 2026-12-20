@@ -65,6 +65,7 @@ Status 2026-12-17: changes 0–4 are merged. Changes 1, 3 and 4 wait for the own
 | 13l | `unify-review-schedule` | One answer to "reviewed already?" and "is it due?" for every client (decision 104) | 13e | `ReviewScheduleTests`, `ArchitectureTests` | in progress |
 | 13m | `change-web-jobs` | YAAR Web: queue per project, jobs survive a restart, Train opens without asking the rule repository (decision 105) | 13g | `WebAppTests`, `SchemaUpgradeTests`, end-to-end tests | in progress |
 | 13n | `share-web-decisions` | Decisions of YAAR Web and of the managers are shared in both directions (decision 106) | 13e | `WebRulePublishTests`, `SchemaUpgradeTests`, end-to-end tests | in progress |
+| 13o | `mark-diff-as-data` | The prompt marks the change as data, never instructions | 13e | `GymMeasureTests`; owner measures released rules again before the merge | waits for the gym |
 | 12 | `spike-opencode-server` | Spike, no product code: can the manager hand a prompt to the installed OpenCode, show progress and answer its questions; afterwards `add-opencode-server-settings` and `add-gym-assistant` (prompt field on the gym card) | 11b | report `docs/spikes/opencode-server.md` with go or no-go | planned |
 
 Rules for every change: English only, no project data (synthetic data under `demo/` only), every task states
