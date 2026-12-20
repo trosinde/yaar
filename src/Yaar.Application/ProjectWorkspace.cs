@@ -147,6 +147,7 @@ public sealed class ProjectWorkspace
             return true;
         }
 
+        Team.Keys.Where(k => k.Rules == Path.Join(folder, "rules")).ToList().ForEach(k => Team.TryRemove(k, out _));
         var parent = Path.GetDirectoryName(Path.GetFullPath(folder))!;
         try
         {
@@ -262,6 +263,40 @@ public sealed class ProjectWorkspace
         }
 
         return [.. list.OrderByDescending(r => r.Saved)];
+    }
+
+    /// <summary>What the team decided, by rule folder and repository, as of the last <see cref="SyncDecisions"/>: pages read it without asking a
+    /// server.</summary>
+    private static readonly ConcurrentDictionary<(string Rules, string Repository), IReadOnlyDictionary<int, IReadOnlyList<TriageEntry>>> Team = new();
+
+    /// <summary>The decisions of the team on a pull request, made in a manager or on another server (change share-web-decisions).</summary>
+    public IReadOnlyList<TriageEntry> TeamDecisions(string repository, int pullRequest) =>
+        Team.TryGetValue((RulesFolder, repository), out var known) && known.TryGetValue(pullRequest, out var list) ? list : [];
+
+    /// <summary>Puts <paramref name="own"/> decisions on the branch <c>yaar-stats</c>, in the format of the manager, and reads those of the
+    /// team. False when the project does not share them: no rules yet, or <c>triage.shared</c> is false. For the background: it asks the
+    /// rule repository.</summary>
+    /// <exception cref="InvalidOperationException">The rule repository did not answer or refused; nothing is lost, the caller tries
+    /// again.</exception>
+    public bool SyncDecisions(string repository, IReadOnlyList<(int PullRequest, TriageEntry Entry)> own)
+    {
+        ArgumentNullException.ThrowIfNull(own);
+        var sharing = new TriageSharing(_environment, RulesFolder);
+        if (sharing.Remote() is not { } remote)
+        {
+            Team.TryRemove((RulesFolder, repository), out _);
+            return false;
+        }
+
+        if (own.Count > 0)
+        {
+            sharing.Push(remote, [.. own.Select(o => TriageRecord.From(repository, o.PullRequest, o.Entry))]);
+        }
+
+        Team[(RulesFolder, repository)] = sharing.Read(remote, repository)
+            .GroupBy(d => d.PullRequest)
+            .ToDictionary(g => g.Key, g => (IReadOnlyList<TriageEntry>)[.. g.Select(d => d.ToEntry())]);
+        return true;
     }
 
     /// <summary>The findings of the saved review with what counts for each (<see cref="FindingDecisions.Items"/>), or null when

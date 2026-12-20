@@ -134,7 +134,9 @@ comments already on the pull request into "posted" (a closed YAAR thread counts 
 finding takes the old decision back first: the comment thread is answered and closed (`CloseThreadAsync`), the test case of
 "wrong" (path kept in the record) is deleted and `RulePublisher` publishes the deletion. `Findings` returns every finding with its `TriageState`; `Queue` only
 the open ones. The signed-in person comes from `connectionData` (`AzureDevOpsHost.CurrentUserAsync`). YAAR Web keeps its
-decisions in its own database; `DecisionPlaces` gives rows from the time of numbers the place of their finding at the start.
+decisions in its own database and shares them the same way (change `share-web-decisions`): `DecisionSharing` pushes new rows and reads the
+team's decisions in the background, pages read what it found last, and `TriageMatch.Merge` joins both for every client.
+`DecisionPlaces` gives rows from the time of numbers the place of their finding at the start.
 
 ## Diagnostic log
 

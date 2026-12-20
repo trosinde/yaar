@@ -133,6 +133,12 @@ public sealed class FindingDecision
     public string By { get; set; } = "";
 
     public DateTimeOffset At { get; set; }
+
+    /// <summary>The id of the decision on the branch <c>yaar-stats</c> (change share-web-decisions); null in rows from before.</summary>
+    public string? SharedId { get; set; }
+
+    /// <summary>The decision is on the branch.</summary>
+    public bool Shared { get; set; }
 }
 
 /// <summary>A job that waits or runs (change change-web-jobs), so a restart of the container loses none; deleted when the job

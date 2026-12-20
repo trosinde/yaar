@@ -101,7 +101,7 @@ public sealed class SchemaUpgradeTests : IDisposable
             Assert.Equal(0, await DecisionPlaces.FillAsync(db, workspaces, NullLogger.Instance));
 
             var project = await db.Projects.SingleAsync(TestContext.Current.CancellationToken);
-            var store = new DbTriageStore(db, project, repository, 1);
+            var store = new DbTriageStore(db, project, repository, 1, _ => []);
             var entry = Assert.Single(store.Load(42));
             Assert.Equal(("DEMO-001", "src/A.cs", 11, "vera"), (entry.RuleId, entry.File, entry.Line!.Value, entry.By));
 

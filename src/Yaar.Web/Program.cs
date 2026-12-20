@@ -64,6 +64,8 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<WorkspaceFactory>();
 builder.Services.AddSingleton<ReviewJobs>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<ReviewJobs>());
+builder.Services.AddSingleton<DecisionSharing>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<DecisionSharing>());
 builder.Services.AddSingleton<ReviewScheduler>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<ReviewScheduler>());
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();

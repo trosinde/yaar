@@ -8,9 +8,12 @@ namespace Yaar.Web.Services;
 /// <summary>The decisions of one repository of a project in the database of YAAR Web (change unify-finding-decisions): one row
 /// per finding, replaced when the decision changes; the audit log keeps the old one. What deciding does is
 /// <see cref="FindingDecisions"/>, the workflow of every client.</summary>
-public sealed class DbTriageStore(WebDb db, WebProject project, string repository, int number) : ITriageStore
+/// <param name="team">The decisions the team made elsewhere on a pull request (change share-web-decisions).</param>
+public sealed class DbTriageStore(WebDb db, WebProject project, string repository, int number, Func<int, IReadOnlyList<TriageEntry>> team) : ITriageStore
 {
-    public IReadOnlyList<TriageEntry> Load(int pullRequest) =>
+    public IReadOnlyList<TriageEntry> Load(int pullRequest) => TriageMatch.Merge(Own(pullRequest), team(pullRequest));
+
+    private List<TriageEntry> Own(int pullRequest) =>
         [.. db.FindingDecisions.AsNoTracking()
             .Where(d => d.ProjectId == project.Id && d.Repository == repository && d.PullRequest == pullRequest && d.HasPlace)
             .AsEnumerable().Select(Entry).OfType<TriageEntry>()];
@@ -39,6 +42,7 @@ public sealed class DbTriageStore(WebDb db, WebProject project, string repositor
             TestCase = entry.Case,
             By = entry.By ?? "",
             At = entry.At,
+            SharedId = entry.Id,
         });
         var word = TriageState.WordOf(entry.Decision);
         db.AuditEntries.Add(new AuditEntry
@@ -59,7 +63,7 @@ public sealed class DbTriageStore(WebDb db, WebProject project, string repositor
         ArgumentNullException.ThrowIfNull(row);
         return TriageState.DecisionOf(row.Decision) is { } decision
             ? new TriageEntry(row.SourceCommit, row.RuleId, row.File, row.Line, decision, row.Reason, row.At, row.By, null,
-                row.Id.ToString(CultureInfo.InvariantCulture), Shared: true, row.TestCase, row.Occurrence)
+                row.SharedId ?? "row-" + row.Id.ToString(CultureInfo.InvariantCulture), row.Shared, row.TestCase, row.Occurrence)
             : null;
     }
 }

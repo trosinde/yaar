@@ -487,10 +487,7 @@ public sealed class ReviewWorkflow : IDisposable
             shared = _shared.TryGetValue(pullRequest, out var list) ? list : [];
         }
 
-        var ids = local.Select(e => e.Id).OfType<string>().ToHashSet(StringComparer.Ordinal);
-        return [.. local.Concat(shared.Where(e => e.Id is null || !ids.Contains(e.Id)))
-            .GroupBy(e => (Commit: e.SourceCommit.ToUpperInvariant(), e.RuleId, e.File, e.Line, e.Occurrence, Person: (e.ById ?? e.By ?? "").ToUpperInvariant()))
-            .Select(g => g.MaxBy(e => e.At)!)];
+        return TriageMatch.Merge(local, shared);
     }
 
     /// <summary>A problem the rule did not find becomes a bad case of the pull request.</summary>
