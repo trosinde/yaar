@@ -126,7 +126,7 @@ public sealed partial class ArchitectureTests
     [InlineData("Yaar.Manager.Core")]
     [InlineData("Yaar.Web")]
     public void Only_the_schedule_says_whether_a_review_is_current(string project) =>
-        Assert.Empty(LinesIn(project, CommitComparison()).Where(l => !l.StartsWith("ReviewSchedule.cs:", StringComparison.Ordinal)));
+        Assert.DoesNotContain(LinesIn(project, CommitComparison()), l => !l.StartsWith("ReviewSchedule.cs:", StringComparison.Ordinal));
 
     private static List<string> InfrastructureIn(string project) => LinesIn(project, Infrastructure());
 
