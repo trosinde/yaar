@@ -419,7 +419,7 @@ public static class ReviewOverview
     internal static string[] Totals(IReadOnlyList<Row> rows) =>
     [
         string.Create(CultureInfo.InvariantCulture, $"{rows.Sum(r => r.Findings.Count)} in {rows.Count(r => r.Group <= Group.Minor)} of {rows.Count} PRs"),
-        CostText.Short(Cost(rows), Unpriced(rows)),
+        CostText.Cell(Cost(rows), Unpriced(rows)),
     ];
 
     internal static string Status(IReadOnlyList<Row> rows)
@@ -443,7 +443,7 @@ public static class ReviewOverview
     internal static string RowCost(Row row) =>
         row.Review is null ? ""
         : row.Review.Runs is null && row.Review.CostUsd is null ? "?"
-        : CostText.Short(row.CostUsd ?? 0m, row.Unpriced);
+        : CostText.Cell(row.CostUsd ?? 0m, row.Unpriced);
 
     internal static string Id(int id) => id.ToString(CultureInfo.InvariantCulture);
 

@@ -11,7 +11,7 @@ public static class CostText
         priced.ToString(format, CultureInfo.InvariantCulture) + " USD" + Rest(unpriced);
 
     /// <summary>"12.400", or "12.400 + 1 call without price" – for a column whose title says USD.</summary>
-    public static string Short(decimal priced, int unpriced, string format = "0.000") =>
+    public static string Cell(decimal priced, int unpriced, string format = "0.000") =>
         priced.ToString(format, CultureInfo.InvariantCulture) + Rest(unpriced);
 
     /// <summary>"", " + 1 call without price" or " + 37 calls without price".</summary>
