@@ -126,6 +126,12 @@ app.MapGet("/project/select", (string name, string? back, HttpContext context) =
 // current commit has none.
 app.MapPost("/hooks/{name}", async (string name, HttpContext context, WebDb db, SecretBox secrets, WorkspaceFactory workspaces, ReviewJobs jobs) =>
 {
+    // Azure DevOps reads the status code; no HTML error page for a machine.
+    if (context.Features.Get<Microsoft.AspNetCore.Diagnostics.IStatusCodePagesFeature>() is { } pages)
+    {
+        pages.Enabled = false;
+    }
+
     var project = await db.Projects.AsNoTracking().FirstOrDefaultAsync(p => p.Name == name);
     if (project is null || !project.WebhookActive || project.ProtectedWebhookSecret is null)
     {
