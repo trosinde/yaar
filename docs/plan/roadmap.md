@@ -59,6 +59,7 @@ Status 2026-12-17: changes 0–4 are merged. Changes 1, 3 and 4 wait for the own
 | 13f | `fix-web-rule-publish` | YAAR Web: rule folder never stuck, "Commit and push" through a pull request, way out of a conflict (decision 98) | 13c | `WebRulePublishTests`, end-to-end gym test | in progress |
 | 13g | `add-git-timeout` | Time limit for every git command, "Stop" for jobs in YAAR Web (decision 99) | 13c | `GitRunnerTests`, `WebAppTests` | in progress |
 | 13h | `lock-shared-files` | Decisions, reviews, settings and statistics clones safe for several programs at once (decision 100) | 11 | `SharedFileTests`, `TriageStoreTests`, `UsageStatsTests` | in progress |
+| 13i | `fix-cache-limits` | Repository cache keeps its size limit, daily clean-up in YAAR Web, deleted projects leave no files (decision 101) | 13c | `CacheMaintenanceTests`, `ProjectFolderTests`, `WebAppTests` | in progress |
 | 12 | `spike-opencode-server` | Spike, no product code: can the manager hand a prompt to the installed OpenCode, show progress and answer its questions; afterwards `add-opencode-server-settings` and `add-gym-assistant` (prompt field on the gym card) | 11b | report `docs/spikes/opencode-server.md` with go or no-go | planned |
 
 Rules for every change: English only, no project data (synthetic data under `demo/` only), every task states

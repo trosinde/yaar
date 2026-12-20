@@ -23,7 +23,7 @@ public sealed class WorkspaceFactory(WebPaths paths, SecretBox secrets)
         ArgumentNullException.ThrowIfNull(project);
         var endpoint = Uri.TryCreate(project.ModelEndpoint, UriKind.Absolute, out var uri) ? uri : null;
         return new ProjectWorkspace(
-            new WorkspaceSettings(project.Name, Path.Join(_paths.Root, "projects", project.Name), ProjectStore.Lines(project.CodeRepositories),
+            new WorkspaceSettings(project.Name, _paths.ProjectFolder(project.Name), ProjectStore.Lines(project.CodeRepositories),
                 project.RulesRepository, project.RulesBranch, endpoint, _secrets.Unprotect(project.ProtectedToken), _secrets.Unprotect(project.ProtectedApiKey)),
             Handler, cancel);
     }
@@ -188,6 +188,15 @@ public sealed partial class ReviewJobs(IServiceScopeFactory scopes, WorkspaceFac
         }
     }
 
+    /// <summary>Stops every job of a project, before the project is deleted.</summary>
+    public void StopAll(int projectId, string by)
+    {
+        foreach (var job in _jobs.Values.Where(j => j.Active && j.ProjectId == projectId).ToList())
+        {
+            Stop(job.Id, by);
+        }
+    }
+
     /// <summary>True while a measurement of this rule waits or runs.</summary>
     public bool IsMeasuring(int projectId, string ruleId) =>
         _jobs.Values.Any(j => j.Active && j.ProjectId == projectId && j.Kind == "gym" && j.RuleId == ruleId);
@@ -288,10 +297,11 @@ public sealed partial class ReviewJobs(IServiceScopeFactory scopes, WorkspaceFac
 
 /// <summary>The scheduled review (change add-web-review): every minute it looks at the projects with automatic reviews
 /// and, when their interval has passed, queues every open pull request whose current commit has no review yet.</summary>
-public sealed class ReviewScheduler(IServiceScopeFactory scopes, WorkspaceFactory workspaces, ReviewJobs jobs, TimeProvider time) : BackgroundService
+public sealed class ReviewScheduler(IServiceScopeFactory scopes, WorkspaceFactory workspaces, ReviewJobs jobs, WebPaths paths, TimeProvider time) : BackgroundService
 {
     private readonly ConcurrentDictionary<int, DateTimeOffset> _lastLook = new();
     private readonly ConcurrentDictionary<int, DateTimeOffset> _lastStats = new();
+    private DateTimeOffset _lastCleanUp = DateTimeOffset.MinValue;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -302,6 +312,7 @@ public sealed class ReviewScheduler(IServiceScopeFactory scopes, WorkspaceFactor
             {
                 await LookAsync(stoppingToken).ConfigureAwait(false);
                 await CollectStatsAsync(stoppingToken).ConfigureAwait(false);
+                await CleanUpAsync(stoppingToken).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is InvalidOperationException or DbUpdateException or IOException)
             {
@@ -329,6 +340,37 @@ public sealed class ReviewScheduler(IServiceScopeFactory scopes, WorkspaceFactor
             if (Directory.Exists(Path.Join(workspace.RulesFolder, ".git")) && Directory.Exists(Path.Join(workspace.ReviewsFolder)))
             {
                 await Task.Run(() => workspace.CollectStats(), cancel).ConfigureAwait(false);
+            }
+        }
+    }
+
+    /// <summary>Once a day: the repository caches of all projects back below their limits, and the rest of deleted projects removed
+    /// (change fix-cache-limits).</summary>
+    public async Task CleanUpAsync(CancellationToken cancel)
+    {
+        var now = time.GetUtcNow();
+        if (now - _lastCleanUp < TimeSpan.FromDays(1))
+        {
+            return;
+        }
+
+        _lastCleanUp = now;
+        ProjectWorkspace.RemoveDeleted(paths.Projects);
+        using var scope = scopes.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<WebDb>();
+        foreach (var project in await db.Projects.AsNoTracking().ToListAsync(cancel).ConfigureAwait(false))
+        {
+            if (Directory.Exists(paths.ProjectFolder(project.Name)))
+            {
+                var workspace = workspaces.Open(project, cancel);
+                try
+                {
+                    await Task.Run(() => workspace.PruneCache(), cancel).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException)
+                {
+                    // One busy cache must not keep the others from being cleaned; the next day tries it again.
+                }
             }
         }
     }

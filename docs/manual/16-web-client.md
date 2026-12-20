@@ -77,7 +77,8 @@ Its settings open next; project admins edit them later under **Admin** › **Set
 
 Access token and API key are stored encrypted and never shown again; the field says "stored". Type into it only to
 replace the value. **Test connection** checks every repository with the project's token and lists the models with its
-key. Only server admins delete a project; the rules stay in the rule repository.
+key. Only server admins delete a project. That stops its jobs and removes its members, secrets, reviews, decisions and files from the
+server; the rules stay in the rule repository, releases not pushed yet are lost.
 
 ![Admin › Settings of the project demo: Azure DevOps with the technical user and the stored access token, the repositories, model access with the stored API key, new pull requests and webhook](images/web-project-settings.png)
 

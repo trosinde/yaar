@@ -24,6 +24,11 @@ public sealed class WebPaths
 
     public string Database => Path.Join(Root, "yaar.db");
 
+    /// <summary>Everything of one project: rules, reviews, cache, statistics.</summary>
+    public string ProjectFolder(string name) => Path.Join(Projects, name);
+
+    public string Projects => Path.Join(Root, "projects");
+
     public string Keys => Path.Join(Root, "keys");
 
     public string Tls => Path.Join(Root, "tls");

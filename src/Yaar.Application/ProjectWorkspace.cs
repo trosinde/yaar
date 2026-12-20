@@ -128,6 +128,59 @@ public sealed class ProjectWorkspace
         }
     }
 
+    /// <summary>Keeps the repository cache of the project small (change fix-cache-limits), with the limits of the command line: copies not
+    /// used for 7 days go, then the least recently used until it is below 10 GB.</summary>
+    public PruneResult PruneCache() => new CacheService(_environment).Prune(null, TimeSpan.FromDays(7), 10L * 1024 * 1024 * 1024);
+
+    private const string DeletedPrefix = ".deleted-";
+
+    /// <summary>Deletes the folder of a deleted project: rules, reviews, cache, statistics. It is renamed first, so a new project of the same
+    /// name never finds old files; what cannot be deleted yet is left for <see cref="RemoveDeleted"/>.</summary>
+    /// <returns>False when the folder could not even be renamed, because it is in use.</returns>
+    public static bool Delete(string folder)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(folder);
+        if (!Directory.Exists(folder))
+        {
+            return true;
+        }
+
+        var parent = Path.GetDirectoryName(Path.GetFullPath(folder))!;
+        try
+        {
+            Directory.Move(folder, Path.Join(parent, DeletedPrefix + Guid.NewGuid().ToString("N")));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+
+        RemoveDeleted(parent);
+        return true;
+    }
+
+    /// <summary>Removes the folders of deleted projects below <paramref name="projects"/> that were in use when they were deleted. Only
+    /// folders <see cref="Delete"/> renamed; a folder without a project is never touched.</summary>
+    public static void RemoveDeleted(string projects)
+    {
+        if (!Directory.Exists(projects))
+        {
+            return;
+        }
+
+        foreach (var folder in Directory.EnumerateDirectories(projects, DeletedPrefix + "*").ToList())
+        {
+            try
+            {
+                CacheMaintenance.DeleteFolder(folder);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Still in use; the next day tries again.
+            }
+        }
+    }
+
     /// <summary>Writes the model settings of the project (its endpoint; the key stays in memory).</summary>
     public void WriteModels()
     {
