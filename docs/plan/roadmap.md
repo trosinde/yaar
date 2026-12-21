@@ -84,15 +84,18 @@ Status 2026-12-17: changes 0–4 are merged. Changes 1, 3 and 4 wait for the own
 | 16d | `add-assistant-setup` | Manager page "AI assistants" like "MCP clients" of the owner's MCP servers: one card each for Claude, GitHub Copilot and OpenCode (CLI and desktop), YAAR skills set up with one click or a setup prompt, test question; new rules from free text and architecture documents happen there with the skills, not in YAAR Web | 16c | tests on a temporary profile, `DesignGuidelineTests` | planned |
 | 16e | `add-feedback-link` | "Feedback" in manager, tray and YAAR Web opens a prefilled GitHub issue; public, so no project data and never a log file; redacted error details only after the logs are checked | – | redaction tests, end-to-end link | planned, **not to be built until the owner says so** |
 | 16f | `add-web-backup` | YAAR Web: "Backup now" and a nightly backup for server admins (database, project folders, key of the secrets), restore only by a command in the container; export and import of one project later | 13q | backup and restore test in CI | idea; owner still deciding |
+| 16g | `add-performance-reporting` | Performance next to cost: time per rule and per run recorded; project view Reporting › Performance (throughput per day/week/month/year, per rule time, cost, findings, marks "removal candidate" and "expensive"); server view Admin › Performance (one row per project) | 16d | tests on synthetic records, end-to-end test in the web | planned |
 
 ## Order from 2026-12-21 (owner)
 
 1. 16b `add-comment-analysis` – "Find candidates" without OpenCode, manager and YAAR Web
 2. 16c `add-rule-improve` – "Improve" without OpenCode, manager and YAAR Web
 3. 16d `add-assistant-setup` – AI assistants page; replaces the web part of row 7 (free text, architecture documents)
-4. `add-web-sso` – kept back until the owner asks for it
-5. 14a–14c GitHub as code host – for publishing and maintaining YAAR in public
-6. `add-web-workers` with Postgres – last, enterprise use not yet clear
+4. 16g `add-performance-reporting` – performance of rules per project and of all projects for server admins
+5. 14a–14c GitHub as code host – for publishing and maintaining YAAR in public; **the plan of how to build it is to be
+   discussed again with the owner before any task starts**
+6. `add-web-sso` – kept back until the owner asks for it
+7. `add-web-workers` with Postgres – last, enterprise use not yet clear
 
 Noted, without a slot: 16e `add-feedback-link` (not to be built yet), 16f `add-web-backup` (idea).
 `spike-opencode-server` (row 12) is not needed any more.
