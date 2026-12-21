@@ -21,7 +21,7 @@ public enum CandidateKind
     Covered,
 
     /// <summary>Below the thresholds: shown folded as single comments.</summary>
-    Single,
+    Rare,
 }
 
 /// <summary>A rule candidate: comments that name the same problem (change add-comment-analysis). It names nobody; the
@@ -247,7 +247,7 @@ public sealed partial class CommentAnalysisService(YaarEnvironment environment)
                 .OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal).First().Key;
             var kind = coveredBy is not null ? CandidateKind.Covered
                 : members.Count >= settings.MinComments && pullRequests >= settings.MinPullRequests ? CandidateKind.New
-                : CandidateKind.Single;
+                : CandidateKind.Rare;
             candidates.Add(new CommentCandidate("", title, problem.Length > 0 ? problem : read[members[0]].Problem, category, level, coveredBy,
                 [.. members.Order()], pullRequests, fixedCount, kind));
         }
@@ -544,9 +544,9 @@ public sealed partial class CommentAnalysisService(YaarEnvironment environment)
         return new CreatedDraft(candidate.Key, id, relative, title);
     }
 
-    private static void Section(StringBuilder text, string heading, IReadOnlyList<string> items, string fallback)
+    private static void Section(StringBuilder text, string heading, List<string> items, string fallback)
     {
-        IReadOnlyList<string> lines = items.Count > 0 ? items : fallback.Length > 0 ? [fallback] : [];
+        List<string> lines = items.Count > 0 ? items : fallback.Length > 0 ? [fallback] : [];
         text.Append("## ").Append(heading).Append("\n\n");
         foreach (var line in lines)
         {
@@ -613,7 +613,7 @@ public sealed partial class CommentAnalysisService(YaarEnvironment environment)
         File.WriteAllText(Path.Join(folder, CandidatesFile), JsonSerializer.Serialize(analysis, Json));
     }
 
-    private void Remove(Project project, CommentAnalysis analysis, IReadOnlyCollection<string> keys)
+    private void Remove(Project project, CommentAnalysis analysis, List<string> keys)
     {
         if (keys.Count > 0)
         {
@@ -628,7 +628,7 @@ public sealed partial class CommentAnalysisService(YaarEnvironment environment)
         return result.Json;
     }
 
-    private static IEnumerable<JsonElement> Items(JsonElement json, string name) =>
+    private static List<JsonElement> Items(JsonElement json, string name) =>
         json.ValueKind == JsonValueKind.Object && json.TryGetProperty(name, out var list) && list.ValueKind == JsonValueKind.Array
             ? list.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.Object).ToList()
             : [];

@@ -475,7 +475,7 @@ public sealed partial class ReviewJobs(IServiceScopeFactory scopes, WorkspaceFac
         int Number(int index) => parts.Length > index && int.TryParse(parts[index], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n)
             ? n
             : throw new InvalidOperationException("the discovery step is incomplete: " + job.RuleId);
-        IReadOnlyList<string> Keys() => parts.Length > 1 ? parts[1].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) : [];
+        string[] Keys() => parts.Length > 1 ? parts[1].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) : [];
         switch (parts[0])
         {
             case "scan":

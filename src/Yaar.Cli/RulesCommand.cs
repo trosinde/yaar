@@ -387,7 +387,7 @@ internal static class RulesCommand
             return;
         }
 
-        foreach (var (kind, heading) in new[] { (CandidateKind.New, "New rules"), (CandidateKind.Covered, "Covered by a rule"), (CandidateKind.Single, "Single comments") })
+        foreach (var (kind, heading) in new[] { (CandidateKind.New, "New rules"), (CandidateKind.Covered, "Covered by a rule"), (CandidateKind.Rare, "Single comments") })
         {
             var rows = analysis.Of(kind).ToList();
             if (rows.Count == 0)

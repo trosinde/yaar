@@ -377,12 +377,12 @@ public sealed class NewRulesPageViewModel : BusyViewModel
         Singles.Clear();
         if (analysis is not null)
         {
-            foreach (var candidate in analysis.Candidates.Where(c => c.Kind != CandidateKind.Single))
+            foreach (var candidate in analysis.Candidates.Where(c => c.Kind != CandidateKind.Rare))
             {
                 Candidates.Add(new CandidateRow(candidate, candidate.Kind == CandidateKind.New, RefreshChoice));
             }
 
-            foreach (var candidate in analysis.Of(CandidateKind.Single))
+            foreach (var candidate in analysis.Of(CandidateKind.Rare))
             {
                 Singles.Add(new CandidateRow(candidate, false, RefreshChoice));
             }

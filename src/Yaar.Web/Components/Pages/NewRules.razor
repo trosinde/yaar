@@ -128,7 +128,7 @@
                                             {
                                                 <tr>
                                                     <td><input type="checkbox" class="check-box" name="candidate" value="@candidate.Key" checked="@(_confirmKeys.Count > 0 ? _confirmKeys.Contains(candidate.Key) : candidate.Kind == Yaar.Application.CandidateKind.New)" aria-label="@($"Choose {candidate.Key}")" /></td>
-                                                    <th scope="row">@candidate.Title<div class="hint">@candidate.Problem@(candidate.Kind == Yaar.Application.CandidateKind.Single ? " · single comments" : "")</div></th>
+                                                    <th scope="row">@candidate.Title<div class="hint">@candidate.Problem@(candidate.Kind == Yaar.Application.CandidateKind.Rare ? " · single comments" : "")</div></th>
                                                     <td>@string.Create(CultureInfo.InvariantCulture, $"{candidate.Comments.Count} in {candidate.PullRequests} PRs")</td>
                                                     <td>@candidate.Fixed</td>
                                                     <td>@candidate.Level</td>
@@ -315,7 +315,7 @@
         await LoadAsync(project);
     }
 
-    private void Ask(string question, string text, string start, string token, IReadOnlyList<string> keys)
+    private void Ask(string question, string text, string start, string token, List<string> keys)
     {
         _confirm = question;
         _confirmText = text;
