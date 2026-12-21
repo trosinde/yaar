@@ -317,6 +317,12 @@ public sealed class ReviewService : IDisposable
             }
 
             int? line = finding.Line is { } l && l >= 1 && l <= lines.Length ? l : null;
+            if (line is null && finding.Code is { Length: > 0 } quote && DrawioPng.IsPicture(finding.File))
+            {
+                // A finding in a diagram has no line of the file, but its quote stands in the description.
+                line = Array.FindIndex(lines, t => t.Trim() == quote) is >= 0 and var index ? index + 1 : null;
+            }
+
             var from = line is { } at ? Math.Max(1, at - context) : 1;
             var to = line is { } end ? Math.Min(lines.Length, end + context) : Math.Min(lines.Length, (2 * context) + 1);
             var shown = new List<ExcerptLine>();

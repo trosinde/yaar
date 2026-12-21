@@ -62,6 +62,14 @@ written to `evaluation/results/<rule>/<time>.json` in the rule repository and co
 measurements can run at once; their status files lie in `gym-runs\`, so the manager and the command line see each
 other's measurements. Details: [gym.md](gym.md).
 
+## Diagrams
+
+Change `add-drawio-review`, decision 126. `ChangeDiff` makes the change of a pull request for review and gym: `git diff`, and for a PNG
+with a draw.io diagram one more hunk with the change of the diagram as text. `DrawioPng` finds the diagram in the text chunks of
+the PNG and describes shapes and connections, sorted and without positions. `CommitFiles` gives the same text to `read_file`, to the check of
+quotes (`CodeReference`) and to the excerpt of a finding. The files are untrusted: size limits before and after unpacking, no DTD and
+no external parts in the XML, a damaged diagram never stops a review.
+
 ## Models
 
 The model gateway speaks the OpenAI chat format to one endpoint for models of all vendors, or goes through the GitHub

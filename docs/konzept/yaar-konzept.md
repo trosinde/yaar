@@ -59,7 +59,7 @@ Textaufbau: `# <title>`, `## Objective`, `## Instructions`, `## Pass when`, `## 
 | Rule Loader | Regeldateien lesen, Felder und Abschnitte prüfen |
 | Model Catalog | Modellliste der Schnittstelle (`/v1/models`), Modell-IDs exakt wie geliefert, Preis aus der Konfiguration |
 | Model Gateway | ein Aufruf pro Regel, erzwungenes JSON (Codeblock entfernen, gegen Schema prüfen), Token und Kosten je Aufruf |
-| Read Tools | Datei lesen, im Repo suchen, draw.io-Diagramm aus PNG lesen; sonst keine Tools |
+| Read Tools | Datei lesen, draw.io-Diagramm aus PNG lesen (umgesetzt: `add-drawio-review`, Entscheidung 126); im Repo suchen (offen); sonst keine Tools |
 | Repo Cache | ein Klon pro Repo und Rechner, `git fetch` inkrementell, Worktree pro Commit, Aufräumen |
 
 ## 2a. Beispiele, Wiki, Kommentar
@@ -183,4 +183,4 @@ Details und Stand je Change: `docs/plan/roadmap.md`.
 - Verhalten bei Last: Ratenlimits, Fehler 429/5xx, Wiederholung.
 - Bildeingabe über die Schnittstelle (für draw.io-PNG im Gym) ungeprüft.
 - Prompt-Caching und sein Einfluss auf die Kosten ungeprüft.
-- draw.io-Extraktion: in .NET umsetzen.
+- draw.io-Extraktion: für Review und Gym in .NET umgesetzt (`add-drawio-review`); als Quelle für neue Regeln offen.

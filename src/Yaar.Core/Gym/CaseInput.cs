@@ -55,9 +55,7 @@ public sealed class CaseInput : IDisposable
             .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Where(f => Glob.Matches(appliesTo, f))
             .ToList();
-        var diff = changed.Count == 0
-            ? ""
-            : git.Check(repository, ["diff", "--no-color", "--no-renames", "--unified=3", pr.Base, pr.Head, "--", .. changed]) + "\n";
+        var diff = changed.Count == 0 ? "" : new ChangeDiff(git, repository, pr.Base, pr.Head).Of(changed) + "\n";
         var files = new CommitFiles(git, repository, pr.Head);
         return new CaseInput(diff, new ReadFileTool(files.Read));
     }

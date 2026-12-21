@@ -53,7 +53,27 @@ public sealed class GitRunner(Action<IReadOnlyList<string>>? onCommand = null)
     /// matter for line numbers.</summary>
     public GitResult RunUntrimmed(string? directory, params string[] args) => Execute(directory, args, trim: false);
 
-    private GitResult Execute(string? directory, string[] args, bool trim)
+    /// <summary>The bytes of a file in a commit, or null when the commit has none. A file larger than <paramref name="limit"/> comes
+    /// back empty; its size is asked first.</summary>
+    public byte[]? ReadBlob(string? directory, string commit, string path, int limit)
+    {
+        var name = commit + ":" + path;
+        var size = Run(directory, "cat-file", "-s", name);
+        if (!size.Succeeded)
+        {
+            return null;
+        }
+
+        if (!long.TryParse(size.Output, NumberStyles.None, CultureInfo.InvariantCulture, out var length) || length > limit)
+        {
+            return [];
+        }
+
+        using var bytes = new MemoryStream();
+        return Execute(directory, ["cat-file", "blob", name], trim: false, bytes).Succeeded ? bytes.ToArray() : null;
+    }
+
+    private GitResult Execute(string? directory, string[] args, bool trim, Stream? binary = null)
     {
         ArgumentNullException.ThrowIfNull(args);
         Cancel.ThrowIfCancellationRequested();
@@ -123,7 +143,16 @@ public sealed class GitRunner(Action<IReadOnlyList<string>>? onCommand = null)
             // The output is read on this thread: many commands at once would otherwise wait for free threads of the pool. A command
             // that is ended closes its output, so the read returns.
             var error = process.StandardError.ReadToEndAsync();
-            var output = process.StandardOutput.ReadToEnd();
+            var output = "";
+            if (binary is null)
+            {
+                output = process.StandardOutput.ReadToEnd();
+            }
+            else
+            {
+                process.StandardOutput.BaseStream.CopyTo(binary);
+            }
+
             process.WaitForExit();
             if (ended && process.ExitCode != 0)
             {
