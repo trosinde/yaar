@@ -25,8 +25,8 @@ public sealed class Browser : IAsyncDisposable
     }
 
     /// <summary>A fresh browser context: no cookies, nobody signed in.</summary>
-    public Task<IPage> NewPageAsync() =>
-        NewPageAsync(new BrowserNewContextOptions { IgnoreHTTPSErrors = true, BaseURL = Url });
+    public Task<IPage> NewPageAsync(bool javaScript = true) =>
+        NewPageAsync(new BrowserNewContextOptions { IgnoreHTTPSErrors = true, BaseURL = Url, JavaScriptEnabled = javaScript });
 
     /// <summary>A fresh browser context for the pictures of the manual: 1280 × 800 at twice the size, as the pictures of
     /// the manager.</summary>

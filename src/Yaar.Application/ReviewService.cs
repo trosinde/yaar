@@ -434,8 +434,10 @@ public sealed class ReviewService : IDisposable
             new PullRequestRef(review.CloneUrl, review.SourceRef, review.BaseCommit, review.SourceCommit), review.PullRequest, finding.File, null, finding.Message, reason));
     }
 
-    /// <summary>A problem the rule did not find becomes a bad case of the pull request.</summary>
-    public AddedCase Missed(string root, int pullRequest, string ruleId, string file, int? line)
+    /// <summary>A problem the rule did not find becomes a bad case of the pull request; <paramref name="comment"/>, what the
+    /// rule missed, goes into the case like the comment on a false positive, without the name of the person (change
+    /// change-finding-decision-area, D4).</summary>
+    public AddedCase Missed(string root, int pullRequest, string ruleId, string file, int? line, string? comment = null)
     {
         var review = Load(pullRequest);
         if (!RuleLoader.Load(root).Rules.Any(r => r.Id == ruleId))
@@ -446,7 +448,7 @@ public sealed class ReviewService : IDisposable
         var at = line is { } number ? ":" + number.ToString(CultureInfo.InvariantCulture) : "";
         var name = string.Create(CultureInfo.InvariantCulture, $"bad: missed in pull request {pullRequest} {file}{at}");
         return new AddedCase(ruleId, name, AddCase.AddFeedback(root, ruleId, name, Expectation.Finding,
-            new PullRequestRef(review.CloneUrl, review.SourceRef, review.BaseCommit, review.SourceCommit), pullRequest, file, line, null, null));
+            new PullRequestRef(review.CloneUrl, review.SourceRef, review.BaseCommit, review.SourceCommit), pullRequest, file, line, null, string.IsNullOrWhiteSpace(comment) ? null : comment));
     }
 
     public void Dispose() => _azure.Dispose();

@@ -1,0 +1,28 @@
+<UserControl x:Class="Yaar.Manager.Views.MarkdownEditor"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:avalon="http://icsharpcode.net/sharpdevelop/avalonedit"
+             xmlns:views="clr-namespace:Yaar.Manager.Views" IsTabStop="False">
+  <!-- Markdown editor for a comment (change change-finding-decision-area, D7): AvalonEdit, Markdown coloured while typing,
+       one small row of buttons above, a preview below while the text has formatting. Font, colours and focus border are
+       those of the other inputs; no line numbers. -->
+  <StackPanel>
+    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+      <Button Style="{StaticResource Link}" Content="Link" Click="OnLink" IsTabStop="False" ToolTip="Link (Ctrl+K): the selected text becomes a link; then type or paste the address" />
+      <Button Style="{StaticResource Link}" Content="Bold" Click="OnBold" IsTabStop="False" FontWeight="SemiBold" Margin="8,0,0,0" ToolTip="Bold (Ctrl+B)" />
+      <Button Style="{StaticResource Link}" Content="List" Click="OnList" IsTabStop="False" Margin="8,0,0,0" ToolTip="List: every selected line becomes an entry; Enter starts the next one" />
+      <Button Style="{StaticResource Link}" Content="Code" Click="OnCode" IsTabStop="False" Margin="8,0,0,0" ToolTip="Code: the selected text as code" />
+    </StackPanel>
+    <Border x:Name="Frame" BorderThickness="1" CornerRadius="8" Padding="6,5" Background="{DynamicResource InputBgBrush}" BorderBrush="{DynamicResource InputBorderBrush}">
+      <avalon:TextEditor x:Name="Editor" MinHeight="88" MaxHeight="228" WordWrap="True" ShowLineNumbers="False"
+                         VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Background="Transparent"
+                         Foreground="{DynamicResource TextBrush}" FontFamily="{DynamicResource UiFont}" FontSize="14" />
+    </Border>
+    <Border x:Name="PreviewBox" Style="{StaticResource Card}" Margin="0,6,0,0" Visibility="Collapsed" AutomationProperties.Name="Preview">
+      <StackPanel>
+        <TextBlock Style="{StaticResource Subtle}" FontSize="12" Text="Preview" Margin="0,0,0,4" />
+        <views:MarkdownView x:Name="Preview" />
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

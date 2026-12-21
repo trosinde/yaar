@@ -156,6 +156,26 @@ app.MapGet("/reporting/quality/export", async (HttpContext context, ProjectStore
         html ? "text/html; charset=utf-8" : "text/markdown; charset=utf-8", name);
 }).RequireAuthorization();
 
+// Preview of a comment on a finding (change change-finding-decision-area, D7): rendered by the same function as the stored
+// comment, for signed-in members of the chosen project only, with the antiforgery token of the page, at most 20,000 characters.
+// comment-editor.js asks only while the text may have formatting and waits for a pause in typing.
+app.MapPost("/review/comment-preview", async (HttpContext context, ProjectStore store, [FromForm] string? text) =>
+{
+    var rights = await store.PermissionsOfAsync(context.User);
+    if (CurrentProject.Pick(context, rights.Visible(await store.AllAsync())) is null)
+    {
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    }
+
+    text ??= "";
+    if (text.Length > Yaar.Application.CommentMarkdown.MaxPreviewLength)
+    {
+        return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
+    }
+
+    return Results.Json(new { formatted = Yaar.Application.CommentMarkdown.HasFormatting(text), html = Yaar.Application.CommentMarkdown.Html(text) });
+}).RequireAuthorization();
+
 // Downloads of the cost overview (change add-web-costs): admins of the chosen project and server admins only.
 app.MapGet("/reporting/costs/export", async (HttpContext context, ProjectStore store, WorkspaceFactory workspaces, string? format, string? planned) =>
 {

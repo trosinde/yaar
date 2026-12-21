@@ -17,9 +17,11 @@
     <!-- Installer and updates of the YAAR Manager, only in Yaar.Manager; same version as the owner's MCP managers
          (change add-manager-shell). The tool vpk in dotnet-tools.json has the same version. -->
     <PackageVersion Include="Velopack" Version="1.2.161" />
-    <!-- Manual build tool only (build/ManualBuilder, not shipped); same version as the owner's MCP servers. -->
+    <!-- Manual build tool (build/ManualBuilder, not shipped); same version as the owner's MCP servers. Also Yaar.Application:
+         the comments on findings as HTML with links only to http and https and no HTML of their own, the same for
+         YAAR Web and the manager (change change-finding-decision-area). -->
     <PackageVersion Include="Markdig" Version="1.6.0" />
-    <!-- YAAR Manager only: Markdig also renders Markdown in the window (finding text, comments, overview, wiki page), and
+    <!-- YAAR Manager: Markdig also renders Markdown in the window (finding text, comments, overview, wiki page), and
          AvalonEdit shows code with syntax colours, line numbers and the finding's line (owner decision 19.12.2026,
          concept "Findings-Ansicht"). Read-only use, no scripts. -->
     <PackageVersion Include="AvalonEdit" Version="6.3.0.90" />

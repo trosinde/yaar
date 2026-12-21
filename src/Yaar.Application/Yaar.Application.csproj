@@ -9,6 +9,11 @@
     <ProjectReference Include="..\Yaar.Copilot\Yaar.Copilot.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Markdown of the comments on findings, rendered with the same limits for every client (change
+         change-finding-decision-area, D7). -->
+    <PackageReference Include="Markdig" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="Yaar.Application.Tests" />
   </ItemGroup>
 </Project>

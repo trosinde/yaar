@@ -115,14 +115,24 @@
         </StackPanel>
       </TabItem>
       <TabItem Header="Test cases">
-        <DataGrid ItemsSource="{Binding Cases}" Margin="8">
-          <DataGrid.Columns>
-            <DataGridTextColumn Header="Kind" Binding="{Binding Kind}" Width="60" />
-            <DataGridTextColumn Header="Case" Binding="{Binding Name}" Width="2*" ElementStyle="{StaticResource CellText}" />
-            <DataGridTextColumn Header="Why the finding was wrong" Binding="{Binding Reason}" Width="2*" ElementStyle="{StaticResource CellText}" />
-            <DataGridTextColumn Header="Source" Binding="{Binding Source}" Width="*" ElementStyle="{StaticResource CellText}" />
-          </DataGrid.Columns>
-        </DataGrid>
+        <DockPanel Margin="8">
+          <!-- The comment of the chosen case, formatted with its lines (change change-finding-decision-area, 5.4). -->
+          <Border DockPanel.Dock="Bottom" Style="{StaticResource Card}" Margin="0,8,0,0" AutomationProperties.Name="Comment"
+                  Visibility="{Binding SelectedCase.Comment, Converter={StaticResource Visible}}">
+            <StackPanel>
+              <TextBlock Style="{StaticResource Subtle}" FontSize="12" Margin="0,0,0,4"><Run Text="Comment on " /><Run Text="{Binding SelectedCase.Name, Mode=OneWay}" /></TextBlock>
+              <views:MarkdownView Markdown="{Binding SelectedCase.Comment}" />
+            </StackPanel>
+          </Border>
+          <DataGrid ItemsSource="{Binding Cases}" SelectedItem="{Binding SelectedCase, Mode=TwoWay}">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="Kind" Binding="{Binding Kind}" Width="60" />
+              <DataGridTextColumn Header="Case" Binding="{Binding Name}" Width="2*" ElementStyle="{StaticResource CellText}" />
+              <DataGridTextColumn Header="Comment" Binding="{Binding Reason}" Width="2*" ElementStyle="{StaticResource CellText}" />
+              <DataGridTextColumn Header="Source" Binding="{Binding Source}" Width="*" ElementStyle="{StaticResource CellText}" />
+            </DataGrid.Columns>
+          </DataGrid>
+        </DockPanel>
       </TabItem>
       <TabItem Header="Measurements">
         <StackPanel Margin="8">

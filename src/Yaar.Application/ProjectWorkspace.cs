@@ -622,8 +622,9 @@ public sealed class ProjectWorkspace
         }
     }
 
-    /// <summary>A problem the rule did not find in a reviewed pull request becomes a bad case in the local rule folder.</summary>
-    public AddedCase Missed(string repository, int pullRequest, string ruleId, string file, int? line)
+    /// <summary>A problem the rule did not find in a reviewed pull request becomes a bad case in the local rule folder, with
+    /// <paramref name="comment"/>, what the rule missed.</summary>
+    public AddedCase Missed(string repository, int pullRequest, string ruleId, string file, int? line, string? comment = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(repository);
         RequireRuleId(ruleId);
@@ -642,7 +643,7 @@ public sealed class ProjectWorkspace
         lock (RulesGate)
         {
             using var review = new ReviewService(_environment, repository);
-            return review.Missed(RulesFolder, pullRequest, ruleId, path, line);
+            return review.Missed(RulesFolder, pullRequest, ruleId, path, line, comment);
         }
     }
 
