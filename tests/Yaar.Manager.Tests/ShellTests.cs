@@ -86,7 +86,7 @@ public sealed class ShellTests : IDisposable
         Assert.Equal(
             new[]
             {
-                "(none): Setup assistant", "Setup: Model source, Models, Project, Gym models, OpenCode",
+                "(none): Setup assistant", "Setup: Model source, Models, Project, Gym models, OpenCode, AI assistants",
                 "Automation: Automation and posting, Notifications", "This computer: Repository cache, Export and import, About and updates",
             },
             main.Groups.Select(g => $"{g.Title ?? "(none)"}: {string.Join(", ", g.Items.Select(i => i.Label))}"));

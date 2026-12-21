@@ -45,6 +45,8 @@ internal sealed class TestManager : IDisposable
         new(new YaarEnvironment(name => Variables.GetValueOrDefault(name), Keys, Endpoint), Shell, new InlineDispatcher(),
             new AssistantService(() => InstalledPrograms, name => Variables.GetValueOrDefault(name), Skills))
         {
+            // Never the skills folders of the person or runner that executes the tests.
+            AssistantSetup = new AssistantSetupService(Path.Join(Root, "home"), Path.Join(RepositoryRoot(), "skills")),
             // Never the variables of the person or runner that executes the tests.
             UserVariables = new UserVariables(name => WindowsVariables.GetValueOrDefault(name), (name, value) =>
             {

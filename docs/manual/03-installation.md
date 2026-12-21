@@ -121,19 +121,40 @@ step without touching real rules, unpack it, copy the folder `demo` to `C:\yaar-
 (or Settings › Project › **Add project**) choose a local rule folder and give `C:\yaar-try\rules`. The rules
 `DEMO-001` to `DEMO-005` then appear on the page Rules.
 
+## AI assistants
+
+New rules from free text or architecture documents, rule discovery and improving are conversations; they happen in your AI
+assistant with the YAAR skills. Settings › **AI assistants** has one card per assistant, each with its command-line and
+desktop side, like "MCP clients" of the MCP servers:
+
+| Card | Command line | Desktop | Skills folder |
+|---|---|---|---|
+| Claude | Claude Code | Claude Desktop | `%USERPROFILE%\.claude\skills`; Claude Desktop has none |
+| GitHub Copilot | Copilot CLI | VS Code (agent mode) | `%USERPROFILE%\.copilot\skills` |
+| OpenCode | OpenCode | OpenCode Desktop | `%USERPROFILE%\.agents\skills` (the setup's default) |
+
+Each side shows whether the skills are there ("set up", "update" when older ones are there, "not set up"). **Set up**
+copies them; only the folders `yaar-*` change, other skills stay. **Copy command** gives the same as a PowerShell
+command, **Copy setup prompt** a prompt to paste into the assistant, which copies the skills itself and answers the test
+question. **Remove** takes the YAAR skills away again. Claude Desktop has no skills folder: **Save skills as zip** writes
+one zip file per skill; add each one as a skill in Claude. Then ask the test question ("Which YAAR skills do you know?")
+in the assistant. OpenCode and the Copilot CLI also read the folders of the other cards, so a skill can show twice there;
+it is the same text.
+
 ## Updates
 
 The manager looks for a new version at start and every six hours. When there is one, the tray shows a notification and
 the bottom left of the window says so; it installs only after you confirm ("Update now? The manager restarts."). While
 a job of the manager or a `yaar` command is still running, it offers to wait until they are done. An update brings the
-manager, `yaar` and the skills together; restart OpenCode afterwards. Settings › About and updates shows the version,
+manager, `yaar` and the skills together, to every assistant folder that has them (Settings › AI assistants);
+restart the assistants afterwards. Settings › About and updates shows the version,
 checks by hand and lets you take prereleases.
 
 ## Uninstall
 
 First switch off the scheduled run (Settings › Automation and posting), so its tasks leave the Windows task scheduler.
 Then remove "YAAR" in Windows Settings › Apps. This removes the program, `yaar` from the PATH, the autostart entry and
-the YAAR skills. Your data folder `%LOCALAPPDATA%\yaar` stays (projects, model settings, rule
+the YAAR skills from every assistant folder. Your data folder `%LOCALAPPDATA%\yaar` stays (projects, model settings, rule
 folders, saved reviews); delete it yourself if you want to remove them too. OpenCode stays installed.
 
 ## Without the manager
