@@ -57,6 +57,8 @@ internal static class CommandLine
                 yaar review false-positive <root> --repo <url> --pr <id> --finding <n> [--reason "<why it is wrong>"]
                 yaar review show --repo <url> --pr <id> [--finding <n>[,<n>]] [--context <lines>]
                 yaar review missed <root> --repo <url> --pr <id> --rule <id> --file <path> [--line <n>]
+                yaar review export <file> --project <name> [--since <yyyy-MM-dd>]   (saved reviews with code quotes, for another computer or YAAR Web)
+                yaar review import <file> [--dry-run]   (new and newer reviews of pull requests of your projects; cost nothing here)
                 yaar settings export <file> [--include-api-key | --no-expiry]   (encrypted; asks for a password; valid for 24 hours)
                 yaar settings import <file> [--dry-run] [--overwrite] [--delete-after]   (new entries; --overwrite also changed ones)
                 yaar stats collect [<root>]   (usage records of reviews into the rule repository's branch yaar-stats)
@@ -110,6 +112,7 @@ internal static class CommandLine
         ["rules", "list", var listRoot, .. var listFlags] => ProjectsCommand.ListRules(listRoot, output, listFlags, aligned: !Console.IsOutputRedirected),
         ["projects", .. var projectArgs] => ProjectsCommand.Run(projectArgs, output, Environment.GetEnvironmentVariable, Console.In,
             store: Store) ?? PrintUsage(output),
+        ["review", "export" or "import", ..] => ReviewTransferCommand.Run(args[1..], output, Environment.GetEnvironmentVariable) ?? PrintUsage(output),
         ["review", .. var reviewArgs] => ReviewCommand.Run(
             reviewArgs, output, Environment.GetEnvironmentVariable,
             store: Store, aligned: !Console.IsOutputRedirected) ?? PrintUsage(output),

@@ -92,6 +92,26 @@ API key you can tick **No expiry (backup)**. Mind the limits: YAAR deletes only 
 cloud folders, and somebody who has both the file and the password can read it with other programs even later. If a file with
 the API key and its password fell into the wrong hands, have the key replaced.
 
+### Take the review results along
+
+Settings are one thing, the reviews another: they stay on the computer that ran them. Instead of paying for the same
+reviews again, take them along – to another computer with the manager or to YAAR Web. Settings › **Export and import**,
+the part **Review results** below the settings:
+
+1. **Export review results…** – choose the project and, if you like, **Reviewed since**, and save the file
+   (`*.yaar-reviews`). It holds the latest review of every pull request with the earlier ones, code quotes and finding
+   texts included. Give it only to people who have access to the code, and never put it into the rule repository.
+2. **Import review results…** on the other computer – choose the file and look at the list: **new** and **newer** are
+   ticked; **same** (the same commit is reviewed here already) cannot be chosen; **older** only goes into the history;
+   **not possible** names why, for example a repository that is no project here. Nothing is written before you click
+   **Import**, and nothing is removed.
+
+An imported review counts like your own: its findings are in Review, you decide and post them, the reports count it, and
+the scheduled run does not review that commit again. It costs nothing on this computer – the cost was counted where the
+review ran. The review list says "imported" and the day. A review you run yourself later replaces it. Decisions do not
+travel in the file; they are shared through the rule repository anyway. In YAAR Web the same file is imported under
+**Admin** › **Settings** › **Review results** ([chapter 16](16-web-client.md#review-results-from-a-manager)).
+
 ### You have YADE installed
 
 YAAR was called YADE until December 2026. **Do not uninstall YADE first** – that deletes its data folder. Accept the update

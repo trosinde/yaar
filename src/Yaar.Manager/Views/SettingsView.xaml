@@ -237,9 +237,12 @@
       <views:AssistantsView DataContext="{Binding Assistants}"
                             Visibility="{Binding DataContext.Section, RelativeSource={RelativeSource AncestorType={x:Type views:SettingsView}}, Converter={StaticResource EqualsTo}, ConverterParameter='AI assistants'}" />
 
-      <!-- Export and import -->
-      <views:SettingsTransferView DataContext="{Binding Transfer}"
-                                  Visibility="{Binding DataContext.Section, RelativeSource={RelativeSource AncestorType={x:Type views:SettingsView}}, Converter={StaticResource EqualsTo}, ConverterParameter='Export and import'}" />
+      <!-- Export and import: settings, then review results apart (change add-review-transfer) -->
+      <StackPanel Visibility="{Binding Section, Converter={StaticResource EqualsTo}, ConverterParameter='Export and import'}">
+        <views:SettingsTransferView DataContext="{Binding Transfer}" />
+        <Border Height="1" Background="{DynamicResource RowBorderBrush}" Margin="0,24,0,16" />
+        <views:ReviewTransferView DataContext="{Binding ReviewTransfer}" />
+      </StackPanel>
 
       <!-- About and updates -->
       <StackPanel DataContext="{Binding Updates}"

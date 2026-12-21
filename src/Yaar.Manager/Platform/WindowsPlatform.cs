@@ -80,17 +80,19 @@ public sealed class WindowsShell : IShell
         Process.Start(start)?.Dispose();
     }
 
-    public string? ChooseFileToSave(string suggestedName)
+    public string? ChooseFileToSave(string suggestedName, TransferFileKind kind = TransferFileKind.Settings)
     {
-        var dialog = new Microsoft.Win32.SaveFileDialog { FileName = suggestedName, Filter = SettingsFilter, AddExtension = true, OverwritePrompt = true };
+        var dialog = new Microsoft.Win32.SaveFileDialog { FileName = suggestedName, Filter = FilterOf(kind), AddExtension = true, OverwritePrompt = true };
         return dialog.ShowDialog() == true ? dialog.FileName : null;
     }
 
-    public string? ChooseFileToOpen()
+    public string? ChooseFileToOpen(TransferFileKind kind = TransferFileKind.Settings)
     {
-        var dialog = new Microsoft.Win32.OpenFileDialog { Filter = SettingsFilter, CheckFileExists = true };
+        var dialog = new Microsoft.Win32.OpenFileDialog { Filter = FilterOf(kind), CheckFileExists = true };
         return dialog.ShowDialog() == true ? dialog.FileName : null;
     }
+
+    private static string FilterOf(TransferFileKind kind) => kind == TransferFileKind.ReviewResults ? ReviewsFilter : SettingsFilter;
 
     public string? ChooseFolder(string title)
     {
@@ -99,6 +101,8 @@ public sealed class WindowsShell : IShell
     }
 
     private const string SettingsFilter = "YAAR settings (*.yaar-settings)|*.yaar-settings";
+
+    private const string ReviewsFilter = "YAAR review results (*.yaar-reviews)|*.yaar-reviews";
 
     public bool Confirm(string question) =>
         (System.Windows.Application.Current.MainWindow is { IsVisible: true } owner

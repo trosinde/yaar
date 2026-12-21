@@ -17,14 +17,21 @@ public interface IShell
     /// <summary>Starts a console program in its own window (OpenCode in a terminal).</summary>
     void Start(string program, IReadOnlyList<string> arguments, string workingDirectory);
 
-    /// <summary>Asks where to save a settings file; null when the user cancels.</summary>
-    string? ChooseFileToSave(string suggestedName);
+    /// <summary>Asks where to save a settings file, or a review results file; null when the user cancels.</summary>
+    string? ChooseFileToSave(string suggestedName, TransferFileKind kind = TransferFileKind.Settings);
 
-    /// <summary>Asks for a settings file to import; null when the user cancels.</summary>
-    string? ChooseFileToOpen();
+    /// <summary>Asks for a settings file, or a review results file, to import; null when the user cancels.</summary>
+    string? ChooseFileToOpen(TransferFileKind kind = TransferFileKind.Settings);
 
     /// <summary>Asks for a folder; null when the user cancels.</summary>
     string? ChooseFolder(string title);
+}
+
+/// <summary>Which file a file dialog asks for: <c>*.yaar-settings</c> or <c>*.yaar-reviews</c> (change add-review-transfer).</summary>
+public enum TransferFileKind
+{
+    Settings,
+    ReviewResults,
 }
 
 /// <summary>State of the window kept for the next start (design D7): last project and last page per area; <paramref
@@ -184,6 +191,9 @@ public sealed class ManagerContext
 
     /// <summary>Export and import of the settings (change add-settings-transfer).</summary>
     public SettingsTransferService Transfer { get; set; }
+
+    /// <summary>Export and import of review results (change add-review-transfer), on the reviews folder the environment names now.</summary>
+    public ReviewTransferService ReviewTransfer => ReviewTransferService.ForUser(Environment);
 
     /// <summary>Reads <c>manager.json</c> again after an import wrote it.</summary>
     public void ReloadSettings() => _settings = ManagerSettings.Load(SettingsFile);

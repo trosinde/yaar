@@ -59,8 +59,8 @@ itself.
 
 ### Requirement: Imported reviews cost nothing here
 An imported review SHALL count for findings, deciding, posting and the quality report, and SHALL keep the scheduled run
-from reviewing the same source commit again. It SHALL never be written to the usage outbox nor counted in a cost sum of
-this computer.
+from reviewing the same source commit again. It SHALL never be written to the usage outbox nor counted in what this
+computer spent today.
 
 #### Scenario: Scheduled run
 - **WHEN** an imported review has the current source commit of an open pull request

@@ -22,6 +22,7 @@ internal sealed class TestManager : IDisposable
         Variables[DiagnosticLog.EnvironmentVariable] = Path.Join(Root, "logs");
         Variables["YAAR_GYM_RUNS"] = Path.Join(Root, "gym-runs");
         Variables["YAAR_STATS"] = Path.Join(Root, "stats");
+        Variables["YAAR_REVIEWS"] = Path.Join(Root, "reviews");
         Skills = Path.Join(Root, "skills");
     }
 
@@ -309,9 +310,9 @@ internal sealed class FakeShell : IShell
     /// <summary>What the next file and folder dialogs return; null cancels.</summary>
     public string? Chosen { get; set; }
 
-    public string? ChooseFileToSave(string suggestedName) => Chosen;
+    public string? ChooseFileToSave(string suggestedName, TransferFileKind kind = TransferFileKind.Settings) => Chosen;
 
-    public string? ChooseFileToOpen() => Chosen;
+    public string? ChooseFileToOpen(TransferFileKind kind = TransferFileKind.Settings) => Chosen;
 
     public string? ChooseFolder(string title) => Chosen;
 }

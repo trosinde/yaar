@@ -88,6 +88,9 @@ public sealed partial class ReviewJobs(IServiceScopeFactory scopes, WorkspaceFac
 
     public int Running => _jobs.Values.Count(j => j.Active);
 
+    /// <summary>A job of the project waits or runs (change add-review-transfer: no import meanwhile).</summary>
+    public bool Busy(int projectId) => _jobs.Values.Any(j => j.Active && j.ProjectId == projectId);
+
     /// <summary>The server decides, not the page: without endpoint and key nothing that needs a model is queued
     /// (decision 87).</summary>
     private static void RequireModelAccess(WebProject project)

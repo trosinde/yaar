@@ -27,6 +27,7 @@ public sealed class PullRequestItem(PullRequestRow row) : ObservableObject
     /// <summary>"07:10 · 4 rules", "not reviewed".</summary>
     public string LastReview => Row.Review is { } review
         ? string.Create(CultureInfo.InvariantCulture, $"{review.Rules.Count} rules · {review.Selection ?? "selection unknown"}")
+            + (review.Imported is { } imported ? " · imported " + imported.Imported.ToLocalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "")
         : "not reviewed";
 
     public DateTimeOffset Created => Row.PullRequest.Created;

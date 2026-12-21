@@ -1,7 +1,6 @@
 # Proposal: add-review-transfer
 
-**Status: planned** (owner, 2026-12-21; decision 123). Both ways in YAAR Web are built (owner: symmetric), the main case is manager → web. Slot: 16h, next to the settings transfer; built by the owner
-locally with Claude Code.
+**Status: built** (owner, 2026-12-21; decision 123). Both ways in YAAR Web are built (owner: symmetric), the main case is manager → web. Slot: 16h, next to the settings transfer.
 
 ## Why
 Saved reviews stay on the computer that ran them (`reviews/`, decision 37: never code or finding text in the rule
@@ -23,11 +22,12 @@ the same again to see them. The code itself reaches every computer by a pull; th
 - **An imported review counts like an own one** for the review list, findings, deciding and posting, the quality report
   and "Fixed before merge". The scheduled run does not review a pull request again when an imported review has its
   current source commit – that is the saving.
-- **No cost twice.** An imported review is marked `imported` (time of export and of import); it never goes to the usage
-  outbox and never into "Today" or another cost sum of this computer. Costs and performance stay with the records on
-  `yaar-stats`, where the exporting computer already sent them.
-- **Command line** for the same service: `yaar review export <file> --project <name> [--repository <url>] [--since <date>]`
-  and `yaar review import <file> [--dry-run]`.
+- **No cost twice.** An imported review is marked `imported` (time of export and of import) and keeps the time it was
+  saved; it never goes to the usage outbox and never into "Today" (what this computer spent). Costs and performance read
+  the records on `yaar-stats`, where the exporting computer already sent them; the cost per rule in quality and
+  effectiveness stays the price of the rule's runs, as before.
+- **Command line** for the same service: `yaar review export <file> --project <name> [--since <yyyy-MM-dd>]` (or
+  `--repo <url>`) and `yaar review import <file> [--dry-run]`.
 
 ## Not in this change
 - Review results in the rule repository or on `yaar-stats` – stays forbidden (decision 37); the file goes only to people
@@ -38,7 +38,7 @@ the same again to see them. The code itself reaches every computer by a pull; th
 ## Impact
 - `ReviewTransferService` in `Yaar.Application`; `ReviewResult` gets optional `Imported` (older files stay readable).
 - `ReviewStore`: write a review as latest only when it is newer than the local one; history as today.
-- Reporting (`ReportingService.Pulse`, cost sums of saved reviews) leaves imported reviews out of the money.
+- Reporting: `ReportingService.Pulse` ("Today") leaves imported reviews out of the money.
 - Manager: second card on `SettingsTransferView`; command line `yaar review export|import`.
 - YAAR Web: section "Review results" on `Admin/ProjectSettings.razor`, upload limit 200 MB, end-to-end test.
 - Manual chapters 3 (another computer), 4 (window), 8 (review), 13 and 15 (command line), 16 (YAAR Web), README; decision 123.

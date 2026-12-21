@@ -30,14 +30,22 @@
 - `ReviewResult.Imported = { Exported, Imported }`. A later own review of the same commit replaces it and drops the mark.
 
 ## Money
-- Imported reviews are left out of `ReportingService.Pulse` ("Today") and of every cost sum built from saved reviews;
-  their `Runs` still count for applicable/findings. The usage outbox is never written by the import.
+- Imported reviews are left out of the cost and the model calls of `ReportingService.Pulse` ("Today": what this computer
+  spent); they count for the share of severe findings. The usage outbox is never written by the import. The cost per rule
+  in quality and effectiveness stays the price of the rule's runs in the reviewed pull requests, as for own reviews.
 
 ## Manager
 - `SettingsTransferView`: two cards with a section title each – "Settings" (as today) and "Review results" (project,
   repository, since, "Export review results…"; "Import review results…" opens the preview list like the settings
   import). Night Ops tokens, listed in the UI guideline; no new board needed.
 - The review list shows "imported <date>" on imported reviews.
+
+## Where the code is
+- `ReviewTransferService` in `Yaar.Application` holds everything: file format, export, preview, import, and for YAAR Web
+  keeping an upload under a token (`ReceiveAsync`, `Received`) and `ExportBytes` for a download. Clients only choose files
+  and show rows (architecture tests: clients read no `ReviewStore` and write no files).
+- `ReviewStore` gets `ToJson`/`FromJson`, `HistoryFileOf` and `TrimHistory`, so the service writes exactly what a review
+  writes.
 
 ## YAAR Web
 - Admin › Project settings gets a section "Review results" below the project fields, for project admins of the project
