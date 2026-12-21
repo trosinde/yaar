@@ -1,41 +1,49 @@
 # Design: add-github-host
 
-## What the owner prepares
-1. A **test repository** on GitHub, private, with synthetic code only (`demo/` is a start) and two open pull requests: one whose code breaks
-   a demo rule on a changed line, one whose finding lies outside the changed lines.
-2. A **fine-grained personal access token** for this repository only: Contents read, Pull requests read and write. It goes into the
-   variable or the settings of YAAR, never into the repository, a test or a chat.
-
 ## Decisions
-- **D1 One interface, two clients.** `IPullRequestHost` in `Yaar.Core` holds what the review needs: open and completed pull requests, one pull
-  request, threads, post, close a thread, signed-in person, branches. `AzureDevOpsHost` implements it unchanged, `GitHubHost` is new.
-  Workflows in `Yaar.Application` know only the interface (decision 43).
-- **D2 Choice, set from the address.** Setup shows "Azure DevOps" or "GitHub" and picks it from the address (`github.com/<owner>/<name>` is GitHub). The
-  choice is stored with the project, so a server whose address says nothing, such as GitHub Enterprise, can follow later. Projects without a stored choice
-  go by their address; nobody has to edit an existing project.
-- **D3 Sign-in.** `YAAR_GITHUB_TOKEN`, else the token stored for the project in the credential store (manager, command line) or encrypted in
-  the database (YAAR Web). The GitHub Copilot sign-in is never used for it: it is the license of a person with other rights.
-- **D4 Comment on a line.** GitHub takes a review comment only on lines of the diff. A finding outside of it is posted as a comment on the pull
-  request with file and line in the first line. The marker that tells YAAR's comments apart stays the same.
-- **D5 Withdraw.** Answer, then resolve the conversation. Resolving needs GraphQL. When the token may not do it, the answer stays and the
-  message says that the conversation is still open.
-- **D6 Source commit.** `refs/pull/<number>/head` of the target repository, so pull requests from forks work without access to the fork.
-- **D7 Strangers cost nothing.** On a public repository anybody can open a pull request. Automatic reviews (schedule, later webhook) take only
-  those of owners, members and collaborators; by hand every one can be reviewed.
-- **D8 git access in YAAR Web**: the header is limited to the host of the repository, so a GitHub token never goes to Azure DevOps and the
-  other way round.
-- **D9 Limits.** When GitHub says "too many requests", YAAR waits as long as GitHub names, at most one minute, else it shows the message with the
-  time.
+- **D1 One platform interface, two adapters.** `IPullRequestHost` in `Yaar.Core` holds what review, gym and manager need: list open
+  and completed pull requests, one pull request, its diff state, threads and review comments, branches, signed-in person, write
+  access of a person, post one review, close a thread. `AzureDevOpsHost` implements it without change in behaviour; `GitHubHost` is
+  new. Workflows in `Yaar.Application` know only the interface (decision 43). A further platform is a further adapter.
+- **D2 Platform and server per project.** The project stores its platform (`azure-devops` | `github`) and, for GitHub, the server
+  address, default `https://github.com`. The wizard sets the platform from the address and shows it as a choice. Enterprise Server is
+  not offered yet: "Change server" stays disabled with the mark "Enterprise Server · later".
+- **D3 Sign-in by device code.** YAAR is registered once as a GitHub App on github.com; its public client id ships with YAAR, no
+  secret. The wizard asks GitHub for a device code, shows it, opens `github.com/login/device`, polls until approved or expired, and
+  stores the user token in the credential store of the computer (manager, command line). The token is used only for the stored
+  server. The GitHub Copilot sign-in is never used to read repositories. Permissions of the app: contents read, pull requests read
+  and write, metadata read (needed to read a person's permission).
+- **D4 One review per sending.** All findings the user confirmed for a pull request go out in one call that creates a review with one
+  comment per finding on its line. The author gets one notification. A finding already in the pull request is not sent again.
+- **D5 Blocking per severity.** The project stores the set of blocking severities, default `critical`, `major`. The review event is
+  "request changes" when at least one finding of a blocking severity is sent, else "comment".
+  - GitHub refuses "request changes" on one's own pull request. YAAR then sends the same review as "comment" and says that it did
+    not block.
+  - Blocking only stops a merge when a branch rule of the target branch requires an approved review. The access check reads it and
+    warns; YAAR never changes repository settings.
+- **D6 Findings only for the change.** The reviewer reports only findings caused by the change. A finding about a place outside the
+  changed lines is placed on the changed line that causes it; its text names the affected file and line. A finding without a
+  causing changed line is dropped. GitHub accepts review comments only on lines of the diff, so nothing else is ever posted.
+- **D7 Automatic reviews by write access.** Scheduled runs (manager automation, later the tray) review a pull request only when its
+  author has `admin`, `maintain` or `write` permission on the repository, read from GitHub at run time. Others are listed as
+  "waits for you" and are reviewed only by hand. Nothing to maintain in YAAR.
+- **D8 Pull request state.** The repository cache fetches `refs/pull/<number>/head` of the target repository into the cache and makes
+  a `git worktree` of it, so pull requests from forks work without access to the fork. git signs in with the GitHub token, limited to
+  the host of the repository.
+- **D9 Gym baselines.** The gym reads completed pull requests and their review comments through the same interface, so a baseline
+  can come from GitHub as from Azure DevOps.
 
-## To check first, on the test repository (task 1)
-- Does the fine-grained token suffice to resolve a conversation, or does that need more rights?
-- What does GitHub answer for a comment on an unchanged line?
-- Does `refs/pull/<number>/head` work with the bare clone without file contents of the repository cache?
-
-## Setup
-| Where | Today | Then |
+## Access check (wizard step 3)
+| Line | How | Stops the save |
 |---|---|---|
-| `yaar projects add`, first start | "Azure DevOps repository URL" | "Repository URL", then "Azure DevOps or GitHub" with the recognised one as default; on GitHub without a token: asks for it hidden, names the two rights, tests it |
-| Manager, project form | field and test for Azure DevOps | same fields and the choice "Azure DevOps / GitHub", set from the address; "GitHub token" appears with "stored" or "missing" |
-| YAAR Web, Admin › Settings | card "Azure DevOps" with token | card "Code host" with the choice and the token it needs; mixed hosts for code and rules show both |
-| Settings export | Azure DevOps token optional | GitHub token optional in the same way, off by default |
+| "Repository reachable" | read the repository | yes |
+| "Code readable" | read the default branch | yes |
+| "Pull requests readable" | list open pull requests into the target branch | yes |
+| "Reviews can be posted" | permission of the signed-in person is at least `write` or the repository allows reviews from them; nothing is posted | yes |
+| "Rule repository" | load rules | yes |
+| "Blocking has no effect yet" | branch rule of the target branch without required approvals | no, warning only |
+
+## Open
+- GitHub Enterprise Server (see proposal).
+- Verify on a test repository before task 3: the answer of GitHub to "request changes" on one's own pull request, and the scopes a
+  device-code user token of the app gets.
