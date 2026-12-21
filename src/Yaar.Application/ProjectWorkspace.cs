@@ -421,6 +421,16 @@ public sealed class ProjectWorkspace
         return new CostService(_environment).Overview(project, refresh, plannedRules, now, Path.Join(_settings.Folder, "stats"));
     }
 
+    /// <summary>The performance of the project's rules (change add-performance-reporting): reviews per period and per rule time,
+    /// cost per run and findings, from the same records as <see cref="Costs"/>.</summary>
+    public Yaar.Core.Stats.PerformanceReport Performance(bool refresh, DateTimeOffset now)
+    {
+        EnsureRules();
+        var project = new Project(Name, _settings.CodeRepositories.Count > 0 ? _settings.CodeRepositories[0] : _settings.RulesRepository, RulesFolder, null,
+            _settings.RulesRepository, _settings.RulesBranch);
+        return new PerformanceService(_environment).Report(project, refresh, now, Path.Join(_settings.Folder, "stats"));
+    }
+
     /// <summary>Who opened review threads in the completed pull requests of the last <paramref name="months"/> months of one
     /// code repository (change add-comment-analysis); kept in the project's discovery folder for the page, without counts.</summary>
     public ReviewerScan ScanReviewers(int repository, int months, DateTimeOffset now, IProgress<string>? progress = null, CancellationToken cancel = default)

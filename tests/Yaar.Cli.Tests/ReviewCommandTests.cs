@@ -302,6 +302,29 @@ public sealed class ReviewCommandTests : IDisposable
     }
 
     [Fact]
+    public void Report_performance_counts_the_recorded_times()
+    {
+        var stats = Path.Join(_temp, "stats");
+        UseKnownModelForDemo003();
+        Assert.Equal(0, Run("run", _rules, "--pr", "42", "--stats", stats).ExitCode);
+        var record = Assert.Single(new Yaar.Core.Stats.UsageOutbox(stats).Pending()).Record;
+        Assert.NotNull(record.Seconds);
+        Assert.All(record.Rules, r => Assert.NotNull(r.Seconds));
+
+        using var output = new StringWriter(CultureInfo.InvariantCulture);
+        var code = ReportCommand.Run(["performance", _rules, "--repo", Repo, "--format", "json"], output,
+            n => n switch { "YAAR_API_KEY" => "test-key", "YAAR_STATS" => stats, _ => null }, _handler, now: DateTimeOffset.UtcNow.AddMinutes(1));
+
+        Assert.Equal(0, code);
+        using var json = System.Text.Json.JsonDocument.Parse(output.ToString());
+        var day = json.RootElement.GetProperty("periods")[0];
+        Assert.Equal(("Day", 1, 1), (day.GetProperty("name").GetString(), day.GetProperty("reviews").GetInt32(), day.GetProperty("pullRequests").GetInt32()));
+        var rules = json.RootElement.GetProperty("rules").EnumerateArray().Select(r => r.GetProperty("ruleId").GetString()!).ToList();
+        Assert.Equal(record.Rules.Select(r => r.Id).Order(StringComparer.Ordinal), rules.Order(StringComparer.Ordinal));
+        Assert.Equal(0, json.RootElement.GetProperty("withoutTime").GetInt32());
+    }
+
+    [Fact]
     public void Run_narrows_to_category_and_status()
     {
         var (code, lines) = Run("run", _rules, "--pr", "42", "--category", "naming", "--status", "released", "--stats", Path.Join(_temp, "stats"));

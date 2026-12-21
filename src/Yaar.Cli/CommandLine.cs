@@ -61,7 +61,7 @@ internal static class CommandLine
                 yaar settings import <file> [--dry-run] [--overwrite] [--delete-after]   (new entries; --overwrite also changed ones)
                 yaar stats collect [<root>]   (usage records of reviews into the rule repository's branch yaar-stats)
                 yaar stats show <root> [--since <yyyy-MM-dd>] [--json]   (per rule: applicable, findings, tokens, cost)
-                yaar report quality|effectiveness|coverage|costs <root> --repo <url> [--from <date>] [--to <date>]
+                yaar report quality|effectiveness|coverage|costs|performance <root> --repo <url> [--from <date>] [--to <date>]
                                  [--format md|json] [--out <file>]   (the reports of the manager; yaar report for all options)
 
         --project <name> replaces <root> and --repo with the project's rule folder and repository

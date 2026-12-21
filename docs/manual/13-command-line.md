@@ -37,7 +37,7 @@ installing or updating, so it reads both.
 | Settings › Repository cache | – | `yaar cache list`, `yaar cache prune` |
 | Settings › Export and import | – | `yaar settings export my.yaar-settings`, `yaar settings import my.yaar-settings --dry-run` |
 | Automation › usage statistics | – | `yaar stats collect --project demo`, `yaar stats show --project demo` |
-| Reporting | "write the quality report of demo for December" | `yaar report quality --project demo`, `yaar report effectiveness --project demo`, `yaar report coverage --project demo`, `yaar report costs --project demo` |
+| Reporting | "write the quality report of demo for December" | `yaar report quality --project demo`, `yaar report effectiveness --project demo`, `yaar report coverage --project demo`, `yaar report costs --project demo`, `yaar report performance --project demo` |
 
 `--project <name>` stands for the code repository and the rule folder of a project; all commands are in the
 [Reference](15-reference.md).
@@ -223,9 +223,11 @@ yaar report quality --project demo --with-observe                       also cou
 yaar report effectiveness --project demo --threads                       rule effectiveness, with the comment threads
 yaar report coverage --project demo --group "[Demo]\Architecture"        review coverage of a reviewer group
 yaar report costs --project demo --format csv --out costs.csv            costs of the whole team
+yaar report performance --project demo --format json                     reviews per period, time and cost per rule, marks
 ```
 
-Without `--from` and `--to` a report covers the last 90 days; `--format json` gives the numbers as JSON (costs: `csv`),
+Without `--from` and `--to` a report covers the last 90 days; `--format json` gives the numbers as JSON (costs: `csv`; performance always
+covers day, week, month and year),
 `--out` writes a file instead of the screen. The quality report reads only the saved reviews and says how many pull
 requests it left out because they have no review at their current commit. `--review-new` reviews them first, like
 **Review n new PRs** in the manager: without `--yes` it only shows what that costs. `--open-prs` takes the open pull

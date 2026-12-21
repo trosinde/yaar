@@ -89,6 +89,43 @@ public sealed class CostService(YaarEnvironment environment)
         return new CostOverview(report, data.At, local.Count(l => data.Records.All(r => r.Id != l.Id)), warning);
     }
 
+    /// <summary>The usage records of the team and of this computer that the cost overview counts (change
+    /// add-performance-reporting); read like <see cref="Overview"/>, from the same cache.</summary>
+    public IReadOnlyList<UsageRecord> Records(Project project, bool refresh, DateTimeOffset now, string? statsFolder = null, CancellationToken cancel = default)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        var key = Path.GetFullPath(project.Rules);
+        var folder = UsageOutbox.ResolveFolder(statsFolder, _environment.Variables);
+        var remote = Remote(project.Rules);
+        if (remote is null)
+        {
+            var own = UsageRecord.LocalPrefix + key;
+            return [.. new UsageOutbox(folder).Pending(null).Where(p => p.Record.RulesRepository == own).Select(p => p.Record)];
+        }
+
+        CostData? cached = Cache.TryGetValue(key, out var found) ? found : null;
+        CostData data;
+        if (!refresh && cached is not null && now - cached.At <= MaxAge)
+        {
+            data = cached;
+        }
+        else
+        {
+            try
+            {
+                data = Read(project, now, statsFolder, null, cancel);
+                Cache[key] = data;
+            }
+            catch (Exception ex) when ((ex is InvalidOperationException or IOException or ArgumentException) && cached is not null)
+            {
+                data = cached;
+            }
+        }
+
+        var local = new UsageOutbox(folder).Pending(null).Where(p => p.Record.RulesRepository == remote).Select(p => p.Record);
+        return [.. data.Records, .. local.Where(l => data.Records.All(r => r.Id != l.Id))];
+    }
+
     /// <summary>True when <see cref="Overview"/> without refresh needs no read of the rule repository.</summary>
     public static bool IsFresh(Project project, DateTimeOffset now)
     {

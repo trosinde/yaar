@@ -122,6 +122,7 @@ Everybody else signs in with user name and password:
 | To do, Review, Reporting | yes | yes | yes |
 | Review new pull requests for the quality report, read comment threads, collect statistics | yes | own projects | no |
 | Costs and rule development | all projects, and their sum | own projects | no |
+| Performance | all projects | own projects | no |
 | Start a review by hand | yes | own projects | no |
 | Go through findings, post comments | yes | yes | yes |
 | Train: rules, gym, release | yes | own projects | no |
@@ -276,6 +277,11 @@ saved reviews only. A project with several code repositories shows one at a time
   **Download Markdown** and **Download CSV** give the overview as a file.
 - **Admin** › **Costs** shows server admins every project with this month, this year and the expected year, and the sum.
   Projects that share a rule repository have the same costs; they are marked and count once in the sum.
+- **Performance** – same rights as Costs. The performance page of the manager: reviews, pull requests, time and cost per
+  day, week, month and year, and the rules slowest first with runs, cost per run, findings and the marks "removal
+  candidate" and "expensive" (see [Reports](10-reports.md#performance)). **Refresh** reads the rule repository again.
+- **Admin** › **Performance** shows server admins every project with its reviews this week and this year, run time,
+  mean time, cost and marked rules, the project with the longest run time first; the name opens the project's page.
 
 ## Webhook
 

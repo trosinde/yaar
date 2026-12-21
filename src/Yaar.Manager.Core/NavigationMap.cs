@@ -38,6 +38,7 @@ public static class NavigationMap
     public const string Effectiveness = "impact";
     public const string Coverage = "coverage";
     public const string Costs = "costs";
+    public const string Performance = "performance";
 
     /// <summary>The activity bar from top to bottom; the settings stand at its bottom.</summary>
     public static IReadOnlyList<AreaEntry> Areas { get; } =
@@ -63,6 +64,7 @@ public static class NavigationMap
         new(Effectiveness, "Rule effectiveness", null, Area.Reporting, "Which rules earn their tokens on real pull requests.", null),
         new(Coverage, "Review coverage", null, Area.Reporting, "Human reviews and YAAR side by side.", null),
         new(Costs, "Costs", null, Area.Reporting, "Execution and training of the whole team, per month and year, with projections.", null),
+        new(Performance, "Performance", null, Area.Reporting, "Reviews per day, week, month and year; time and cost per rule, rules to remove.", null),
         // The assistant first; below it its steps as sections of the same name and order, then what it does not ask for
         // (decision 71).
         new(Setup, "Setup assistant", null, Area.Settings),

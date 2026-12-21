@@ -31,7 +31,7 @@ public sealed class ShellTests : IDisposable
     [InlineData(Area.ToDo, false, "To do")]
     [InlineData(Area.Review, true, "Open pull requests, Last run")]
     [InlineData(Area.Train, true, "Rules, Gym, New rules")]
-    [InlineData(Area.Reporting, true, "Quality report, Rule effectiveness, Review coverage, Costs")]
+    [InlineData(Area.Reporting, true, "Quality report, Rule effectiveness, Review coverage, Costs, Performance")]
     public void Side_bar_shows_only_the_pages_of_the_area(Area area, bool sideBar, string pages)
     {
         _manager.WithModels().WithProject("app");
@@ -117,7 +117,7 @@ public sealed class ShellTests : IDisposable
 
         main.ShowArea(Area.Reporting);
 
-        Assert.Equal(new[] { "Quality report", "Rule effectiveness", "Review coverage", "Costs" }, main.Groups.SelectMany(g => g.Items).Select(i => i.Label));
+        Assert.Equal(new[] { "Quality report", "Rule effectiveness", "Review coverage", "Costs", "Performance" }, main.Groups.SelectMany(g => g.Items).Select(i => i.Label));
         Assert.Equal("report", main.PageKey);
     }
 

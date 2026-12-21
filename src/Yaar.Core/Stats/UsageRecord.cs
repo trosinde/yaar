@@ -8,9 +8,10 @@ namespace Yaar.Core.Stats;
 /// <summary>One rule of a usage record: outcome, number of findings, model, tokens, cost. No text, no files.</summary>
 /// <param name="Status">Status of the rule when it ran (<c>draft</c>, <c>observe</c>, <c>released</c>); null in records
 /// written before change fix-costs-count-every-call, which take the current status.</param>
+/// <param name="Seconds">Time of the rule's call (change add-performance-reporting); null before and for rules not asked.</param>
 public sealed record UsageEntry(
     string Id, RuleOutcome Outcome, int Findings, string? Model, long InputTokens, long OutputTokens, decimal? CostUsd,
-    string? Status = null);
+    string? Status = null, double? Seconds = null);
 
 /// <summary>What one review over several rules did per rule (change add-rule-usage-stats, design D1). Holds ids,
 /// commits and counts only: no code, no finding text, no file names, no names of people.</summary>
@@ -22,6 +23,9 @@ public sealed record UsageRecord(
     string Id, DateTimeOffset Time, string Origin, string Yaar, string RulesRepository, string? RulesCommit,
     string Repository, int PullRequest, string SourceCommit, IReadOnlyList<UsageEntry> Rules, string Kind = UsageRecord.ReviewKind)
 {
+    /// <summary>Time of the whole review (change add-performance-reporting); null in records written before.</summary>
+    public double? Seconds { get; init; }
+
     public const string ReviewKind = "review";
 
     public const string RuleTestKind = "rule-test";
@@ -54,11 +58,11 @@ public sealed record UsageRecord(
         var entries = (review.Runs ?? [])
             .Select(r => new UsageEntry(r.RuleId,
                 costOnly && r.Outcome != RuleOutcome.NotApplicable ? RuleOutcome.Checked : r.Outcome,
-                costOnly ? 0 : r.Findings, r.Model, r.InputTokens, r.OutputTokens, r.CostUsd, status?.Invoke(r.RuleId)))
+                costOnly ? 0 : r.Findings, r.Model, r.InputTokens, r.OutputTokens, r.CostUsd, status?.Invoke(r.RuleId), r.Seconds))
             .ToList();
         return new UsageRecord(Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture), time.ToUniversalTime(),
             pipeline ? "pipeline" : "local", version, rulesRepository, review.RulesCommit, review.RepositoryUrl, review.PullRequest,
-            review.SourceCommit, entries, kind);
+            review.SourceCommit, entries, kind) { Seconds = review.Seconds };
     }
 
     /// <summary>Path of the record on the branch <c>yaar-stats</c>: <c>records/yyyy/MM/&lt;time&gt;-&lt;id&gt;.json</c>
