@@ -452,12 +452,13 @@ public sealed class ReviewResultsSync
             return;
         }
 
+        var body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
         throw new InvalidOperationException(response.StatusCode switch
         {
             HttpStatusCode.Unauthorized => "The server refused the results key. Ask the project admin for the current one.",
             HttpStatusCode.NotFound => "The server has no such project, or the key belongs to another project.",
             HttpStatusCode.RequestEntityTooLarge => "The server refused the upload: too large.",
-            _ => string.Create(CultureInfo.InvariantCulture, $"The server answered {(int)response.StatusCode}: {await response.Content.ReadAsStringAsync().ConfigureAwait(false)}"),
+            _ => string.Create(CultureInfo.InvariantCulture, $"The server answered {(int)response.StatusCode}: {(body.Length > 300 ? body[..300] : body)}"),
         });
     }
 
