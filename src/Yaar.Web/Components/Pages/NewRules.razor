@@ -127,8 +127,8 @@
                                             @foreach (var candidate in analysis.Candidates)
                                             {
                                                 <tr>
-                                                    <td><input type="checkbox" class="check-box" name="candidate" value="@candidate.Key" checked="@(_confirmKeys.Count > 0 ? _confirmKeys.Contains(candidate.Key) : candidate.Kind == Yaar.Application.CandidateKind.New)" aria-label="@($"Choose {candidate.Key}")" /></td>
-                                                    <th scope="row">@candidate.Title<div class="hint">@candidate.Problem@(candidate.Kind == Yaar.Application.CandidateKind.Rare ? " · single comments" : "")</div></th>
+                                                    <td><input type="checkbox" class="check-box" name="candidate" value="@candidate.Key" checked="@(_confirmKeys.Count > 0 ? _confirmKeys.Contains(candidate.Key) : candidate.Suggested)" aria-label="@($"Choose {candidate.Key}")" /></td>
+                                                    <th scope="row">@candidate.Title<div class="hint">@candidate.Explanation@(candidate.Kind == Yaar.Application.CandidateKind.Rare ? " · single comments" : "")</div></th>
                                                     <td>@string.Create(CultureInfo.InvariantCulture, $"{candidate.Comments.Count} in {candidate.PullRequests} PRs")</td>
                                                     <td>@candidate.Fixed</td>
                                                     <td>@candidate.Level</td>

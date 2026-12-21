@@ -74,6 +74,22 @@ public sealed class CommentAnalysisServiceTests : IDisposable
         Assert.DoesNotContain("Reviewer", file, StringComparison.Ordinal);
         Assert.DoesNotContain("example.local", file, StringComparison.Ordinal);
         Assert.Equal("Name magic numbers", Service().Load(_fixture.Project)!.Candidates[0].Title);
+        Assert.True(magic.Suggested);
+        Assert.Equal(magic.Problem, magic.Explanation);
+    }
+
+    [Fact]
+    public void A_problem_another_tool_finds_exactly_says_so_and_is_not_ticked()
+    {
+        _model.Tool = "analyzer";
+        Service().Analyze(_fixture.Project, Now, cancel: TestContext.Current.CancellationToken);
+
+        var magic = Service().Load(_fixture.Project)!.Candidates[0];
+
+        Assert.Equal(CandidateKind.New, magic.Kind);
+        Assert.Equal("an analyzer", magic.BetterTool);
+        Assert.False(magic.Suggested);
+        Assert.EndsWith("Better checked by an analyzer than by a rule.", magic.Explanation, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -98,6 +114,7 @@ public sealed class CommentAnalysisServiceTests : IDisposable
         Assert.Null(ExpectedFindings.CheckMinimum("DEMO-006", cases, RuleConfigFile.Load(_fixture.Rules).Gym));
         var text = File.ReadAllText(Path.Join(_fixture.Rules, draft.RuleFile));
         Assert.DoesNotContain("Magische", text, StringComparison.Ordinal);
+        Assert.Contains("docs/constants.md", rule.Sections["Context"], StringComparison.Ordinal);
         Assert.DoesNotContain(service.Load(_fixture.Project)!.Candidates, c => c.Key == "c1");
     }
 
@@ -149,6 +166,9 @@ public sealed class CommentAnalysisServiceTests : IDisposable
 
         public int Calls => _calls;
 
+        /// <summary>What the grouping names as the right tool for the first candidate.</summary>
+        public string Tool { get; set; } = "rule";
+
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             if (request.Method == HttpMethod.Get)
@@ -177,8 +197,8 @@ public sealed class CommentAnalysisServiceTests : IDisposable
                 {
                     candidates = new object[]
                     {
-                        new { title = "Name magic numbers", problem = "Numbers with a meaning need a named constant.", comments = new[] { 0, 1, 2 } },
-                        new { title = "No silent catch", problem = "A catch block swallows the exception.", comments = new[] { 3 } },
+                        new { title = "Name magic numbers", problem = "Numbers with a meaning need a named constant.", comments = new[] { 0, 1, 2 }, tool = Tool },
+                        new { title = "No silent catch", problem = "A catch block swallows the exception.", comments = new[] { 3 }, tool = "rule" },
                     },
                 }
                 : system.StartsWith("You write a code review rule", StringComparison.Ordinal)
@@ -190,6 +210,7 @@ public sealed class CommentAnalysisServiceTests : IDisposable
                     pass = new[] { "Every meaningful number is a named constant." },
                     fail = new[] { "A meaningful number is used as a literal." },
                     doNotFlag = new[] { "0, 1 and numbers in tests." },
+                    context = new[] { "docs/constants.md: the constants that exist" },
                     appliesTo = new[] { "**/*.cs" },
                     level = "L1",
                     severity = "minor",

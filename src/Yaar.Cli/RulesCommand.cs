@@ -398,7 +398,7 @@ internal static class RulesCommand
             output.WriteLine(heading + ":");
             foreach (var row in rows)
             {
-                var covered = row.CoveredBy is null ? "" : " → " + row.CoveredBy;
+                var covered = (row.CoveredBy is null ? "" : " → " + row.CoveredBy) + (row.BetterTool is null ? "" : " · better: " + row.BetterTool);
                 output.WriteLine(string.Create(CultureInfo.InvariantCulture,
                     $"  {row.Key,-4} {row.Title} ({row.Category}, {row.Level}) · {row.Comments.Count} comments in {row.PullRequests} pull requests, {row.Fixed} fixed{covered}"));
             }

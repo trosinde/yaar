@@ -52,7 +52,7 @@ public static partial class RuleTemplates
             level: <level>                  # {levels}
             severity: <severity>            # critical, major or minor
             tags: []
-            applies_to:                     # globs of changed files; leave out for all files
+            applies_to:                     # globs of changed files, as narrow as possible; both sides when two files must fit together
               - "**/*.cs"
             sources:                        # at least one guideline or document the rule is based on
               - <link or document>
@@ -68,7 +68,9 @@ public static partial class RuleTemplates
 
             ## Instructions
 
-            - <What the model checks, step by step, only in the added and changed lines.>
+            - <What the model checks, step by step. It gets the changed lines with three lines around each change, nothing else.>
+            - <Only when that is not enough: Read the whole file with read_file, not only the changed lines. Or: Read <path> with
+              read_file. The model reads files whose path it knows; it cannot search or list folders.>
 
             ## Pass when
 
@@ -76,11 +78,16 @@ public static partial class RuleTemplates
 
             ## Fail when
 
-            - <What a finding is, concrete enough that two reviewers agree.>
+            - <What a finding is: it points to one line, and two reviewers would agree on it.>
 
             ## Do not flag
 
             - <Cases that look similar but are fine.>
+
+            ## Context
+
+            <Optional, delete it when the change shows enough: what the model needs and cannot see - paths of the files to read, a
+            table of what exists where, terms. Links are not opened. Keep it short, it goes into every call.>
 
             ## Finding
 

@@ -42,7 +42,7 @@ public sealed class CandidateRow(CommentCandidate candidate, bool chosen, Action
 
     public string Title => Candidate.Title;
 
-    public string Problem => Candidate.Problem;
+    public string Problem => Candidate.Explanation;
 
     /// <summary>"3 in 2 PRs".</summary>
     public string Comments => string.Create(CultureInfo.InvariantCulture, $"{Candidate.Comments.Count} in {Candidate.PullRequests} PRs");
@@ -379,7 +379,7 @@ public sealed class NewRulesPageViewModel : BusyViewModel
         {
             foreach (var candidate in analysis.Candidates.Where(c => c.Kind != CandidateKind.Rare))
             {
-                Candidates.Add(new CandidateRow(candidate, candidate.Kind == CandidateKind.New, RefreshChoice));
+                Candidates.Add(new CandidateRow(candidate, candidate.Suggested, RefreshChoice));
             }
 
             foreach (var candidate in analysis.Of(CandidateKind.Rare))

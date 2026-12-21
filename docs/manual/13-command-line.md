@@ -249,6 +249,7 @@ Azure DevOps.
 | `yaar-examples` | "write examples for DEMO-001" |
 | `yaar-wiki` | "publish the wiki of demo" |
 | `yaar-new-rule` | "write a rule that forbids empty catch blocks in demo" |
+| `yaar-rule-check` | "check the rules of demo", "is DEMO-001 a good rule?" |
 | `yaar-rule-discovery` | "find rules in the review comments of demo" |
 | `yaar-review` | "review pull request 42 in demo" |
 | `yaar-review-batch` | "run the open pull requests of demo against the code rules" |

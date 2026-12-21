@@ -77,9 +77,32 @@ clipboard as well – paste it when it is missing. How to change the way it open
 ## What a rule looks like
 
 A rule is a Markdown file `rules/<category>/<name>.md` in the rule repository: a short header with id, title, status,
-model, level, severity and the files it applies to, then the sections Objective, Instructions, Pass when, Fail when and
-Do not flag. You write and change the text like any other file – best together with OpenCode and the YAAR skills. The
+model, level, severity and the files it applies to, then the sections Objective, Instructions, Pass when, Fail when,
+Do not flag and, when needed, Context. You write and change the text like any other file – best together with OpenCode and the YAAR skills. The
 full format: [rules.md](../rules.md).
+
+## What makes a good rule
+
+- **A rule is for judgement.** What can be counted or looked up exactly belongs to an analyzer, dependencies between projects to
+  an architecture test, known vulnerabilities to a scanner: they find every case and cost nothing per pull request. "More than five
+  interfaces" is an analyzer's job; "these interfaces do not belong together" is a rule.
+- **The model sees little.** It gets the changed files that match `applies_to`, with three lines around each change. It can read
+  more files when it knows their path, but it cannot search, list folders or find callers.
+- **Need more? In this order:** widen `applies_to`; put a short fact into Context; name the file to read in
+  Instructions; keep an overview file in the code repository and let the rule read it.
+- **Documentation next to the code** works with a fixed file name: "For each changed file read `docs/README.md` in the same
+  folder; if it is missing, try one folder up, at most three times." Every miss is another round, and after 8 rounds the
+  rule ends with an error.
+- **A rule that reads files** needs a test case from a pull request: a synthetic case does not have those files.
+
+The skills `yaar-new-rule`, `yaar-rule-discovery` and `yaar-gym-improve` ask these questions for you and say when another tool
+fits better.
+
+**Check rules you have:** ask your assistant "check the rules of demo" or "is DEMO-001 a good rule?". The skill `yaar-rule-check` reads
+the rules, compares them with the list above and shows one line per rule, worst first: 🟢 well built, 🟡 could be better, 🔴 cannot
+work like this or belongs to another tool – with the biggest point and the next step. It changes nothing without your yes and
+measures nothing: whether a rule hits shows only the gym. The other skills run the same check at the end, after they wrote or
+changed a rule.
 
 ## Template and categories
 
@@ -95,7 +118,8 @@ The folder `templates/` of the rule repository holds two files that YAAR never r
 it adds an empty section with the id prefix of its rules; it never changes a section you wrote. Above the table the
 page names every category without instructions.
 
-When you ask OpenCode for a new rule, the skill `yaar-new-rule` reads both files, chooses the category whose "Belongs
+When you ask OpenCode for a new rule, the skill `yaar-new-rule` first says whether a rule is the right tool, whether another
+rule already covers it and what the model has to see. Then it reads both files, chooses the category whose "Belongs
 here" fits, takes the next free id of its prefix and writes the rule in English as a draft; if no category fits, it
 proposes a new one and waits for your yes. Command line: `yaar rules template --project demo [--write | --publish]`.
 `yaar rules validate` warns when `templates/rule.md` is older than the rule format, so the skills never write from an
@@ -118,7 +142,9 @@ outdated template.
   each checked against your rules. The button shows the estimate of the comments collected last time.
 - **Candidates** – one table, most comments first: candidate, comments and pull requests, how many were fixed, level,
   category and **Covered by**. A candidate with at least 3 comments in 2 pull requests (`discovery.minComments` and
-  `discovery.minPullRequests`) that no rule covers is ticked; the others are folded under **Single comments**.
+  `discovery.minPullRequests`) that no rule covers is ticked; the others are folded under **Single comments**. When an analyzer, an
+  architecture test or a scanner finds the problem exactly, the line says "Better checked by …" and is not ticked; you
+  can still tick it.
   - **Create N drafts and measure** writes one English draft rule per ticked candidate (`status: draft`, the next free
     id of the category, `sources` "review comments (rule discovery, <date>)") with one synthetic bad and one synthetic
     good case, then measures it in the gym, cheapest model first. Nothing is committed; push it with the rule branch.

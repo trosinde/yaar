@@ -91,6 +91,9 @@ A rule without `status` is a draft, so an existing rule needs a deliberate relea
 | `## Context` | no |
 | `## Examples` | no; written by YAAR, needed for `released` |
 
+`## Context` holds what the model needs and cannot see in the change: paths of files to read, a table, terms. It goes into every
+call, so keep it short; links in it are not opened (decision 128).
+
 Sections may come in any order. Other sections are kept and ignored. Headings inside code blocks do not count.
 
 `## Examples` holds one bad and one good example (`### Bad: …`, `### Good: …`, each file as a code block). YAAR copies

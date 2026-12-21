@@ -19,6 +19,8 @@ the model. Runs the `yaar` command line. Never pushes.
      can be the model for a synthetic case, but never copy code from a real project.
    - Write a small synthetic file with the user: for a bad case code that breaks the rule at one line, for a good case
      code that follows it (ideally close to the bad one). Show it and let the user agree.
+   - When the rule reads a file outside `applies_to`, the synthetic pair is good for the documentation only: say that
+     the rule also needs a case from a pull request to measure the reading.
    - Add it: `yaar gym add-case --project <name> <rule-id> --name "bad: <short name>" --expect finding --file <path in case> --from <local file> --line <n>`
      or `--name "good: <short name>" --expect clean` without `--line`.
 4. **Measure again.** New cases make the last measurement outdated. Ask before measuring (it costs model calls), then

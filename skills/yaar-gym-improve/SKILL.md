@@ -35,7 +35,16 @@ already measures several models (`yaar-gym`).
 1. **Overlap.** Does another rule find the same problem? Compare with the rules of the same category and with the
    `Similar:` line of `yaar gym classify` (costs one model call; ask first). If yes, propose to merge the two rules or
    to retire one (`status: deprecated`, set by the user); the user decides. Do not tune a rule that duplicates another. Stop here when the user agrees.
-2. **Too specific or too general?** Decide from the runs and say which run shows it:
+2. **Does the model see what it needs?** Ask this before you touch the wording; better wording does not help a model that
+   lacks the file. It gets the changed files that match `applies_to` as a diff with three lines around each change, and
+   can read files whose exact path it knows (400 lines per call, 8 rounds); it cannot search or list folders.
+   Signs: the bad case is missed by every model, findings say "cannot tell" or guess, the file of the case does not match
+   `applies_to`, `Fail when` speaks of callers, other classes or a document that no instruction reads. Fix, the cheapest first:
+   widen `applies_to` · put a short fact into `Context` · name the file to read in `Instructions` · an overview file in the
+   code repository. Propose it as a diff. In a synthetic case, files outside `applies_to` cannot be read: then the case is what is
+   missing, add one from a pull request. When only a search through the whole code would help, say that an analyzer
+   or an architecture test fits better and propose to retire the rule.
+2a. **Too specific or too general?** Decide from the runs and say which run shows it:
    - too specific: the rule hangs on names, files or wording the case does not have; misses on the bad case, the
      findings do not mention the problem at all. Fix: describe the core of the problem instead of the single example.
    - too general: findings at the wrong place, vague findings, a finding on a good case (false positive), hits only by
@@ -49,7 +58,8 @@ already measures several models (`yaar-gym`).
    `yaar gym add-case <root> <rule-id> --name "<name>" --expect finding|clean --file <path> --from <local file> [--line <n>]`:
    at least one case that clearly has the problem and, where possible, a similar one without it (`--expect clean`,
    against false positives). Name them `synthetic …`. Synthetic code only, never project data.
-4. **Measure again.** As in `yaar-gym`: ask first with the number of model calls, run `yaar gym measure` in the
+4. **Measure again.** After a change of the rule text first the final check with `yaar-rule-check`; it costs no model call of
+   YAAR. Then as in `yaar-gym`: ask first with the number of model calls, run `yaar gym measure` in the
    foreground, cheapest model first. Show the view before and after. Gate 1 still fails: back to step 2 with the new
    runs, at most three rounds, then let the user decide (go on, retire the rule, change the case).
 5. **Usage statistics**, when the rule was used in reviews: `yaar stats show <root>`. A rule that never finds

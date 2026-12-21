@@ -37,8 +37,10 @@ tool's repository. For one rule with discussion (improving the text, classifying
    4. **It did not pass or was stopped** – the rule stays unchanged. Below the table, in two or three lines:
       **why** (quote the line that says it) and **what would help**, read from the table and the result file
       (`evaluation/results/<rule-id>/…json`, the newest):
-      - `Proposal: none (no model passed gate 1)`: name the bad case with too few ■ for the best model. Help: make
-        `Fail when` and `Instructions` more concrete for that case, or try a stronger model (`--models <id>`).
+      - `Proposal: none (no model passed gate 1)`: name the bad case with too few ■ for the best model. Help:
+        first check whether the model got what it needs – does the file of the case match `applies_to`, does the rule name
+        every file it has to read? If not, that is the cause, and neither wording nor a stronger model helps. If
+        yes: make `Fail when` and `Instructions` more concrete for that case, or try a stronger model (`--models <id>`).
       - □ on a good case (a finding where the code is correct; release then says `gate 2 failed: …`): name the case.
         Help: sharpen `Do not flag` for exactly that situation.
       - `incomplete` or × boxes (`some runs could not reach the model`): quote the failed-run line (status, budget,

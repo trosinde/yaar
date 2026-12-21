@@ -12,7 +12,7 @@ public sealed record ProposedCase(string Name, Expectation Expect, string File, 
 
 /// <summary>What "Improve" proposes for one rule (change add-rule-improve): the diagnosis of the three steps, the rule text
 /// after the change and the change as a diff, and a synthetic case. Kept locally until accepted or rejected.</summary>
-/// <param name="Diagnosis"><c>overlap</c>, <c>too-narrow</c>, <c>too-broad</c>, <c>case</c> or <c>none</c>.</param>
+/// <param name="Diagnosis"><c>overlap</c>, <c>not-seen</c>, <c>too-narrow</c>, <c>too-broad</c>, <c>case</c> or <c>none</c>.</param>
 /// <param name="Overlap">The rule that already finds the same problem; null when none does.</param>
 /// <param name="Evidence">Which case and run shows the diagnosis.</param>
 /// <param name="RuleText">The rule file after the change; null when the text stays.</param>
@@ -25,6 +25,7 @@ public sealed record ImproveProposal(
     public string Step => Diagnosis switch
     {
         "overlap" => "Step 1 · overlap with " + (Overlap ?? "another rule"),
+        "not-seen" => "Step 2 · the model does not see what it needs",
         "too-narrow" => "Step 2 · too narrow",
         "too-broad" => "Step 2 · too broad",
         "case" => "Step 3 · the case is the problem",
@@ -40,8 +41,8 @@ public sealed record ImproveAccepted(string RuleId, int Round, bool RuleChanged,
 
 /// <summary>"Improve" without OpenCode (change add-rule-improve, decision 118): one model call reads the rule, its cases, the
 /// newest gym result, the feedback from reviews and earlier attempts, and goes through the steps of the skill
-/// <c>yaar-gym-improve</c> – overlap with another rule, too narrow or too broad, the case is the problem. The proposal is a diff;
-/// "Accept" writes it, adds the case and records the attempt; then the gym measures again. At most three rounds, then the
+/// <c>yaar-gym-improve</c> – overlap with another rule, the model does not see what it needs, too narrow or
+/// too broad, the case is the problem. The proposal is a diff; "Accept" writes it, adds the case and records the attempt; then the gym measures again. At most three rounds, then the
 /// person decides. Nothing is committed.</summary>
 public sealed class RuleImproveService(YaarEnvironment environment)
 {
@@ -116,10 +117,23 @@ public sealed class RuleImproveService(YaarEnvironment environment)
                     }
                 }
             }
+
+            if (Strings(answer, "context") is { Count: > 0 } context && AddToSection(text, "Context", context) is var withContext && withContext != text)
+            {
+                text = withContext;
+                changed.Add("Context");
+            }
+
+            if (Strings(answer, "appliesTo").Where(g => !g.Contains('"', StringComparison.Ordinal) && !g.Contains('\\', StringComparison.Ordinal)).ToList() is { Count: > 0 } globs
+                && ReplaceAppliesTo(text, globs) is var withGlobs && withGlobs != text)
+            {
+                text = withGlobs;
+                changed.Add("applies_to");
+            }
         }
 
         var diagnosis = Text(answer, "diagnosis").ToLowerInvariant();
-        diagnosis = caseOnly ? "case" : diagnosis is "overlap" or "too-narrow" or "too-broad" or "case" ? diagnosis : "none";
+        diagnosis = caseOnly ? "case" : diagnosis is "overlap" or "not-seen" or "too-narrow" or "too-broad" or "case" ? diagnosis : "none";
         var overlap = Text(answer, "overlap");
         var proposal = new ImproveProposal(
             ruleId, round, now, diagnosis, rules.Rules.Any(r => r.Id == overlap && r.Id != ruleId) ? overlap : null,
@@ -224,7 +238,13 @@ public sealed class RuleImproveService(YaarEnvironment environment)
 
     private static string Prompt(bool caseOnly) =>
         "You improve a code review rule that does not pass its test cases in the gym. Go through three steps and stop at the first "
-        + "that applies. Step 1 overlap: another rule of the list finds the same problem; then name it and change nothing. Step 2: the "
+        + "that applies. Step 1 overlap: another rule of the list finds the same problem; then name it and change nothing. Step 2: first "
+        + "ask whether the model that checks the rule sees what it needs. It gets the changed files that match applies_to as a diff with "
+        + "three lines around each change and nothing else; it can read a file with read_file when it is part of the change or the rule "
+        + "names its path; it cannot search. If something is missing, the diagnosis is not-seen: say in instructions which file to read "
+        + "with read_file, add to context what it cannot know (lines are added, none is removed; write <path: what it holds> for a path "
+        + "you do not know), or return the whole new appliesTo list. If no reading helps because the whole code base is needed, say in "
+        + "the summary that an analyzer or an architecture test fits better. Otherwise the "
         + "rule is too narrow (it hangs on names, files or wording the case does not have; it misses the bad case) or too broad "
         + "(findings at the wrong place, vague findings, findings on a good case); several feedback reasons alike are one missing "
         + "\"Do not flag\". Then rewrite only the sections Instructions, Fail when and Do not flag. Step 3: the case is the problem; "
@@ -232,9 +252,9 @@ public sealed class RuleImproveService(YaarEnvironment environment)
         + "name a person, a project or a real file; the code of a case is invented. Feedback may link pages you cannot open: never "
         + "guess what they say, and name in the evidence the links you did not read. "
         + (caseOnly ? "Only step 3 now: the rule text stays as it is, propose one case. " : "")
-        + "Answer only with JSON: {\"diagnosis\":\"overlap|too-narrow|too-broad|case|none\",\"overlap\":\"<rule id or null>\","
+        + "Answer only with JSON: {\"diagnosis\":\"overlap|not-seen|too-narrow|too-broad|case|none\",\"overlap\":\"<rule id or null>\","
         + "\"evidence\":\"<which case and run shows it>\",\"summary\":\"<one or two sentences>\",\"instructions\":[\"…\"] or null,"
-        + "\"fail\":[\"…\"] or null,\"doNotFlag\":[\"…\"] or null,\"case\":{\"name\":\"synthetic …\",\"expect\":\"finding|clean\","
+        + "\"fail\":[\"…\"] or null,\"doNotFlag\":[\"…\"] or null,\"context\":[\"…\"] or null,\"appliesTo\":[\"<glob>\"] or null,\"case\":{\"name\":\"synthetic …\",\"expect\":\"finding|clean\","
         + "\"file\":\"<invented path>\",\"line\":<number or null>,\"code\":\"<the file>\"} or null}.";
 
     /// <summary>What the model reads: the rule file, its cases, the newest result, feedback, earlier attempts, the other rules
@@ -270,6 +290,10 @@ public sealed class RuleImproveService(YaarEnvironment environment)
                 var lines = caseFile.Content.Split('\n');
                 text.Append("```").Append(caseFile.Path).Append('\n').Append(string.Join('\n', lines.Take(MaxCodeLines)))
                     .Append(lines.Length > MaxCodeLines ? "\n…" : "").Append("\n```\n");
+                if (!Glob.Matches(rule.AppliesTo, caseFile.Path))
+                {
+                    text.Append("(does not match applies_to: the model never got this file)\n");
+                }
             }
 
             if (testCase.PullRequest is not null)
@@ -363,6 +387,67 @@ public sealed class RuleImproveService(YaarEnvironment environment)
         var end = lines.FindIndex(start + 1, l => l.StartsWith("## ", StringComparison.Ordinal));
         var after = end < 0 ? [] : lines.Skip(end);
         return string.Join('\n', lines.Take(start).Append(body.TrimEnd('\n')).Append("").Concat(after));
+    }
+
+    /// <summary>Adds <paramref name="items"/> at the end of a section and keeps what stands there (a table of paths, for
+    /// example); a missing section is added before "Finding". Items that stand there already are left out.</summary>
+    internal static string AddToSection(string text, string heading, List<string> items)
+    {
+        var lines = text.Split('\n').ToList();
+        var start = lines.FindIndex(l => l.TrimEnd() == "## " + heading);
+        if (start < 0)
+        {
+            return ReplaceSection(text, heading, items);
+        }
+
+        var next = lines.FindIndex(start + 1, l => l.StartsWith("## ", StringComparison.Ordinal));
+        var end = next < 0 ? lines.Count : next;
+        var known = lines.Skip(start).Take(end - start).Select(l => l.Trim()).ToHashSet(StringComparer.Ordinal);
+        var added = items.Select(i => "- " + i).Where(i => !known.Contains(i)).ToList();
+        if (added.Count == 0)
+        {
+            return text;
+        }
+
+        while (end > start + 1 && lines[end - 1].Trim().Length == 0)
+        {
+            end--;
+        }
+
+        // A list after a table or a paragraph needs an empty line.
+        var gap = lines[end - 1].StartsWith("- ", StringComparison.Ordinal) ? Array.Empty<string>() : [""];
+        lines.InsertRange(end, gap.Concat(added));
+        return string.Join('\n', lines);
+    }
+
+    /// <summary>Replaces the list <c>applies_to</c> of the front matter, or adds it.</summary>
+    internal static string ReplaceAppliesTo(string text, List<string> globs)
+    {
+        var lines = text.Split('\n').ToList();
+        var end = lines.FindIndex(1, l => l.TrimEnd() == "---");
+        if (lines[0].TrimEnd() != "---" || end < 0)
+        {
+            return text;
+        }
+
+        var at = lines.FindIndex(l => l.StartsWith("applies_to:", StringComparison.Ordinal));
+        if (at < 0 || at > end)
+        {
+            at = end;
+        }
+        else
+        {
+            var after = at + 1;
+            while (after < end && (lines[after].StartsWith(' ') || lines[after].StartsWith('-')))
+            {
+                after++;
+            }
+
+            lines.RemoveRange(at, after - at);
+        }
+
+        lines.InsertRange(at, globs.Select(g => "  - \"" + g + "\"").Prepend("applies_to:"));
+        return string.Join('\n', lines);
     }
 
     /// <summary>A line diff: removed lines with "- ", added lines with "+ ", two lines of context around each change.</summary>

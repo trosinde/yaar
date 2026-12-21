@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using System.Text.Unicode;
 using Yaar.Core;
@@ -30,9 +31,20 @@ public enum CandidateKind
 /// <param name="CoveredBy">Id of the rule that already checks it; null for a new problem.</param>
 /// <param name="PullRequests">Distinct pull requests of its comments.</param>
 /// <param name="Fixed">Comments whose thread was fixed or closed.</param>
+/// <param name="BetterTool">What finds the problem exactly and without a model, e.g. <c>an analyzer</c> (change
+/// sharpen-rule-writing); null when a rule fits, and in analyses kept from before.</param>
 public sealed record CommentCandidate(
     string Key, string Title, string Problem, string Category, string Level, string? CoveredBy, IReadOnlyList<int> Comments,
-    int PullRequests, int Fixed, CandidateKind Kind);
+    int PullRequests, int Fixed, CandidateKind Kind, string? BetterTool = null)
+{
+    /// <summary>The problem, and what fits better than a rule; the person decides.</summary>
+    [JsonIgnore]
+    public string Explanation => BetterTool is null ? Problem : Problem + " Better checked by " + BetterTool + " than by a rule.";
+
+    /// <summary>Ticked when the list opens: a new problem that needs judgement.</summary>
+    [JsonIgnore]
+    public bool Suggested => Kind == CandidateKind.New && BetterTool is null;
+}
 
 /// <summary>Result of an analysis, kept as <c>candidates.json</c> next to the comments until the next analysis.</summary>
 /// <param name="Problems">Comments the model read as a problem (questions, praise and noise are left out).</param>
@@ -196,7 +208,7 @@ public sealed partial class CommentAnalysisService(YaarEnvironment environment)
         }
 
         // 2. Group equal problems per category.
-        var groups = new List<(string Title, string Problem, string Category, List<int> Comments)>();
+        var groups = new List<(string Title, string Problem, string Category, List<int> Comments, string? BetterTool)>();
         var categories = read.GroupBy(r => r.Value.Category, StringComparer.Ordinal).OrderBy(g => g.Key, StringComparer.Ordinal).ToList();
         for (var c = 0; c < categories.Count; c++)
         {
@@ -217,12 +229,12 @@ public sealed partial class CommentAnalysisService(YaarEnvironment environment)
                 if (members.Count > 0)
                 {
                     var title = OneLine(Text(item, "title"));
-                    groups.Add((title.Length > 0 ? title : read[members[0]].Problem, OneLine(Text(item, "problem")), category.Key, members));
+                    groups.Add((title.Length > 0 ? title : read[members[0]].Problem, OneLine(Text(item, "problem")), category.Key, members, BetterTool(Text(item, "tool"))));
                 }
             }
 
             // A problem the model forgot stays a candidate of its own.
-            groups.AddRange(left.Order().Select(i => (read[i].Problem, read[i].Problem, category.Key, new List<int> { i })));
+            groups.AddRange(left.Order().Select(i => (read[i].Problem, read[i].Problem, category.Key, new List<int> { i }, (string?)null)));
         }
 
         // 3. Check against the rules and the thresholds; leave out what was skipped before.
@@ -230,7 +242,7 @@ public sealed partial class CommentAnalysisService(YaarEnvironment environment)
         var settings = rules.Config.Discovery;
         var candidates = new List<CommentCandidate>();
         var left0 = 0;
-        foreach (var (title, problem, category, members) in groups)
+        foreach (var (title, problem, category, members, betterTool) in groups)
         {
             if (skipped.Contains(Normalize(title)))
             {
@@ -249,7 +261,7 @@ public sealed partial class CommentAnalysisService(YaarEnvironment environment)
                 : members.Count >= settings.MinComments && pullRequests >= settings.MinPullRequests ? CandidateKind.New
                 : CandidateKind.Rare;
             candidates.Add(new CommentCandidate("", title, problem.Length > 0 ? problem : read[members[0]].Problem, category, level, coveredBy,
-                [.. members.Order()], pullRequests, fixedCount, kind));
+                [.. members.Order()], pullRequests, fixedCount, kind, betterTool));
         }
 
         var ordered = candidates
@@ -432,13 +444,32 @@ public sealed partial class CommentAnalysisService(YaarEnvironment environment)
     private const string GroupPrompt =
         "You get problems found in review comments, all of one category. Merge problems that mean the same into one candidate for a "
         + "code review rule. Answer only with JSON: {\"candidates\":[{\"title\":\"<short English title of a rule, at most 8 words>\","
-        + "\"problem\":\"<one English sentence>\",\"comments\":[<numbers>]}]}. Every number appears in exactly one candidate.";
+        + "\"problem\":\"<one English sentence>\",\"comments\":[<numbers>],\"tool\":\"rule|analyzer|architecture test|scanner\"}]}. Every "
+        + "number appears in exactly one candidate. tool: rule when the problem needs judgement about the changed code. analyzer when it can "
+        + "be counted or looked up exactly (number of members or interfaces, naming patterns, missing attributes, unused code). "
+        + "architecture test for dependencies between projects, namespaces or classes and for cycles. scanner for known vulnerabilities "
+        + "and secrets in the repository.";
+
+    /// <summary>The tool of an answer in words; null for "rule" and for anything unknown.</summary>
+    private static string? BetterTool(string tool) => tool.ToLowerInvariant() switch
+    {
+        "analyzer" => "an analyzer",
+        "architecture test" => "an architecture test",
+        "scanner" => "a scanner",
+        _ => null,
+    };
 
     private static string DraftPrompt(YaarConfig config) =>
-        "You write a code review rule in English from review comments. The rule checks the added and changed lines of a pull request. "
+        "You write a code review rule in English from review comments. The model that checks the rule gets the changed files that match "
+        + "appliesTo as a diff with three lines around each change and nothing else. It can read a file with read_file when it is part of the "
+        + "change or the rule names its path; it cannot search. So: one concern per rule. appliesTo as narrow as possible, both sides when "
+        + "two files must fit together. When the changed lines are not enough, one instruction says: Read the whole file with read_file. "
+        + "fail points to one line and can be decided from what the model sees. doNotFlag names what looks similar and is fine. context "
+        + "holds only what the model needs and cannot see, else null; for a file outside the change write <path: what it holds>, the person "
+        + "fills it in. Never count or check dependencies between projects: an analyzer or a test does that. "
         + "Never name a person, a project, a company or a real file. Answer only with JSON: {\"title\":\"<at most 8 words>\","
         + "\"objective\":\"<two sentences: what and why>\",\"instructions\":[\"<what to check>\"],\"pass\":[\"<when the change passes>\"],"
-        + "\"fail\":[\"<when it fails>\"],\"doNotFlag\":[\"<what not to report>\"],\"appliesTo\":[\"<glob of files, e.g. **/*.cs>\"],"
+        + "\"fail\":[\"<when it fails>\"],\"doNotFlag\":[\"<what not to report>\"],\"context\":[\"<what the model cannot see>\"] or null,\"appliesTo\":[\"<glob of files, e.g. **/*.cs>\"],"
         + "\"level\":\"<" + string.Join("|", config.Levels.Select(l => l.Id)) + ">\",\"severity\":\"critical|major|minor\","
         + "\"bad\":{\"file\":\"<invented path>\",\"line\":<line of the problem>,\"code\":\"<a short invented file that breaks the rule>\"},"
         + "\"good\":{\"file\":\"<invented path>\",\"code\":\"<the same file done right>\"}}. The code is synthetic, never copied from a comment.";
@@ -515,6 +546,11 @@ public sealed partial class CommentAnalysisService(YaarEnvironment environment)
         if (Strings(answer, "doNotFlag") is { Count: > 0 } exceptions)
         {
             Section(text, "Do not flag", exceptions, "");
+        }
+
+        if (Strings(answer, "context") is { Count: > 0 } context)
+        {
+            Section(text, "Context", context, "");
         }
 
         text.Append("## Finding\n\nEach finding contains the affected file and line, the violated principle, the source and a recommended fix.\n");

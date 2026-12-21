@@ -45,6 +45,8 @@ public sealed class RuleTemplateTests : IDisposable
         Assert.StartsWith(RuleTemplates.Marker, File.ReadAllText(Template), StringComparison.Ordinal);
         Assert.Contains("status: draft", File.ReadAllText(Template), StringComparison.Ordinal);
         Assert.Contains("## Fail when", File.ReadAllText(Template), StringComparison.Ordinal);
+        Assert.Contains("## Context", File.ReadAllText(Template), StringComparison.Ordinal);
+        Assert.Contains("read_file", File.ReadAllText(Template), StringComparison.Ordinal);
         var sections = RuleTemplates.Categories(File.ReadAllText(Categories));
         Assert.Equal(categories, sections.Keys.Order(StringComparer.Ordinal));
         Assert.Contains("- ID prefix: DEMO", sections[categories[0]], StringComparison.Ordinal);

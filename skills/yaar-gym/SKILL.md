@@ -16,6 +16,8 @@ command line. Never pushes; never writes project data into this tool's repositor
    (`expect: finding`) and one good case (`expect: clean`). If one is missing, write a small synthetic one with the
    user, or add a file with
    `yaar gym add-case <root> <rule-id> --name "<name>" --expect clean|finding --file <path> --from <local file> [--line <n>]`.
+   When the rule tells the model to read a file outside `applies_to`, at least one case must come from a pull request: in a
+   synthetic case that file does not exist, so the gym would not show whether reading works. Say so when it is missing.
 2. **Measure.** `yaar gym measure <root> <rule-id>` (the model set of `yaar.json` plus the rule's model; `--models a,b`
    to compare others). Run it in the foreground, never in the background: it prints one progress line per model call
    (`[7/40] model · case · run 3/5 · hit · 2.1 s · about 2 min left`), so the user sees it move. By default the
@@ -27,12 +29,14 @@ command line. Never pushes; never writes project data into this tool's repositor
    seconds or when the user asks; it has one row per measurement with progress, time left and state. When one is
    finished, show the end of its output file (the view).
 3. **Improve when gate 1 fails.** Look at the missed runs in the result file (`evaluation/results/<rule-id>/…json`),
-   propose a concrete change to the rule text (Instructions, Fail when, Do not flag), let the user decide, then measure
+   ask first whether the model saw what it needs (`applies_to`, `Context`, files named in `Instructions`), then
+   propose a concrete change to the rule text (Instructions, Fail when, Do not flag, Context, `applies_to`), let the user decide, then measure
    again. A finding on a good case is a false positive: sharpen `Do not flag`.
-   For more than a quick fix, use `yaar-gym-improve` (overlap, too specific or too general, synthetic cases).
+   For more than a quick fix, use `yaar-gym-improve` (overlap, what the model sees, too specific or too general, synthetic cases).
 4. **Classify.** `yaar gym classify <root> <rule-id>`. Show the proposed level and severity, the reason and the similar
    rules. Ask the user to confirm or change them.
-5. **Release.** Ask for the status: `observe` (local only, for complex rules first) or `released`. Then
+5. **Release.** For a rule not checked in this session run `yaar-rule-check` first and show its open points; the user decides whether
+   they stop the release. Ask for the status: `observe` (local only, for complex rules first) or `released`. Then
    `yaar gym release <root> <rule-id> --status <status> --level <level> --severity <severity>`. It checks gate 1 and
    gate 2, writes the rule's `## Examples` from its synthetic bad and good case and commits the rule file and the result
    file locally. `released` needs both synthetic cases with code; when one is missing, use `yaar-examples`. Report the
