@@ -5,4 +5,5 @@
 - [x] 1.3 "Improve" with the cause "not seen", `Context` and `applies_to`. Verify: `RuleImproveServiceTests.A_model_that_does_not_see_enough_gets_context_files_and_an_instruction_to_read`, `Context_keeps_what_stands_there_and_applies_to_is_replaced_or_added`.
 - [x] 1.4 Seven skills. Verify: reading against the best practices; `openspec validate sharpen-rule-writing --strict`.
 - [x] 1.5 Skill `yaar-rule-check`, called by five skills. Verify: `SetupCommandTests.Setup_installs_skills_and_writes_settings_and_project`.
-- [x] 1.6 Docs: `docs/manual/06-rules.md`, `docs/manual/07-gym.md`, `docs/manual/13-command-line.md`, `docs/rules.md`, decision 128, roadmap. Verify: `build/check-docs.py`.
+- [x] 1.6 Back to draft: `yaar gym release --status draft`, used by `yaar-rule-check`; red stops release and batch. Verify: `GymReleaseTests.A_running_rule_can_always_go_back_to_draft`.
+- [x] 1.7 Docs: `docs/manual/06-rules.md`, `docs/manual/07-gym.md`, `docs/manual/13-command-line.md`, `docs/manual/15-reference.md`, `docs/rules.md`, `docs/gym.md`, decision 128, roadmap. Verify: `build/check-docs.py`.

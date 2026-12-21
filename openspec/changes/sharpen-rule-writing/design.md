@@ -10,4 +10,7 @@
 - **D6 One list, one place.** The checklist for a finished rule stands in `yaar-rule-check`; the others call it. It is a skill and no
   command: every point needs judgement, the exact part is `yaar rules validate`. It needs no model call of YAAR.
 - **D7 No finding without a quote.** A check that always finds something is ignored soon.
-- **D8 Not measured.** Whether the prompts lead to better rules shows in the gym of a team, not in the tests (decision 127).
+- **D8 Red goes back to draft, locally.** A rule that cannot work should not comment on pull requests. The verdict comes from a language
+  model, so it needs a quote, only red counts, and nothing is committed: the push stays with the person. An old measurement
+  stays valid when only the status changed, so red also stops a release and the batch; else the rule would come straight back.
+- **D9 Not measured.** Whether the prompts lead to better rules shows in the gym of a team, not in the tests (decision 127).

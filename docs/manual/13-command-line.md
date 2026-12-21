@@ -145,6 +145,7 @@ yaar gym classify --project demo DEMO-001      propose level and severity (one m
 yaar gym release --project demo DEMO-001 --severity major
 yaar gym release --project demo DEMO-001 --status released
 yaar gym release --project demo DEMO-001 --status observe     demote
+yaar gym release --project demo DEMO-001 --status draft       back to draft
 ```
 
 The release goes to the rule branch through a pull request that completes by itself, as the gym results do;

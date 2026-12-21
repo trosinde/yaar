@@ -43,7 +43,7 @@ internal static class CommandLine
                 yaar gym show <root> <rule-id> [--list]
                                  [--models-file <file>] [--cache <dir>]
                 yaar gym classify <root> <rule-id> [--model <id>] [--models-file <file>]
-                yaar gym release <root> <rule-id> [--status observe|released] [--model <id>] [--level <id>]
+                yaar gym release <root> <rule-id> [--status draft|observe|released] [--model <id>] [--level <id>]
                                  [--severity critical|major|minor] [--no-commit] [--no-push]
                 yaar gym add-case <root> <rule-id> --name <name> --expect finding|clean --file <path in case>
                                  --from <local file> [--line <n>]

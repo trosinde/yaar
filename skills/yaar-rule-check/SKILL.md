@@ -5,8 +5,8 @@ description: Check existing YAAR rules against the best practices without measur
 
 # YAAR rule check
 
-Reads rules and judges them against one list. Changes nothing by itself, asks no model through YAAR, never commits or pushes. Talk
-in the user's language; proposed rule text is English.
+Reads rules and judges them against one list. Asks no model through YAAR, never commits or pushes. The only thing it
+changes by itself: a rule that fails the check goes back to `draft` (step 6). Talk in the user's language; proposed rule text is English.
 
 Two uses, same list:
 
@@ -33,14 +33,24 @@ Two uses, same list:
    Result is 🔴 when a point is wrong, 🟡 when one is weak, 🟢 otherwise. For one rule list only its points that are not ok, each
    with the quote, the reason in one sentence and the change as a diff.
    Next step is one of: nothing · change the text · add a case · replace by <tool> · merge with <rule>.
-6. **Change** only what the user agreed to, only the sections it concerns. Changing the text makes the last measurement outdated: say
+6. **Red goes back to draft.** For every 🔴 rule with status `observe` or `released`, without asking:
+   `yaar gym release --project <name> <rule-id> --status draft --no-commit`. Only for a point that is wrong and quoted from the
+   rule; never for 🟡, never for an open question. A draft stays a draft, a `deprecated` rule is not touched. A rule with a format error
+   cannot be set, and YAAR does not run it anyway: say so. Then list the rules taken back, each with its old status, the
+   quote and the reason, and say: this is a local change, it counts for the team only after the user's push, and
+   `git diff` shows it. If the user disagrees with a verdict, restore that rule's old status line in the file and nothing else.
+7. **Change the text** only where the user agreed to, only the sections it concerns. Changing the text makes the last measurement outdated: say
    so, and for a `released` or `observe` rule recommend to measure it again (`yaar-gym`) before the change is pushed.
 
 ## The list
 
+Only points 1 and 3 can be **wrong**, because only they mean that the rule cannot do its job or belongs elsewhere; the other points are at
+most **weak**.
+
 1. **Right tool.** Would an analyzer (count, naming pattern, missing attribute, forbidden call), an architecture test (dependencies
    between projects, namespaces, classes; cycles), a scanner (vulnerable packages, secrets in the repository) or the formatter decide it
-   exactly? Then the point is wrong: name the tool, and the part that needs judgement and could stay a rule.
+   exactly? Then the point is wrong: name the tool, and the part that needs judgement and could stay a rule. Exception: the rule
+   says itself that it bridges the time until that tool exists – then it is weak.
 2. **One concern.** `Fail when` describes one problem, not several joined by "and". No other rule finds the same.
 3. **The model sees it.** It gets the changed files that match `applies_to` as a diff with three lines around each change. It reads
    other files only with their exact path, 400 lines per call, at most 8 rounds; it cannot search, list folders or find callers. Go through
@@ -58,7 +68,8 @@ Two uses, same list:
 
 ## Rules
 
-- Never change `status`, `model`, `level` or `severity`; retiring a rule is the user's own edit.
+- Never change `model`, `level` or `severity`, and `status` only as in step 6; retiring a rule is the user's own edit. The way back up is
+  always the same: improve, check again, measure, release.
 - The check says whether a rule is well built, not whether it hits. That shows only the gym; say so when the result is 🟢.
 - When you wrote the rule in this session, judge it as if somebody else had: read the file again instead of trusting what you meant.
 - If a command reports that the rule folder is on another branch, tell the user to switch it; never switch it yourself.

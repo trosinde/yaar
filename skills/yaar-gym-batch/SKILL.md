@@ -21,6 +21,8 @@ tool's repository. For one rule with discussion (improving the text, classifying
    much lower, because the cheapest model runs first and the next only when it fails. Ask once: start? After the yes,
    do not ask again until the batch is done.
 4. **Per rule, in order:**
+   0. **Check.** `yaar-rule-check` as final check, without questions. 🔴: neither measure nor release it, note the quoted point and go
+      on – an older measurement that passed does not count for a rule that cannot work. 🟡 and 🟢: go on.
    1. **Measure.** If **Measured** already shows `✓ <model>` (a model passed before), try the release first
       (step 3) and measure only when it is refused as `measurement is older than …`. Otherwise
       `yaar gym measure --project <name> <rule-id>`. Run it in the foreground, never in the background; it prints
@@ -51,7 +53,7 @@ tool's repository. For one rule with discussion (improving the text, classifying
       Do not change the rule text in the batch; the user improves it later with `yaar-gym`.
    5. Go straight on to the next rule.
 5. **Summary.** One table: `#`, `Rule`, `Result` (observe with <model> / no model passed / incomplete / refused: … /
-   skipped: add cases), `Why / what would help` (the short reason from step 4.4, empty when released), `Commit`. Then:
+   skipped: add cases / skipped: failed the check), `Why / what would help` (the short reason from step 4.4, empty when released), `Commit`. Then:
    - rules that did not pass: improve them one by one with `yaar-gym`;
    - push the rule repository yourself (`git push`), so the others get the released rules;
    - `yaar rules list --project <name>` shows the new states.

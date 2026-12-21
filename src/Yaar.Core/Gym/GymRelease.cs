@@ -51,13 +51,14 @@ public sealed record ReleaseOutcome(string RuleFile, string ResultFile, string M
 /// <summary>Releases a rule: gates, front matter, commit in the rule repository (design D2, D4, D5).</summary>
 public sealed class GymRelease(GitRunner git)
 {
-    /// <summary>Releases <paramref name="ruleId"/> as <paramref name="status"/> (observe or released).</summary>
+    /// <summary>Releases <paramref name="ruleId"/> as <paramref name="status"/> (observe or released), or takes it back to
+    /// observe or draft.</summary>
     public ReleaseOutcome Release(string root, string ruleId, RuleStatus status, string? model, string? level, Severity? severity, bool commit)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(root);
-        if (status is not (RuleStatus.Observe or RuleStatus.Released))
+        if (status is not (RuleStatus.Draft or RuleStatus.Observe or RuleStatus.Released))
         {
-            throw new ArgumentException("status must be observe or released", nameof(status));
+            throw new ArgumentException("status must be draft, observe or released", nameof(status));
         }
 
         var rules = RuleLoader.Load(root);
@@ -69,9 +70,14 @@ public sealed class GymRelease(GitRunner git)
                 $"unknown level '{level}'; configured: {string.Join(", ", rules.Config.Levels.Select(l => l.Id))}");
         }
 
-        if (rule.Status == RuleStatus.Released && status == RuleStatus.Observe)
+        if (status == RuleStatus.Draft && rule.Status is not (RuleStatus.Observe or RuleStatus.Released))
         {
-            return Demote(root, rule, level, severity, commit);
+            throw new InvalidOperationException($"{ruleId} is not observe or released; nothing to take back to draft");
+        }
+
+        if (status == RuleStatus.Draft || (rule.Status == RuleStatus.Released && status == RuleStatus.Observe))
+        {
+            return Demote(root, rule, status, level, severity, commit);
         }
 
         var result = GymResults.Latest(root, ruleId);
@@ -123,9 +129,9 @@ public sealed class GymRelease(GitRunner git)
         return new ReleaseOutcome(rule.RelativePath, result.RelativePath, stored.Id, inGit, message);
     }
 
-    /// <summary>Back from released to observe: always allowed, without measurement and gates, because it takes the rule
-    /// out of the pipeline and out of automatic comments. Only status (and level or severity, if given) change.</summary>
-    private ReleaseOutcome Demote(string root, Rule rule, string? level, Severity? severity, bool commit)
+    /// <summary>Back from released to observe, or from either to draft: always allowed, without measurement and gates, because
+    /// it takes the rule out of the pipeline and out of automatic comments. Only status (and level or severity, if given) change.</summary>
+    private ReleaseOutcome Demote(string root, Rule rule, RuleStatus status, string? level, Severity? severity, bool commit)
     {
         var inGit = commit && git.Run(root, "rev-parse", "--is-inside-work-tree").Output == "true";
         if (commit && !inGit)
@@ -139,7 +145,7 @@ public sealed class GymRelease(GitRunner git)
         }
 
         var file = Path.Join(root, rule.RelativePath);
-        var fields = new List<(string, string)> { ("status", "observe") };
+        var fields = new List<(string, string)> { ("status", Name(status)) };
         if (level is not null)
         {
             fields.Add(("level", level));
@@ -151,7 +157,7 @@ public sealed class GymRelease(GitRunner git)
         }
 
         File.WriteAllText(file, RuleFileWriter.SetFields(File.ReadAllText(file), fields));
-        var message = $"Demote {rule.Id} to observe";
+        var message = $"Demote {rule.Id} to {Name(status)}";
         if (inGit)
         {
             git.Check(root, "add", "--", rule.RelativePath);
@@ -161,7 +167,12 @@ public sealed class GymRelease(GitRunner git)
         return new ReleaseOutcome(rule.RelativePath, "", rule.Model, inGit, message);
     }
 
-    private static string Name(RuleStatus status) => status == RuleStatus.Released ? "released" : "observe";
+    private static string Name(RuleStatus status) => status switch
+    {
+        RuleStatus.Released => "released",
+        RuleStatus.Draft => "draft",
+        _ => "observe",
+    };
 }
 
 

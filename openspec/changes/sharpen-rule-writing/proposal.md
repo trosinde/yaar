@@ -16,11 +16,12 @@ nobody asked whether an analyzer fits better; "Improve" changed the wording even
 - "Improve" (skill and built-in) first asks whether the model sees what it needs; it may add to `Context` and change `applies_to`.
 - A rule that reads files outside `applies_to` needs a case from a pull request (`yaar-gym`, `yaar-examples`, `yaar-new-rule`).
 - New skill `yaar-rule-check`: checks existing rules against the same list, as entry check (one rule, a category, all) and as final
-  check that the other skills call after they wrote or changed a rule.
+  check that the other skills call after they wrote or changed a rule. A rule that fails goes back to draft, locally.
+- `yaar gym release --status draft` takes an `observe` or `released` rule back to draft without a measurement.
 
 ## Impact
 
-- Specs: rule-check (new), rule-templates, rule-discovery, rule-improvement, gym-improve.
+- Specs: rule-check (new), gym-release, rule-templates, rule-discovery, rule-improvement, gym-improve.
 - Code: `RuleTemplates`, `CommentAnalysisService`, `RuleImproveService`, candidate lists of manager, YAAR Web and command line.
 - Skills: seven of the twelve, and one new. Rules that exist do not change; the template is updated with "Update template".
 - Decision 128.

@@ -30,7 +30,7 @@
 | `yaar gym status [<root>]` | running and recent measurements |
 | `yaar gym show <root> <rule> [--list]` | last or all results |
 | `yaar gym classify <root> <rule> [--model <id>]` | propose level and severity |
-| `yaar gym release <root> <rule> [--status observe\|released] [--model <id>] [--level <id>] [--severity critical\|major\|minor] [--no-commit] [--no-push]` | release or demote; through a pull request into the rule branch unless `--no-push` (then a local commit) |
+| `yaar gym release <root> <rule> [--status draft\|observe\|released] [--model <id>] [--level <id>] [--severity critical\|major\|minor] [--no-commit] [--no-push]` | release or demote; through a pull request into the rule branch unless `--no-push` (then a local commit) |
 | `yaar gym add-case <root> <rule> --name <n> --expect finding\|clean --file <path> --from <file> [--line <n>]` | add a test case from a local file |
 | `yaar review prs --repo <url>` | open pull requests into the target branch |
 | `yaar review run <root> --repo <url> --pr <id> [--rule <id> \| [--category <name>] [--status observe\|released] [--set <name>]]` | run the rules (chapter 8) |

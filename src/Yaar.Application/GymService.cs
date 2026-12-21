@@ -274,7 +274,7 @@ public sealed class GymService(YaarEnvironment environment)
     public ReleaseOutcome Release(string root, string ruleId, RuleStatus status, string? model, string? level, Severity? severity, bool commit)
     {
         var rule = RuleLoader.Load(root).Rules.FirstOrDefault(r => r.Id == ruleId);
-        var demote = rule?.Status == RuleStatus.Released && status == RuleStatus.Observe;
+        var demote = status == RuleStatus.Draft || (rule?.Status == RuleStatus.Released && status == RuleStatus.Observe);
         if (rule is null || demote)
         {
             return new GymRelease(_environment.Git).Release(root, ruleId, status, model, level, severity, commit);

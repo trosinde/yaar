@@ -35,8 +35,8 @@ command line. Never pushes; never writes project data into this tool's repositor
    For more than a quick fix, use `yaar-gym-improve` (overlap, what the model sees, too specific or too general, synthetic cases).
 4. **Classify.** `yaar gym classify <root> <rule-id>`. Show the proposed level and severity, the reason and the similar
    rules. Ask the user to confirm or change them.
-5. **Release.** For a rule not checked in this session run `yaar-rule-check` first and show its open points; the user decides whether
-   they stop the release. Ask for the status: `observe` (local only, for complex rules first) or `released`. Then
+5. **Release.** For a rule not checked in this session run `yaar-rule-check` first. 🔴 stops the release, also when the measurement
+   passed; go to step 3. 🟡 is shown, the user decides. Ask for the status: `observe` (local only, for complex rules first) or `released`. Then
    `yaar gym release <root> <rule-id> --status <status> --level <level> --severity <severity>`. It checks gate 1 and
    gate 2, writes the rule's `## Examples` from its synthetic bad and good case and commits the rule file and the result
    file locally. `released` needs both synthetic cases with code; when one is missing, use `yaar-examples`. Report the
