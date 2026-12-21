@@ -128,7 +128,7 @@ to this list in the same pull request; the test fails for a screen that is not l
 | `Views/ToDoPageView.xaml` | To do (board "To do" of "YAAR Navigation") |
 | `Views/PlannedPageView.xaml` | To do · no project, pages that come later |
 | `Views/PullRequestsPageView.xaml` | Review · open pull requests; with a YAAR server "Sync" with the last sync, column "Shared" with "Share now" (change add-review-results-sync) |
-| `Views/FindingQueueView.xaml` | Review · triage |
+| `Views/FindingQueueView.xaml` | Review · triage (board "PRDetail"): bar of the pull request below the title with "Rules in this review" and "Report a missed problem …" as side panels; the finding once with one comment field for Post, Wrong and Skip, no drop-down and no fold-out (change change-finding-decision-area) |
 | `Views/RunReviewView.xaml` | Review · run review |
 | `Views/LastRunPageView.xaml` | Review · last run |
 | `Views/RulesPageView.xaml` | Train · rules |
@@ -155,6 +155,8 @@ to this list in the same pull request; the test fails for a screen that is not l
 | `Views/SettingsTransferView.xaml` | part: Settings › Export and import, cards as in the other sections (decision 88) |
 | `Views/ReviewTransferView.xaml` | part: Settings › Export and import › Review results, below the settings and apart by a line: export (project, reviewed since, warning about code quotes) and import with the preview new / newer / same / older / not possible (change add-review-transfer, decision 124) |
 | `Views/BusyBar.xaml` | component: wait indicator of a page |
+| `Views/MarkdownEditor.xaml` | component: Markdown editor for a comment on AvalonEdit – buttons Link, Bold, List, Code above, input colours and focus border, preview below while the text has formatting (change change-finding-decision-area) |
+| `Views/MissedProblemPanel.xaml` | part: side panel "Report a missed problem …" on Review · triage and Open pull requests (change change-finding-decision-area) |
 | `Views/ModelAccessHint.xaml` | component: line "No model access …" with "Set up model access" on To do, Rules, Gym and Open pull requests (decision 87) |
 | `Views/JobRing.xaml` | component: jobs ring |
 
@@ -182,7 +184,7 @@ Benutzerverwaltung".
 | `Components/Pages/Todo.razor` | To do (board "To do" of "YAAR Navigation"), blocks Review and Train with the rules ready for released; card "Today" for admins of the project |
 | `Components/Pages/Review.razor` | Arbeiten · Review im Web: open pull requests, "Review selected" only for admins of the project, estimate card with "Start" before the jobs |
 | `Components/Pages/LastRun.razor` | Review · last run (as in the manager) |
-| `Components/Pages/Findings.razor` | Review · going through findings: Post, Wrong with a reason, Skip; "Report a missed problem" |
+| `Components/Pages/Findings.razor` | Review · going through findings: bar of the pull request with the rules of the review and "Report a missed problem …"; one comment text area per finding with the buttons of `comment-editor.js` and a preview; Post, Wrong (needs the comment), Skip |
 | `Components/Pages/Jobs.razor` | jobs list: reviews running in the container |
 | `Components/Pages/Train.razor` | Train · rules (as in the manager): next step, "ready for released", measure and "Measure untested" with estimate card, write examples and wiki pages, update, commit and push |
 | `Components/Pages/NewRules.razor` | Train · New rules (board "Train · Neue Regeln · «Find candidates»"): whose comments, collect, estimate card with "Start", candidates table with "Create drafts and measure", "Add as cases", "Skip"; every step a job, admins of the project only |

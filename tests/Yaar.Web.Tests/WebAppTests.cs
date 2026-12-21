@@ -116,6 +116,23 @@ public sealed class WebAppTests : IDisposable
     }
 
     [Fact]
+    public async Task Preview_of_a_comment_is_refused_without_a_session()
+    {
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var result = await scope.ServiceProvider.GetRequiredService<AccountService>().CreateFirstServerAdminAsync("admin", "Admin", "Secret-Passw0rd");
+            Assert.True(result.Ok, result.Error);
+        }
+
+        using var client = Client();
+        using var form = new FormUrlEncodedContent([new KeyValuePair<string, string>("text", "- one\n- [x](https://dev.example.local)")]);
+        using var response = await client.PostAsync(new Uri("/review/comment-preview", UriKind.Relative), form, TestContext.Current.CancellationToken);
+
+        Assert.NotEqual(HttpStatusCode.OK, response.StatusCode);
+        Assert.DoesNotContain("<li>", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task First_start_page_is_gone_once_a_user_exists()
     {
         using (var scope = _factory.Services.CreateScope())

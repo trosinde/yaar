@@ -123,28 +123,45 @@ public sealed class ReviewWorkflow : IDisposable
     public ReviewResult? SavedReview(int pullRequest) =>
         File.Exists(ReviewStore.PathOf(Reviews, _project.Repository, pullRequest)) ? _service.Load(pullRequest) : null;
 
-    /// <summary>"Rules in this review: DEMO-001 · 1 finding · DEMO-004 · nothing found · DEMO-003 · no matching file":
-    /// what each rule of the review did, findings first (change polish-finding-queue); null for a review saved before the
-    /// rules were recorded.</summary>
+    /// <summary>"Rules in this review: 1 with findings · 1 nothing found · 1 no matching file": the number of rules per
+    /// outcome, in the order of <see cref="RuleGroups"/> (change change-finding-decision-area, D3); null for a review saved
+    /// before the rules were recorded.</summary>
     public static string? RulesInReview(ReviewResult review)
+    {
+        var groups = RuleGroups(review);
+        return groups.Count == 0 ? null
+            : "Rules in this review: " + string.Join(" · ", groups.Select(g =>
+                g.Rules.Count.ToString(CultureInfo.InvariantCulture) + " " + g.Name.ToLowerInvariant()));
+    }
+
+    /// <summary>The rules of the review in groups: with findings, failed, nothing found, no matching file. "Failed" comes
+    /// second: such a rule did not check anything. Outcomes without a rule are left out; empty for a review saved before
+    /// the rules were recorded.</summary>
+    public static IReadOnlyList<RuleGroup> RuleGroups(ReviewResult review)
     {
         ArgumentNullException.ThrowIfNull(review);
         if (review.Runs is not { Count: > 0 } runs)
         {
-            return null;
+            return [];
         }
 
-        static string Outcome(RuleRun run) => run.Outcome switch
+        static int Order(RuleOutcome outcome) => outcome switch
         {
-            RuleOutcome.Finding => run.Findings == 1 ? "1 finding" : string.Create(CultureInfo.InvariantCulture, $"{run.Findings} findings"),
-            RuleOutcome.Checked => "nothing found",
-            RuleOutcome.NotApplicable => "no matching file",
-            _ => "failed",
+            RuleOutcome.Finding => 0,
+            RuleOutcome.Checked => 2,
+            RuleOutcome.NotApplicable => 3,
+            _ => 1,
         };
-        var ordered = runs
-            .OrderBy(r => r.Outcome switch { RuleOutcome.Finding => 0, RuleOutcome.Checked => 1, RuleOutcome.NotApplicable => 3, _ => 2 })
-            .ThenBy(r => r.RuleId, StringComparer.Ordinal);
-        return "Rules in this review: " + string.Join(" · ", ordered.Select(r => r.RuleId + " " + Outcome(r)));
+        static string Name(int order) => order switch
+        {
+            0 => "With findings",
+            1 => "Failed",
+            2 => "Nothing found",
+            _ => "No matching file",
+        };
+        return [.. runs.GroupBy(r => Order(r.Outcome)).OrderBy(g => g.Key)
+            .Select(g => new RuleGroup(Name(g.Key), [.. g.OrderBy(r => r.RuleId, StringComparer.Ordinal).Select(r => new RuleInReview(r.RuleId,
+                r.Outcome != RuleOutcome.Finding ? "" : r.Findings == 1 ? "1 finding" : string.Create(CultureInfo.InvariantCulture, $"{r.Findings} findings")))]))];
     }
 
     /// <summary>Every saved review of a pull request, one per source commit, oldest first (change add-report-fixed-before-merge).</summary>
@@ -490,8 +507,10 @@ public sealed class ReviewWorkflow : IDisposable
         return TriageMatch.Merge(local, shared);
     }
 
-    /// <summary>A problem the rule did not find becomes a bad case of the pull request.</summary>
-    public string Missed(int pullRequest, string ruleId, string file, int? line) => _service.Missed(_project.Rules, pullRequest, ruleId, file, line).Name;
+    /// <summary>A problem the rule did not find becomes a bad case of the pull request, with <paramref name="comment"/>,
+    /// what the rule missed.</summary>
+    public string Missed(int pullRequest, string ruleId, string file, int? line, string? comment = null) =>
+        _service.Missed(_project.Rules, pullRequest, ruleId, file, line, comment).Name;
 
     /// <summary>The pull request in the Azure DevOps web page; with <paramref name="file"/> its changes at that file.</summary>
     public string Url(int pullRequest, string? file = null) =>
@@ -500,3 +519,9 @@ public sealed class ReviewWorkflow : IDisposable
 
     public void Dispose() => _service.Dispose();
 }
+
+/// <summary>The rules of a review with one outcome: "With findings", "Failed", "Nothing found" or "No matching file".</summary>
+public sealed record RuleGroup(string Name, IReadOnlyList<RuleInReview> Rules);
+
+/// <summary>A rule of a review; <paramref name="Detail"/> is "2 findings" for a rule with findings, else empty.</summary>
+public sealed record RuleInReview(string RuleId, string Detail);

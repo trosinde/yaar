@@ -1,0 +1,27 @@
+<UserControl x:Class="Yaar.Manager.Views.MissedProblemPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:Yaar.Manager.Views" x:Name="Root">
+  <!-- "Report a missed problem …" of a pull request (change change-finding-decision-area, D4): a rule of the review, so no
+       id is typed; the file typed or pasted; an optional line; what the rule missed, needed like the comment on Wrong. -->
+  <StackPanel>
+    <DockPanel Margin="0,0,0,6">
+      <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="✕" ToolTip="Close" Command="{Binding Close, ElementName=Root}" />
+      <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+    </DockPanel>
+    <TextBlock Style="{StaticResource Subtle}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,10"
+               Text="A problem a rule of this review did not find becomes a bad test case of this pull request. Measure the rule again to see whether it finds it." />
+    <TextBlock Style="{StaticResource Label}" Text="Rule" Margin="0,0,0,4" />
+    <ComboBox ItemsSource="{Binding Rules}" SelectedItem="{Binding Rule, Mode=TwoWay}" AutomationProperties.Name="Rule" />
+    <TextBlock Style="{StaticResource Label}" Text="File" Margin="0,10,0,4" />
+    <TextBox Text="{Binding File, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="File" ToolTip="Path of the file in the repository, for example src/Orders/Worker.cs" />
+    <TextBlock Style="{StaticResource Label}" Text="Line (optional)" Margin="0,10,0,4" />
+    <TextBox Text="{Binding Line, UpdateSourceTrigger=PropertyChanged}" Width="90" HorizontalAlignment="Left" AutomationProperties.Name="Line" />
+    <TextBlock Style="{StaticResource Label}" Text="What did the rule miss?" Margin="0,10,0,4" />
+    <views:MarkdownEditor Text="{Binding Comment, Mode=TwoWay}" Label="What did the rule miss?" SubmitCommand="{Binding AddCommand}" />
+    <TextBlock Style="{StaticResource Subtle}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0"
+               Text="Goes into the test case for the gym; everyone with access to the rule repository can read it. Improve in OpenCode follows links; the gym does not." />
+    <Button Style="{StaticResource Primary}" Content="Add bad case" Command="{Binding AddCommand}" HorizontalAlignment="Left" Margin="0,10,0,0" />
+    <TextBlock Text="{Binding Message}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="{Binding Message, Converter={StaticResource Visible}}" />
+  </StackPanel>
+</UserControl>

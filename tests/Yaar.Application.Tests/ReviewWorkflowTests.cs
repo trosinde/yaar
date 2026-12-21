@@ -156,6 +156,25 @@ public sealed class ReviewWorkflowTests : IDisposable
     }
 
     [Fact]
+    public void Missed_problem_keeps_its_comment_with_its_lines_and_without_a_name()
+    {
+        using var workflow = Workflow();
+        var pr = Assert.Single(workflow.PullRequests()).PullRequest;
+        workflow.Run([pr], ReviewFixture.DemoRule, skipUnchanged: false, "0.0.0-test", cancel: TestContext.Current.CancellationToken);
+
+        workflow.Missed(42, "DEMO-001", "src/Demo/OrderWorker.cs", 11, "The exception is swallowed:\n- no log\n- no rethrow");
+
+        var file = Assert.Single(ExpectedFindings.FeedbackFiles(_fixture.Rules, "DEMO-001"));
+        var text = File.ReadAllText(Path.Join(_fixture.Rules, file));
+        // No field names a person: only the fields of a pull request case and the comment.
+        var fields = text.Split('\n').Where(l => l.StartsWith("- ", StringComparison.Ordinal)).Select(l => l[2..].Split(':')[0]).ToList();
+        Assert.All(fields, f => Assert.Contains(f, new[] { "expect", "repo", "ref", "base", "head", "file", "line", "reason" }));
+        var missed = ExpectedFindings.Load(_fixture.Rules).For("DEMO-001").Single(c => c.Name.StartsWith("bad: missed", StringComparison.Ordinal));
+        Assert.Equal("The exception is swallowed:\n- no log\n- no rethrow", missed.Reason);
+        Assert.Equal(Expectation.Finding, missed.Expect);
+    }
+
+    [Fact]
     public void Changed_pull_request_refuses_posting_and_its_findings_are_undecided_on_a_new_commit()
     {
         using var workflow = Workflow();
@@ -199,8 +218,27 @@ public sealed class ReviewWorkflowTests : IDisposable
             new RuleRun("DEMO-005", RuleOutcome.Error, 0, "m", 0, 0, null),
         ]);
 
-        Assert.Equal("Rules in this review: DEMO-001 2 findings · DEMO-003 nothing found · DEMO-005 failed · DEMO-004 no matching file",
+        Assert.Equal("Rules in this review: 1 with findings · 1 failed · 1 nothing found · 1 no matching file",
             ReviewWorkflow.RulesInReview(review));
+        var groups = ReviewWorkflow.RuleGroups(review);
+        Assert.Equal(["With findings", "Failed", "Nothing found", "No matching file"], groups.Select(g => g.Name));
+        Assert.Equal(new RuleInReview("DEMO-001", "2 findings"), Assert.Single(groups[0].Rules));
+        Assert.Equal(new RuleInReview("DEMO-005", ""), Assert.Single(groups[1].Rules));
         Assert.Null(ReviewWorkflow.RulesInReview(review with { Runs = null }));
+        Assert.Empty(ReviewWorkflow.RuleGroups(review with { Runs = [] }));
+    }
+
+    [Fact]
+    public void Rules_in_this_review_without_failed_rules_leaves_the_group_out()
+    {
+        var review = new ReviewResult(ReviewFixture.Repo, 42, "t", "refs/heads/f", "s", "b", "file:///x", null, ["DEMO-001", "DEMO-003", "DEMO-004"], [], [], [], 0m,
+        [
+            new RuleRun("DEMO-001", RuleOutcome.Finding, 2, "m", 1, 1, 0m),
+            new RuleRun("DEMO-003", RuleOutcome.Checked, 0, "m", 1, 1, 0m),
+            new RuleRun("DEMO-004", RuleOutcome.NotApplicable, 0, null, 0, 0, null),
+        ]);
+
+        Assert.Equal("Rules in this review: 1 with findings · 1 nothing found · 1 no matching file", ReviewWorkflow.RulesInReview(review));
+        Assert.DoesNotContain(ReviewWorkflow.RuleGroups(review), g => g.Name == "Failed");
     }
 }

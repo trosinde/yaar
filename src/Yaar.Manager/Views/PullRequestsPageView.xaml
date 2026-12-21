@@ -28,6 +28,13 @@
     </StackPanel>
     <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Subtle}" FontSize="12" Margin="0,8,0,0"
                Text="Changed since review: posting is refused until the pull request is reviewed again." />
+    <!-- "Report a missed problem …" of a reviewed pull request, also one without findings (change change-finding-decision-area, D4). -->
+    <Border DockPanel.Dock="Right" Style="{StaticResource Card}" Width="380" Margin="12,0,0,0" AutomationProperties.Name="Report a missed problem"
+            Visibility="{Binding IsMissedOpen, Converter={StaticResource Visible}}">
+      <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <views:MissedProblemPanel DataContext="{Binding Missed}" Close="{Binding DataContext.CloseMissedCommand, ElementName=Root}" />
+      </ScrollViewer>
+    </Border>
     <DataGrid ItemsSource="{Binding Rows}" AutomationProperties.Name="Pull requests">
       <DataGrid.Columns>
         <!-- A template column with its own check box: the grid is read-only by the shared style, which also locked a
@@ -64,6 +71,15 @@
         <DataGridTextColumn Header="State" Binding="{Binding State}" Width="105" ElementStyle="{StaticResource CellText}" />
         <DataGridTextColumn Header="Findings" Binding="{Binding Findings}" Width="135" ElementStyle="{StaticResource CellText}" />
         <DataGridTextColumn Header="Decided" Binding="{Binding Decided}" Width="78" MinWidth="78" />
+        <DataGridTemplateColumn Header="Missed" Width="80" MinWidth="80" CanUserSort="False">
+          <DataGridTemplateColumn.CellTemplate>
+            <DataTemplate>
+              <Button Style="{StaticResource CellLink}" Content="Report …" Command="{Binding DataContext.ReportMissedCommand, ElementName=Root}" CommandParameter="{Binding}"
+                      Visibility="{Binding Row.Reviewed, Converter={StaticResource Visible}}" AutomationProperties.Name="Report a missed problem …"
+                      ToolTip="Report a missed problem …: a problem the rules of the review did not find becomes a bad test case" />
+            </DataTemplate>
+          </DataGridTemplateColumn.CellTemplate>
+        </DataGridTemplateColumn>
         <DataGridTemplateColumn Header="Shared" Width="150" MinWidth="120" SortMemberPath="Shared">
           <DataGridTemplateColumn.CellTemplate>
             <DataTemplate>

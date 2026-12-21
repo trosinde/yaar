@@ -9,8 +9,11 @@ Each rule needs at least one **bad** case (the rule must find something) and one
 quiet). The column "Cases" on the page Rules shows how many a rule has; **Add cases in OpenCode** opens OpenCode, which writes
 them with you. You also get cases on the way:
 
-- a finding you mark **Wrong** in a review becomes a good case ([chapter 8](08-review.md#going-through-findings)),
-- **Report a missed problem** in a review becomes a bad case.
+- a finding you mark **Wrong** in a review becomes a good case, with your comment ([chapter 8](08-review.md#why-a-finding-is-wrong)),
+- **Report a missed problem …** of a reviewed pull request becomes a bad case, with what the rule missed
+  ([chapter 8](08-review.md#a-missed-problem)).
+
+The comments are for the people and the AI assistant that improve the rule; the gym itself never gives them to the model.
 
 The cases live in the rule repository next to the rules (format: [gym.md](../gym.md)).
 

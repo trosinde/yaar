@@ -34,6 +34,7 @@ saves the findings on your computer. **Nothing is posted** until you decide, fin
 | State | **up to date**, or **changed since review** – a new commit came in; its findings cannot be posted until it is reviewed again |
 | Findings | ✓ clean, or the findings by severity |
 | Decided | findings decided / all findings |
+| Missed | **Report …** on a reviewed pull request, also one whose review found nothing: a problem the rules missed becomes a bad test case ([A missed problem](#a-missed-problem)) |
 
 Tick pull requests in the first column (the box in its header ticks all shown ones) and press **Review 2 selected …**
 to choose category and status for a review of only those. The number of a pull request opens it in Azure
@@ -101,27 +102,55 @@ page [Context]
 request, file and line, and what you decided – most severe first over all pull requests. The chosen finding is shown on
 the right; click another one in the list, or move with **‹ Previous** / **Next ›** (keys K and J, or ↑ and ↓):
 
-![Going through findings: the list of three findings, the chosen one critical DEMO-003 Dispose disposable fields in src/Shop/InvoiceExport.cs line 5 with the code around the line and the comment as it will appear in the pull request](images/finding.png)
+![Going through findings: the list of three findings, the chosen one critical DEMO-003 Dispose disposable fields in src/Shop/InvoiceExport.cs line 5 with the code around the line and message and fix as they will be posted, and the comment field for Post, Wrong or Skip](images/finding.png)
 
-You see the rule, file and line, why the code at this place breaks the rule, the concrete change, the code around the line
-with syntax colours and the line marked, and the comment as it will look in the pull request (its Markdown source below).
-**Rules in this review** says what every rule of the review did on this pull request – "DEMO-001 1 finding · DEMO-004
-nothing found · DEMO-003 no matching file" –, so a rule that stayed silent is not mistaken for one that never ran. Decide with a button or a
-key; the list shows the decision and the next open finding comes up:
+You see the rule, file and line, why the code at this place breaks the rule and the concrete change – as they will look in
+the pull request –, then the code around the line with syntax colours and the line marked. Below it is one field,
+**Comment on your decision – Post, Wrong or Skip**, and the three buttons. Decide with a button or a key; the list shows
+the decision and the next open finding comes up.
+
+What belongs to the whole pull request stands in the bar below its title, not at the finding; the bar follows the pull
+request of the chosen finding:
+
+- **Rules in this review** counts what the rules of the review did – "1 with findings · 1 nothing found · 1 no matching
+  file" –, so a rule that stayed silent is not mistaken for one that never ran. **Show** lists the rules in a panel at the
+  side, in the groups with findings, failed, nothing found and no matching file.
+- **Report a missed problem …** opens a panel at the side ([below](#a-missed-problem)).
 
 | Key | Button | What happens |
 |---|---|---|
+
 | P | **Post as comment** | the comment is posted on that line of the pull request under your Azure DevOps account; refused if the pull request changed since the review |
-| F | **Wrong (false positive) …** | asks why, then stores the finding with your comment as a good test case of its rule ([below](#why-a-finding-is-wrong)); the manager offers to measure the rule again |
+| F | **Wrong (false positive)** | stores the finding with your comment as a good test case of its rule ([below](#why-a-finding-is-wrong)); needs the comment; the manager offers to measure the rule again |
 | S | **Skip** | nothing is posted |
 | K / J | **‹ Previous** / **Next ›** | to the previous or next finding |
 | O | **Open PR #… in Azure DevOps** | the pull request opens in the browser, at the file of the finding |
 | W | **Rule … in the wiki** | the wiki page of the rule opens in the browser; without a wiki the finding says why and the rule opens in the manager |
 
-A **Reason to post or skip** (optional) is kept with the decision. Decisions are stored with the saved review; after a new commit and
-a new review the findings are undecided again. **Report a missed problem** adds a bad test case for a rule, file and
-line of this pull request – the rule should have found something there. **Run again** reviews the
-pull request again.
+The comment is optional for Post and Skip and is kept with the decision; it is never posted in the pull request – except
+when you withdraw a posted comment ([Changing a decision](#changing-a-decision)). It is Markdown: links, lists, bold and code
+([Writing the comment](#writing-the-comment)). Letters you type in the field are text, not keys: **Esc** gives the keys back
+to the page and keeps the text, **Ctrl+Enter** in the field stores the finding as wrong. Text you typed for one finding
+stays with it while you look at another one, until you leave the page.
+
+Decisions are stored with the saved review; after a new commit and a new review the findings are undecided again.
+**Run again** reviews the pull request again.
+
+### Writing the comment
+
+Both comments – on a decision and on a missed problem – are written in a small editor:
+
+- Markdown is coloured while you type. The buttons above the field work on the selected text: **Link** (Ctrl+K – in the
+  field it makes a link, elsewhere it opens the search), **Bold** (Ctrl+B), **List** and **Code**. **Link** on a selected
+  word writes `[word]()` and puts the cursor where the address goes.
+- Paste an address over a selected word and it becomes a link: `[guideline](https://dev.example.local/wiki/logging)`.
+- Enter in a list starts the next entry; Enter on an empty entry ends the list. Tab leaves the field.
+- As soon as the text has formatting, a preview below the field shows how it will look; plain sentences show none.
+- Links work only to `http://` and `https://` addresses; HTML is shown as text and pictures are not loaded but shown as
+  a link. A link opens in the browser; its address is in the tooltip.
+
+A stored comment is shown formatted at the finding and in the rule detail; the list, tooltips and the log show it on one
+line.
 
 ## Working on the same pull requests as a team
 
@@ -156,28 +185,53 @@ reviews through YAAR Web. Without a server, export them under Settings › **Exp
 ### Changing a decision
 
 Select a decided finding, press **Change decision** (C) and then P, F or S. Changing a decision of someone else asks
-first ("Marked wrong by Demo Reviewer … Change to posted?") and needs a reason. What the old decision did is taken back:
+first ("Marked wrong by Demo Reviewer … Change to posted?") and needs a comment: the name of the field says so. What the
+old decision did is taken back:
 
 | Before | After | What YAAR does |
 |---|---|---|
-| posted | wrong or skip | answers the comment "Withdrawn: <reason>" and closes its thread; the comment is not deleted |
+| posted | wrong or skip | answers the comment "Withdrawn: <your comment>" and closes its thread; the comment is not deleted |
 | wrong | post or skip | deletes the test case that "wrong" added and publishes the deletion with the next review feedback |
 | skipped | post or wrong | posts the comment or adds the test case, as for an open finding |
+
+Withdrawing a posted comment is the one case in which your comment goes into the pull request: as the answer
+"Withdrawn: …", readable by everyone there. The field says so in yellow before you type. Without a comment the answer is
+"Withdrawn: the decision on this finding changed."
 
 The old decision stays in the history on `yaar-stats`; the newest one counts, also for the precision in the reports.
 
 ## Why a finding is wrong
 
-**Wrong** opens a field for your comment: say in a sentence or two why the finding is wrong, for example "The caller logs the
-exception." **Save as false positive** (Ctrl+Enter) stores it, **Cancel** (Esc) goes back.
+**Wrong** needs the comment field: say in a sentence or two why the finding is wrong, for example "The caller logs the
+exception." With text, **Wrong** (F, or Ctrl+Enter in the field) stores it at once. With an empty field nothing is stored:
+the cursor goes into the field and the page says "Say why the finding is wrong: the gym and the AI assistant use it to
+improve the rule." A link in the comment – to the architecture documentation, a guideline, another pull request – is
+welcome: see below.
 
 YAAR writes a file into `evaluation/feedback/<rule>/` of the rule repository: the place in the pull request, what the rule said
 and your comment – no code and not your name, but everyone with access to the repository can read it. Then it brings the file to the
 rule branch by itself, through a pull request that completes on its own like gym results; the line below the buttons says when
 it is there. Go on with the next finding meanwhile.
 
-In the gym the place counts as a good case from then on: the rule must stay silent there. **Improve in OpenCode** reads the
-comments to sharpen "Do not flag". You see them in the rule detail, tab **Test cases**. A missed problem takes the same way.
+In the gym the place counts as a good case from then on: the rule must stay silent there. The comment keeps its lines,
+so a list or code in it stays readable. **Improve in OpenCode** reads the comments to sharpen "Do not flag" and follows
+their links – above all to architecture documentation: it compares the page with the rule, proposes what follows from it
+with page and section, and offers the page as a source of the rule; when the page contradicts the rule or your comment,
+it asks you. **Improve** inside YAAR does not open links; it names them. Measuring in the gym never sees the comment nor
+its links: the rule has to work without help, as in a real review. You see the comments in the rule detail, tab
+**Test cases**: the table on one line, the chosen case formatted below it.
+
+Test cases with a comment of several lines are read by YAAR from this version on. Everyone in the team who measures the
+rules should update: an older version may report such a file as an error.
+
+## A missed problem
+
+**Report a missed problem …** – in the bar of the pull request, or on the row of a reviewed pull request in **Open pull
+requests**, also when its review found nothing – opens a panel: choose the **Rule** from the rules of the review, type or
+paste the **File**, optionally the **Line**, and say **What did the rule miss?**. The comment is needed, for the same
+reason as for Wrong. **Add bad case** adds a bad test case of this pull request – the rule should have found something
+there – and goes the same way to the rule branch, without your name. Then **Measure … again now** shows whether the rule
+finds it.
 
 ## The comment
 
