@@ -52,12 +52,9 @@ public static partial class CommentMarkdown
             }
         }
 
-        foreach (var auto in document.Descendants<AutolinkInline>().ToList())
+        foreach (var auto in document.Descendants<AutolinkInline>().Where(a => a.IsEmail || !IsAllowedLink(a.Url)).ToList())
         {
-            if (auto.IsEmail || !IsAllowedLink(auto.Url))
-            {
-                auto.ReplaceBy(new LiteralInline(auto.Url));
-            }
+            auto.ReplaceBy(new LiteralInline(auto.Url));
         }
 
         using var writer = new StringWriter();
