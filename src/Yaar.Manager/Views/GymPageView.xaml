@@ -175,6 +175,8 @@
             <TextBlock Text="{Binding Ending}" FontWeight="SemiBold" />
             <WrapPanel Margin="0,8,0,0">
               <Button Style="{StaticResource Primary}" Content="Release as observe" Command="{Binding ReleaseCommand}" Margin="0,0,8,0" />
+              <Button Content="Improve" Command="{Binding ImproveHereCommand}" Margin="0,0,8,0" Visibility="{Binding Access.IsAvailable, Converter={StaticResource Visible}}"
+                      ToolTip="Opens the rule with a proposal of YAAR: overlap, too narrow or too broad, or the case" />
               <Button Content="Improve in OpenCode" Command="{Binding ImproveCommand}" Margin="0,0,8,0" Visibility="{Binding Access.IsAvailable, Converter={StaticResource Visible}}" />
               <Button Content="Measure again" Command="{Binding AgainCommand}" Visibility="{Binding Access.IsAvailable, Converter={StaticResource Visible}}" />
             </WrapPanel>

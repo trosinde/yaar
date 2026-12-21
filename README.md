@@ -120,6 +120,8 @@ Done:
 - **New rules from review comments** – Train › New rules in the manager and in YAAR Web: choose reviewers, collect their
   comments of a period, let YAAR group them into candidates with its own model access (no OpenCode needed), write the
   chosen ones as draft rules with synthetic test cases and measure them in the gym
+- **Improve without OpenCode** – a rule that fails the gym gets a proposal from YAAR: the cause, the change as a diff and a
+  synthetic case; accept it and measure again, at most three rounds
 
 In progress: **YAAR Web** – the web client in a Docker container: sign-in, roles, users, projects, reviews, gym,
 reporting, webhooks and a certificate signed by IT.

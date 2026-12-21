@@ -244,7 +244,11 @@ project who is a reviewer in another has no Train there.
   candidates table, **Create drafts and measure** writes draft rules with a synthetic bad and good case and queues a
   measurement for each, **Add as cases** adds a case to the rule that covers a candidate, **Skip** notes it in
   `evaluation/discovery.md`. Drafts, cases and skips stay in the rule folder of this server until **Commit and push**.
-- Improving a rule with an AI assistant stays in the YAAR Manager.
+- **Improve** on the results page of a rule asks the model for a proposal, as in the manager
+  ([Gym](07-gym.md#improve-a-rule-that-does-not-pass)): estimate card, then a job; the proposal shows the step, the change
+  as a diff and a synthetic case. **Accept and measure again** writes it into the rule folder of this server and shows the
+  estimate of the measurement; **Reject · go to step 3** asks for a case only; **Reject** drops it. Three rounds at most.
+- "Improve in OpenCode" stays in the YAAR Manager.
 
 ## Reporting
 

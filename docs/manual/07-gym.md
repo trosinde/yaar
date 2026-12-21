@@ -63,7 +63,7 @@ At the end the gym says what to do next:
 | Ending | Button |
 |---|---|
 | Passed · model | **Release as observe** |
-| No model passed gate 1 | **Improve in OpenCode** – improve the rule text or its cases, then measure again |
+| No model passed gate 1 | **Improve** – YAAR proposes a change (see below); **Improve in OpenCode** – the same with the skill |
 | Incomplete (× runs) | **Measure again** when the connection is back |
 
 The list on the left shows the measurements of this window and those running or finished in the last day, also those
@@ -124,6 +124,17 @@ If a released rule causes trouble, **Demote to observe** in the rule detail puts
 gates. Then improve it.
 
 ## Improve a rule that does not pass
+
+**Improve** on the rule (also from the ending of the gym) does it without OpenCode, with the default model of `yaar.json`
+– one model call, the button shows its cost. It reads the rule, its cases with the feedback from reviews, the last
+measurement and the earlier attempts, and shows the proposal: the step that applies (the same three as below), which run
+shows it, the change of Instructions, Fail when or Do not flag as a diff, and a synthetic case. Nothing changes yet.
+
+- **Accept and measure again** writes the change and the case, notes the round in
+  `evaluation/results/<rule>/improvements.md` and measures again. Nothing is committed; push it with the rule branch.
+- **Reject · go to step 3** keeps the text and asks only for a case. **Reject** drops the proposal.
+- After three rounds without passing, YAAR stops asking and you decide: change the cases, go on in OpenCode or retire the
+  rule.
 
 **Improve in OpenCode** hands the rule, its cases and the last measurement to OpenCode with the skill
 `yaar-gym-improve`. It checks in this order and stops at the first that applies:

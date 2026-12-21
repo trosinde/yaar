@@ -412,6 +412,114 @@ internal static class RulesCommand
         output.WriteLine("Next: create <keys> writes draft rules, cases <keys> adds covered ones as cases, skip <keys> leaves them out.");
     }
 
+    internal const string ImproveUsage =
+        "usage: yaar rules improve <root> <rule-id> [--case-only] [--yes]\n"
+        + "       yaar rules improve <root> <rule-id> --show | --accept | --reject";
+
+    /// <summary><c>yaar rules improve</c> (change add-rule-improve, decision 118): without a flag the estimate of one proposal,
+    /// with <c>--yes</c> the proposal (diagnosis, diff, case); <c>--accept</c> writes it, <c>--reject</c> drops it,
+    /// <c>--show</c> prints the open one. Without OpenCode.</summary>
+    public static int Improve(string root, string ruleId, IReadOnlyList<string> flags, TextWriter output, Func<string, string?> environment,
+        IKeyStore? store = null, HttpMessageHandler? handler = null, DateTimeOffset? now = null)
+    {
+        ArgumentNullException.ThrowIfNull(flags);
+        ArgumentNullException.ThrowIfNull(output);
+        string[] known = ["--case-only", "--yes", "--show", "--accept", "--reject"];
+        if (flags.Any(f => !known.Contains(f)) || flags.Count(f => f is "--show" or "--accept" or "--reject") > 1)
+        {
+            output.WriteLine(ImproveUsage);
+            return 1;
+        }
+
+        var improve = new RuleImproveService(new YaarEnvironment(environment, store, handler));
+        var time = now ?? DateTimeOffset.Now;
+        try
+        {
+            if (flags.Contains("--accept"))
+            {
+                var accepted = improve.Accept(root, ruleId, DateOnly.FromDateTime(time.Date));
+                output.WriteLine(accepted.Record);
+                output.WriteLine($"Measure again: yaar gym measure {root} {ruleId}");
+                return 0;
+            }
+
+            if (flags.Contains("--reject"))
+            {
+                improve.Reject(root, ruleId);
+                output.WriteLine($"{ruleId}: proposal dropped, nothing changed.");
+                return 0;
+            }
+
+            if (flags.Contains("--show"))
+            {
+                if (improve.Proposal(root, ruleId) is not { } open)
+                {
+                    output.WriteLine($"{ruleId}: no open proposal.");
+                    return 1;
+                }
+
+                WriteProposal(open, output);
+                return 0;
+            }
+
+            var round = RuleImproveService.NextRound(root, ruleId);
+            if (round > RuleImproveService.MaxRounds)
+            {
+                output.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                    $"{ruleId}: {RuleImproveService.MaxRounds} rounds done; decide yourself – go on with the skill yaar-gym-improve, change the cases or retire the rule."));
+                return 1;
+            }
+
+            var estimate = improve.Estimate(root, ruleId);
+            output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"Improve {ruleId}, round {round} of {RuleImproveService.MaxRounds}: {estimate.Text}."));
+            if (!flags.Contains("--yes"))
+            {
+                output.WriteLine("Add --yes to ask the model.");
+                return 0;
+            }
+
+            WriteProposal(improve.Diagnose(root, ruleId, flags.Contains("--case-only"), time), output);
+            return 0;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or IOException or HttpRequestException or UnauthorizedAccessException)
+        {
+            output.WriteLine("error: " + ex.Message);
+            return 1;
+        }
+    }
+
+    private static void WriteProposal(ImproveProposal proposal, TextWriter output)
+    {
+        output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{proposal.RuleId} round {proposal.Round}: {proposal.Step}"));
+        if (proposal.Evidence.Length > 0)
+        {
+            output.WriteLine("Shown by: " + proposal.Evidence);
+        }
+
+        if (proposal.Summary.Length > 0)
+        {
+            output.WriteLine(proposal.Summary);
+        }
+
+        if (proposal.Diff.Length > 0)
+        {
+            output.WriteLine();
+            output.Write(proposal.Diff);
+        }
+
+        if (proposal.Case is { } proposed)
+        {
+            output.WriteLine();
+            output.WriteLine($"Case \"{proposed.Name}\" (expect {(proposed.Expect == Yaar.Core.Gym.Expectation.Finding ? "finding" : "clean")}, {proposed.File}):");
+            output.WriteLine(proposed.Code.TrimEnd('\n'));
+        }
+
+        output.WriteLine();
+        output.WriteLine(proposal.HasChange
+            ? "Next: --accept writes it (then measure again), --reject drops it, --case-only --yes goes to step 3."
+            : "Nothing to change; --case-only --yes asks for a case, or decide yourself.");
+    }
+
     private static bool Date(Dictionary<string, string> options, string name, ref DateTimeOffset value, TextWriter output)
     {
         if (!options.TryGetValue(name, out var text))

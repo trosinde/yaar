@@ -22,6 +22,8 @@ internal static class CommandLine
                 yaar rules discover analyze <root> --repo <url> [--yes]   (rule candidates from the collected comments, without OpenCode)
                 yaar rules discover candidates <root> --repo <url>
                 yaar rules discover create|cases|skip <root> --repo <url> --candidates <c1,c2>
+                yaar rules improve <root> <rule-id> [--case-only] [--yes] | --show | --accept | --reject
+                                 (proposal for a rule that fails the gym, without OpenCode; at most three rounds)
                 yaar rules list <root> [--active] [--plain]
                 yaar rules examples <root> [<rule-id>]   (## Examples in the rule from its synthetic bad and good case)
                 yaar rules wiki <root> [--publish [--page-url <url with {id}>]]   (one wiki page per rule into the wiki folder of yaar.json;
@@ -101,6 +103,8 @@ internal static class CommandLine
         ["rules", "examples", var examplesRoot, var examplesRule] => RulesCommand.Examples(examplesRoot, examplesRule, output),
         ["rules", "wiki", var wikiRoot, .. var wikiFlags] => RulesCommand.Wiki(wikiRoot, wikiFlags, output, Environment.GetEnvironmentVariable, Store),
         ["rules", "template", var templateRoot, .. var templateFlags] => RulesCommand.Template(templateRoot, templateFlags, output, Environment.GetEnvironmentVariable, Store),
+        ["rules", "improve", var improveRoot, var improveRule, .. var improveFlags] => RulesCommand.Improve(
+            improveRoot, improveRule, improveFlags, output, Environment.GetEnvironmentVariable, Store),
         ["rules", "discover", var discoverAction, var discoverRoot, .. var discoverFlags] => RulesCommand.Discover(
             discoverAction, discoverRoot, discoverFlags, output, Environment.GetEnvironmentVariable, Store),
         ["rules", "list", var listRoot, .. var listFlags] => ProjectsCommand.ListRules(listRoot, output, listFlags, aligned: !Console.IsOutputRedirected),

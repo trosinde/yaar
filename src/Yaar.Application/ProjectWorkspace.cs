@@ -63,6 +63,7 @@ public sealed class ProjectWorkspace
             ["YAAR_REVIEWS"] = Path.Join(settings.Folder, "reviews"),
             ["YAAR_STATS"] = Path.Join(settings.Folder, "stats"),
             [DiscoveryService.FolderVariable] = Path.Join(settings.Folder, "discovery"),
+            [RuleImproveService.FolderVariable] = Path.Join(settings.Folder, "improve"),
             [GitRunner.TimeoutVariable] = Environment.GetEnvironmentVariable(GitRunner.TimeoutVariable),
         };
         var git = new Dictionary<string, string>(GitAccess(settings.Token), StringComparer.Ordinal)
@@ -532,6 +533,55 @@ public sealed class ProjectWorkspace
         return _settings.CodeRepositories.Count == 0
             ? new Project(Name, _settings.RulesRepository, RulesFolder, null, _settings.RulesRepository, _settings.RulesBranch)
             : ReportProject(repository);
+    }
+
+    /// <summary>What one "Improve" of the rule costs: one model call (change add-rule-improve).</summary>
+    public CostEstimate EstimateImprove(string ruleId)
+    {
+        RequireRuleId(ruleId);
+        EnsureRules();
+        return new RuleImproveService(_environment).Estimate(RulesFolder, ruleId);
+    }
+
+    /// <summary>Asks the model for a proposal to improve the rule; <paramref name="caseOnly"/> goes to step 3. This costs money.</summary>
+    public ImproveProposal Improve(string ruleId, bool caseOnly, DateTimeOffset now, CancellationToken cancel = default)
+    {
+        RequireRuleId(ruleId);
+        EnsureRules();
+        WriteModels();
+        return new RuleImproveService(_environment).Diagnose(RulesFolder, ruleId, caseOnly, now, cancel);
+    }
+
+    /// <summary>The open proposal of the rule, or null.</summary>
+    public ImproveProposal? ImprovePending(string ruleId)
+    {
+        RequireRuleId(ruleId);
+        return new RuleImproveService(_environment).Proposal(RulesFolder, ruleId);
+    }
+
+    /// <summary>The round the next proposal would be; above <see cref="RuleImproveService.MaxRounds"/> the admin decides.</summary>
+    public int ImproveRound(string ruleId)
+    {
+        RequireRuleId(ruleId);
+        return RuleImproveService.NextRound(RulesFolder, ruleId);
+    }
+
+    /// <summary>Writes the proposal into the local rule folder; "Commit and push" sends it. Measure again next.</summary>
+    public ImproveAccepted AcceptImprove(string ruleId, DateOnly today)
+    {
+        RequireRuleId(ruleId);
+        EnsureRules();
+        lock (RulesGate)
+        {
+            return new RuleImproveService(_environment).Accept(RulesFolder, ruleId, today);
+        }
+    }
+
+    /// <summary>Drops the open proposal.</summary>
+    public void RejectImprove(string ruleId)
+    {
+        RequireRuleId(ruleId);
+        new RuleImproveService(_environment).Reject(RulesFolder, ruleId);
     }
 
     /// <summary>Rules to measure: next step "measure" or measured with an older prompt (change add-web-train-parity).</summary>

@@ -42,6 +42,7 @@ public sealed class RuleDetailViewModel : BusyViewModel
     private string _lastTable = "";
     private GymReport.ResultTable? _lastResult;
     private ReleaseViewModel? _release;
+    private ImproveProposal? _proposal;
 
     public RuleDetailViewModel(ManagerContext context, Project project, string ruleId, ITrainNavigator navigator, Func<ReviewSession?> session)
     {
@@ -59,7 +60,12 @@ public sealed class RuleDetailViewModel : BusyViewModel
         ImproveCommand = new AsyncCommand(async () => Message = await OpenCodeLauncher.OpenAsync(_context, _project, AssistantService.ImprovePrompt(RuleId, _project.Name)).ConfigureAwait(true));
         ExamplesCommand = new AsyncCommand(WriteExamplesAsync);
         WikiCommand = new AsyncCommand(WriteWikiAsync);
-        foreach (var command in new[] { DemoteCommand, ExamplesCommand, WikiCommand })
+        Improver = new RuleImproveService(context.Environment);
+        ImproveHereCommand = new AsyncCommand(() => DiagnoseAsync(caseOnly: false), () => _detail is not null && ImproveRound <= RuleImproveService.MaxRounds);
+        AcceptCommand = new AsyncCommand(AcceptAsync, () => _proposal is { HasChange: true });
+        StepThreeCommand = new AsyncCommand(() => DiagnoseAsync(caseOnly: true), () => _proposal is not null && ImproveRound <= RuleImproveService.MaxRounds);
+        RejectCommand = new RelayCommand(RejectProposal, () => _proposal is not null);
+        foreach (var command in new[] { DemoteCommand, ExamplesCommand, WikiCommand, ImproveHereCommand, AcceptCommand, StepThreeCommand })
         {
             command.Failed += (_, ex) => Message = ex.Message;
         }
@@ -193,6 +199,76 @@ public sealed class RuleDetailViewModel : BusyViewModel
 
     public AsyncCommand ExamplesCommand { get; }
 
+    /// <summary>"Improve" without OpenCode (change add-rule-improve, decision 118).</summary>
+    public RuleImproveService Improver { get; }
+
+    /// <summary>Asks the model for a proposal: overlap, too narrow or too broad, or the case.</summary>
+    public AsyncCommand ImproveHereCommand { get; }
+
+    /// <summary>Writes the proposal and measures the rule again in the gym.</summary>
+    public AsyncCommand AcceptCommand { get; }
+
+    /// <summary>"Reject · go to step 3": the text stays, the model proposes a case.</summary>
+    public AsyncCommand StepThreeCommand { get; }
+
+    /// <summary>Drops the proposal; nothing changes.</summary>
+    public RelayCommand RejectCommand { get; }
+
+    /// <summary>The round the next proposal would be, 1 to 3.</summary>
+    public int ImproveRound => RuleImproveService.NextRound(_project.Rules, _ruleId);
+
+    /// <summary>"Improve · ≈ 0.01 USD", or "Improve"; after three rounds what to do instead.</summary>
+    public string ImproveLabel
+    {
+        get
+        {
+            if (_detail is null)
+            {
+                return "Improve";
+            }
+
+            if (ImproveRound > RuleImproveService.MaxRounds)
+            {
+                return "Improve · 3 rounds done";
+            }
+
+            var estimate = Improver.Estimate(_project.Rules, _ruleId);
+            return estimate.Usd is { } usd ? string.Create(CultureInfo.InvariantCulture, $"Improve · ≈ {usd:0.00} USD") : "Improve";
+        }
+    }
+
+    /// <summary>The open proposal; null when none is open.</summary>
+    public ImproveProposal? Proposal
+    {
+        get => _proposal;
+        private set
+        {
+            if (Set(ref _proposal, value))
+            {
+                foreach (var name in new[] { nameof(HasProposal), nameof(ProposalHeading), nameof(ProposalCase), nameof(ImproveLabel) })
+                {
+                    OnPropertyChanged(name);
+                }
+
+                AcceptCommand.Refresh();
+                StepThreeCommand.Refresh();
+                RejectCommand.Refresh();
+                ImproveHereCommand.Refresh();
+            }
+        }
+    }
+
+    public bool HasProposal => _proposal is not null;
+
+    /// <summary>"Round 1 of 3 · Step 2 · too broad".</summary>
+    public string? ProposalHeading => _proposal is null ? null
+        : string.Create(CultureInfo.InvariantCulture, $"Round {_proposal.Round} of {RuleImproveService.MaxRounds} · {_proposal.Step}");
+
+    /// <summary>The proposed case as text, or null.</summary>
+    public string? ProposalCase => _proposal?.Case is { } proposed
+        ? $"Case \"{proposed.Name}\" ({(proposed.Expect == Expectation.Finding ? "bad" : "good")}, {proposed.File})\n{proposed.Code.TrimEnd('\n')}"
+        : null;
+
     public AsyncCommand WikiCommand { get; }
 
     /// <summary>Opens the release panel for the next status.</summary>
@@ -301,7 +377,44 @@ public sealed class RuleDetailViewModel : BusyViewModel
         MeasureCommand.Refresh();
         ReleaseCommand.Refresh();
         DemoteCommand.Refresh();
+        Proposal = loaded.Detail is null ? null : Improver.Proposal(_project.Rules, _ruleId);
+        OnPropertyChanged(nameof(ImproveLabel));
+        ImproveHereCommand.Refresh();
         Judging = JudgeAsync(loaded.Detail);
+    }
+
+    private async Task DiagnoseAsync(bool caseOnly)
+    {
+        var root = _project.Rules;
+        var id = _ruleId;
+        var improver = Improver;
+        Message = null;
+        var proposal = await _context.Jobs.Run((caseOnly ? "Propose a case for " : "Improve ") + id,
+            (_, cancel) => improver.Diagnose(root, id, caseOnly, DateTimeOffset.Now, cancel), canStop: true);
+        Proposal = proposal;
+        if (!proposal.HasChange)
+        {
+            Message = "The model proposes no change. Try \"Reject · go to step 3\" for a case, or decide yourself.";
+        }
+    }
+
+    private async Task AcceptAsync()
+    {
+        var root = _project.Rules;
+        var id = _ruleId;
+        var improver = Improver;
+        var accepted = await Task.Run(() => improver.Accept(root, id, DateOnly.FromDateTime(DateTime.Now))).ConfigureAwait(true);
+        Proposal = null;
+        Message = "Written and recorded in improvements.md. Measuring again.";
+        _context.Log.Info("improve", accepted.Record);
+        _navigator.Measure([id]);
+    }
+
+    private void RejectProposal()
+    {
+        Improver.Reject(_project.Rules, _ruleId);
+        Proposal = null;
+        Message = "Proposal dropped; nothing changed.";
     }
 
     /// <summary>A result table as aligned text: lines above, header, rows, lines below.</summary>
