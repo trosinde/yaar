@@ -9,7 +9,7 @@
 - [ ] 2.2 Keys: letters in the field are text, Esc leaves it, Ctrl+Enter stores as wrong (D2). Verify: manual check of P, F, S and C inside and outside the field.
 - [ ] 2.3 Bar of the pull request with rules and "Report a missed problem …", both as side panels (D1, D3, D4). Verify: `ReviewPagesTests`; manual check with 40 rules at the smallest window size.
 - [ ] 2.4 Fold-outs "Comment as it will appear in the pull request" and "Markdown source" removed (D5). Verify: test that shown message and fix equal those of the posted comment.
-- [ ] 2.5 Line breaks in list, tooltip and note; one line in the log (D6). Verify: `ReviewPagesTests`.
+- [ ] 2.5 Note with its lines; one line in list, tooltip and log (D6). Verify: `ReviewPagesTests`.
 
 ## 3. Open pull requests
 - [ ] 3.1 "Report a missed problem …" on reviewed pull requests, also without findings; not on pull requests without a review (D4). Verify: `ReviewPagesTests`.

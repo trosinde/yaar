@@ -58,7 +58,7 @@ Message and fix are already rendered the same way as the comment. The line "The 
 so." stays. A test compares the shown message and fix with the posted comment, so they cannot drift apart unnoticed.
 
 ## D6 Line breaks
-List, tooltips and "Skipped by you on …" show a comment with its lines; the log file writes it on one line, one entry per decision.
+The note at the finding ("Skipped by you on …") shows a comment with its lines; list, tooltips and log show it as plain text on one line (D7).
 
 ## D7 Markdown in both comments
 The manager has no Markdown editor today, only the view that shows Markdown formatted (`MarkdownView`). The field stays a plain text
