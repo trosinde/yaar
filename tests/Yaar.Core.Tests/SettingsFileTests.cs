@@ -131,7 +131,7 @@ public sealed class SettingsFileTests
             32, info: "yaar-settings-v1"u8.ToArray());
         using (var aes = new AesGcm(key, 16))
         {
-            aes.Encrypt(header[30..42], _content, file.AsSpan(58, _content.Length), file.AsSpan(58 + _content.Length, 16), header);
+            aes.Encrypt(header.AsSpan(30, 12), _content, file.AsSpan(58, _content.Length), file.AsSpan(58 + _content.Length, 16), header);
         }
 
         Assert.True(SettingsFile.Check(file, _now).HasPassword);
