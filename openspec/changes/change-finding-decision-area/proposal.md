@@ -22,6 +22,8 @@ Owner test 2026-12-21, page "Going through findings": too many fields and fold-o
 - **Missed problem with a comment and without findings**: the form asks what the rule missed, and opens also from "Open pull
   requests" for a reviewed pull request without findings.
 - **The finding once**: message, fix and code. The two fold-outs are gone; the finding is shown as it will be posted.
+- **Links**: both comments, on a decision and on a missed problem, take web addresses and `[text](address)`; where the comment is
+  shown, they can be clicked.
 - **YAAR Web** the same way: one text area per finding for all decisions, a comment for a missed problem.
 
 After that the finding has no drop-down and no fold-out.

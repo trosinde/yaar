@@ -15,3 +15,11 @@ without findings.
 #### Scenario: Review without findings
 - **WHEN** a member reports a missed problem with a comment on a review that found nothing
 - **THEN** a bad case with the comment is added to the rule
+
+### Requirement: Links in comments in the browser
+YAAR Web SHALL show `http://` and `https://` links in the stored comments on decisions and missed problems as links, and everything
+else in them as encoded text.
+
+#### Scenario: Script in a comment
+- **WHEN** a comment holds "[x](javascript:alert(1)) <b>y</b>"
+- **THEN** the page shows exactly this text, without a link and without bold type

@@ -90,3 +90,20 @@ that for Wrong it goes into the test case.
 #### Scenario: Keys
 - **WHEN** the user types "p" in the field, then presses Esc and P
 - **THEN** the first p is text, and the finding is posted only by the second one
+
+### Requirement: Links in comments
+The comment on a decision and the comment on a missed problem SHALL take links, as an address with `http://` or `https://` or as
+`[text](address)`. The manager SHALL show them as links that open in the browser wherever it shows the stored comment, except
+in tables and tooltips. Other kinds of address SHALL stay plain text.
+
+#### Scenario: Link in the comment on a decision
+- **WHEN** a finding was marked wrong with "See [the guideline](https://dev.example.local/wiki/logging)."
+- **THEN** its note shows "the guideline" as a link, and a click opens that address in the browser
+
+#### Scenario: Link in the comment on a missed problem
+- **WHEN** a missed problem was reported with "Like https://dev.example.local/org/project/42"
+- **THEN** the test case holds the text as typed, and the rule detail shows the address as a link
+
+#### Scenario: Other address
+- **WHEN** a comment holds "[here](file:///c:/tools/run.exe)"
+- **THEN** it is shown as plain text and opens nothing

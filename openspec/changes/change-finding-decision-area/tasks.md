@@ -18,6 +18,11 @@
 - [ ] 4.1 One text area per finding for all decisions, line breaks shown. Verify: `ReviewTests` in `Yaar.Web.EndToEnd` with a comment of two lines.
 - [ ] 4.2 Missed problem with comment, also for a review without findings. Verify: `ReviewTests` in `Yaar.Web.EndToEnd`.
 
-## 5. Look and docs
-- [ ] 5.1 UI guideline: only existing tokens and components. Verify: `DesignGuidelineTests`.
-- [ ] 5.2 Manual chapters 7, 8, 13 and 16, among them "Why a finding is wrong". Verify: `build/check-docs.py`, `ManualTests`; screenshots come from the workflow after the merge.
+## 5. Links
+- [ ] 5.1 Function that finds the links of a comment (D7). Verify: tests with a bare address, `[text](address)`, an address before a full stop, `file:` and `javascript:`.
+- [ ] 5.2 Links shown at the finding and in the rule detail, for both comments. Verify: `ReviewPagesTests`, `TrainPagesTests`; manual check that a click opens the browser.
+- [ ] 5.3 Links in YAAR Web. Verify: `ReviewTests` in `Yaar.Web.EndToEnd` with a link and with a script in the comment.
+
+## 6. Look and docs
+- [ ] 6.1 UI guideline: only existing tokens and components. Verify: `DesignGuidelineTests`.
+- [ ] 6.2 Manual chapters 7, 8, 13 and 16, among them "Why a finding is wrong". Verify: `build/check-docs.py`, `ManualTests`; screenshots come from the workflow after the merge.

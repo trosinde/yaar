@@ -59,3 +59,13 @@ so." stays. A test compares the shown message and fix with the posted comment, s
 
 ## D6 Line breaks
 List, tooltips and "Skipped by you on …" show a comment with its lines; the log file writes it on one line, one entry per decision.
+
+## D7 Links in both comments
+- A link is an address with `http://` or `https://`, or `[text](address)` with such an address. Everything else, also other
+  kinds of address such as `file:` or `javascript:`, stays plain text. No other formatting is read: a comment is text.
+- The field shows what was typed. Links can be clicked wherever the stored comment is shown: note at the finding, "Test cases" in
+  the rule detail, YAAR Web. They open in the browser and show the address in the tooltip. Tables and tooltips show plain text.
+- One function in `Yaar.Application` finds the links for manager and YAAR Web. YAAR Web encodes the text and opens links with
+  `rel="noopener noreferrer"`.
+- The comment is stored as typed. The gym and the AI assistant read the text and the address but do not open it, so the hint of
+  the field says "Links are for people: write the reason itself, too."
