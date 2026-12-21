@@ -32,6 +32,18 @@ new and newer reviews from the server with the rules of the import. Pulled revie
 - **WHEN** the server has a review of the current commit of an open pull request and this computer has none
 - **THEN** the manager takes it, shows its findings, and the scheduled run does not review that pull request
 
+### Requirement: Sync state is visible and can be pushed by hand
+The manager SHALL show per reviewed pull request whether its review is shared, waiting, from a colleague or only here, and
+SHALL offer "Share now" for a single review and "Share all waiting".
+
+#### Scenario: Waiting review
+- **WHEN** a review could not be sent
+- **THEN** its row shows "waiting" with the reason, and "Share now" sends it and shows the server's answer
+
+#### Scenario: Review from before the setup
+- **WHEN** a review was made before the server was set
+- **THEN** its row shows "only here" and "Share now" sends it
+
 ### Requirement: Posting stays under the own name
 Findings of pulled reviews SHALL be posted from the manager with the person's own Azure DevOps sign-in; the server SHALL
 NOT post them, and decisions SHALL be shared through `yaar-stats` as before.

@@ -26,6 +26,12 @@ results; the manager posts with the person's own sign-in, as today.
   here and takes it with the rules of the import: new and newer become the latest review, older goes into the history,
   same is left. Pulled reviews are marked imported and cost nothing here (decision 124). Reviews of YAAR Web itself
   (schedule, webhook) come the same way.
+- **Sync state per pull request** in Open pull requests and Last run: a column "Shared" – shared, waiting (with the
+  reason on hover), from a colleague, only here – and a button "Share now" per review (owner, 2026-12-21: see what is
+  shared and push a single result by hand). "Share all waiting" above the list.
+- **Setup:** the setup assistant gets an optional step "Shared results" (address, project name there, results key, "Test
+  connection", "Skip" for people who work alone). Simplest way for a team: the admin exports the settings with "Include
+  keys", the new person imports them on the first step, the server is set.
 - **Unchanged:** posting from the manager under the own Azure DevOps sign-in; decisions shared through `triage/` on
   `yaar-stats` with the person's name (decisions 85, 106); the check of the pull request's threads before posting, so
   nothing is posted twice; the rule repository never gets code (decision 37).

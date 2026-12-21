@@ -33,6 +33,13 @@ posts with the person's own sign-in (name in the pull request is right, no token
 - Pull: on opening and on refresh of Open pull requests, and in the scheduled run before it decides what to review – so
   nothing is reviewed that a colleague reviewed already. Only pull requests the list shows are compared.
 - Status line: "Shared with YAAR server" or "2 reviews not shared yet: <reason>". Never a modal error.
+- Column "Shared" in Open pull requests and Last run, from the outbox and the last list call: **shared** (the server has
+  this commit), **waiting** (in the outbox; tooltip: last try and reason), **from a colleague** (pulled, marked imported),
+  **only here** (no server set, or a review from before the server was set). "Share now" on a row sends that review at
+  once and shows the answer of the server (new, newer, same, older, not possible); "Share all waiting" sends the outbox.
+  A review "only here" can be shared by hand too – that is how reviews from before the setup reach the server.
+- Setup assistant: optional step "Shared results" after the project step, with "Skip"; the same form as the project
+  settings section. An import of the settings with "Include keys" fills it.
 
 ## D5 – Settings export
 "Include API key" becomes "Include keys": the API key of the model and the results keys of all projects. Same rule as

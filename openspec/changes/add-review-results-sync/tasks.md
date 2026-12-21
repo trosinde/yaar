@@ -11,6 +11,8 @@
 - [ ] 2.1 `ReviewResultsClient`: outbox, push, list, pull with the import rules; imported reviews never pushed. Verify: tests against a fake server.
 - [ ] 2.2 Project settings "YAAR server" with key in the credential store and "Test connection". Verify: `SetupAndSettingsTests`, `DesignGuidelineTests`.
 - [ ] 2.3 Pull on Open pull requests and before the scheduled run; status line. Verify: `ReviewPagesTests`, `AutomationTests`.
+- [ ] 2.4a Column "Shared" and "Share now" / "Share all waiting" on Open pull requests and Last run. Verify: `ReviewPagesTests`, `DesignGuidelineTests`.
+- [ ] 2.4b Optional setup step "Shared results" with "Skip". Verify: `SetupAndSettingsTests`.
 - [ ] 2.4 Settings export "Include keys" for API key and results keys. Verify: `SettingsTransferTests`, `SettingsTransferViewModelTests`.
 - [ ] 2.5 `yaar review sync --project <name>`. Verify: `ReviewCommandTests`.
 
