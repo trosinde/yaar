@@ -137,9 +137,10 @@ public sealed class ReviewResultsSync
             var all = new Dictionary<string, ResultsServer>(StringComparer.Ordinal);
             foreach (var (name, value) in node ?? new JsonObject())
             {
-                if (value?["address"]?.GetValue<string>() is { Length: > 0 } address && value["project"]?.GetValue<string>() is { Length: > 0 } there)
+                if (value is JsonObject entry && entry["address"]?.GetValue<string>() is { Length: > 0 } address
+                    && entry["project"]?.GetValue<string>() is { Length: > 0 } there)
                 {
-                    all[name] = new ResultsServer(address, there, value["fingerprint"]?.GetValue<string>());
+                    all[name] = new ResultsServer(address, there, entry["fingerprint"]?.GetValue<string>());
                 }
             }
 
@@ -413,9 +414,9 @@ public sealed class ReviewResultsSync
         var list = new List<ReviewSummary>();
         foreach (var item in node?["reviews"] as JsonArray ?? new JsonArray())
         {
-            if (item?["repository"]?.GetValue<string>() is { } repository && item["pullRequest"]?.GetValue<int>() is { } pr
-                && item["sourceCommit"]?.GetValue<string>() is { } commit
-                && DateTimeOffset.TryParse(item["saved"]?.GetValue<string>(), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var saved))
+            if (item is JsonObject entry && entry["repository"]?.GetValue<string>() is { } repository && entry["pullRequest"]?.GetValue<int>() is { } pr
+                && entry["sourceCommit"]?.GetValue<string>() is { } commit
+                && DateTimeOffset.TryParse(entry["saved"]?.GetValue<string>(), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var saved))
             {
                 list.Add(new ReviewSummary(repository, pr, commit, saved, false));
             }
