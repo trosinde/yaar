@@ -49,6 +49,14 @@ visible job, with the time and result of the last sync next to it.
 - **WHEN** a review was made before the server was set
 - **THEN** its row shows "only here" and "Share now" sends it
 
+### Requirement: The youngest review on the server counts
+For a pull request the server SHALL keep as latest the review of the newest source commit, and for the same source
+commit the review saved last; the others SHALL go into the history.
+
+#### Scenario: Same commit reviewed twice
+- **WHEN** two managers upload a review of the same commit one after the other
+- **THEN** the server keeps the second as latest and the first in the history, and decisions on its findings still match
+
 ### Requirement: Posting stays under the own name
 Findings of pulled reviews SHALL be posted from the manager with the person's own Azure DevOps sign-in; the server SHALL
 NOT post them, and decisions SHALL be shared through `yaar-stats` as before.

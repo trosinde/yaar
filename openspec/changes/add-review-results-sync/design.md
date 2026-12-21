@@ -45,6 +45,15 @@ posts with the person's own sign-in (name in the pull request is right, no token
 - Setup assistant: optional step "Shared results" after the project step, with "Skip"; the same form as the project
   settings section. An import of the settings with "Include keys" fills it.
 
+## D4a – Two reviews of the same pull request (owner, 2026-12-21: the youngest on the server counts)
+- Another source commit: the review of the newer commit is the latest, the other goes into the history – as in the import.
+- Same source commit, reviewed twice: on the server the review saved last replaces the latest one (the earlier one stays
+  in the history). A manager that already has a review of this commit keeps its own – "same" is not fetched again – and
+  takes the server's only after a newer commit. Different findings of two runs are no problem: decisions are matched by
+  rule, file and line within 3 lines, not by the number of the finding (decision 97).
+- The upload answers which case it was, so "Share now" can say "replaced the review on the server" or "server has a newer
+  commit".
+
 ## D5 – Settings export
 "Include API key" becomes "Include keys": the API key of the model and the results keys of all projects. Same rule as
 decision 123: with keys a password and 24 hours, without keys neither. The address and project name of the server travel
