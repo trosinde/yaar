@@ -17,8 +17,8 @@ command line and YAAR Web, after showing the estimated cost, and SHALL keep the 
 - **THEN** the estimate card with "Start" comes before any model call
 
 ### Requirement: Drafts from chosen candidates
-"Create N drafts and measure" SHALL write one English draft rule per chosen candidate with one to three bad cases and
-SHALL start a measurement with the cheapest gym model.
+"Create N drafts and measure" SHALL write one English draft rule per chosen candidate with one synthetic bad and one
+synthetic good case and SHALL start a measurement in the gym, cheapest model first.
 
 #### Scenario: Draft and measurement
 - **WHEN** the person creates drafts for two candidates

@@ -236,7 +236,15 @@ project who is a reviewer in another has no Train there.
 - When the rule branch and this server changed the same place of a rule, nothing is changed and the page names the file.
   **Take the rule branch** gives this server the rules of the branch; what it had stays in a branch of the rule folder.
   Reviews go on meanwhile with the rules this server has and say so in their result.
-- Improving a rule with an AI assistant and new rules from review comments stay in the YAAR Manager.
+- **New rules** (side bar Train, admins of the project only) finds rule candidates in review comments without OpenCode,
+  as in the manager ([Rules](06-rules.md#new-rules-from-review-comments)). Every step is a job in the container: **Scan
+  who wrote comments** lists the people of the completed pull requests of the period (one code repository at a time),
+  **Save choice** writes the ticked ones into `yaar.json` of the rule folder, **Collect comments** keeps their comments
+  in the data volume (no model call). **Find candidates** shows the estimate first; **Start** reads them. In the
+  candidates table, **Create drafts and measure** writes draft rules with a synthetic bad and good case and queues a
+  measurement for each, **Add as cases** adds a case to the rule that covers a candidate, **Skip** notes it in
+  `evaluation/discovery.md`. Drafts, cases and skips stay in the rule folder of this server until **Commit and push**.
+- Improving a rule with an AI assistant stays in the YAAR Manager.
 
 ## Reporting
 

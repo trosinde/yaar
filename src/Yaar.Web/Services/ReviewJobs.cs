@@ -133,6 +133,24 @@ public sealed partial class ReviewJobs(IServiceScopeFactory scopes, WorkspaceFac
         return Add(_ => true, project, "rules", null, "", 0, "Fetch the rules", ReviewTrigger.Hand, by);
     }
 
+    /// <summary>Queues a step of rule discovery from review comments (change add-comment-analysis): <c>scan:&lt;repository&gt;:&lt;months&gt;</c>
+    /// and <c>collect:&lt;repository&gt;:&lt;months&gt;</c> ask no model; <c>analyze</c>, <c>drafts:&lt;keys&gt;</c> and
+    /// <c>cases:&lt;keys&gt;</c> do. One discovery step per project at a time.</summary>
+    public WebJob EnqueueDiscovery(WebProject project, string step, string title, string by)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentException.ThrowIfNullOrWhiteSpace(step);
+        if (!step.StartsWith("scan:", StringComparison.Ordinal) && !step.StartsWith("collect:", StringComparison.Ordinal))
+        {
+            RequireModelAccess(project);
+        }
+
+        return Add(_ => true, project, "discovery", step, "", 0, title, ReviewTrigger.Hand, by);
+    }
+
+    /// <summary>The newest discovery step of a project, or null.</summary>
+    public WebJob? LastDiscovery(int projectId) => _jobs.Values.Where(j => j.ProjectId == projectId && j.Kind == "discovery").MaxBy(j => j.Id);
+
     /// <summary>The newest look at the rule repository of a project, or null.</summary>
     public WebJob? LastRules(int projectId) => _jobs.Values.Where(j => j.ProjectId == projectId && j.Kind == "rules").MaxBy(j => j.Id);
 
@@ -340,7 +358,12 @@ public sealed partial class ReviewJobs(IServiceScopeFactory scopes, WorkspaceFac
                 _stops[job.Id] = new CancellationTokenSource();
                 job.State = "running";
                 job.Started = DateTimeOffset.UtcNow;
-                job.Step = job.Kind == "rules" ? "fetching the rules" : "fetching the pull request";
+                job.Step = job.Kind switch
+                {
+                    "rules" => "fetching the rules",
+                    "discovery" => "starting",
+                    _ => "fetching the pull request",
+                };
             }
 
             return job;
@@ -377,6 +400,13 @@ public sealed partial class ReviewJobs(IServiceScopeFactory scopes, WorkspaceFac
                 var measured = await Task.Run(() => workspace.Measure(job.RuleId!, gymProgress, cancel), cancel).ConfigureAwait(false);
                 job.State = "done";
                 job.Step = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"done · {measured.Models.Count} model(s)");
+                return;
+            }
+
+            if (job.Kind == "discovery")
+            {
+                job.Step = await Task.Run(() => Discover(job, project, workspace, cancel), cancel).ConfigureAwait(false);
+                job.State = "done";
                 return;
             }
 
@@ -434,6 +464,47 @@ public sealed partial class ReviewJobs(IServiceScopeFactory scopes, WorkspaceFac
         }
     }
 
+    /// <summary>Runs one step of rule discovery and returns the text of the finished job. New drafts are measured in the gym
+    /// right after ("Create drafts and measure").</summary>
+    private string Discover(WebJob job, WebProject project, ProjectWorkspace workspace, CancellationToken cancel)
+    {
+        var parts = (job.RuleId ?? "").Split(':', 3);
+        var steps = new Progress<string>(text => job.Step = text);
+        var now = DateTimeOffset.UtcNow;
+        var today = DateOnly.FromDateTime(now.UtcDateTime);
+        int Number(int index) => parts.Length > index && int.TryParse(parts[index], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n)
+            ? n
+            : throw new InvalidOperationException("the discovery step is incomplete: " + job.RuleId);
+        IReadOnlyList<string> Keys() => parts.Length > 1 ? parts[1].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) : [];
+        switch (parts[0])
+        {
+            case "scan":
+                var scan = workspace.ScanReviewers(Number(1), Number(2), now, steps, cancel);
+                return string.Create(System.Globalization.CultureInfo.InvariantCulture, $"done · {scan.Reviewers.Count} people in {scan.PullRequests} pull requests");
+            case "collect":
+                var estimate = workspace.CollectComments(Number(1), Number(2), now, steps, cancel);
+                return string.Create(System.Globalization.CultureInfo.InvariantCulture, $"done · {estimate.Comments} comments");
+            case "analyze":
+                var analysis = workspace.AnalyzeComments(now, steps, cancel);
+                return string.Create(System.Globalization.CultureInfo.InvariantCulture, $"done · {analysis.Candidates.Count} candidates");
+            case "drafts":
+                var drafts = workspace.CreateDrafts(Keys(), today, steps, cancel);
+                foreach (var draft in drafts.Drafts)
+                {
+                    EnqueueGym(project, draft.RuleId, job.StartedBy);
+                }
+
+                return string.Create(System.Globalization.CultureInfo.InvariantCulture, $"done · {drafts.Drafts.Count} draft(s), measured next")
+                    + (drafts.Problems.Count == 0 ? "" : " · not written: " + string.Join("; ", drafts.Problems));
+            case "cases":
+                var cases = workspace.AddCommentCases(Keys(), today, steps, cancel);
+                return string.Create(System.Globalization.CultureInfo.InvariantCulture, $"done · {cases.Cases.Count} case(s)")
+                    + (cases.Problems.Count == 0 ? "" : " · not added: " + string.Join("; ", cases.Problems));
+            default:
+                throw new InvalidOperationException("unknown discovery step: " + job.RuleId);
+        }
+    }
+
     private async Task EndAsync(WebJob job, WebDb db)
     {
         if (job.State == "waiting")
@@ -457,6 +528,8 @@ public sealed partial class ReviewJobs(IServiceScopeFactory scopes, WorkspaceFac
                 ? $"measured {job.RuleId} in {job.Project}: {job.State}"
                 : job.Kind == "quality"
                 ? $"reviews for the quality report in {job.Project}: {job.State}"
+                : job.Kind == "discovery"
+                ? $"rule discovery ({job.RuleId?.Split(':')[0]}) in {job.Project}: {job.State}"
                 : $"review of pull request {job.PullRequest} in {job.Project} ({job.Trigger.ToString().ToLowerInvariant()}): {job.State}",
         });
         await db.SaveChangesAsync(CancellationToken.None).ConfigureAwait(false);

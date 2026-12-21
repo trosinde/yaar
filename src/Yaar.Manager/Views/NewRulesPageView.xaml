@@ -7,7 +7,7 @@
   <StackPanel>
     <TextBlock Style="{StaticResource PageTitle}" Text="New rules" />
     <TextBlock Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,2,0,12"
-               Text="From review comments: choose whose comments are read, then let the skill yaar-rule-discovery in OpenCode find rule candidates. Rules are written in English as drafts." />
+               Text="From review comments: choose whose comments are read, then find rule candidates with YAAR's own model access or with the skill yaar-rule-discovery in OpenCode. Rules are written in English as drafts." />
     <views:BusyBar />
     <Grid>
       <Grid.ColumnDefinitions>
@@ -64,11 +64,77 @@
         <StackPanel>
           <TextBlock Text="Candidates" FontWeight="SemiBold" />
           <TextBlock Text="{Binding ChosenText}" Style="{StaticResource Subtle}" Margin="0,4,0,8" />
-          <Button Style="{StaticResource Primary}" Content="Find candidates in OpenCode" Command="{Binding FindCommand}" HorizontalAlignment="Left"
-                  ToolTip="Collects the review comments of the chosen people on this computer (no model call, nothing is committed), then opens OpenCode with the skill yaar-rule-discovery; it shows the cost before it reads them." />
+          <StackPanel Orientation="Horizontal">
+            <Button Style="{StaticResource Primary}" Content="{Binding FindLabel}" Command="{Binding FindHereCommand}"
+                    ToolTip="Collects the review comments of the chosen people on this computer (no model call, nothing is committed) and shows what reading them costs; Start reads them with the default model of yaar.json." />
+            <Button Style="{StaticResource Link}" Content="Find candidates in OpenCode" Command="{Binding FindCommand}" Margin="12,0,0,0" VerticalAlignment="Center"
+                    ToolTip="Collects the review comments the same way, then opens OpenCode with the skill yaar-rule-discovery." />
+          </StackPanel>
+
+          <!-- Estimate before paid work (decision 112): Start confirms it. -->
+          <Border Style="{StaticResource Card}" Margin="0,10,0,0" Visibility="{Binding HasPending, Converter={StaticResource Visible}}">
+            <StackPanel>
+              <TextBlock Text="{Binding PendingText}" TextWrapping="Wrap" />
+              <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                <Button Style="{StaticResource Primary}" Content="Start" Command="{Binding StartCommand}" ToolTip="Reads the comments with the model; runs as a job" />
+                <Button Style="{StaticResource Link}" Content="Cancel" Command="{Binding CancelCommand}" Margin="12,0,0,0" VerticalAlignment="Center" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
           <TextBlock Text="{Binding Message}" Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="{Binding Message, Converter={StaticResource Visible}}" />
-          <TextBlock Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,10,0,0"
-                     Text="The skill groups the comments into candidates, checks them against your rules, writes the ones you choose as drafts with test cases and measures them in the gym." />
+          <TextBlock Text="{Binding AnalysisText}" Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,10,0,6" Visibility="{Binding AnalysisText, Converter={StaticResource Visible}}" />
+
+          <StackPanel Visibility="{Binding HasCandidates, Converter={StaticResource Visible}}">
+            <DataGrid ItemsSource="{Binding Candidates}" AutomationProperties.Name="Rule candidates" AutoGenerateColumns="False" HeadersVisibility="Column">
+              <DataGrid.Columns>
+                <DataGridTemplateColumn Width="44" MinWidth="44" CanUserSort="False">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate>
+                      <CheckBox IsChecked="{Binding IsChosen, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center"
+                                ToolTip="Choose this candidate" AutomationProperties.Name="Choose" />
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn Header="Candidate" Width="*" MinWidth="200">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate>
+                      <StackPanel>
+                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding Problem}" Style="{StaticResource Subtle}" TextWrapping="Wrap" />
+                      </StackPanel>
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="Comments" Binding="{Binding Comments}" MinWidth="96" />
+                <DataGridTextColumn Header="Fixed" Binding="{Binding Fixed}" MinWidth="60" />
+                <DataGridTextColumn Header="Level" Binding="{Binding Level}" MinWidth="60" />
+                <DataGridTextColumn Header="Category" Binding="{Binding Category}" MinWidth="90" />
+                <DataGridTextColumn Header="Covered by" Binding="{Binding CoveredBy}" MinWidth="100" />
+              </DataGrid.Columns>
+            </DataGrid>
+            <Expander Header="Single comments (below the thresholds of yaar.json)" Margin="0,8,0,0"
+                      Visibility="{Binding Singles.Count, Converter={StaticResource Visible}}">
+              <ItemsControl ItemsSource="{Binding Singles}" Margin="0,6,0,0">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="{x:Type vm:CandidateRow}">
+                    <StackPanel Margin="0,2,0,2">
+                      <CheckBox IsChecked="{Binding IsChosen, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Content="{Binding Title}" />
+                      <TextBlock Text="{Binding Comments}" Style="{StaticResource Subtle}" Margin="26,0,0,0" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Expander>
+            <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+              <Button Style="{StaticResource Primary}" Content="{Binding CreateLabel}" Command="{Binding CreateCommand}"
+                      ToolTip="Writes an English draft rule per chosen candidate with a synthetic bad and good case, then measures it in the gym" />
+              <Button Style="{StaticResource Link}" Content="{Binding AddCasesLabel}" Command="{Binding AddCasesCommand}" Margin="12,0,0,0" VerticalAlignment="Center"
+                      ToolTip="Adds a synthetic case to the rule that already checks the chosen candidate; no new rule" />
+              <Button Style="{StaticResource Link}" Content="{Binding SkipLabel}" Command="{Binding SkipCommand}" Margin="12,0,0,0" VerticalAlignment="Center"
+                      ToolTip="Notes the chosen candidates in evaluation/discovery.md; they do not come back" />
+            </StackPanel>
+          </StackPanel>
         </StackPanel>
       </Border>
     </Grid>

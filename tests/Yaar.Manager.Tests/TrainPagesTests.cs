@@ -46,6 +46,77 @@ public sealed class TrainPagesTests : IDisposable
     }
 
     [Fact]
+    public async Task New_rules_find_candidates_without_opencode_and_measure_the_draft()
+    {
+        var azure = _manager.WithReview();
+        azure.ReviewThreads = true;
+        _manager.Variables[DiscoveryService.FolderVariable] = Path.Join(_manager.Root, "discovery");
+        var models = new FakeEndpoint(Analysis);
+        _manager.Endpoint = new Routing(models, azure);
+        var main = new MainViewModel(_manager.Context(), new UpdateViewModel(new FakeUpdates("0.5.0", installed: false), _manager.Shell, () => 0));
+        await main.Picker.Loading;
+        var navigator = new MeasureRecorder();
+        var page = new NewRulesPageViewModel(_manager.Context(), main.Picker.Current!, navigator: navigator);
+        await page.Loading;
+        foreach (var row in page.Rows)
+        {
+            row.IsChosen = true;
+        }
+
+        Assert.Equal("Find candidates", page.FindLabel);
+        await page.FindHereCommand.ExecuteAsync(null);
+
+        Assert.True(page.HasPending);
+        Assert.StartsWith("Read 2 review comments with gpt-4.1-mini? At most", page.PendingText, StringComparison.Ordinal);
+        Assert.Equal(0, models.Calls);
+
+        await page.StartCommand.ExecuteAsync(null);
+
+        Assert.False(page.HasPending);
+        Assert.Equal(2, models.Calls);
+        var single = Assert.Single(page.Singles);
+        Assert.Equal("Log caught exceptions", single.Title);
+        Assert.Equal("2 in 1 PRs", single.Comments);
+        Assert.False(single.IsChosen);
+        Assert.False(page.CreateCommand.CanExecute(null));
+        single.IsChosen = true;
+        Assert.Equal("Create 1 draft and measure", page.CreateLabel);
+
+        await page.CreateCommand.ExecuteAsync(null);
+
+        Assert.Equal(new[] { "DEMO-006" }, navigator.Measured);
+        Assert.False(page.HasCandidates);
+        Assert.StartsWith("Drafts written: DEMO-006.", page.Message, StringComparison.Ordinal);
+        Assert.Contains(Yaar.Core.RuleLoader.Load(main.Picker.Current!.Rules).Rules, r => r.Id == "DEMO-006" && r.Status == Yaar.Core.RuleStatus.Draft);
+    }
+
+    /// <summary>The fake model of the analysis: reads both comments as one problem, groups them, writes the draft.</summary>
+    private static string Analysis(string user) =>
+        user.StartsWith("Rules that exist:", StringComparison.Ordinal)
+            ? """{"comments":[{"index":0,"kind":"problem","problem":"A caught exception is not logged.","category":"code","level":"L2","rule":null},{"index":1,"kind":"problem","problem":"An empty catch block hides the exception.","category":"code","level":"L2","rule":null}]}"""
+        : user.Contains("\nProblems:", StringComparison.Ordinal)
+            ? """{"candidates":[{"title":"Log caught exceptions","problem":"A caught exception must be logged.","comments":[0,1]}]}"""
+        : user.Contains("\nCandidate:", StringComparison.Ordinal)
+            ? """{"title":"Log caught exceptions","objective":"A caught exception must be logged.","instructions":["Check catch blocks."],"pass":["Every catch block logs."],"fail":["A catch block neither logs nor rethrows."],"appliesTo":["**/*.cs"],"level":"L2","severity":"major","bad":{"file":"src/Example/Job.cs","line":4,"code":"class Job\n{\n    void Run() { try { Work(); } catch { } }\n}\n"},"good":{"file":"src/Example/Job.cs","code":"class Job\n{\n    void Run() { try { Work(); } catch (Exception ex) { Log(ex); } }\n}\n"}}"""
+        : FakeEndpoint.NoFindings;
+
+    /// <summary>Records which rules the page sends to the gym.</summary>
+    private sealed class MeasureRecorder : ITrainNavigator
+    {
+        public List<string> Measured { get; } = [];
+
+        public void OpenRule(string ruleId, bool release = false)
+        {
+        }
+
+        public void OpenRules()
+        {
+        }
+
+        public void Measure(IReadOnlyList<string> ruleIds) => Measured.AddRange(ruleIds);
+    }
+
+    [Fact]
     public async Task Gym_page_chooses_gym_models_and_default_model()
     {
         _manager.WithEndpoint(FakeEndpoint.Correct());

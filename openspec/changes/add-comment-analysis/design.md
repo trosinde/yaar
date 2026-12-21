@@ -16,13 +16,24 @@ Concept: project doc "YAAR – Regelfindung als Skill" section 3 and plan "Umset
 5. Store `candidates.json` next to `comments.jsonl`: candidates with the comment indexes, never names. Kept until the
    next analysis.
 6. Choose:
-   - "Create N drafts and measure": `RuleTemplateService` writes `rules/<category>/<ID>.md` in English with status
-     `draft`; the one to three clearest comments become bad cases in `evaluation/expected-findings.md` (rewritten as
-     synthetic code descriptions, not the comment text); `GymService` measures with the cheapest gym model.
-   - "Add N as cases": cases for the covering rule; no new rule.
+   - "Create N drafts and measure": one model call per candidate writes the rule in the rule format (front matter and
+     the required sections) into `rules/<category>/<slug>.md`, English, status `draft`, the next free id of the
+     category's prefix, `sources` "review comments (rule discovery, <date>)". The same call writes one synthetic bad and
+     one synthetic good case (invented code, never comment text or project code) into
+     `evaluation/expected-findings.md`, so the gym can measure the draft at once and `released` later finds its examples
+     (decision 44). A draft that does not load is removed again and reported. The manager hands the new ids to the gym
+     (cheapest model first), YAAR Web queues one gym job per draft, the command line prints `yaar gym measure`.
+   - "Add N as cases": one model call writes a synthetic bad case for the covering rule; no new rule.
    - "Skip": line in `evaluation/discovery.md` (candidate title and date); a later analysis drops candidates with the
      same title.
 7. Nothing reaches the rule repository without a click; in YAAR Web only through "Commit and push" (decision 98).
+
+## YAAR Web
+Every step is a job of kind `discovery` (one per project at a time): `scan:<repository>:<months>`,
+`collect:<repository>:<months>` (no model), `analyze`, `drafts:<keys>`, `cases:<keys>`. The discovery folder is
+`discovery/` in the project's folder of the data volume. "Find candidates", "Create drafts and measure" and "Add as
+cases" show a confirmation card with the number of calls first (decision 112); the token covers the collected comments
+or the chosen keys.
 
 ## Rights
 Web: only admins of the project (as Train, decision 102). Manager: everyone who can train.

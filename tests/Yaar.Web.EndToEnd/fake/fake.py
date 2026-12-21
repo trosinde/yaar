@@ -5,11 +5,14 @@ worker" whose code swallows an exception, and a model that finds it. The code re
 CI job creates and mounts into the YAAR container at /e2e; SOURCE_COMMIT and TARGET_COMMIT name its two commits.
 Posted comments are kept and listed at GET /fake/comments; they come back as threads, can be answered and closed
 (change add-shared-triage: a changed decision withdraws its comment). GET /repos/trosinde/yaar/releases answers as the
-GitHub REST API for the update notice.
+GitHub REST API for the update notice. Pull request 40 is completed, five days ago, with review threads of two invented
+reviewers for rule discovery (change add-comment-analysis); the model answers the prompts of the analysis with fixed JSON.
 """
 
 import json
 import os
+import re
+from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 SOURCE = os.environ.get("SOURCE_COMMIT", "")
@@ -44,6 +47,54 @@ def pull_request(number):
     }
 
 
+def completed_pull_request(number):
+    pr = pull_request(number)
+    pr["status"] = "completed"
+    pr["title"] = "Queue cleanup"
+    pr["closedDate"] = (datetime.now(timezone.utc) - timedelta(days=5)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return pr
+
+
+# Review threads of pull request 40 for rule discovery: two invented reviewers, German and English.
+DISCOVERY_THREADS = [
+    {"id": 11, "status": "fixed", "threadContext": {"filePath": "/src/Demo/OrderWorker.cs", "rightFileStart": {"line": 11}},
+     "comments": [{"id": 1, "content": "The catch block swallows the exception; log it at least.", "commentType": "text",
+                   "publishedDate": "2026-12-09T08:00:00Z", "author": {"displayName": "Zoe Reviewer", "uniqueName": "zoe@example.local"}}]},
+    {"id": 12, "status": "fixed",
+     "comments": [{"id": 1, "content": "Bitte keine leeren catch-Blöcke, mindestens loggen.", "commentType": "text",
+                   "publishedDate": "2026-12-09T09:00:00Z", "author": {"displayName": "Ben Reviewer", "uniqueName": "ben@example.local"}}]},
+]
+
+
+def analysis_answer(system, user):
+    """The answers of the rule discovery without OpenCode: read, group, write a draft, write a case."""
+    indexes = [int(n) for n in re.findall(r"^\[(\d+)\]", user, re.MULTILINE)]
+    if system.startswith("You read review comments"):
+        return {"comments": [{"index": i, "kind": "problem", "problem": "A caught exception is not logged.",
+                              "category": "code", "level": "L2", "rule": None} for i in indexes]}
+    if system.startswith("You get problems"):
+        return {"candidates": [{"title": "Log caught exceptions", "problem": "A caught exception must be logged.", "comments": indexes}]}
+    if system.startswith("You write a code review rule"):
+        return {
+            "title": "Log caught exceptions",
+            "objective": "A caught exception must be logged. Otherwise failures stay invisible.",
+            "instructions": ["Check every added catch block."],
+            "pass": ["Every catch block logs or rethrows the exception."],
+            "fail": ["A catch block neither logs nor rethrows."],
+            "doNotFlag": ["Cancellation during shutdown."],
+            "appliesTo": ["**/*.cs"],
+            "level": "L2",
+            "severity": "major",
+            "bad": {"file": "src/Example/Job.cs", "line": 7,
+                    "code": "namespace Example;\n\npublic sealed class Job\n{\n    public void Run(System.Action work)\n    {\n        try { work(); } catch (System.InvalidOperationException) { }\n    }\n}\n"},
+            "good": {"file": "src/Example/Job.cs",
+                     "code": "namespace Example;\n\npublic sealed class Job(Log log)\n{\n    public void Run(System.Action work)\n    {\n        try { work(); } catch (System.InvalidOperationException ex) { log.Error(ex); }\n    }\n}\n"},
+        }
+    if system.startswith("You write a test case"):
+        return {"bad": {"file": "src/Example/Task.cs", "line": 3, "code": "class Task\n{\n    void Run() { try { } catch { } }\n}\n"}}
+    return None
+
+
 def thread(number, posted):
     """A posted comment as Azure DevOps lists it: the first comment by the token's user, its place and status."""
     first = (posted.get("comments") or [{}])[0]
@@ -58,10 +109,14 @@ def thread(number, posted):
 
 def model_answer(body):
     messages = body.get("messages", [])
+    system = messages[0]["content"] if len(messages) > 1 else ""
     user = messages[1]["content"] if len(messages) > 1 else ""
     if isinstance(user, list):
         user = " ".join(part.get("text", "") for part in user if isinstance(part, dict))
-    if "// ignored" in user:
+    analysis = analysis_answer(system if isinstance(system, str) else "", user)
+    if analysis is not None:
+        content = json.dumps(analysis)
+    elif "// ignored" in user:
         content = json.dumps({"findings": [{
             "file": "src/Demo/OrderWorker.cs",
             "line": 11,
@@ -111,14 +166,16 @@ class Handler(BaseHTTPRequestHandler):
         if path.startswith("/v1/models") or path.endswith("/models"):
             return self._json(200, {"data": [{"id": m} for m in ("model-a", "model-b", "gpt-4.1-mini", "gpt-4.1")]})
         if path.endswith("/threads"):
+            if "/pullRequests/40/" in path or "/pullrequests/40/" in path:
+                return self._json(200, {"value": DISCOVERY_THREADS})
             return self._json(200, {"value": [thread(i + 1, c) for i, c in enumerate(COMMENTS)]})
         if path.lower().endswith("/pullrequests"):
             if "status=completed" in query:
-                return self._json(200, {"value": []})
+                return self._json(200, {"value": [completed_pull_request(40)]})
             return self._json(200, {"value": [pull_request(42)]})
         if "/pullrequests/" in path.lower():
             number = int([p for p in path.split("/") if p.isdigit()][-1])
-            return self._json(200, pull_request(number))
+            return self._json(200, completed_pull_request(number) if number == 40 else pull_request(number))
         if "/refs" in path:
             return self._json(200, {"value": [{"name": "refs/heads/main"}, {"name": "refs/heads/feature"}]})
         return self._json(200, {"defaultBranch": "refs/heads/main", "remoteUrl": CLONE})

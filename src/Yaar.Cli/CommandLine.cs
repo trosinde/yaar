@@ -19,6 +19,9 @@ internal static class CommandLine
                 yaar rules validate <root>
                 yaar rules discover reviewers <root> --repo <url> [--from <date>] [--to <date>]
                 yaar rules discover collect <root> --repo <url> [--reviewers <id,id>] [--since-last]
+                yaar rules discover analyze <root> --repo <url> [--yes]   (rule candidates from the collected comments, without OpenCode)
+                yaar rules discover candidates <root> --repo <url>
+                yaar rules discover create|cases|skip <root> --repo <url> --candidates <c1,c2>
                 yaar rules list <root> [--active] [--plain]
                 yaar rules examples <root> [<rule-id>]   (## Examples in the rule from its synthetic bad and good case)
                 yaar rules wiki <root> [--publish [--page-url <url with {id}>]]   (one wiki page per rule into the wiki folder of yaar.json;
