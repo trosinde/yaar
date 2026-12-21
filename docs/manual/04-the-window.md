@@ -98,6 +98,7 @@ the reason stands below the title of the section.
 | Project | the form of the current project; add, refresh or remove projects; rule repository settings | [5](05-projects.md) |
 | Gym models | the gym models and the default model; minimum cases | [7](07-gym.md#choose-the-models) |
 | OpenCode | whether OpenCode and the YAAR skills are found; **Download OpenCode Desktop** when not; own path | [3](03-installation.md) |
+| Shared results | the YAAR server of the current project: address, project name there, results key, certificate | [3](03-installation.md#sharing-reviews-in-a-team) |
 | AI assistants | the YAAR skills for Claude, GitHub Copilot and OpenCode, command line and desktop | [3](03-installation.md#ai-assistants) |
 | Automation and posting | scheduled runs, budget, parallel model calls, posting per author | [9](09-automation.md) |
 | Notifications | tray notifications after automatic runs | [9](09-automation.md) |

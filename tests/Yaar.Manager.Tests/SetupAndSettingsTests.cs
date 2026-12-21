@@ -27,8 +27,8 @@ public sealed class SetupAndSettingsTests : IDisposable
     [Fact]
     public void Assistant_steps_are_the_first_settings_sections()
     {
-        Assert.Equal(new[] { "Model source", "Models", "Project", "Gym models", "OpenCode" }, SetupAssistantViewModel.StepTitles);
-        Assert.Equal(SetupAssistantViewModel.StepTitles, SettingsViewModel.Sections.Take(5));
+        Assert.Equal(new[] { "Model source", "Models", "Project", "Gym models", "OpenCode", "Shared results" }, SetupAssistantViewModel.StepTitles);
+        Assert.Equal(SetupAssistantViewModel.StepTitles, SettingsViewModel.Sections.Take(6));
         Assert.Equal(new[] { "AI assistants", "Automation and posting", "Notifications", "Repository cache", "Export and import", "About and updates" }, SettingsViewModel.Sections.Skip(5));
     }
 
@@ -65,7 +65,7 @@ public sealed class SetupAndSettingsTests : IDisposable
         var source = setup.Settings.ModelSource;
         source.Source = ModelSourceFormViewModel.EndpointSource;
 
-        Assert.Equal("Step 1 of 5", setup.StepText);
+        Assert.Equal("Step 1 of 6", setup.StepText);
         Assert.Equal("More in Settings › Model source: key variable, clear key", setup.DetailsText);
         Assert.Equal((StepState.Missing, "No model source yet"), (setup.Steps[0].State, setup.Steps[0].Text));
         Assert.False(setup.NextCommand.CanExecute(null));
@@ -77,7 +77,7 @@ public sealed class SetupAndSettingsTests : IDisposable
         await setup.NextCommand.ExecuteAsync();
 
         Assert.Equal("Models", setup.StepTitle);
-        Assert.Equal("Step 2 of 5", setup.StepText);
+        Assert.Equal("Step 2 of 6", setup.StepText);
         Assert.Equal("Key stored (encrypted)", source.KeyState);
         Assert.Equal("", source.Key);
         Assert.Equal("https://llm.example.local/v1", SetupService.CurrentEndpoint(ModelsFile));
@@ -152,6 +152,32 @@ public sealed class SetupAndSettingsTests : IDisposable
     }
 
     [Fact]
+    public async Task Shared_results_need_https_and_a_key()
+    {
+        _manager.WithProject("demo", _manager.DemoCopy());
+        var settings = Settings();
+        await Task.Yield();
+        settings.Show(SettingsViewModel.SharedResultsSection);
+        var server = settings.ResultsServer;
+        Assert.Equal("Shared results of demo", server.Heading);
+        Assert.Equal("demo", server.ServerProject);
+
+        server.Address = "http://yaar.example.local";
+        Assert.False(server.Save());
+        Assert.Contains("Only https://", server.Problem, StringComparison.Ordinal);
+
+        server.Address = "https://yaar.example.local:8443";
+        Assert.False(server.Save());
+        Assert.Contains("results key", server.Problem, StringComparison.Ordinal);
+
+        server.Key = "yaar_rk_synthetic-results-key";
+        Assert.True(server.Save());
+        Assert.Equal("yaar_rk_synthetic-results-key", _manager.Keys.Read(ReviewResultsSync.KeyTarget("demo")));
+        Assert.Equal((StepState.Done, "Shared with demo"), (settings.Steps[5].State, settings.Steps[5].Text));
+        Assert.Equal("stored – paste to replace", server.KeyState);
+    }
+
+    [Fact]
     public async Task Assistant_goes_from_the_project_over_the_gym_models_to_done()
     {
         _manager.WithEndpoint(FakeEndpoint.Correct());
@@ -194,6 +220,11 @@ public sealed class SetupAndSettingsTests : IDisposable
         Assert.Equal("1 gym model", setup.Steps[3].Text);
         await settings.OpenCode.Loading;
         Assert.Equal((StepState.Missing, "OpenCode not found"), (setup.Steps[4].State, setup.Steps[4].Text));
+        await setup.NextCommand.ExecuteAsync();
+
+        // Step 6, shared results, is optional: "Done" without a server (change add-review-results-sync).
+        Assert.Equal("Shared results", setup.StepTitle);
+        Assert.Equal((StepState.Unknown, "Optional – not set"), (setup.Steps[5].State, setup.Steps[5].Text));
         Assert.Equal("Done", setup.NextLabel);
         Assert.False(finished);
         await setup.NextCommand.ExecuteAsync();

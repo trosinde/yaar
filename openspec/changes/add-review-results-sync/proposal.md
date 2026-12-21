@@ -1,6 +1,6 @@
 # Proposal: add-review-results-sync
 
-**Status: being built** (owner, 2026-12-21: "Das machen wir so. Und dann kannst du es umsetzen."; decision 125). Slot: 16i,
+**Status: built** (owner, 2026-12-21: "Das machen wir so. Und dann kannst du es umsetzen."; decision 125). Slot: 16i,
 after 16h `add-review-transfer`.
 
 ## Why
@@ -20,14 +20,15 @@ results; the manager posts with the person's own sign-in, as today.
   no review, no decision, no posting, no settings. Not to be mixed up with the API key of the model.
 - **Manager: "YAAR server" in the project settings** – address of YAAR Web, project name there, and the results key (in
   the credential store, never in `projects.json`). Without it nothing changes.
-- **Push after every review.** The manager sends each new review in the background. When the server cannot be reached it
-  stays in an outbox and goes with the next refresh – like the decisions today.
+- **Push with every sync.** Every own review the server does not have is "waiting" and goes with the next sync – after
+  opening the list, with "Sync", "Share now" and around the scheduled run. Reviews from before the setup are sent the same
+  way; nothing needs an outbox of its own.
 - **Pull on refresh.** Opening or refreshing the open pull requests asks the server what it has that is new or newer than
   here and takes it with the rules of the import: new and newer become the latest review, older goes into the history,
   same is left. Pulled reviews are marked imported and cost nothing here (decision 124). Reviews of YAAR Web itself
   (schedule, webhook) come the same way.
-- **Sync state per pull request** in Open pull requests and Last run: a column "Shared" – shared, waiting (with the
-  reason on hover), from a colleague, only here – and a button "Share now" per review (owner, 2026-12-21: see what is
+- **Sync state per pull request** in Open pull requests: a column "Shared" – shared, waiting, from a colleague, only
+  here (no server set) – and a button "Share now" per waiting review (owner, 2026-12-21: see what is
   shared and push a single result by hand). Above the list a button **"Sync"**: sends what waits and fetches what is new
   on the server, as a job with progress; next to it "Last sync 14:02 · 3 fetched · 1 waiting" (owner, 2026-12-21:
   implicit mechanisms need a visible trigger and a visible time). The automatic sync on opening the list runs as the

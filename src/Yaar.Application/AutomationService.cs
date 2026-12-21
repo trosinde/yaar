@@ -113,6 +113,15 @@ public sealed class AutomationService(YaarEnvironment environment)
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(options);
         using var workflow = new ReviewWorkflow(environment, project) { Parallel = options.Parallel };
+
+        // With a YAAR server, reviews of colleagues come first, so nothing is reviewed twice (change add-review-results-sync).
+        var sync = ReviewResultsSync.ForUser(environment);
+        var shared = sync.Server(project.Name) is not null;
+        if (shared)
+        {
+            sync.SyncAsync(project.Name, [project.Repository], cancel: cancel).GetAwaiter().GetResult();
+        }
+
         var selection = new ReviewSelection(Status: options.Status);
         var open = workflow.PullRequests().Select(r => r.PullRequest).OrderBy(p => p.Id).ToList();
         var lines = new List<ReviewRunLine>();
@@ -134,6 +143,11 @@ public sealed class AutomationService(YaarEnvironment environment)
             {
                 spent += workflow.SavedReview(pr.Id) is { } saved ? ReviewCost.Priced(saved) : 0m;
             }
+        }
+
+        if (shared && lines.Any(l => !l.Skipped && !l.Failed))
+        {
+            sync.SyncAsync(project.Name, [project.Repository], cancel: cancel).GetAwaiter().GetResult();
         }
 
         var policy = PostingStore.Load(postingFile);

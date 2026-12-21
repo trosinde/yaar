@@ -149,6 +149,22 @@ decisions in its own database and shares them the same way (change `share-web-de
 team's decisions in the background, pages read what it found last, and `TriageMatch.Merge` joins both for every client.
 `DecisionPlaces` gives rows from the time of numbers the place of their finding at the start.
 
+## Shared review results
+
+Change `add-review-results-sync`, decision 125. YAAR Web is the shared store of review results; it never posts for a
+manager. `ReviewTransferService` (change `add-review-transfer`) is the one format and the one set of checks: the server
+applies an upload with `Open(…, laterWinsOnSameCommit: true)` – the youngest review counts, also for the same commit – and
+`Import`; a manager fetches with the normal rules (the same commit stays its own). `ReviewResultsSync` in `Yaar.Application`
+holds the manager's side: `results-servers.json` next to `projects.json` (address, project name there, confirmed
+fingerprint), the results key in the key store (`yaar/results/<project>`), `SyncAsync` (list, fetch new and newer, send own
+reviews the list lacks in batches of 50, list again) and `ShareAsync`; the state of the last sync is
+`reviews/sync/<project>.json`. There is no outbox of its own: "waiting" is computed from the server's last list.
+`YaarEnvironment.CreateHttp(accept, timeout)` checks the certificate: what the system trusts, or exactly the confirmed
+fingerprint (`ReviewResultsSync.Accepts`). The server side is `ResultsAccess` (bearer key, constant-time compare, 401/404)
+and `ReviewUploads` in `Yaar.Web`; the key is `WebProject.ProtectedResultsKey`, protected like the webhook secret. The
+manager's Open pull requests and the scheduled run (`AutomationService.Run`, before and after reviewing) call the same
+`SyncAsync`; the settings export carries the servers and, with "Include keys", the keys (`TransferResultsServer`).
+
 ## Diagnostic log
 
 `DiagnosticLog` writes one file per day for manager, installer and command line, masks keys and tokens, never throws,

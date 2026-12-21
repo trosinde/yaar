@@ -126,6 +126,18 @@ public sealed partial class ProjectStore(WebDb db, UserManager<WebUser> users, S
         return secret;
     }
 
+    /// <summary>A new results key for managers (change add-review-results-sync), stored encrypted; returned once to be shown. The
+    /// old key stops at once.</summary>
+    public async Task<string> NewResultsKeyAsync(WebProject project, string by)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        var key = ReviewResultsSync.KeyPrefix + WebhookReceiver.NewSecret();
+        project.ProtectedResultsKey = _secrets.Protect(key);
+        await _db.SaveChangesAsync().ConfigureAwait(false);
+        await AuditAsync(by, $"made a new results key for {project.Name}").ConfigureAwait(false);
+        return key;
+    }
+
     /// <summary>Deletes a project and its memberships; the rules stay in the rule repository.</summary>
     public async Task DeleteAsync(WebProject project, string by)
     {

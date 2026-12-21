@@ -127,7 +127,7 @@ to this list in the same pull request; the test fails for a screen that is not l
 | `Tray/TrayMenuWindow.xaml` | Tray menu |
 | `Views/ToDoPageView.xaml` | To do (board "To do" of "YAAR Navigation") |
 | `Views/PlannedPageView.xaml` | To do · no project, pages that come later |
-| `Views/PullRequestsPageView.xaml` | Review · open pull requests |
+| `Views/PullRequestsPageView.xaml` | Review · open pull requests; with a YAAR server "Sync" with the last sync, column "Shared" with "Share now" (change add-review-results-sync) |
 | `Views/FindingQueueView.xaml` | Review · triage |
 | `Views/RunReviewView.xaml` | Review · run review |
 | `Views/LastRunPageView.xaml` | Review · last run |
@@ -142,7 +142,7 @@ to this list in the same pull request; the test fails for a screen that is not l
 | `Views/CoverageView.xaml` | Reporting · review coverage |
 | `Views/CostsPageView.xaml` | Reporting · costs (boards "Reporting · Costs" and "Reporting · Rule development cost and training budget", change add-direct-push) |
 | `Views/PerformancePageView.xaml` | Reporting · performance: reviews per period, rules by time with the marks "removal candidate" and "expensive" (change add-performance-reporting) |
-| `Views/SetupAssistantView.xaml` | Setup · steps 1–5, the first five settings sections one after the other (decision 71) |
+| `Views/SetupAssistantView.xaml` | Setup · steps 1–6, the first six settings sections one after the other (decision 71); step 6 "Shared results" is optional |
 | `Views/ModelSourceFormView.xaml` | part: setup step 1 and Settings › Model source |
 | `Views/SourceChoice.xaml` | part: model source choice in `ModelSourceFormView` |
 | `Views/ModelCheckView.xaml` | part: setup step 2 and Settings › Models |
@@ -150,6 +150,7 @@ to this list in the same pull request; the test fails for a screen that is not l
 | `Views/RepositorySettingsView.xaml` | part: rule repository settings in Settings › Project |
 | `Views/GymModelsView.xaml` | part: gym models and default model on the gym page, setup step 4 and Settings › Gym models |
 | `Views/OpenCodeView.xaml` | part: setup step 5 and Settings › OpenCode |
+| `Views/ResultsServerView.xaml` | part: setup step 6 and Settings › Shared results: address of YAAR Web, project name there, results key, "Test connection", certificate fingerprint with "Trust this certificate", "Save", "Stop sharing" (change add-review-results-sync) |
 | `Views/SettingsView.xaml` | Settings · all sections |
 | `Views/SettingsTransferView.xaml` | part: Settings › Export and import, cards as in the other sections (decision 88) |
 | `Views/ReviewTransferView.xaml` | part: Settings › Export and import › Review results, below the settings and apart by a line: export (project, reviewed since, warning about code quotes) and import with the preview new / newer / same / older / not possible (change add-review-transfer, decision 124) |
@@ -198,7 +199,7 @@ Benutzerverwaltung".
 | `Components/Pages/Admin/UserNew.razor` | Server-Admin · Benutzer anlegen |
 | `Components/Pages/Admin/UserEdit.razor` | Server-Admin · Alle Benutzer, one user |
 | `Components/Pages/Admin/ProjectsList.razor` | Server-Admin · Projects |
-| `Components/Pages/Admin/ProjectSettings.razor` | Projekt-Admin · Projekt-Settings (Azure DevOps, API-Key, Webhook); card "Review results" below: upload of a `.yaar-reviews` file, preview table new / newer / same / older / not possible with "Import chosen pull requests" and "Cancel", download with code repository and "reviewed since" (change add-review-transfer) |
+| `Components/Pages/Admin/ProjectSettings.razor` | Projekt-Admin · Projekt-Settings (Azure DevOps, API-Key, Webhook); card "Review results" below: upload of a `.yaar-reviews` file, preview table new / newer / same / older / not possible with "Import chosen pull requests" and "Cancel", download with code repository and "reviewed since" (change add-review-transfer); card "Results key for managers" with "New results key", shown once, and the certificate fingerprint (change add-review-results-sync) |
 | `Components/Pages/Admin/ServerCosts.razor` | Server-Admin · costs of all projects, sum with every rule repository once |
 | `Components/Pages/Admin/ServerPerformance.razor` | Server-Admin · performance of all projects, sorted by run time, link to each project's report |
 | `Components/Pages/Admin/Certificate.razor` | Server-Admin · Zertifikat (Signing-Request, Import) |

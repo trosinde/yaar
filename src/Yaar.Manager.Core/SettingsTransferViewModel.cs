@@ -107,15 +107,16 @@ public sealed class SettingsTransferViewModel : ObservableObject
 
     // Export
 
-    public bool HasApiKey => _context.Transfer.HasApiKey;
+    /// <summary>There is a key to take along: the API key or a results key of a project (change add-review-results-sync).</summary>
+    public bool HasApiKey => _context.Transfer.HasKeys;
 
-    /// <summary>The note below "Include API key": what the file holds and how long it is valid.</summary>
-    public string KeyNote => !HasApiKey ? "No API key stored. " + WithoutKeyNote
-        : _includeKey ? "Everyone with this file and the password can read the API key. The file expires after 24 hours."
+    /// <summary>The note below "Include keys": what the file holds and how long it is valid.</summary>
+    public string KeyNote => !HasApiKey ? "No API key or results key stored. " + WithoutKeyNote
+        : _includeKey ? "Everyone with this file and the password can read the keys: the API key and the results keys. The file expires after 24 hours."
         : WithoutKeyNote;
 
     private const string WithoutKeyNote =
-        "The file holds no API key, needs no password and does not expire. Everyone with YAAR can read it: projects, repository addresses, model source and prices.";
+        "The file holds no key, needs no password and does not expire. Everyone with YAAR can read it: projects, repository addresses, model source, prices and YAAR servers.";
 
     /// <summary>The API key travels; only then a password is asked for and the file expires (design D1 and D4).</summary>
     public bool IncludeKey

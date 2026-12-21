@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Yaar.Core;
 using Yaar.Core.Models;
+using Yaar.Core.Review;
 using Yaar.Core.Transfer;
 
 namespace Yaar.Application;
@@ -35,7 +36,7 @@ public sealed class SettingsImportPlan
     public IReadOnlyList<TransferEntry> Entries { get; }
 
     /// <summary>The file holds the API key; it should not stay behind after the import.</summary>
-    public bool WithApiKey => Content.ApiKey is not null;
+    public bool WithApiKey => Content.HasKeys;
 
     internal TransferContent Content { get; }
 }
@@ -50,7 +51,7 @@ public sealed record SettingsImported(IReadOnlyList<string> Imported, IReadOnlyL
 /// source, prices, automation, review filters, reviewer groups and posting in one encrypted file; the API key only on
 /// request, and only then with a password and an expiry of 24 hours (change change-settings-export-without-key); never the
 /// GitHub Copilot sign-in, tokens or folders. Manager and command line use the same service.</summary>
-public sealed class SettingsTransferService
+public sealed partial class SettingsTransferService
 {
     private static readonly JsonSerializerOptions _indented = new() { WriteIndented = true };
     private static readonly JsonDocumentOptions _lenient = new() { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip };
@@ -84,6 +85,11 @@ public sealed class SettingsTransferService
     /// <summary>There is an API key that could be exported.</summary>
     public bool HasApiKey => SetupService.LoadSettings(_models) is { } settings && SetupService.CurrentEndpoint(_models) is not null && _environment.HasKey(settings);
 
+    /// <summary>There is a key for "Include keys": the API key or a results key of a project (change add-review-results-sync).</summary>
+    public bool HasKeys => HasApiKey || Results.All().Keys.Any(Results.HasKey);
+
+    private ReviewResultsSync Results => new(_environment, _projects, ReviewStore.ResolveFolder(null, _environment.Variables), _time);
+
     /// <summary>"yaar-2026-12-20.yaar-settings": no name of a computer, person or project.</summary>
     public string SuggestedName =>
         "yaar-" + _time.GetLocalNow().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + SettingsFile.Extension;
@@ -103,10 +109,10 @@ public sealed class SettingsTransferService
         }
 
         var leftOut = new List<string>();
-        var content = Current(leftOut) with { ApiKey = options.IncludeApiKey ? CurrentKey() : null };
-        if (options.IncludeApiKey && content.ApiKey is null)
+        var content = Current(leftOut, options.IncludeApiKey) with { ApiKey = options.IncludeApiKey ? CurrentKey() : null };
+        if (options.IncludeApiKey && !content.HasKeys)
         {
-            throw new InvalidOperationException("No API key stored: there is none to export.");
+            throw new InvalidOperationException("No API key and no results key stored: there is none to export.");
         }
 
         var now = _time.GetUtcNow();
@@ -154,9 +160,9 @@ public sealed class SettingsTransferService
             CryptographicOperations.ZeroMemory(plain);
         }
 
-        if (content.ApiKey is not null && (!header.HasPassword || header.Expires is null || header.Expires > header.Created + SettingsFile.Validity))
+        if (content.HasKeys && (!header.HasPassword || header.Expires is null || header.Expires > header.Created + SettingsFile.Validity))
         {
-            throw new SettingsFileException(SettingsFileProblem.NotAllowed, "This file holds an API key without the protection YAAR requires; YAAR does not import it.");
+            throw new SettingsFileException(SettingsFileProblem.NotAllowed, "This file holds a key without the protection YAAR requires; YAAR does not import it.");
         }
 
         return new SettingsImportPlan(file, header, content, Compare(content, Current([])));
@@ -191,7 +197,8 @@ public sealed class SettingsTransferService
         }
 
         var clones = new List<Project>();
-        var before = new[] { _projects, _models, _manager, _posting }.ToDictionary(f => f, f => File.Exists(f) ? File.ReadAllBytes(f) : null);
+        var servers = Path.Join(Path.GetDirectoryName(Path.GetFullPath(_projects)) ?? ".", ReviewResultsSync.FileName);
+        var before = new[] { _projects, _models, _manager, _posting, servers }.ToDictionary(f => f, f => File.Exists(f) ? File.ReadAllBytes(f) : null);
         var keys = KeysBefore(plan.Content);
         try
         {
@@ -235,8 +242,12 @@ public sealed class SettingsTransferService
         return new SettingsImported(imported, open, deleted);
     }
 
-    private TransferContent Current(List<string> leftOut)
+    private TransferContent Current(List<string> leftOut, bool withKeys = false)
     {
+        var servers = Results.All()
+            .Select(s => new TransferResultsServer(s.Key, s.Value.Address, s.Value.Project, s.Value.Fingerprint,
+                withKeys ? _environment.KeyStore?.Read(ReviewResultsSync.KeyTarget(s.Key)) : null))
+            .ToList();
         var projects = new List<TransferProject>();
         foreach (var project in ProjectSettings.Load(_projects))
         {
@@ -263,6 +274,7 @@ public sealed class SettingsTransferService
             Posting = policy is null || (policy.Default == PostingRule.Ask && policy.Authors is not { Count: > 0 })
                 ? null
                 : new TransferPosting(policy.Default, policy.Authors ?? new Dictionary<string, PostingRule>()),
+            ResultsServers = servers,
         };
     }
 
@@ -296,6 +308,15 @@ public sealed class SettingsTransferService
             Posting = content.Posting is not { } posting ? null : new TransferPosting(Ask(posting.Default),
                 (posting.Authors ?? new Dictionary<string, PostingRule>()).Where(a => !string.IsNullOrWhiteSpace(a.Key)).ToDictionary(a => a.Key.Trim(), a => Ask(a.Value), StringComparer.Ordinal)),
             ApiKey = string.IsNullOrWhiteSpace(content.ApiKey) ? null : content.ApiKey.Trim(),
+            ResultsServers = [.. (content.ResultsServers ?? []).Where(s => s is not null && !string.IsNullOrWhiteSpace(s.Project))
+                .DistinctBy(s => s.Project, StringComparer.OrdinalIgnoreCase)
+                .Select(s => s with
+                {
+                    Address = (s.Address ?? "").Trim(),
+                    ServerProject = (s.ServerProject ?? "").Trim(),
+                    Fingerprint = s.Fingerprint is { } f && FingerprintPattern().IsMatch(f) ? f : null,
+                    Key = string.IsNullOrWhiteSpace(s.Key) ? null : s.Key.Trim(),
+                })],
         };
     }
 
@@ -399,6 +420,20 @@ public sealed class SettingsTransferService
             entries.Add(Entry(TransferKind.Posting, "Posting per author", here.Posting is { } old ? Describe(old) : null, Describe(posting)));
         }
 
+        foreach (var server in file.ResultsServers)
+        {
+            var old = here.ResultsServers.FirstOrDefault(s => s.Project.Equals(server.Project, StringComparison.OrdinalIgnoreCase));
+            var storedKey = _environment.KeyStore?.Read(ReviewResultsSync.KeyTarget(server.Project));
+            var keyText = server.Key is null ? "" : server.Key == storedKey ? " · same results key" : " · results key in the file";
+            entries.Add(Entry(TransferKind.SharedResults, "Shared results " + server.Project, old is null ? null : Describe(old) + (server.Key == storedKey ? keyText : ""),
+                Describe(server) + keyText) with
+            {
+                Blocked = ReviewResultsSync.CheckAddress(server.Address)
+                    ?? (server.ServerProject.Length == 0 ? "no project name of the server" : null)
+                    ?? (server.Key is not null && _environment.KeyStore is null ? "this system has no key store for the results key" : null),
+            });
+        }
+
         return entries;
 
         void Add(TransferKind kind, string name, JsonObject? old, JsonObject? now, Func<JsonObject, string> describe)
@@ -434,6 +469,9 @@ public sealed class SettingsTransferService
         project.Repository, "into " + (project.Branch ?? "the default branch"),
         project.RulesRepository is null ? "rules in a local folder" : "rules " + project.RulesRepository + (project.RulesBranch is null ? "" : " (" + project.RulesBranch + ")"),
     });
+
+    private static string Describe(TransferResultsServer server) =>
+        server.Address + " · project " + server.ServerProject + (server.Fingerprint is null ? "" : " · confirmed certificate");
 
     private static string Describe(TransferPosting posting) =>
         string.Join(" · ", posting.Authors.OrderBy(a => a.Key, StringComparer.Ordinal).Select(a => $"{a.Key}: {a.Value}").Prepend("everyone else: " + posting.Default));
@@ -475,6 +513,15 @@ public sealed class SettingsTransferService
                 return true;
             case TransferKind.ReviewerGroups:
                 Merge(_manager, TransferredManagerSettings.ReviewerGroups, content.ReviewerGroups!);
+                return true;
+            case TransferKind.SharedResults:
+                var server = content.ResultsServers.First(s => "Shared results " + s.Project == entry.Name);
+                Results.Configure(server.Project, new ResultsServer(server.Address, server.ServerProject, server.Fingerprint), server.Key);
+                if (server.Key is null && !Results.HasKey(server.Project))
+                {
+                    open.Add($"Paste the results key of {server.Project} under Settings › Shared results; the file had none.");
+                }
+
                 return true;
             case TransferKind.Posting:
                 var policy = PostingStore.Load(_posting) with { Default = content.Posting!.Default };
@@ -594,13 +641,24 @@ public sealed class SettingsTransferService
 
     private Dictionary<string, string?> KeysBefore(TransferContent content)
     {
-        if (content.ApiKey is null || _environment.KeyStore is not { } store)
+        if (_environment.KeyStore is not { } store)
         {
             return [];
         }
 
-        var target = ProtectedKeyStore.Target(content.Source?.KeyVariable ?? SetupService.KeyVariable(_models));
-        return new Dictionary<string, string?> { [target] = store.Read(target) };
+        var keys = new Dictionary<string, string?>();
+        if (content.ApiKey is not null)
+        {
+            var target = ProtectedKeyStore.Target(content.Source?.KeyVariable ?? SetupService.KeyVariable(_models));
+            keys[target] = store.Read(target);
+        }
+
+        foreach (var server in content.ResultsServers.Where(s => s.Key is not null))
+        {
+            keys[ReviewResultsSync.KeyTarget(server.Project)] = store.Read(ReviewResultsSync.KeyTarget(server.Project));
+        }
+
+        return keys;
     }
 
     private void Restore(Dictionary<string, byte[]?> files, Dictionary<string, string?> keys)
@@ -693,4 +751,7 @@ public sealed class SettingsTransferService
         File.WriteAllBytes(temporary, bytes);
         File.Move(temporary, full, overwrite: true);
     }
+
+    [System.Text.RegularExpressions.GeneratedRegex("^([0-9A-Fa-f]{2}:){31}[0-9A-Fa-f]{2}$")]
+    private static partial System.Text.RegularExpressions.Regex FingerprintPattern();
 }

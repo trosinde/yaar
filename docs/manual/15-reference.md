@@ -21,10 +21,11 @@
 | `yaar models key set\|clear` | store or remove the API key |
 | `yaar models copilot on\|off` | GitHub Copilot as model source |
 | `yaar models copilot login` | sign in to GitHub Copilot with a code in the browser |
-| `yaar settings export <file> [--include-api-key]` | settings as one file; with the API key it asks for a password (hidden, or one line from standard input) and is valid for 24 hours, without it neither; `--no-expiry` is still accepted and changes nothing |
+| `yaar settings export <file> [--include-keys]` | settings as one file; with `--include-keys` the API key and the results keys travel too, then it asks for a password (hidden, or one line from standard input) and is valid for 24 hours, without them neither; `--include-api-key` still works |
 | `yaar settings import <file> [--dry-run] [--overwrite] [--delete-after]` | imports new entries, with `--overwrite` also changed ones; `--dry-run` only shows the list; asks for a password only when the file has one; an expired file is deleted |
 | `yaar review export <file> --project <name> [--since <yyyy-MM-dd>]` | the saved reviews of the project with their history and code quotes, for another computer or YAAR Web; never for the rule repository |
 | `yaar review import <file> [--dry-run]` | imports new and newer reviews of pull requests of your projects; `--dry-run` only shows the list; imported reviews cost nothing here |
+| `yaar review sync --project <name>` | with the project's YAAR server ([shared results](03-installation.md#sharing-reviews-in-a-team)): sends waiting reviews, fetches new ones of others, prints the last sync |
 | `yaar gym measure <root> <rule> [--models <id,id>] [--runs <n>] [--parallel <n>] [--max-measurements <n>] [--all] [--no-push]` | measure a rule; the result goes to the rule branch through a pull request (chapter 7) |
 | `yaar gym status [<root>]` | running and recent measurements |
 | `yaar gym show <root> <rule> [--list]` | last or all results |
@@ -63,10 +64,11 @@ All under `%LOCALAPPDATA%\yaar` unless set otherwise; nothing of it belongs into
 |---|---|---|
 | `projects.json` | your projects | `YAAR_PROJECTS` |
 | `models.json` | endpoint, Copilot on/off, prices | `--models`, `YAAR_MODELS` |
-| `keys\` | API key, encrypted for your Windows user | – |
+| `keys\` | API key and results keys of shared results, encrypted for your Windows user | – |
+| `results-servers.json` | YAAR server per project: address, project name there, confirmed certificate fingerprint (never the key) | next to `projects.json` |
 | `rules\<project>` | working folders of cloned rule repositories | chosen per project |
 | `cache\` | bare clones of code repositories (only changed files are read) | `--cache`, `YAAR_CACHE` |
-| `reviews\` | saved review results (the latest per pull request, and in `history\` one per commit, at most 20), last overview per selection, overview page | `YAAR_REVIEWS` |
+| `reviews\` | saved review results (the latest per pull request, and in `history\` one per commit, at most 20), last overview per selection, overview page; `sync\` the last sync with the YAAR server per project | `YAAR_REVIEWS` |
 | `gym-runs\` | status of running measurements | `--runs-dir`, `YAAR_GYM_RUNS` |
 | `stats\outbox\` | usage notes of reviews, until `yaar stats collect` | `--stats`, `YAAR_STATS` |
 | `stats\repos\` | small clones of the rule repositories' branch `yaar-stats` | `--stats`, `YAAR_STATS` |

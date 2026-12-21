@@ -195,6 +195,9 @@ public sealed class ManagerContext
     /// <summary>Export and import of review results (change add-review-transfer), on the reviews folder the environment names now.</summary>
     public ReviewTransferService ReviewTransfer => ReviewTransferService.ForUser(Environment);
 
+    /// <summary>Review results shared through YAAR Web (change add-review-results-sync).</summary>
+    public ReviewResultsSync ResultsSync => ReviewResultsSync.ForUser(Environment);
+
     /// <summary>Reads <c>manager.json</c> again after an import wrote it.</summary>
     public void ReloadSettings() => _settings = ManagerSettings.Load(SettingsFile);
 

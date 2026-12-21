@@ -15,6 +15,7 @@ public sealed class SetupAssistantViewModel : ObservableObject
     private const int ModelSourceStep = 0;
     private const int ProjectStep = 2;
     private const int GymModelsStep = 3;
+    private const int SharedResultsStep = 5;
 
     private readonly ManagerContext _context;
     private ProjectFormViewModel? _form;
@@ -146,6 +147,7 @@ public sealed class SetupAssistantViewModel : ObservableObject
         ModelSourceStep => Settings.ModelSource.IsComplete,
         ProjectStep => _form is { } form && (!NeedsSave(form) || form.IsComplete),
         GymModelsStep => !Settings.GymModels.HasChanges || Settings.GymModels.HasChosen,
+        SharedResultsStep => true, // optional: "Done" without a server is fine
         _ => true,
     };
 
@@ -177,6 +179,8 @@ public sealed class SetupAssistantViewModel : ObservableObject
 
                 note = Settings.GymModels.Message;
                 break;
+            case SharedResultsStep when Settings.ResultsServer.HasChanges && !Settings.ResultsServer.Save():
+                return; // the form says what is wrong
         }
 
         if (IsLast)

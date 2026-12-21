@@ -23,6 +23,10 @@ statistics are collected as before.
 
 **Run automation now** starts a run at once. Below the buttons: when the last automatic run was and what it found.
 
+With [shared results](03-installation.md#sharing-reviews-in-a-team) the run first fetches the reviews of your colleagues –
+a pull request they reviewed at its current commit counts as unchanged and costs nothing – and sends its own reviews at the
+end.
+
 ## Posting per author
 
 After an automatic run, what goes out under your name is decided per author of the pull request, with the name as

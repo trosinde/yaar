@@ -34,12 +34,12 @@ confirms its fingerprint.
 - **THEN** the manager refuses it
 
 ### Requirement: Manager pushes its reviews
-With a YAAR server set for the project, the manager SHALL send every own review to it in the background and SHALL keep
-reviews it could not send until the next try. It SHALL NOT send imported reviews back.
+With a YAAR server set for the project, every sync SHALL send the own reviews the server does not have; reviews it could
+not send SHALL stay "waiting" until the next sync. It SHALL NOT send imported reviews back.
 
 #### Scenario: Server not reachable
-- **WHEN** a review is saved while the server cannot be reached
-- **THEN** the review stays in the outbox, the page says it is not shared yet, and it goes with the next refresh
+- **WHEN** a sync runs while the server cannot be reached
+- **THEN** the reviews stay "waiting", "Last sync" says why it failed, and they go with the next sync
 
 ### Requirement: Manager pulls reviews of others
 On opening and refreshing the open pull requests and before a scheduled run decides what to review, the manager SHALL take
@@ -64,7 +64,7 @@ visible job, with the time and result of the last sync next to it.
 
 #### Scenario: Review from before the setup
 - **WHEN** a review was made before the server was set
-- **THEN** its row shows "only here" and "Share now" sends it
+- **THEN** its row shows "waiting" and the next sync or "Share now" sends it
 
 ### Requirement: The youngest review on the server counts
 For a pull request the server SHALL keep as latest the review of the newest source commit, and for the same source

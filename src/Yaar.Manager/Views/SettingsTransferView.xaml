@@ -11,7 +11,7 @@
     <Border Style="{StaticResource Card}" Margin="0,0,0,14">
       <StackPanel>
         <TextBlock Style="{StaticResource SectionTitle}" Text="Export" Margin="0,0,0,8" />
-        <CheckBox Content="Include API key" IsChecked="{Binding IncludeKey, Mode=TwoWay}" IsEnabled="{Binding HasApiKey}" />
+        <CheckBox Content="Include keys" IsChecked="{Binding IncludeKey, Mode=TwoWay}" IsEnabled="{Binding HasApiKey}" />
         <TextBlock Style="{StaticResource Subtle}" FontSize="12" Text="{Binding KeyNote}" TextWrapping="Wrap" Margin="26,2,0,8" />
         <!-- A password only with the API key (change change-settings-export-without-key, design D4). -->
         <StackPanel Visibility="{Binding IncludeKey, Converter={StaticResource Visible}}">

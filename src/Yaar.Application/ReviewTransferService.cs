@@ -10,7 +10,13 @@ namespace Yaar.Application;
 /// <summary>What goes into a review results file.</summary>
 /// <param name="Repository">One code repository of the project; null: all of them.</param>
 /// <param name="Since">Only pull requests whose latest review was saved at or after this time; null: all.</param>
-public sealed record ReviewExportOptions(string? Repository = null, DateTimeOffset? Since = null);
+/// <param name="PullRequests">Only these pull requests; null: all (change add-review-results-sync).</param>
+/// <param name="OwnOnly">Only reviews made on this computer, not imported ones (what a manager shares).</param>
+public sealed record ReviewExportOptions(string? Repository = null, DateTimeOffset? Since = null, IReadOnlyCollection<int>? PullRequests = null,
+    bool OwnOnly = false);
+
+/// <summary>The latest saved review of a pull request, without its content (the list of the YAAR server).</summary>
+public sealed record ReviewSummary(string Repository, int PullRequest, string SourceCommit, DateTimeOffset Saved, bool Imported);
 
 /// <summary>What was exported.</summary>
 public sealed record ReviewsExported(string File, int PullRequests, int Reviews);
@@ -183,6 +189,8 @@ public sealed class ReviewTransferService
         {
             foreach (var (review, saved) in ReviewStore.Latest(_reviews, repository)
                 .Where(r => options.Since is not { } since || r.Saved >= since)
+                .Where(r => options.PullRequests is not { } only || only.Contains(r.Review.PullRequest))
+                .Where(r => !options.OwnOnly || r.Review.Imported is null)
                 .OrderBy(r => r.Review.PullRequest))
             {
                 pullRequests++;
@@ -241,9 +249,20 @@ public sealed class ReviewTransferService
         }
     }
 
+    /// <summary>The latest review of every pull request of <paramref name="repositories"/>, without content.</summary>
+    public IReadOnlyList<ReviewSummary> Summary(IReadOnlyList<string> repositories)
+    {
+        ArgumentNullException.ThrowIfNull(repositories);
+        return [.. repositories.SelectMany(repository => ReviewStore.Latest(_reviews, repository)
+            .Select(r => new ReviewSummary(repository, r.Review.PullRequest, r.Review.SourceCommit, r.Saved, r.Review.Imported is not null)))
+            .OrderBy(r => r.Repository, StringComparer.Ordinal).ThenBy(r => r.PullRequest)];
+    }
+
     /// <summary>Reads a file and compares every pull request with this computer. Writes nothing.</summary>
     /// <param name="repositories">The code repositories of the projects here; reviews of others cannot be imported.</param>
-    public ReviewImportPlan Open(string file, IReadOnlyList<string> repositories)
+    /// <param name="laterWinsOnSameCommit">The YAAR server: a review of the same commit saved later than the one here is
+    /// newer, so the youngest review counts (change add-review-results-sync, design D4a). Off for a manager: it keeps its own.</param>
+    public ReviewImportPlan Open(string file, IReadOnlyList<string> repositories, bool laterWinsOnSameCommit = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(file);
         ArgumentNullException.ThrowIfNull(repositories);
@@ -322,7 +341,8 @@ public sealed class ReviewTransferService
             }
 
             var state = here is null ? ReviewImportState.New
-                : here.SourceCommit.Equals(review.SourceCommit, StringComparison.OrdinalIgnoreCase) ? ReviewImportState.Same
+                : here.SourceCommit.Equals(review.SourceCommit, StringComparison.OrdinalIgnoreCase)
+                    ? laterWinsOnSameCommit && saved > localSaved ? ReviewImportState.Newer : ReviewImportState.Same
                 : saved > localSaved ? ReviewImportState.Newer
                 : ReviewImportState.Older;
             rows.Add(new ReviewImportRow(key, review.RepositoryUrl ?? "", review.PullRequest, review.Title ?? "", review.SourceCommit ?? "", saved,

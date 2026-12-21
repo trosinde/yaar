@@ -17,6 +17,7 @@ public enum TransferKind
     ReviewFilters,
     ReviewerGroups,
     Posting,
+    SharedResults,
 }
 
 /// <summary>An entry of the file compared with this computer.</summary>
@@ -45,6 +46,9 @@ public sealed record TransferProject(string Name, string Repository, string? Bra
 /// <summary>The model source in the export: address and switches, never the key.</summary>
 public sealed record TransferSource(string? BaseUrl, int Choice, string KeyVariable);
 
+/// <summary>The YAAR server of a project (change add-review-results-sync); the results key only with "Include keys".</summary>
+public sealed record TransferResultsServer(string Project, string Address, string ServerProject, string? Fingerprint, string? Key);
+
 /// <summary>Posting in the export: without the last posts.</summary>
 public sealed record TransferPosting(PostingRule Default, IReadOnlyDictionary<string, PostingRule> Authors);
 
@@ -67,6 +71,13 @@ public sealed record TransferContent
     public TransferPosting? Posting { get; init; }
 
     public string? ApiKey { get; init; }
+
+    /// <summary>YAAR servers of the projects; their keys only with "Include keys" (change add-review-results-sync).</summary>
+    public IReadOnlyList<TransferResultsServer> ResultsServers { get; init; } = [];
+
+    /// <summary>The file holds a key: the API key or a results key. Then it has a password and expires after 24 hours.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool HasKeys => ApiKey is not null || ResultsServers.Any(s => s.Key is not null);
 
     internal static JsonSerializerOptions Json { get; } = new()
     {

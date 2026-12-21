@@ -19,9 +19,10 @@ public sealed class SettingsViewModel : ObservableObject
     public const string OpenCodeSection = "OpenCode";
     public const string TransferSection = "Export and import";
     public const string AssistantsSection = "AI assistants";
+    public const string SharedResultsSection = "Shared results";
 
-    /// <summary>The steps of the setup assistant, in this order.</summary>
-    public static readonly IReadOnlyList<string> StepSections = [ModelSourceSection, ModelsSection, ProjectSection, GymModelsSection, OpenCodeSection];
+    /// <summary>The steps of the setup assistant, in this order; "Shared results" is optional (change add-review-results-sync).</summary>
+    public static readonly IReadOnlyList<string> StepSections = [ModelSourceSection, ModelsSection, ProjectSection, GymModelsSection, OpenCodeSection, SharedResultsSection];
 
     public static readonly IReadOnlyList<string> Sections =
         [.. StepSections, AssistantsSection, "Automation and posting", "Notifications", "Repository cache", TransferSection, "About and updates"];
@@ -45,6 +46,8 @@ public sealed class SettingsViewModel : ObservableObject
         Cache = new CacheSettingsViewModel(context);
         OpenCode = new OpenCodeViewModel(context, () => picker.Current?.Rules);
         Updates = updates;
+        ResultsServer = new ResultsServerViewModel(context, () => picker.Current);
+        ResultsServer.Changed += (_, _) => RefreshSteps();
         Transfer = new SettingsTransferViewModel(context);
         ReviewTransfer = new ReviewTransferViewModel(context);
         Assistants = new AssistantsViewModel(context.Shell, context.AssistantSetup);
@@ -57,6 +60,7 @@ public sealed class SettingsViewModel : ObservableObject
             new SetupStepViewModel(ProjectSection, "all projects, wiki, thresholds, levels", required: true),
             new SetupStepViewModel(GymModelsSection, "minimum cases"),
             new SetupStepViewModel(OpenCodeSection, ""),
+            new SetupStepViewModel(SharedResultsSection, ""),
         ];
         OpenAssistantCommand = new RelayCommand(() => AssistantRequested?.Invoke(this, StepIndex), () => StepIndex >= 0);
 
@@ -65,6 +69,7 @@ public sealed class SettingsViewModel : ObservableObject
         {
             GymModels.ShowCurrent();
             Projects.Follow();
+            ResultsServer.Refresh();
             RefreshSteps();
         };
         ModelSource.Saved += (_, _) =>
@@ -97,7 +102,7 @@ public sealed class SettingsViewModel : ObservableObject
         }
     }
 
-    /// <summary>The five steps with their state, for the sections, the side bar and the assistant.</summary>
+    /// <summary>The six steps with their state, for the sections, the side bar and the assistant.</summary>
     public IReadOnlyList<SetupStepViewModel> Steps { get; }
 
     /// <summary>The step of the section shown, or null for a section the assistant does not have.</summary>
@@ -134,6 +139,9 @@ public sealed class SettingsViewModel : ObservableObject
 
     public UpdateViewModel Updates { get; }
 
+    /// <summary>"Shared results": the YAAR server of the current project (change add-review-results-sync).</summary>
+    public ResultsServerViewModel ResultsServer { get; }
+
     /// <summary>"Export and import" (change add-settings-transfer).</summary>
     public SettingsTransferViewModel Transfer { get; }
 
@@ -155,6 +163,7 @@ public sealed class SettingsViewModel : ObservableObject
         GymModels.ShowCurrent();
         Projects.ShowCurrent();
         ReviewTransfer.Refresh();
+        ResultsServer.Refresh();
         RefreshSteps();
     }
 
@@ -176,6 +185,9 @@ public sealed class SettingsViewModel : ObservableObject
                 break;
             case GymModelsSection:
                 GymModels.ShowCurrent();
+                break;
+            case SharedResultsSection:
+                ResultsServer.Refresh();
                 break;
             case TransferSection:
                 Transfer.Refresh();
@@ -223,6 +235,7 @@ public sealed class SettingsViewModel : ObservableObject
                 var count => string.Create(CultureInfo.InvariantCulture, $"{count} gym models"),
             });
         Steps[4].Show(OpenCode.State, OpenCode.StateText);
+        Steps[5].Show(ResultsServer.State, ResultsServer.StateText);
         StepsRefreshed?.Invoke(this, EventArgs.Empty);
     }
 }
