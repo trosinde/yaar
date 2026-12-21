@@ -75,6 +75,10 @@ The finding queue SHALL have one free text field of several lines over the full 
 It SHALL be named "Comment on your decision – Post, Wrong or Skip". It SHALL be optional for Post and Skip. The page SHALL say that the text is never posted in the pull request, and
 that for Wrong it goes into the test case.
 
+#### Scenario: Long comment
+- **WHEN** the user writes more lines than the empty field shows
+- **THEN** the field grows with the text up to about 12 lines and scrolls after that
+
 #### Scenario: Name of the field
 - **WHEN** a finding is shown
 - **THEN** "Comment on your decision – Post, Wrong or Skip" stands above the field, and the three buttons directly below it

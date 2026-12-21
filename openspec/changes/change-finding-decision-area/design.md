@@ -28,6 +28,8 @@ Above the line: the pull request. Below: the finding. The bar follows the pull r
 
 - The name of the field names all three decisions, so nobody looks for another one. While the decision of someone else is changed,
   "(needed to change the decision of …)" follows the name.
+- Size: full width of the finding, about 5 lines high when empty (100 px), grows with the text to about 12 lines (240 px), then scrolls.
+  No limit on the length of the text.
 - F with an empty field: nothing is stored, the focus goes into the field, and below it stands "Say why the finding is wrong: the
   gym and the AI assistant use it to improve the rule." Ctrl+Enter in the field then stores it as wrong.
 - Letters in the field are text. Esc gives the focus back to the page and keeps the text, then P, F and S work.
