@@ -1,0 +1,49 @@
+## ADDED Requirements
+
+### Requirement: Review results API with a results key
+YAAR Web SHALL offer upload, list and download of a project's review results to a results key of that project. The key
+SHALL be created by a project admin, shown once, stored protected, and SHALL allow nothing else.
+
+#### Scenario: Wrong key
+- **WHEN** a request carries no key or a wrong one
+- **THEN** the server answers 401 and writes nothing
+
+#### Scenario: Key of another project
+- **WHEN** a request for project A carries the key of project B
+- **THEN** the server answers 404
+
+#### Scenario: Replaced key
+- **WHEN** the project admin creates a new results key
+- **THEN** the old key is refused from then on
+
+### Requirement: Manager pushes its reviews
+With a YAAR server set for the project, the manager SHALL send every own review to it in the background and SHALL keep
+reviews it could not send until the next try. It SHALL NOT send imported reviews back.
+
+#### Scenario: Server not reachable
+- **WHEN** a review is saved while the server cannot be reached
+- **THEN** the review stays in the outbox, the page says it is not shared yet, and it goes with the next refresh
+
+### Requirement: Manager pulls reviews of others
+On opening and refreshing the open pull requests and before a scheduled run decides what to review, the manager SHALL take
+new and newer reviews from the server with the rules of the import. Pulled reviews SHALL cost nothing here.
+
+#### Scenario: Colleague reviewed already
+- **WHEN** the server has a review of the current commit of an open pull request and this computer has none
+- **THEN** the manager takes it, shows its findings, and the scheduled run does not review that pull request
+
+### Requirement: Posting stays under the own name
+Findings of pulled reviews SHALL be posted from the manager with the person's own Azure DevOps sign-in; the server SHALL
+NOT post them, and decisions SHALL be shared through `yaar-stats` as before.
+
+#### Scenario: Post a pulled finding
+- **WHEN** a person posts a finding of a review a colleague made
+- **THEN** the comment in the pull request carries the person's name and the decision on `yaar-stats` names the person
+
+### Requirement: One check box for the keys in the settings export
+The settings export SHALL offer one check box "Include keys" for the API key and the results keys together; without it no
+key SHALL travel.
+
+#### Scenario: Without keys
+- **WHEN** "Include keys" is not ticked
+- **THEN** the file has the server address and project name, but no API key and no results key, and needs no password
