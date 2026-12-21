@@ -80,6 +80,31 @@ public sealed class ReviewerTests : IDisposable
     }
 
     [Fact]
+    public async Task Finding_in_a_diagram_quotes_the_connection_and_has_no_line()
+    {
+        File.WriteAllBytes(Path.Join(_source, "context.png"), DiagramPng.Text(DiagramPng.Model()));
+        _git.Check(_source, "add", "--all");
+        _git.Check(_source, "commit", "--quiet", "-m", "diagram");
+        var pr = Pr with { SourceCommit = _git.Check(_source, "rev-parse", "HEAD") };
+        using var http = new HttpClient(new GymFakeEndpoint(["model-a"], (_, user, _) => (200,
+            user.Contains("+  connection [Order Worker] -> [Orders]: writes\n", StringComparison.Ordinal)
+                ? System.Text.Json.JsonSerializer.Serialize(new { findings = new[] { new { file = "context.png", line = 5, code = "+  connection [Order Worker] -> [Orders]: writes",
+                    message = "Order Worker writes to Orders directly.", fix = "Connect Order Worker with the service of Orders." } } })
+                : GymFakeEndpoint.NoFindings)));
+        var settings = new ModelSettings(new Uri("https://llm.example.local/v1/"), "YAAR_API_KEY", new Dictionary<string, ModelPrice> { ["model-a"] = new(1m, 1m) });
+        var reviewer = new Reviewer(new ModelGateway(settings, http, "test-key"), new RepoCache(new CacheLayout(Path.Join(_temp.Root, "cache")), _git), _git);
+        var rule = RuleLoader.Load(Repo.Demo()).Rules.Single(r => r.Id == "DEMO-001") with { AppliesTo = ["**/*.png"] };
+
+        var result = await reviewer.ReviewAsync("https://devops.example.local/tfs/C/Demo/_git/app", pr, [rule], AnyModel, null,
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Empty(result.Errors);
+        var finding = Assert.Single(result.Findings);
+        Assert.Equal(("context.png", null, "connection [Order Worker] -> [Orders]: writes"), (finding.File, finding.Line, finding.Code));
+        Assert.Null(finding.CodeWarning);
+    }
+
+    [Fact]
     public async Task Pull_request_without_merge_commits_stops()
     {
         var rules = Core.Review.Reviewer.Select(RuleLoader.Load(Repo.Demo()).Rules, "DEMO-001", null);

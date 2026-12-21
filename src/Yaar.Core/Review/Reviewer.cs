@@ -142,6 +142,7 @@ public sealed class Reviewer(ModelGateway gateway, RepoCache cache, GitRunner gi
             .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         var tool = new ReadFileTool(new CommitFiles(git, repository, pr.SourceCommit).Read);
 
+        var change = new ChangeDiff(git, repository, baseCommit, pr.SourceCommit);
         var skipped = new List<string>();
         var errors = new List<string>();
         var raw = new List<(Rule Rule, Finding Finding)>();
@@ -166,8 +167,7 @@ public sealed class Reviewer(ModelGateway gateway, RepoCache cache, GitRunner gi
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            var diff = git.Check(repository, ["diff", "--no-color", "--no-renames", "--unified=3", baseCommit, pr.SourceCommit, "--", .. files]);
-            calls.Add(RunAsync(rule, diff));
+            calls.Add(RunAsync(rule, change.Of(files)));
         }
 
         await Task.WhenAll(calls).ConfigureAwait(false);
@@ -178,7 +178,9 @@ public sealed class Reviewer(ModelGateway gateway, RepoCache cache, GitRunner gi
             .ThenBy(f => f.Finding.File, StringComparer.Ordinal)
             .ThenBy(f => f.Finding.Line)
             .Select((f, i) => new ReviewFinding(i + 1, f.Rule.Id, f.Rule.Title, f.Rule.Level, f.Rule.Severity, f.Rule.Status,
-                f.Finding.File is null ? null : CaseInput.Normalize(f.Finding.File), f.Finding.Line, f.Finding.Message, f.Finding.Fix,
+                f.Finding.File is null ? null : CaseInput.Normalize(f.Finding.File),
+                // The lines of a diagram exist only in its description: the comment belongs to the picture, the quote says where.
+                DrawioPng.IsPicture(f.Finding.File) ? null : f.Finding.Line, f.Finding.Message, f.Finding.Fix,
                 Code: f.Finding.Code, CodeFound: f.Finding.Code is not null))
             .ToList();
         return new ReviewResult(repositoryUrl, pr.Id, pr.Title, pr.SourceRef, pr.SourceCommit, baseCommit, pr.CloneUrl, rulesCommit,
