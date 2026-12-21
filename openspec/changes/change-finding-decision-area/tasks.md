@@ -18,10 +18,13 @@
 - [ ] 4.1 One text area per finding for all decisions, line breaks shown. Verify: `ReviewTests` in `Yaar.Web.EndToEnd` with a comment of two lines.
 - [ ] 4.2 Missed problem with comment, also for a review without findings. Verify: `ReviewTests` in `Yaar.Web.EndToEnd`.
 
-## 5. Links
-- [ ] 5.1 Function that finds the links of a comment (D7). Verify: tests with a bare address, `[text](address)`, an address before a full stop, `file:` and `javascript:`.
-- [ ] 5.2 Links shown at the finding and in the rule detail, for both comments. Verify: `ReviewPagesTests`, `TrainPagesTests`; manual check that a click opens the browser.
-- [ ] 5.3 Links in YAAR Web. Verify: `ReviewTests` in `Yaar.Web.EndToEnd` with a link and with a script in the comment.
+## 5. Markdown in both comments
+- [ ] 5.1 Test case with a comment of several lines, written and read (D8). Verify: gym tests: list, code block, "## DEMO-002" and "- reason:" inside a comment, one line as before, existing files under `demo/`.
+- [ ] 5.2 Limits in one place: links `http`/`https` only, HTML as text, no pictures (D7). Verify: tests with `file:`, `javascript:`, HTML and a picture.
+- [ ] 5.3 Preview below the field, address pasted over a selection (D7). Verify: `ReviewPagesTests` for when the preview shows; manual check of pasting.
+- [ ] 5.4 Stored comments formatted at the finding and in the rule detail. Verify: `ReviewPagesTests`, `TrainPagesTests`; manual check that a link opens the browser.
+- [ ] 5.5 YAAR Web shows them formatted. Verify: `ReviewTests` in `Yaar.Web.EndToEnd` with a link, a list and a script.
+- [ ] 5.6 Prompt of the AI assistant and `yaar-gym-improve` get the comment with its lines. Verify: test of the text handed over.
 
 ## 6. Look and docs
 - [ ] 6.1 UI guideline: only existing tokens and components. Verify: `DesignGuidelineTests`.

@@ -91,19 +91,35 @@ that for Wrong it goes into the test case.
 - **WHEN** the user types "p" in the field, then presses Esc and P
 - **THEN** the first p is text, and the finding is posted only by the second one
 
-### Requirement: Links in comments
-The comment on a decision and the comment on a missed problem SHALL take links, as an address with `http://` or `https://` or as
-`[text](address)`. The manager SHALL show them as links that open in the browser wherever it shows the stored comment, except
-in tables and tooltips. Other kinds of address SHALL stay plain text.
+### Requirement: Markdown in comments
+The comment on a decision and the comment on a missed problem SHALL take Markdown. While the text has formatting, a formatted
+preview SHALL stand below the field. The manager SHALL show the stored comment formatted at the finding and in the rule detail.
+Only `http://` and `https://` addresses SHALL be links; HTML SHALL be shown as text and pictures SHALL NOT be loaded.
 
 #### Scenario: Link in the comment on a decision
 - **WHEN** a finding was marked wrong with "See [the guideline](https://dev.example.local/wiki/logging)."
 - **THEN** its note shows "the guideline" as a link, and a click opens that address in the browser
 
-#### Scenario: Link in the comment on a missed problem
-- **WHEN** a missed problem was reported with "Like https://dev.example.local/org/project/42"
-- **THEN** the test case holds the text as typed, and the rule detail shows the address as a link
+#### Scenario: Preview
+- **WHEN** the user types a list into the field
+- **THEN** the formatted list stands below the field; with plain sentences there is no preview
+
+#### Scenario: Address pasted over a word
+- **WHEN** the user selects "guideline" in the field and pastes "https://dev.example.local/wiki/logging"
+- **THEN** the field holds "[guideline](https://dev.example.local/wiki/logging)"
 
 #### Scenario: Other address
 - **WHEN** a comment holds "[here](file:///c:/tools/run.exe)"
-- **THEN** it is shown as plain text and opens nothing
+- **THEN** it opens nothing
+
+### Requirement: Lines of a comment in the test case
+The test case of a wrong finding or a missed problem SHALL hold the comment with its lines. No text in a comment SHALL be read as
+another rule, case or field. Test cases with a comment of one line SHALL stay readable as before.
+
+#### Scenario: List in a comment
+- **WHEN** a finding is marked wrong with a sentence and a list of two entries
+- **THEN** the test case read again holds the same three lines
+
+#### Scenario: Heading in a comment
+- **WHEN** the comment has a line "## DEMO-002"
+- **THEN** the test case still belongs to DEMO-001 only

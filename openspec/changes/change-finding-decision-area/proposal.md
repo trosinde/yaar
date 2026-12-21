@@ -22,8 +22,9 @@ Owner test 2026-12-21, page "Going through findings": too many fields and fold-o
 - **Missed problem with a comment and without findings**: the form asks what the rule missed, and opens also from "Open pull
   requests" for a reviewed pull request without findings.
 - **The finding once**: message, fix and code. The two fold-outs are gone; the finding is shown as it will be posted.
-- **Links**: both comments, on a decision and on a missed problem, take web addresses and `[text](address)`; where the comment is
-  shown, they can be clicked.
+- **Markdown in both comments**, on a decision and on a missed problem: links, lists, bold, code. A preview appears below the field
+  as soon as the text has formatting; the stored comment is shown formatted.
+- **The gym gets the comment with its lines.** Today the test case holds it pressed into one line, which would break lists and code.
 - **YAAR Web** the same way: one text area per finding for all decisions, a comment for a missed problem.
 
 After that the finding has no drop-down and no fold-out.
@@ -34,6 +35,7 @@ After that the finding has no drop-down and no fold-out.
   (`FindingQueueViewModel`, open pull requests), `Yaar.Manager` (`FindingQueueView`, open pull requests), `Yaar.Web`
   (`Findings.razor`), `Yaar.Cli` (`review missed --comment`).
 - Screen: changes `Views/FindingQueueView.xaml` (board "PRDetail") and the page "Open pull requests"; no new token.
-- Data: the comment of a missed problem goes into its file under `evaluation/feedback/`, as for a false positive. Existing files
+- Data: a comment of several lines is stored with its lines in the test case (new form of the field `reason`, D8); a comment of one
+  line looks as before. The comment of a missed problem goes into its file under `evaluation/feedback/`, as for a false positive. Existing files
   and decisions stay as they are.
 - Not part: the text of the posted comment.

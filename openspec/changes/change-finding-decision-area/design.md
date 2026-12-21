@@ -60,12 +60,30 @@ so." stays. A test compares the shown message and fix with the posted comment, s
 ## D6 Line breaks
 List, tooltips and "Skipped by you on …" show a comment with its lines; the log file writes it on one line, one entry per decision.
 
-## D7 Links in both comments
-- A link is an address with `http://` or `https://`, or `[text](address)` with such an address. Everything else, also other
-  kinds of address such as `file:` or `javascript:`, stays plain text. No other formatting is read: a comment is text.
-- The field shows what was typed. Links can be clicked wherever the stored comment is shown: note at the finding, "Test cases" in
-  the rule detail, YAAR Web. They open in the browser and show the address in the tooltip. Tables and tooltips show plain text.
-- One function in `Yaar.Application` finds the links for manager and YAAR Web. YAAR Web encodes the text and opens links with
-  `rel="noopener noreferrer"`.
-- The comment is stored as typed. The gym and the AI assistant read the text and the address but do not open it, so the hint of
-  the field says "Links are for people: write the reason itself, too."
+## D7 Markdown in both comments
+The manager has no Markdown editor today, only the view that shows Markdown formatted (`MarkdownView`). The field stays a plain text
+field that takes Markdown; no toolbar, no switch between two modes.
+
+- **Preview**: below the field, only while the text has formatting (link, list, bold, code), the formatted text appears and follows the
+  typing. Plain sentences show no preview, so the usual case stays as small as before.
+- **Pasting an address over selected text** makes `[selected text](address)`. Pasted Markdown stays as it is.
+- **Shown formatted** wherever a stored comment is read: note at the finding, rule detail, YAAR Web. Tables, tooltips and the log
+  show plain text on one line. In "Test cases" of the rule detail the chosen case shows its comment formatted below the table.
+- **Limits**: links only with `http://` or `https://`; HTML is shown as text; pictures are not loaded but shown as a link. The manager
+  opens links in the browser and shows the address in the tooltip.
+- YAAR Web renders on the server with Markdig, already used by the manager, HTML switched off, links with
+  `rel="noopener noreferrer"`. The same limits come from one place in `Yaar.Application`.
+- The gym and the AI assistant read text and address but do not open links. The hint of the field ends with "Links are for people:
+  write the reason itself, too."
+
+## D8 Several lines in the test case
+The feedback file presses the comment into one line today (`GymRelease.OneLine`). New: a comment of several lines is written as
+```
+- reason: |
+    The caller logs it:
+    - `OrderWorker.Run` catches the exception
+    - see [the guideline](https://dev.example.local/wiki/logging)
+```
+Every line is indented, so a heading or list in the comment can never be read as a new rule or a new field. `ExpectedFindings` reads
+both forms; one line is written as before. A YAAR version before this change may report such a file as an error, so the release
+notes say that everyone who measures the rules updates.
