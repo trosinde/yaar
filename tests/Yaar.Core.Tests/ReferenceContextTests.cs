@@ -49,7 +49,7 @@ public sealed class ReferenceContextTests : IDisposable
         {
             InDiff = ["WeighAsync"],
             NotInDiff = ["SendReportAsync"],
-            Readable = new Dictionary<string, string[]> { [file] = ["NoSuchMember"], ["src/Demo/Missing.cs"] = ["Missing"] },
+            Readable = new Dictionary<string, string[]> { [file] = ["NoSuchMember"], ["src/Demo/Missing.cs"] = ["class Missing"] },
         };
 
         var problems = Problems(expected, await ReviewAsync("extended-interface", expected));
@@ -60,7 +60,7 @@ public sealed class ReferenceContextTests : IDisposable
                 "missing in the diff: WeighAsync",
                 "must not stand in the diff: SendReportAsync",
                 $"read_file {file} does not return: NoSuchMember",
-                "read_file src/Demo/Missing.cs does not return: Missing",
+                "read_file src/Demo/Missing.cs does not return: class Missing",
             },
             problems);
     }
