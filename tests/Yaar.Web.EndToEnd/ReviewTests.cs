@@ -30,7 +30,7 @@ public sealed partial class ReviewTests : IAsyncDisposable
         await admin.GetByLabel("Technical user").FillAsync("svc-yaar-review");
         await admin.GetByLabel("Access token (PAT)").FillAsync("fake-token");
         await admin.GetByLabel("Rules repository").FillAsync("file:///e2e/rules.git");
-        await admin.GetByLabel("Code repositories").FillAsync(Code);
+        await admin.GetByLabel("Code repositories, one address per line").FillAsync(Code);
         await admin.GetByLabel("Endpoint", new() { Exact = true }).FillAsync("http://fake:8080/v1");
         await admin.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
         await Assertions.Expect(admin.GetByText("Settings saved.")).ToBeVisibleAsync();
@@ -129,6 +129,8 @@ public sealed partial class ReviewTests : IAsyncDisposable
         Assert.Equal(403, costFile.Status);
         var performance = await reviewer.GotoAsync("/reporting/performance");
         Assert.Equal(403, performance!.Status);
+        var reviewResults = await reviewer.Context.APIRequest.GetAsync("/admin/reviews/export");
+        Assert.Equal(403, reviewResults.Status);
         await reviewer.GotoAsync("/review");
         await Assertions.Expect(reviewer.GetByText("Add order worker")).ToBeVisibleAsync();
         await Assertions.Expect(reviewer.GetByRole(AriaRole.Button, new() { Name = "Review selected" })).ToHaveCountAsync(0);
@@ -160,7 +162,43 @@ public sealed partial class ReviewTests : IAsyncDisposable
         await reviewer.GetByRole(AriaRole.Button, new() { Name = "Add bad case" }).ClickAsync();
         await Assertions.Expect(reviewer.GetByText("Added as a case of")).ToBeVisibleAsync();
         await Browser.SignOutAsync(reviewer);
+
+        // The admin again: review results between a manager and the server.
+        admin = await _browser.NewPageAsync();
+        await Browser.SignInAsync(admin, "admin", Browser.AdminPassword);
+        await admin.GotoAsync("/project/select?name=review-demo&back=/admin/settings");
+        // Review results between a manager and the server (change add-review-transfer): the download has the review of pull
+        // request 42; the same file with another commit saved earlier, as a manager would export an older review, comes back as
+        // "older" and goes into the history only, so the review of the current commit stays (the webhook stage relies on it).
+        var results = await admin.Context.APIRequest.GetAsync("/admin/reviews/export");
+        Assert.Equal(200, results.Status);
+        var exported = await results.TextAsync();
+        Assert.Contains("\"PullRequest\": 42", exported, StringComparison.Ordinal);
+        var manager = OtherCommit().Replace(exported, "\"SourceCommit\": \"" + new string('d', 40) + "\"");
+        manager = SavedTime().Replace(manager, "\"saved\": \"2001-01-01T00:00:00.0000000+00:00\"");
+        await admin.GotoAsync("/admin/settings");
+        await admin.GetByLabel("Review results file (.yaar-reviews)").SetInputFilesAsync(new FilePayload
+        {
+            Name = "manager.yaar-reviews",
+            MimeType = "application/json",
+            Buffer = System.Text.Encoding.UTF8.GetBytes(manager),
+        });
+        await admin.GetByRole(AriaRole.Button, new() { Name = "Import review results…", Exact = true }).ClickAsync();
+        var preview = admin.GetByRole(AriaRole.Table, new() { Name = "Pull requests of the file" });
+        await Assertions.Expect(preview).ToContainTextAsync("PR 42");
+        await Assertions.Expect(preview).ToContainTextAsync("older");
+        await Assertions.Expect(admin.GetByLabel("PR 42", new() { Exact = true })).Not.ToBeCheckedAsync();
+        await admin.GetByLabel("PR 42", new() { Exact = true }).CheckAsync();
+        await admin.GetByRole(AriaRole.Button, new() { Name = "Import chosen pull requests", Exact = true }).ClickAsync();
+        await Assertions.Expect(admin.GetByText("Imported 1 pull request.")).ToBeVisibleAsync();
+        await Browser.SignOutAsync(admin);
     }
+
+    [GeneratedRegex("\"SourceCommit\": \"[0-9a-f]+\"")]
+    private static partial Regex OtherCommit();
+
+    [GeneratedRegex("\"saved\": \"[^\"]+\"")]
+    private static partial Regex SavedTime();
 
     [GeneratedRegex("/jobs$")]
     private static partial Regex JobsUrl();

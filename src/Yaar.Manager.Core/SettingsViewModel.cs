@@ -46,6 +46,7 @@ public sealed class SettingsViewModel : ObservableObject
         OpenCode = new OpenCodeViewModel(context, () => picker.Current?.Rules);
         Updates = updates;
         Transfer = new SettingsTransferViewModel(context);
+        ReviewTransfer = new ReviewTransferViewModel(context);
         Assistants = new AssistantsViewModel(context.Shell, context.AssistantSetup);
         Transfer.Imported += (_, _) => AfterImport();
         Transfer.AssistantRequested += (_, _) => AssistantRequested?.Invoke(this, 0);
@@ -136,6 +137,9 @@ public sealed class SettingsViewModel : ObservableObject
     /// <summary>"Export and import" (change add-settings-transfer).</summary>
     public SettingsTransferViewModel Transfer { get; }
 
+    /// <summary>"Export and import" › Review results (change add-review-transfer).</summary>
+    public ReviewTransferViewModel ReviewTransfer { get; }
+
     /// <summary>Settings › AI assistants (change add-assistant-setup).</summary>
     public AssistantsViewModel Assistants { get; }
 
@@ -150,6 +154,7 @@ public sealed class SettingsViewModel : ObservableObject
         _context.Access.AskSignIn();
         GymModels.ShowCurrent();
         Projects.ShowCurrent();
+        ReviewTransfer.Refresh();
         RefreshSteps();
     }
 
@@ -174,6 +179,7 @@ public sealed class SettingsViewModel : ObservableObject
                 break;
             case TransferSection:
                 Transfer.Refresh();
+                ReviewTransfer.Refresh();
                 break;
             case AssistantsSection:
                 Assistants.Refresh();

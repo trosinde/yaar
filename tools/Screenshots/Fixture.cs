@@ -669,12 +669,12 @@ public sealed class QuietShell : IShell
     {
     }
 
-    public string? ChooseFileToSave(string suggestedName) => null;
+    public string? ChooseFileToSave(string suggestedName, TransferFileKind kind = TransferFileKind.Settings) => null;
 
     /// <summary>The file the dialog "Open" answers with.</summary>
     public string? FileToOpen { get; set; }
 
-    public string? ChooseFileToOpen() => FileToOpen;
+    public string? ChooseFileToOpen(TransferFileKind kind = TransferFileKind.Settings) => FileToOpen;
 
     public string? ChooseFolder(string title) => null;
 }

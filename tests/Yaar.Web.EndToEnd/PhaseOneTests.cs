@@ -42,7 +42,7 @@ public sealed partial class PhaseOneTests : IAsyncDisposable
         await admin.GetByLabel("Technical user").FillAsync("svc-yaar-demo");
         await admin.GetByLabel("Access token (PAT)").FillAsync("pat-e2e-123");
         await admin.GetByLabel("Rules repository").FillAsync("https://dev.example.local/org/demo/_git/rules");
-        await admin.GetByLabel("Code repositories").FillAsync("https://dev.example.local/org/demo/_git/code");
+        await admin.GetByLabel("Code repositories, one address per line").FillAsync("https://dev.example.local/org/demo/_git/code");
         await admin.GetByLabel("Endpoint", new() { Exact = true }).FillAsync("https://llm.example.local/v1");
         await admin.GetByLabel("API key of this project").FillAsync("key-e2e-456");
         await admin.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();

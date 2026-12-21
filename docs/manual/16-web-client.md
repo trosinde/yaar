@@ -156,6 +156,21 @@ server; the rules stay in the rule repository, releases not pushed yet are lost.
 
 ![Admin › Settings of the project demo: Azure DevOps with the technical user and the stored access token, the repositories, model access with the stored API key, new pull requests and webhook](images/web-project-settings.png)
 
+### Review results from a manager
+
+Reviews made with the manager can come to the server, so nobody pays for them twice. Under **Admin** › **Settings**, card
+**Review results**, project admins and server admins choose a file the manager exported
+([chapter 3](03-installation.md#take-the-review-results-along)) and click **Import review results…**. The list shows each
+pull request as **new**, **newer**, **same**, **older** or **not possible** (for example a repository that is not a code
+repository of this project); new and newer are ticked. **Import chosen pull requests** writes them, **Cancel** deletes the
+upload. Nothing is written while a job of the project runs, and nothing is removed.
+
+Imported reviews show on **Review** and **Findings** at once, count in the reports and keep schedule and webhook from
+reviewing the same commit again. They cost nothing on this server; Today and the costs leave them out. **Export review
+results…** below gives the way back: the reviews of the project – of one code repository and reviewed since a day, if you
+choose – as a file a manager imports. The file holds code quotes: give it only to people with access to the code, never
+into the rule repository. Reviewers have neither import nor export.
+
 ## Users and members
 
 - **Server admins**: **Admin** › **Users** lists everybody with roles, last sign-in and status. **Add user** creates an

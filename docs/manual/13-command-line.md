@@ -36,6 +36,7 @@ installing or updating, so it reads both.
 | Settings › Model source | – | `yaar models key set`, `yaar models copilot on`, `yaar models copilot login` |
 | Settings › Repository cache | – | `yaar cache list`, `yaar cache prune` |
 | Settings › Export and import | – | `yaar settings export my.yaar-settings`, `yaar settings import my.yaar-settings --dry-run` |
+| Settings › Export and import › Review results | – | `yaar review export demo.yaar-reviews --project demo`, `yaar review import demo.yaar-reviews --dry-run` |
 | Automation › usage statistics | – | `yaar stats collect --project demo`, `yaar stats show --project demo` |
 | Reporting | "write the quality report of demo for December" | `yaar report quality --project demo`, `yaar report effectiveness --project demo`, `yaar report coverage --project demo`, `yaar report costs --project demo`, `yaar report performance --project demo` |
 

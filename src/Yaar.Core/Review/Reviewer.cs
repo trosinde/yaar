@@ -36,7 +36,14 @@ public sealed record ReviewResult(
 {
     /// <summary>Time of the whole review, fetching included (change add-performance-reporting); null in reviews saved before.</summary>
     public double? Seconds { get; init; }
+
+    /// <summary>Set when the review came from a review results file of another computer (change add-review-transfer): it
+    /// counts like an own review, but its cost was paid there. Null for own reviews and in files saved before.</summary>
+    public ReviewImport? Imported { get; init; }
 }
+
+/// <summary>When an imported review was exported on the other computer and imported here.</summary>
+public sealed record ReviewImport(DateTimeOffset Exported, DateTimeOffset Imported);
 
 /// <summary>Step of a review: <see cref="ReviewPhase.Fetching"/> before the repository is fetched, then
 /// <see cref="ReviewPhase.Rules"/> after each rule with matching files (<paramref name="Done"/> of <paramref name="Total"/>).</summary>
@@ -287,6 +294,34 @@ public static class ReviewStore
             : Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "yaar", "reviews");
     }
 
+    /// <summary>The review as it is saved (change add-review-transfer uses the same form in its files).</summary>
+    public static string ToJson(ReviewResult result) => JsonSerializer.Serialize(result, Options);
+
+    /// <summary>A review read from saved JSON; throws <see cref="JsonException"/> when it is none.</summary>
+    public static ReviewResult FromJson(string json) => JsonSerializer.Deserialize<ReviewResult>(json, Options) ?? throw new JsonException("empty review");
+
+    /// <summary>The history file of one source commit, <c>null</c> when the commit gives no name.</summary>
+    public static string? HistoryFileOf(string folder, string repositoryUrl, int pullRequest, string sourceCommit)
+    {
+        var name = new string((sourceCommit ?? "").Where(char.IsAsciiLetterOrDigit).ToArray());
+        return name.Length == 0 ? null : Path.Join(HistoryFolderOf(folder, repositoryUrl, pullRequest), name + ".json");
+    }
+
+    /// <summary>Keeps the newest <see cref="HistoryLimit"/> reviews of the history of a pull request.</summary>
+    public static void TrimHistory(string folder, string repositoryUrl, int pullRequest)
+    {
+        var history = new DirectoryInfo(HistoryFolderOf(folder, repositoryUrl, pullRequest));
+        if (!history.Exists)
+        {
+            return;
+        }
+
+        foreach (var old in history.EnumerateFiles("*.json").OrderByDescending(f => f.LastWriteTimeUtc).Skip(HistoryLimit))
+        {
+            old.Delete();
+        }
+    }
+
     public static string PathOf(string folder, string repositoryUrl, int pullRequest) =>
         Path.Join(folder, CacheLayout.Key(new Uri(repositoryUrl)) + "-pr" + pullRequest.ToString(CultureInfo.InvariantCulture) + ".json");
 
@@ -365,10 +400,7 @@ public static class ReviewStore
         var history = HistoryFolderOf(folder, result.RepositoryUrl, result.PullRequest);
         Directory.CreateDirectory(history);
         SharedFile.WriteText(Path.Join(history, name + ".json"), json);
-        foreach (var old in new DirectoryInfo(history).EnumerateFiles("*.json").OrderByDescending(f => f.LastWriteTimeUtc).Skip(HistoryLimit))
-        {
-            old.Delete();
-        }
+        TrimHistory(folder, result.RepositoryUrl, result.PullRequest);
     }
 
     private static ReviewResult? Read(string file)

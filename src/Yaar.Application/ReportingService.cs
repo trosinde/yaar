@@ -710,7 +710,8 @@ public sealed class ReportingService(YaarEnvironment environment)
             list.Count == 0 ? null : (double)list.Count(severe) / list.Count;
         var recent = saved.Where(s => s.Saved > start && s.Saved <= now).ToList();
         var earlier = saved.Where(s => s.Saved > before && s.Saved <= start).ToList();
-        var today = saved.Where(s => s.Saved.ToOffset(now.Offset).Date == now.Date).ToList();
+        // An imported review was paid on the computer that ran it (change add-review-transfer): no cost and no call today.
+        var today = saved.Where(s => s.Saved.ToOffset(now.Offset).Date == now.Date && s.Review.Imported is null).ToList();
         return new ReviewPulse(Share(recent, Severe), Share(earlier, Severe), recent.Count,
             today.Sum(s => ReviewCost.Priced(s.Review)),
             today.Sum(s => s.Review.Runs?.Count(r => r.Outcome != RuleOutcome.NotApplicable) ?? 0),

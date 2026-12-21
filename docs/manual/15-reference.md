@@ -23,6 +23,8 @@
 | `yaar models copilot login` | sign in to GitHub Copilot with a code in the browser |
 | `yaar settings export <file> [--include-api-key]` | settings as one file; with the API key it asks for a password (hidden, or one line from standard input) and is valid for 24 hours, without it neither; `--no-expiry` is still accepted and changes nothing |
 | `yaar settings import <file> [--dry-run] [--overwrite] [--delete-after]` | imports new entries, with `--overwrite` also changed ones; `--dry-run` only shows the list; asks for a password only when the file has one; an expired file is deleted |
+| `yaar review export <file> --project <name> [--since <yyyy-MM-dd>]` | the saved reviews of the project with their history and code quotes, for another computer or YAAR Web; never for the rule repository |
+| `yaar review import <file> [--dry-run]` | imports new and newer reviews of pull requests of your projects; `--dry-run` only shows the list; imported reviews cost nothing here |
 | `yaar gym measure <root> <rule> [--models <id,id>] [--runs <n>] [--parallel <n>] [--max-measurements <n>] [--all] [--no-push]` | measure a rule; the result goes to the rule branch through a pull request (chapter 7) |
 | `yaar gym status [<root>]` | running and recent measurements |
 | `yaar gym show <root> <rule> [--list]` | last or all results |

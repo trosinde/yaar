@@ -64,6 +64,7 @@ builder.Services.AddScoped<ReviewBoard>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<WorkspaceFactory>();
 builder.Services.AddSingleton<ReviewJobs>();
+builder.Services.AddSingleton<ReviewUploads>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<ReviewJobs>());
 builder.Services.AddSingleton<DecisionSharing>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<DecisionSharing>());
@@ -250,6 +251,89 @@ app.MapPost("/admin/certificate/import", async (IFormFile certificate, IFormFile
     await accounts.AuditAsync(context.User.Identity?.Name ?? "", problem is null ? "imported a signed certificate" : "tried to import a certificate: " + problem);
     return Results.LocalRedirect(problem is null ? "/admin/certificate?imported=1" : "/admin/certificate?problem=" + Uri.EscapeDataString(problem));
 }).RequireAuthorization(policy => policy.RequireRole(WebDb.ServerAdminRole));
+
+// Review results of a manager or another server (change add-review-transfer, decision 124): admins of the chosen project and
+// server admins only; reviewers get 403. The upload waits in the project folder until the person imports or cancels it on
+// Admin › Settings.
+app.MapPost("/admin/reviews/upload", async (IFormFile? file, HttpContext context, ProjectStore store, ReviewUploads uploads, AccountService accounts) =>
+{
+    var rights = await store.PermissionsOfAsync(context.User);
+    if (CurrentProject.Pick(context, rights.Visible(await store.AllAsync())) is not { } project || !rights.CanEditProject(project.Id))
+    {
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    }
+
+    var token = file is null ? null : await uploads.SaveAsync(project, file);
+    if (token is null)
+    {
+        return Results.LocalRedirect("/admin/settings?reviewsProblem=" + Uri.EscapeDataString("Choose a review results file of at most 200 MB.") + "#review-results");
+    }
+
+    await accounts.AuditAsync(context.User.Identity?.Name ?? "", $"uploaded review results to {project.Name}");
+    return Results.LocalRedirect("/admin/settings?reviews=" + token + "#review-results");
+}).RequireAuthorization()
+    .WithMetadata(new RequestSizeLimitAttribute(ReviewTransferService.MaxBytes + 1_000_000))
+    .WithFormOptions(multipartBodyLengthLimit: ReviewTransferService.MaxBytes + 1_000_000);
+
+app.MapPost("/admin/reviews/import", async ([FromForm] string? token, [FromForm] string? action, HttpContext context,
+    ProjectStore store, ReviewUploads uploads, ReviewJobs jobs, AccountService accounts) =>
+{
+    var rights = await store.PermissionsOfAsync(context.User);
+    if (CurrentProject.Pick(context, rights.Visible(await store.AllAsync())) is not { } project || !rights.CanEditProject(project.Id))
+    {
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    }
+
+    if (action == "cancel")
+    {
+        uploads.Cancel(project, token);
+        return Results.LocalRedirect("/admin/settings#review-results");
+    }
+
+    if (jobs.Busy(project.Id))
+    {
+        return Results.LocalRedirect("/admin/settings?reviews=" + Uri.EscapeDataString(token ?? "") + "&reviewsProblem="
+            + Uri.EscapeDataString("Reviews or other jobs of this project are running. Import when they are done.") + "#review-results");
+    }
+
+    try
+    {
+        // The chosen pull requests come from the form directly: a string[] parameter does not bind on .NET 10.
+        string[] chosen = [.. context.Request.Form["key"].OfType<string>()];
+        var done = await Task.Run(() => uploads.Import(project, token ?? "", chosen));
+        await accounts.AuditAsync(context.User.Identity?.Name ?? "",
+            string.Create(System.Globalization.CultureInfo.InvariantCulture, $"imported review results of {done.PullRequests} pull requests into {project.Name}"));
+        return Results.LocalRedirect("/admin/settings?reviewsImported=" + done.PullRequests.ToString(System.Globalization.CultureInfo.InvariantCulture) + "#review-results");
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.LocalRedirect("/admin/settings?reviewsProblem=" + Uri.EscapeDataString(ex.Message) + "#review-results");
+    }
+}).RequireAuthorization();
+
+app.MapGet("/admin/reviews/export", async (HttpContext context, ProjectStore store, ReviewUploads uploads, AccountService accounts, string? repo, string? since) =>
+{
+    var rights = await store.PermissionsOfAsync(context.User);
+    if (CurrentProject.Pick(context, rights.Visible(await store.AllAsync())) is not { } project || !rights.CanEditProject(project.Id))
+    {
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    }
+
+    DateTimeOffset? from = DateOnly.TryParseExact(since, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var day)
+        ? new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero)
+        : null;
+    try
+    {
+        var bytes = await Task.Run(() => uploads.Export(project, string.IsNullOrWhiteSpace(repo) ? null : repo, from));
+        await accounts.AuditAsync(context.User.Identity?.Name ?? "", $"downloaded the review results of {project.Name}");
+        var name = new ReviewTransferService(Path.GetTempPath()).SuggestedName(project.Name);
+        return Results.File(bytes, "application/json", name);
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.LocalRedirect("/admin/settings?reviewsProblem=" + Uri.EscapeDataString(ex.Message) + "#review-results");
+    }
+}).RequireAuthorization();
 
 app.MapStaticAssets();
 app.MapRazorComponents<App>().AddInteractiveServerRenderMode();

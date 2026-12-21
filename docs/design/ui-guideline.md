@@ -152,6 +152,7 @@ to this list in the same pull request; the test fails for a screen that is not l
 | `Views/OpenCodeView.xaml` | part: setup step 5 and Settings › OpenCode |
 | `Views/SettingsView.xaml` | Settings · all sections |
 | `Views/SettingsTransferView.xaml` | part: Settings › Export and import, cards as in the other sections (decision 88) |
+| `Views/ReviewTransferView.xaml` | part: Settings › Export and import › Review results, below the settings and apart by a line: export (project, reviewed since, warning about code quotes) and import with the preview new / newer / same / older / not possible (change add-review-transfer, decision 124) |
 | `Views/BusyBar.xaml` | component: wait indicator of a page |
 | `Views/ModelAccessHint.xaml` | component: line "No model access …" with "Set up model access" on To do, Rules, Gym and Open pull requests (decision 87) |
 | `Views/JobRing.xaml` | component: jobs ring |
@@ -197,7 +198,7 @@ Benutzerverwaltung".
 | `Components/Pages/Admin/UserNew.razor` | Server-Admin · Benutzer anlegen |
 | `Components/Pages/Admin/UserEdit.razor` | Server-Admin · Alle Benutzer, one user |
 | `Components/Pages/Admin/ProjectsList.razor` | Server-Admin · Projects |
-| `Components/Pages/Admin/ProjectSettings.razor` | Projekt-Admin · Projekt-Settings (Azure DevOps, API-Key, Webhook) |
+| `Components/Pages/Admin/ProjectSettings.razor` | Projekt-Admin · Projekt-Settings (Azure DevOps, API-Key, Webhook); card "Review results" below: upload of a `.yaar-reviews` file, preview table new / newer / same / older / not possible with "Import chosen pull requests" and "Cancel", download with code repository and "reviewed since" (change add-review-transfer) |
 | `Components/Pages/Admin/ServerCosts.razor` | Server-Admin · costs of all projects, sum with every rule repository once |
 | `Components/Pages/Admin/ServerPerformance.razor` | Server-Admin · performance of all projects, sorted by run time, link to each project's report |
 | `Components/Pages/Admin/Certificate.razor` | Server-Admin · Zertifikat (Signing-Request, Import) |
