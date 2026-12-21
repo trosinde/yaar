@@ -95,7 +95,8 @@ Status 2026-12-17: changes 0–4 are merged. Changes 1, 3 and 4 wait for the own
 5. 14a–14c GitHub as code host – for publishing and maintaining YAAR in public; **the plan of how to build it is to be
    discussed again with the owner before any task starts**
 6. `add-web-sso` – kept back until the owner asks for it
-7. `add-web-workers` with Postgres – last, enterprise use not yet clear
+7. `add-web-workers` with Postgres – **paused** (owner, 2026-12-21): whether it is needed is decided from the numbers of
+   16g `add-performance-reporting`; no task starts before that
 
 Noted, without a slot: 16e `add-feedback-link` (not to be built yet), 16f `add-web-backup` (idea).
 `spike-opencode-server` (row 12) is not needed any more.
