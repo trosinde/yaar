@@ -287,10 +287,10 @@ internal static class RulesCommand
     {
         var analysis = new CommentAnalysisService(environment);
         var today = DateOnly.FromDateTime(now.Date);
-        IReadOnlyList<string> keys = options.TryGetValue("--candidates", out var list)
+        string[] keys = options.TryGetValue("--candidates", out var list)
             ? list.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             : [];
-        if (action is "create" or "cases" or "skip" && keys.Count == 0)
+        if (action is "create" or "cases" or "skip" && keys.Length == 0)
         {
             output.WriteLine(DiscoverUsage);
             return 1;
