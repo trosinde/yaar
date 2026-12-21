@@ -51,18 +51,18 @@ public sealed class ReviewResultsSyncTests : IDisposable
     {
         ReviewStore.Save(_anna.Reviews, Review(7, _commitA));
 
-        var sent = await _anna.Sync.SyncAsync("demo", [Repo]);
+        var sent = await _anna.Sync.SyncAsync("demo", [Repo], cancel: TestContext.Current.CancellationToken);
         Assert.Equal((1, 0, 0, (string?)null), (sent.Sent, sent.Fetched, sent.Waiting, sent.Problem));
         Assert.Equal(SharedState.Shared, _anna.Sync.StateOf("demo", ReviewStore.Load(_anna.Reviews, Repo, 7)));
 
-        var fetched = await _ben.Sync.SyncAsync("demo", [Repo]);
+        var fetched = await _ben.Sync.SyncAsync("demo", [Repo], cancel: TestContext.Current.CancellationToken);
         Assert.Equal((0, 1), (fetched.Sent, fetched.Fetched));
         var review = ReviewStore.Load(_ben.Reviews, Repo, 7);
         Assert.NotNull(review.Imported);
         Assert.Equal(SharedState.FromColleague, _ben.Sync.StateOf("demo", review));
 
         // Ben's next sync sends nothing back: the review is imported.
-        Assert.Equal(0, (await _ben.Sync.SyncAsync("demo", [Repo])).Sent);
+        Assert.Equal(0, (await _ben.Sync.SyncAsync("demo", [Repo], cancel: TestContext.Current.CancellationToken)).Sent);
         Assert.StartsWith("Last sync ", _ben.Sync.LastSync("demo")!.Text, StringComparison.Ordinal);
     }
 
@@ -70,18 +70,18 @@ public sealed class ReviewResultsSyncTests : IDisposable
     public async Task Newer_commit_wins_and_same_commit_stays_here()
     {
         ReviewStore.Save(_anna.Reviews, Review(7, _commitA));
-        await _anna.Sync.SyncAsync("demo", [Repo]);
+        await _anna.Sync.SyncAsync("demo", [Repo], cancel: TestContext.Current.CancellationToken);
         ReviewStore.Save(_ben.Reviews, Review(7, _commitA));
 
         // Same commit: Ben keeps his own and sends it; the server keeps the youngest.
-        var same = await _ben.Sync.SyncAsync("demo", [Repo]);
+        var same = await _ben.Sync.SyncAsync("demo", [Repo], cancel: TestContext.Current.CancellationToken);
         Assert.Equal(0, same.Fetched);
         Assert.Null(ReviewStore.Load(_ben.Reviews, Repo, 7).Imported);
 
         // A newer commit of Anna replaces Ben's review.
         ReviewStore.Save(_anna.Reviews, Review(7, _commitB));
-        await _anna.Sync.SyncAsync("demo", [Repo]);
-        var newer = await _ben.Sync.SyncAsync("demo", [Repo]);
+        await _anna.Sync.SyncAsync("demo", [Repo], cancel: TestContext.Current.CancellationToken);
+        var newer = await _ben.Sync.SyncAsync("demo", [Repo], cancel: TestContext.Current.CancellationToken);
         Assert.Equal(1, newer.Fetched);
         Assert.Equal(_commitB, ReviewStore.Load(_ben.Reviews, Repo, 7).SourceCommit);
     }
@@ -93,7 +93,7 @@ public sealed class ReviewResultsSyncTests : IDisposable
         var review = ReviewStore.Load(_anna.Reviews, Repo, 8);
         Assert.Equal(SharedState.Waiting, _anna.Sync.StateOf("demo", review));
 
-        var answer = await _anna.Sync.ShareAsync("demo", review);
+        var answer = await _anna.Sync.ShareAsync("demo", review, TestContext.Current.CancellationToken);
 
         Assert.Equal(("new", "Shared."), (answer.State, answer.Text));
         Assert.Equal(SharedState.Shared, _anna.Sync.StateOf("demo", review));
@@ -105,7 +105,7 @@ public sealed class ReviewResultsSyncTests : IDisposable
         _anna.Sync.Configure("demo", _anna.Sync.Server("demo"), "yaar_rk_wrong");
         ReviewStore.Save(_anna.Reviews, Review(7, _commitA));
 
-        var result = await _anna.Sync.SyncAsync("demo", [Repo]);
+        var result = await _anna.Sync.SyncAsync("demo", [Repo], cancel: TestContext.Current.CancellationToken);
 
         Assert.Contains("refused the results key", result.Problem, StringComparison.Ordinal);
         Assert.Equal(1, result.Waiting);
@@ -131,11 +131,11 @@ public sealed class ReviewResultsSyncTests : IDisposable
     [Fact]
     public async Task Test_connection_without_key_says_where_to_get_one()
     {
-        var probe = await _anna.Sync.ProbeAsync(new ResultsServer(Address, "demo"), null);
+        var probe = await _anna.Sync.ProbeAsync(new ResultsServer(Address, "demo"), null, cancel: TestContext.Current.CancellationToken);
 
         Assert.False(probe.Ok);
         Assert.Contains("Admin › Settings", probe.Problem, StringComparison.Ordinal);
-        Assert.True((await _anna.Sync.ProbeAsync(new ResultsServer(Address, "demo"), null, "demo")).Ok);
+        Assert.True((await _anna.Sync.ProbeAsync(new ResultsServer(Address, "demo"), null, "demo", TestContext.Current.CancellationToken)).Ok);
     }
 
     [Fact]
