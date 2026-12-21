@@ -275,7 +275,7 @@ app.MapPost("/admin/reviews/upload", async (IFormFile? file, HttpContext context
     .WithMetadata(new RequestSizeLimitAttribute(ReviewTransferService.MaxBytes + 1_000_000))
     .WithFormOptions(multipartBodyLengthLimit: ReviewTransferService.MaxBytes + 1_000_000);
 
-app.MapPost("/admin/reviews/import", async ([FromForm] string? token, [FromForm] string[]? key, [FromForm] string? action, HttpContext context,
+app.MapPost("/admin/reviews/import", async ([FromForm] string? token, [FromForm] string? action, HttpContext context,
     ProjectStore store, ReviewUploads uploads, ReviewJobs jobs, AccountService accounts) =>
 {
     var rights = await store.PermissionsOfAsync(context.User);
@@ -298,7 +298,9 @@ app.MapPost("/admin/reviews/import", async ([FromForm] string? token, [FromForm]
 
     try
     {
-        var done = await Task.Run(() => uploads.Import(project, token ?? "", key ?? []));
+        // The chosen pull requests come from the form directly: a string[] parameter does not bind on .NET 10.
+        string[] chosen = [.. context.Request.Form["key"].OfType<string>()];
+        var done = await Task.Run(() => uploads.Import(project, token ?? "", chosen));
         await accounts.AuditAsync(context.User.Identity?.Name ?? "",
             string.Create(System.Globalization.CultureInfo.InvariantCulture, $"imported review results of {done.PullRequests} pull requests into {project.Name}"));
         return Results.LocalRedirect("/admin/settings?reviewsImported=" + done.PullRequests.ToString(System.Globalization.CultureInfo.InvariantCulture) + "#review-results");
