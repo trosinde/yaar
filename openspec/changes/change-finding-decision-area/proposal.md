@@ -22,12 +22,13 @@ Owner test 2026-12-21, page "Going through findings": too many fields and fold-o
 - **Missed problem with a comment and without findings**: the form asks what the rule missed, and opens also from "Open pull
   requests" for a reviewed pull request without findings.
 - **The finding once**: message, fix and code. The two fold-outs are gone; the finding is shown as it will be posted.
-- **Markdown in both comments**, on a decision and on a missed problem: links, lists, bold, code. A preview appears below the field
+- **A Markdown editor for both comments**, on a decision and on a missed problem: coloured while typing, buttons for link, bold, list
+  and code. Built on AvalonEdit, which the manager already has. A preview appears below the field
   as soon as the text has formatting; the stored comment is shown formatted.
 - **The gym gets the comment with its lines.** Today the test case holds it pressed into one line, which would break lists and code.
 - **"Improve in OpenCode" follows the links** in these comments, above all to architecture documentation: the rule is sharpened or
   corrected from what stands there, and names the page as its source. Measuring in the gym does not: there the rule has to work without help.
-- **YAAR Web** the same way: one text area per finding for all decisions, a comment for a missed problem.
+- **YAAR Web** the same way, with a plain text area that takes Markdown instead of the editor: one text area per finding for all decisions, a comment for a missed problem.
 
 After that the finding has no drop-down and no fold-out.
 

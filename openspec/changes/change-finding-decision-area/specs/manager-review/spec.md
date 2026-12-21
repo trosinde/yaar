@@ -91,14 +91,18 @@ that for Wrong it goes into the test case.
 - **WHEN** the user types "p" in the field, then presses Esc and P
 - **THEN** the first p is text, and the finding is posted only by the second one
 
-### Requirement: Markdown in comments
-The comment on a decision and the comment on a missed problem SHALL take Markdown. While the text has formatting, a formatted
-preview SHALL stand below the field. The manager SHALL show the stored comment formatted at the finding and in the rule detail.
-Only `http://` and `https://` addresses SHALL be links; HTML SHALL be shown as text and pictures SHALL NOT be loaded.
+### Requirement: Markdown editor for comments
+The comment on a decision and the comment on a missed problem SHALL be written in a Markdown editor that colours Markdown while
+typing and has the buttons "Link", "Bold", "List" and "Code", which work on the selected text. While the text has formatting, a
+formatted preview SHALL stand below the editor.
 
-#### Scenario: Link in the comment on a decision
-- **WHEN** a finding was marked wrong with "See [the guideline](https://dev.example.local/wiki/logging)."
-- **THEN** its note shows "the guideline" as a link, and a click opens that address in the browser
+#### Scenario: Link button
+- **WHEN** the user selects "guideline" and clicks "Link"
+- **THEN** the editor holds "[guideline]()" with the cursor between the round brackets
+
+#### Scenario: Letters are text
+- **WHEN** the user types "post" in the editor
+- **THEN** nothing is posted or decided
 
 #### Scenario: Preview
 - **WHEN** the user types a list into the field
@@ -107,6 +111,14 @@ Only `http://` and `https://` addresses SHALL be links; HTML SHALL be shown as t
 #### Scenario: Address pasted over a word
 - **WHEN** the user selects "guideline" in the field and pastes "https://dev.example.local/wiki/logging"
 - **THEN** the field holds "[guideline](https://dev.example.local/wiki/logging)"
+
+### Requirement: Stored comments shown formatted
+The manager SHALL show the stored comments formatted at the finding and in the rule detail. Only `http://` and `https://` addresses
+SHALL be links; HTML SHALL be shown as text and pictures SHALL NOT be loaded.
+
+#### Scenario: Link in the comment on a decision
+- **WHEN** a finding was marked wrong with "See [the guideline](https://dev.example.local/wiki/logging)."
+- **THEN** its note shows "the guideline" as a link, and a click opens that address in the browser
 
 #### Scenario: Other address
 - **WHEN** a comment holds "[here](file:///c:/tools/run.exe)"

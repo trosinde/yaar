@@ -61,8 +61,18 @@ so." stays. A test compares the shown message and fix with the posted comment, s
 The note at the finding ("Skipped by you on …") shows a comment with its lines; list, tooltips and log show it as plain text on one line (D7).
 
 ## D7 Markdown in both comments
-The manager has no Markdown editor today, only the view that shows Markdown formatted (`MarkdownView`). The field stays a plain text
-field that takes Markdown; no toolbar, no switch between two modes.
+The manager has no Markdown editor today, only the view that shows Markdown formatted (`MarkdownView`) and AvalonEdit as a read-only code
+view (`CodeView`). AvalonEdit is an editor by itself, so a control `MarkdownEditor` is built on it, without a new package. It is used
+for both comments (owner, 2026-12-21).
+
+- **Editor**: Markdown is coloured while typing (link, bold, code, list, heading), undo and redo, Enter in a list starts the next entry.
+  Font, colours and focus border are those of the other inputs; no line numbers.
+- **Buttons** in one small row above the text: Link (Ctrl+K), Bold (Ctrl+B), List, Code. They work on the selected text. "Link" on
+  selected text puts the cursor where the address goes. No headings, tables or pictures: it is a comment, not a page.
+  Ctrl+K opens the search everywhere else; in the editor it makes a link.
+- **Keys of the page**: letters in the editor are text. AvalonEdit is no `TextBox`, so the key handling of the page has to know it.
+  Tab leaves the editor.
+- **No switch between two modes**: text above, preview below.
 
 - **Preview**: below the field, only while the text has formatting (link, list, bold, code), the formatted text appears and follows the
   typing. Plain sentences show no preview, so the usual case stays as small as before.

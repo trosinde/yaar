@@ -21,7 +21,8 @@
 ## 5. Markdown in both comments
 - [ ] 5.1 Test case with a comment of several lines, written and read (D8). Verify: gym tests: list, code block, "## DEMO-002" and "- reason:" inside a comment, one line as before, existing files under `demo/`.
 - [ ] 5.2 Limits in one place: links `http`/`https` only, HTML as text, no pictures (D7). Verify: tests with `file:`, `javascript:`, HTML and a picture.
-- [ ] 5.3 Preview below the field, address pasted over a selection (D7). Verify: `ReviewPagesTests` for when the preview shows; manual check of pasting.
+- [ ] 5.3 Control `MarkdownEditor` on AvalonEdit for both comments: colours, buttons, keys, Esc and Tab leave it (D7). What the buttons do to the text lies in `Yaar.Manager.Core`. Verify: tests of the text functions (link, bold, list, code, with and without a selection); `DesignGuidelineTests`; new control listed in section 7 of `docs/design/ui-guideline.md`; manual check of P, F, S, C, Ctrl+K and a screen reader name.
+- [ ] 5.3a Preview below the field, address pasted over a selection (D7). Verify: `ReviewPagesTests` for when the preview shows; manual check of pasting.
 - [ ] 5.4 Stored comments formatted at the finding and in the rule detail. Verify: `ReviewPagesTests`, `TrainPagesTests`; manual check that a link opens the browser.
 - [ ] 5.5 YAAR Web shows them formatted. Verify: `ReviewTests` in `Yaar.Web.EndToEnd` with a link, a list and a script.
 - [ ] 5.6 Prompt of the AI assistant and `yaar-gym-improve` get the comment with its lines. Verify: test of the text handed over.
