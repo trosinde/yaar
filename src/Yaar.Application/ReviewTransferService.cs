@@ -181,13 +181,10 @@ public sealed class ReviewTransferService
         var pullRequests = 0;
         foreach (var repository in chosen)
         {
-            foreach (var (review, saved) in ReviewStore.Latest(_reviews, repository).OrderBy(r => r.Review.PullRequest))
+            foreach (var (review, saved) in ReviewStore.Latest(_reviews, repository)
+                .Where(r => options.Since is not { } since || r.Saved >= since)
+                .OrderBy(r => r.Review.PullRequest))
             {
-                if (options.Since is { } since && saved < since)
-                {
-                    continue;
-                }
-
                 pullRequests++;
                 entries.Add(Entry(review, saved, latest: true));
                 var history = ReviewStore.HistoryFolderOf(_reviews, repository, review.PullRequest);
@@ -196,12 +193,12 @@ public sealed class ReviewTransferService
                     continue;
                 }
 
-                foreach (var path in Directory.EnumerateFiles(history, "*.json").Order(StringComparer.Ordinal))
+                var older = Directory.EnumerateFiles(history, "*.json").Order(StringComparer.Ordinal)
+                    .Select(path => (Path: path, Review: Read(path)))
+                    .Where(x => x.Review is not null && !x.Review.SourceCommit.Equals(review.SourceCommit, StringComparison.OrdinalIgnoreCase));
+                foreach (var (path, old) in older)
                 {
-                    if (Read(path) is { } old && !old.SourceCommit.Equals(review.SourceCommit, StringComparison.OrdinalIgnoreCase))
-                    {
-                        entries.Add(Entry(old, File.GetLastWriteTimeUtc(path), latest: false));
-                    }
+                    entries.Add(Entry(old!, File.GetLastWriteTimeUtc(path), latest: false));
                 }
             }
         }
