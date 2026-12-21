@@ -423,7 +423,7 @@ public sealed class ProjectWorkspace
 
     /// <summary>The performance of the project's rules (change add-performance-reporting): reviews per period and per rule time,
     /// cost per run and findings, from the same records as <see cref="Costs"/>.</summary>
-    public PerformanceReport Performance(bool refresh, DateTimeOffset now)
+    public Yaar.Core.Stats.PerformanceReport Performance(bool refresh, DateTimeOffset now)
     {
         EnsureRules();
         var project = new Project(Name, _settings.CodeRepositories.Count > 0 ? _settings.CodeRepositories[0] : _settings.RulesRepository, RulesFolder, null,

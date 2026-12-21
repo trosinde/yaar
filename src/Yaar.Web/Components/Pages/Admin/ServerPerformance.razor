@@ -53,6 +53,8 @@
 
     protected override async Task OnPageAsync()
     {
+        _rows.Clear();
+        _problems.Clear();
         var read = new List<(string Project, string Repository, PerformanceReport Report)>();
         foreach (var project in Visible)
         {

@@ -319,7 +319,7 @@ public sealed class ReviewCommandTests : IDisposable
         using var json = System.Text.Json.JsonDocument.Parse(output.ToString());
         var day = json.RootElement.GetProperty("periods")[0];
         Assert.Equal(("Day", 1, 1), (day.GetProperty("name").GetString(), day.GetProperty("reviews").GetInt32(), day.GetProperty("pullRequests").GetInt32()));
-        var rules = json.RootElement.GetProperty("rules").EnumerateArray().Select(r => r.GetProperty("ruleId").GetString()).ToList();
+        var rules = json.RootElement.GetProperty("rules").EnumerateArray().Select(r => r.GetProperty("ruleId").GetString()!).ToList();
         Assert.Equal(record.Rules.Select(r => r.Id).Order(StringComparer.Ordinal), rules.Order(StringComparer.Ordinal));
         Assert.Equal(0, json.RootElement.GetProperty("withoutTime").GetInt32());
     }
