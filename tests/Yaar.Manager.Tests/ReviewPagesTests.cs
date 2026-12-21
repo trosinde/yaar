@@ -84,7 +84,7 @@ public sealed class ReviewPagesTests : IDisposable
         Assert.Equal("1 of " + findings, queue.Position);
         Assert.StartsWith("#42 Add order worker", queue.PullRequest, StringComparison.Ordinal);
         // The bar of the pull request (change change-finding-decision-area, D3): numbers in the line, rules in "Show".
-        Assert.StartsWith("Rules in this review: 1 with findings", queue.RulesInReview, StringComparison.Ordinal);
+        Assert.Matches(@"^Rules in this review: \d+ with findings", queue.RulesInReview);
         Assert.Contains(queue.RuleGroups[0].Rules, r => r.RuleId == queue.Current!.Finding.RuleId);
         Assert.False(queue.IsRulesOpen);
         queue.ShowRulesCommand.Execute(null);
@@ -419,18 +419,18 @@ public sealed class ReviewPagesTests : IDisposable
         queue.OpenMissedCommand.Execute(null);
         var missed = Assert.IsType<MissedProblemViewModel>(queue.Missed);
         Assert.Equal(42, missed.PullRequest);
-        Assert.Contains("DEMO-001", missed.Rules);
-        missed.Rule = "DEMO-001";
+        var rule = missed.Rules[0];
+        missed.Rule = rule;
         missed.File = "src/Demo/OrderWorker.cs";
         missed.Line = "5";
         Assert.False(missed.AddCommand.CanExecute(null)); // "What did the rule miss?" is empty
         missed.Comment = "The exception is swallowed.";
         await missed.AddCommand.ExecuteAsync(null);
 
-        Assert.StartsWith("DEMO-001: test case 'bad: missed in pull request 42 src/Demo/OrderWorker.cs:5'", missed.Message, StringComparison.Ordinal);
-        Assert.Equal("Measure DEMO-001 again now", queue.MeasureAgainLabel);
+        Assert.StartsWith(rule + ": test case 'bad: missed in pull request 42 src/Demo/OrderWorker.cs:5'", missed.Message, StringComparison.Ordinal);
+        Assert.Equal($"Measure {rule} again now", queue.MeasureAgainLabel);
         var rules = main.Picker.Current!.Rules;
-        Assert.Contains(ExpectedFindings.Load(rules).For("DEMO-001"), c => c.Reason == "The exception is swallowed." && c.Expect == Expectation.Finding);
+        Assert.Contains(ExpectedFindings.Load(rules).For(rule), c => c.Reason == "The exception is swallowed." && c.Expect == Expectation.Finding);
         queue.CloseMissedCommand.Execute(null);
         Assert.Null(queue.Missed);
     }

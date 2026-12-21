@@ -166,7 +166,9 @@ public sealed class ReviewWorkflowTests : IDisposable
 
         var file = Assert.Single(ExpectedFindings.FeedbackFiles(_fixture.Rules, "DEMO-001"));
         var text = File.ReadAllText(Path.Join(_fixture.Rules, file));
-        Assert.DoesNotContain(Environment.UserName, text, StringComparison.OrdinalIgnoreCase);
+        // No field names a person: only the fields of a pull request case and the comment.
+        var fields = text.Split('\n').Where(l => l.StartsWith("- ", StringComparison.Ordinal)).Select(l => l[2..].Split(':')[0]).ToList();
+        Assert.All(fields, f => Assert.Contains(f, new[] { "expect", "repo", "ref", "base", "head", "file", "line", "reason" }));
         var missed = ExpectedFindings.Load(_fixture.Rules).For("DEMO-001").Single(c => c.Name.StartsWith("bad: missed", StringComparison.Ordinal));
         Assert.Equal("The exception is swallowed:\n- no log\n- no rethrow", missed.Reason);
         Assert.Equal(Expectation.Finding, missed.Expect);
