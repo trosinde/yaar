@@ -24,7 +24,13 @@ public sealed class ReviewTransferTests : IDisposable
 
     private string File => Path.Join(_root, "export" + ReviewTransferService.Extension);
 
-    public void Dispose() => Directory.Delete(_root, recursive: true);
+    public void Dispose()
+    {
+        if (Directory.Exists(_root))
+        {
+            Directory.Delete(_root, recursive: true);
+        }
+    }
 
     private static ReviewResult Review(int pr, string commit, string repo = Repo, string? file = "src/Shop/Invoice.cs", int line = 5) =>
         new(repo, pr, "Add the invoice export", "refs/heads/f", commit, _base, repo, null, ["DEMO-001"], [], [],

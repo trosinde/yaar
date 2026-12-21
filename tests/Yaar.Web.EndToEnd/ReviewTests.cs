@@ -30,7 +30,7 @@ public sealed partial class ReviewTests : IAsyncDisposable
         await admin.GetByLabel("Technical user").FillAsync("svc-yaar-review");
         await admin.GetByLabel("Access token (PAT)").FillAsync("fake-token");
         await admin.GetByLabel("Rules repository").FillAsync("file:///e2e/rules.git");
-        await admin.GetByLabel("Code repositories").FillAsync(Code);
+        await admin.GetByLabel("Code repositories, one address per line").FillAsync(Code);
         await admin.GetByLabel("Endpoint", new() { Exact = true }).FillAsync("http://fake:8080/v1");
         await admin.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
         await Assertions.Expect(admin.GetByText("Settings saved.")).ToBeVisibleAsync();

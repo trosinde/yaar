@@ -43,7 +43,7 @@ public sealed class ScreenshotTests : IAsyncDisposable
         await admin.GetByLabel("Technical user").FillAsync("svc-yaar-demo");
         await admin.GetByLabel("Access token (PAT)").FillAsync("example-token");
         await admin.GetByLabel("Rules repository").FillAsync(Rules);
-        await admin.GetByLabel("Code repositories").FillAsync(Code);
+        await admin.GetByLabel("Code repositories, one address per line").FillAsync(Code);
         await admin.GetByLabel("Endpoint", new() { Exact = true }).FillAsync("https://llm.example.local/v1");
         await admin.GetByLabel("API key of this project").FillAsync("example-key");
         await admin.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
