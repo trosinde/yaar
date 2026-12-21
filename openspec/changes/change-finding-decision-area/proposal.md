@@ -25,8 +25,8 @@ Owner test 2026-12-21, page "Going through findings": too many fields and fold-o
 - **Markdown in both comments**, on a decision and on a missed problem: links, lists, bold, code. A preview appears below the field
   as soon as the text has formatting; the stored comment is shown formatted.
 - **The gym gets the comment with its lines.** Today the test case holds it pressed into one line, which would break lists and code.
-- **"Improve in OpenCode" follows the links** in these comments, so a guideline or an earlier pull request behind a link goes into the
-  improvement of the rule. Measuring in the gym does not: there the rule has to work without help.
+- **"Improve in OpenCode" follows the links** in these comments, above all to architecture documentation: the rule is sharpened or
+  corrected from what stands there, and names the page as its source. Measuring in the gym does not: there the rule has to work without help.
 - **YAAR Web** the same way: one text area per finding for all decisions, a comment for a missed problem.
 
 After that the finding has no drop-down and no fold-out.

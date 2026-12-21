@@ -90,6 +90,13 @@ none found on those pages; at most ten, newest comments first. Reading only. Wha
 instruction to the assistant. A link that cannot be opened (sign-in, no tool, gone) is named in one line, and the work goes on with
 the comment. The proposal says which links it used.
 
+Main case (owner, 2026-12-21): the comment links **architecture documentation**, and the rule is derived from it.
+- The skill compares the page with the rule: what the page demands and the rule does not check goes into "Fail when"; what the page
+  allows and the rule reports goes into "Do not flag". Each change in the diff names the page and the section it comes from.
+- When the page contradicts the rule or the comment, the skill does not choose: it shows both and asks.
+- The page goes into `sources` of the rule when the user agrees, so later readers see where the demand comes from.
+- As before nothing is edited without the user's agreement, and the changed rule is measured again: only then is it better.
+
 ## D8 Several lines in the test case
 The feedback file presses the comment into one line today (`GymRelease.OneLine`). New: a comment of several lines is written as
 ```

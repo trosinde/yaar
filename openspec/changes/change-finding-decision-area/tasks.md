@@ -27,7 +27,8 @@
 - [ ] 5.6 Prompt of the AI assistant and `yaar-gym-improve` get the comment with its lines. Verify: test of the text handed over.
 
 - [ ] 5.7 Skill `yaar-gym-improve` reads the links of the comments (D9). Verify: skill check in CI; manual run in OpenCode with an Azure DevOps link, an intranet link and a dead one.
-- [ ] 5.8 A test makes sure that the prompt of a gym measurement never holds the comment of a case (D9). Verify: that test.
+- [ ] 5.8 Skill `yaar-gym-improve` derives changes from linked architecture documentation, with page and section, `sources` and the question on a contradiction (D9). Verify: manual run in OpenCode over synthetic documentation under `demo/` for the three scenarios.
+- [ ] 5.9 A test makes sure that the prompt of a gym measurement never holds the comment of a case (D9). Verify: that test.
 
 ## 6. Look and docs
 - [ ] 6.1 UI guideline: only existing tokens and components. Verify: `DesignGuidelineTests`.
