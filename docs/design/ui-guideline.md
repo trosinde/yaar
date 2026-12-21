@@ -135,7 +135,7 @@ to this list in the same pull request; the test fails for a screen that is not l
 | `Views/RuleDetailView.xaml` | Rule detail · overview, rule text, test cases, wiki, history; "Improve" next to "Improve in OpenCode" with the proposal panel (step, diff, case, "Accept and measure again", "Reject · go to step 3", "Reject", round of 3) (change add-rule-improve) |
 | `Views/ReleaseView.xaml` | part: release panel of the rule detail (board "Dialog · release as released") |
 | `Views/GymPageView.xaml` | Train · gym |
-| `Views/AssistantsView.xaml` | Settings · AI assistants: one card per assistant (Claude, GitHub Copilot, OpenCode) with command-line and desktop side, state, folder, "Set up", "Copy command", "Copy setup prompt", "Remove", "Save skills as zip" for Claude Desktop, test question (change add-assistant-setup) |
+| `Views/AssistantsView.xaml` | part: Settings · AI assistants: one card per assistant (Claude, GitHub Copilot, OpenCode) with command-line and desktop side, state, folder, "Set up", "Copy command", "Copy setup prompt", "Remove", "Save skills as zip" for Claude Desktop, test question (change add-assistant-setup) |
 | `Views/NewRulesPageView.xaml` | Train · new rules from review comments: "Find candidates" with estimate and "Start" next to "Find candidates in OpenCode", candidates table with "Create N drafts and measure", "Add N as cases", "Skip", single comments folded (change add-comment-analysis) |
 | `Views/QualityReportView.xaml` | Reporting · quality report |
 | `Views/EffectivenessView.xaml` | Reporting · rule effectiveness |
