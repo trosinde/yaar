@@ -8,6 +8,31 @@ The findings page of YAAR Web SHALL offer one text area of several lines per fin
 - **WHEN** a member writes two lines and clicks "Wrong (false positive)"
 - **THEN** the finding shows "wrong by <user>" with both lines
 
+### Requirement: Posted comment withdrawn in the browser
+When the decision on a posted finding is changed, YAAR Web SHALL say at the text area that the text goes into the pull request as the
+answer "Withdrawn: …" to the posted comment.
+
+#### Scenario: Change of a posted finding
+- **WHEN** a member opens "Change decision" on a posted finding
+- **THEN** the hint stands at the text area before anything is typed
+
+### Requirement: Markdown editor in the browser
+The text areas for both comments SHALL have the buttons "Link", "Bold", "List" and "Code" and the keys of the manager's editor, and a
+formatted preview while the text has formatting. The preview SHALL be rendered on the server like the stored comment, for signed-in
+members of the project only. Without the script the text areas SHALL stay usable.
+
+#### Scenario: Link button
+- **WHEN** a member selects "guideline" and clicks "Link"
+- **THEN** the text area holds "[guideline]()" with the cursor between the round brackets
+
+#### Scenario: Preview equals the stored comment
+- **WHEN** a member types a list with a link and then clicks "Wrong (false positive)"
+- **THEN** the stored comment looks as the preview did
+
+#### Scenario: Preview without sign-in
+- **WHEN** the address of the preview is called without a session
+- **THEN** it is refused
+
 ### Requirement: Comment on a missed problem in the browser
 "Report a missed problem" SHALL belong to the pull request, SHALL ask what the rule missed, and SHALL be offered also for a review
 without findings.
