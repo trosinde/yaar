@@ -85,6 +85,7 @@ Status 2026-12-17: changes 0–4 are merged. Changes 1, 3 and 4 wait for the own
 | 16e | `add-feedback-link` | "Feedback" in manager, tray and YAAR Web opens a prefilled GitHub issue; public, so no project data and never a log file; redacted error details only after the logs are checked | – | redaction tests, end-to-end link | planned, **not to be built until the owner says so** |
 | 16f | `add-web-backup` | YAAR Web: "Backup now" and a nightly backup for server admins (database, project folders, key of the secrets), restore only by a command in the container; export and import of one project later | 13q | backup and restore test in CI | idea; owner still deciding |
 | 16g | `add-performance-reporting` | Performance next to cost: time per rule and per run recorded; project view Reporting › Performance (throughput per day/week/month/year, per rule time, cost, findings, marks "removal candidate" and "expensive"); server view Admin › Performance (one row per project) | 16d | tests on synthetic records, end-to-end test in the web | done (#167) |
+| 16h | `add-review-transfer` | Review results as a file from one computer to another: second card "Review results" on Settings › Export and import, `yaar review export|import`, import and export in YAAR Web (Admin › Project settings), preview new/newer/same/older, imported reviews cost nothing here (decision 123) | 16g | `ReviewTransferTests` on synthetic reviews, `DesignGuidelineTests`, end-to-end test in the web | planned; built by the owner |
 
 ## Order from 2026-12-21 (owner)
 
@@ -97,6 +98,8 @@ Status 2026-12-17: changes 0–4 are merged. Changes 1, 3 and 4 wait for the own
 6. `add-web-sso` – kept back until the owner asks for it
 7. `add-web-workers` with Postgres – **paused** (owner, 2026-12-21): whether it is needed is decided from the numbers of
    16g `add-performance-reporting`; no task starts before that
+
+Also planned (owner, 2026-12-21): 16h `add-review-transfer` – review results from one computer to another.
 
 Noted, without a slot: 16e `add-feedback-link` (not to be built yet), 16f `add-web-backup` (idea).
 `spike-opencode-server` (row 12) is not needed any more.
