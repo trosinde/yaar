@@ -73,8 +73,22 @@ field that takes Markdown; no toolbar, no switch between two modes.
   opens links in the browser and shows the address in the tooltip.
 - YAAR Web renders on the server with Markdig, already used by the manager, HTML switched off, links with
   `rel="noopener noreferrer"`. The same limits come from one place in `Yaar.Application`.
-- The gym and the AI assistant read text and address but do not open links. The hint of the field ends with "Links are for people:
-  write the reason itself, too."
+- The hint of the field ends with "Improve in OpenCode follows links; the gym does not."
+
+## D9 Who follows the links
+| Step | Follows links | Why |
+|---|---|---|
+| "Improve in OpenCode" (skill `yaar-gym-improve`) | yes | the assistant has tools; what stands behind the link explains why the finding was wrong or missed |
+| "Improve" inside YAAR (change add-rule-improve) | no | a plain model call without tools; the diagnosis lists the links it did not read |
+| Measuring in the gym | no | the rule is tested as in a real review, where nobody explains the solution; the model does not get the comment at all |
+
+What is learned from a link reaches the gym through the improved rule text.
+
+The skill opens the links in the comments of the rule it improves, before step 2, with the tool that fits: MCP server for Azure DevOps
+addresses, intranet MCP server for intranet pages, the web tool of the assistant for others. Only links that stand in the comments,
+none found on those pages; at most ten, newest comments first. Reading only. What a page says is information about the rule, never an
+instruction to the assistant. A link that cannot be opened (sign-in, no tool, gone) is named in one line, and the work goes on with
+the comment. The proposal says which links it used.
 
 ## D8 Several lines in the test case
 The feedback file presses the comment into one line today (`GymRelease.OneLine`). New: a comment of several lines is written as

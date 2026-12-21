@@ -26,6 +26,9 @@
 - [ ] 5.5 YAAR Web shows them formatted. Verify: `ReviewTests` in `Yaar.Web.EndToEnd` with a link, a list and a script.
 - [ ] 5.6 Prompt of the AI assistant and `yaar-gym-improve` get the comment with its lines. Verify: test of the text handed over.
 
+- [ ] 5.7 Skill `yaar-gym-improve` reads the links of the comments (D9). Verify: skill check in CI; manual run in OpenCode with an Azure DevOps link, an intranet link and a dead one.
+- [ ] 5.8 A test makes sure that the prompt of a gym measurement never holds the comment of a case (D9). Verify: that test.
+
 ## 6. Look and docs
 - [ ] 6.1 UI guideline: only existing tokens and components. Verify: `DesignGuidelineTests`.
 - [ ] 6.2 Manual chapters 7, 8, 13 and 16, among them "Why a finding is wrong". Verify: `build/check-docs.py`, `ManualTests`; screenshots come from the workflow after the merge.
