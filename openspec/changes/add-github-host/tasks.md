@@ -3,7 +3,7 @@
 Order: 1 first (it can change the design), then 2 to 6; each group leaves the product working. Azure DevOps keeps its behaviour.
 
 ## 1. Check on a test repository (owner)
-- [ ] 1.1 Register the YAAR GitHub App on github.com (device flow on; contents read, pull requests read and write, metadata read). Put
+- [ ] 1.1 Register the YAAR GitHub App as `docs/github-app.md` says. Put
   only the public client id into the code. Verify: device sign-in with `yaar login github` returns a token; no secret in the repo.
 - [ ] 1.2 Answer the two questions under "Open" in `design.md` and write the answers into it. Verify: answers with status codes in the design.
 

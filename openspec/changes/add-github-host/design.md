@@ -12,7 +12,8 @@
   secret. The wizard asks GitHub for a device code, shows it, opens `github.com/login/device`, polls until approved or expired, and
   stores the user token in the credential store of the computer (manager, command line). The token is used only for the stored
   server. The GitHub Copilot sign-in is never used to read repositories. Permissions of the app: contents read, pull requests read
-  and write, metadata read (needed to read a person's permission).
+  and write, metadata read (needed to read a person's permission). "Expire user authorization tokens" is off: YAAR holds no client
+  secret, so it could not refresh an expiring token. Registration step by step: `docs/github-app.md`.
 - **D4 One review per sending.** All findings the user confirmed for a pull request go out in one call that creates a review with one
   comment per finding on its line. The author gets one notification. A finding already in the pull request is not sent again.
 - **D5 Blocking per severity.** The project stores the set of blocking severities, default `critical`, `major`. The review event is
