@@ -16,6 +16,23 @@ SHALL be created by a project admin, shown once, stored protected, and SHALL all
 - **WHEN** the project admin creates a new results key
 - **THEN** the old key is refused from then on
 
+### Requirement: Encrypted connection with a known certificate
+The manager SHALL talk to the server only over HTTPS with the key in the header. It SHALL accept a certificate Windows
+trusts, or a certificate whose fingerprint the person confirmed; another certificate SHALL stop the sync until the person
+confirms its fingerprint.
+
+#### Scenario: Self-signed certificate
+- **WHEN** the person tests the connection to a server with a self-signed certificate
+- **THEN** the manager shows its fingerprint, and only after the confirmation it syncs
+
+#### Scenario: Certificate replaced
+- **WHEN** the server shows another certificate than the confirmed one
+- **THEN** nothing is sent, and the page asks to confirm the new fingerprint
+
+#### Scenario: Plain HTTP
+- **WHEN** the address starts with http://
+- **THEN** the manager refuses it
+
 ### Requirement: Manager pushes its reviews
 With a YAAR server set for the project, the manager SHALL send every own review to it in the background and SHALL keep
 reviews it could not send until the next try. It SHALL NOT send imported reviews back.

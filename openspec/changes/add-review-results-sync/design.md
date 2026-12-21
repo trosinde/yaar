@@ -21,8 +21,12 @@ posts with the person's own sign-in (name in the pull request is right, no token
 - `PUT /api/projects/{name}/reviews` – one `yaar-reviews/1` file with one or more reviews; the server applies them with
   `ReviewTransferService` (same checks as the import: repository of the project, paths, commits, sizes, at most 200 MB).
   Answer: per pull request new, newer, same, older or not possible.
-- HTTPS only, the server's certificate (self-signed or signed by IT). The manager trusts what Windows trusts; there is no
-  "ignore certificate" switch.
+- HTTPS only; the key goes in the header, never in the address. The connection uses the same certificate as YAAR Web
+  (self-signed at first, later signed by IT). A certificate Windows trusts is accepted as it is. A self-signed one is shown
+  once at "Test connection" with its SHA-256 fingerprint; when the person confirms it, the manager keeps the fingerprint
+  and accepts exactly this certificate from then on. When the server shows another certificate later (replaced, signed by
+  IT), the manager stops syncing and asks again with the new fingerprint (owner, 2026-12-21). There is no "ignore
+  certificate" switch.
 - No antiforgery (no browser), no cookies; rate limit per key so a wrong loop cannot fill the disk.
 
 ## D4 – Manager

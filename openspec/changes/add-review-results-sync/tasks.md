@@ -1,6 +1,6 @@
 # Tasks: add-review-results-sync
 
-**Not to be built until the owner says so.**
+Owner, 2026-12-21: build it.
 
 ## 1. Server
 - [ ] 1.1 Results key per project (create, replace, stored protected, audit log). Verify: `ResultsKeyTests` (Web.Tests).

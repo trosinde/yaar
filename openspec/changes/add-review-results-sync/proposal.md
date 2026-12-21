@@ -1,7 +1,7 @@
 # Proposal: add-review-results-sync
 
-**Status: planned** (owner, 2026-12-21; decision 125). Slot: 16i, after 16h `add-review-transfer`. Not to be built before
-the owner says so.
+**Status: being built** (owner, 2026-12-21: "Das machen wir so. Und dann kannst du es umsetzen."; decision 125). Slot: 16i,
+after 16h `add-review-transfer`.
 
 ## Why
 With `add-review-transfer` review results travel as a file, by hand. In a team the owner wants more: everyone keeps the
