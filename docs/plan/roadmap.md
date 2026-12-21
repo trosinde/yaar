@@ -81,6 +81,21 @@ Status 2026-12-17: changes 0–4 are merged. Changes 1, 3 and 4 wait for the own
 | 16a | `change-opencode-button-labels` | Every manager button that opens OpenCode says so: "Add cases in OpenCode", "Improve in OpenCode", "Find candidates in OpenCode" (decision 118) | 11b | `TrainPagesTests`, `ModelAccessTests` | done (#159) |
 | 16b | `add-comment-analysis` | "Find candidates" without OpenCode in the manager and in YAAR Web: the model reads the collected review comments, candidates table, "Create drafts and measure" (decision 118); boards in section 7 "Planned screens" of the UI guideline | 7, 13u | tests with a fake model, end-to-end test in the web | planned |
 | 16c | `add-rule-improve` | "Improve" without OpenCode in the manager and in YAAR Web: diagnosis, proposal as a diff, "Accept and measure again", at most three rounds (decision 118); boards in section 7 "Planned screens" of the UI guideline | 16b | tests with a fake model, end-to-end test in the web | planned |
+| 16d | `add-assistant-setup` | Manager page "AI assistants" like "MCP clients" of the owner's MCP servers: one card each for Claude, GitHub Copilot and OpenCode (CLI and desktop), YAAR skills set up with one click or a setup prompt, test question; new rules from free text and architecture documents happen there with the skills, not in YAAR Web | 16c | tests on a temporary profile, `DesignGuidelineTests` | planned |
+| 16e | `add-feedback-link` | "Feedback" in manager, tray and YAAR Web opens a prefilled GitHub issue; public, so no project data and never a log file; redacted error details only after the logs are checked | – | redaction tests, end-to-end link | planned, **not to be built until the owner says so** |
+| 16f | `add-web-backup` | YAAR Web: "Backup now" and a nightly backup for server admins (database, project folders, key of the secrets), restore only by a command in the container; export and import of one project later | 13q | backup and restore test in CI | idea; owner still deciding |
+
+## Order from 2026-12-21 (owner)
+
+1. 16b `add-comment-analysis` – "Find candidates" without OpenCode, manager and YAAR Web
+2. 16c `add-rule-improve` – "Improve" without OpenCode, manager and YAAR Web
+3. 16d `add-assistant-setup` – AI assistants page; replaces the web part of row 7 (free text, architecture documents)
+4. `add-web-sso` – kept back until the owner asks for it
+5. 14a–14c GitHub as code host – for publishing and maintaining YAAR in public
+6. `add-web-workers` with Postgres – last, enterprise use not yet clear
+
+Noted, without a slot: 16e `add-feedback-link` (not to be built yet), 16f `add-web-backup` (idea).
+`spike-opencode-server` (row 12) is not needed any more.
 
 Rules for every change: English only, no project data (synthetic data under `demo/` only), every task states
 how it is verified, tests run in CI (`Build and test (Windows)`).
