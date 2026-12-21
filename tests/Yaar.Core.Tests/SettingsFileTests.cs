@@ -81,7 +81,7 @@ public sealed class SettingsFileTests
         Assert.Equal(SettingsFileProblem.NotASettingsFile, Problem(file[..40]));
         Assert.Equal(SettingsFileProblem.WrongPasswordOrDamaged, Problem(file[..^1]));
         Assert.Equal(SettingsFileProblem.NotAllowed, Problem([.. file, .. new byte[SettingsFile.MaxFileSize]]));
-        file[8] = 2;
+        file[8] = 3;
         Assert.Equal(SettingsFileProblem.NewerVersion, Problem(file));
     }
 
@@ -89,10 +89,56 @@ public sealed class SettingsFileTests
     [InlineData(1_000)]
     [InlineData(-5)]
     [InlineData(int.MaxValue)]
-    public void Iterations_out_of_range_are_refused(int iterations)
+    public void Iterations_out_of_range_are_refused_but_zero_means_no_password(int iterations)
     {
         var file = File();
         BinaryPrimitives.WriteInt32LittleEndian(file.AsSpan(10), iterations);
+        Assert.Equal(SettingsFileProblem.NotAllowed, Problem(file));
+        BinaryPrimitives.WriteInt32LittleEndian(file.AsSpan(10), 0);
+        Assert.False(SettingsFile.Check(file, _now).HasPassword);
+    }
+
+    [Fact]
+    public void A_file_without_password_opens_without_one()
+    {
+        var file = SettingsFile.Write(_content, null, _now, null);
+
+        Assert.Equal(new SettingsFileHeader(_now, null, HasPassword: false), SettingsFile.Check(file, _now));
+        Assert.Equal(_content, SettingsFile.Read(file, null, _now.AddYears(1)));
+        Assert.DoesNotContain("demo", Encoding.UTF8.GetString(file), StringComparison.Ordinal);
+        Assert.Throws<ArgumentException>(() => SettingsFile.Read(file, Password, _now));
+        Assert.Throws<ArgumentException>(() => SettingsFile.Read(File(), null, _now));
+    }
+
+    [Fact]
+    public void A_changed_password_flag_is_found_out()
+    {
+        var file = File();
+        BinaryPrimitives.WriteInt32LittleEndian(file.AsSpan(10), 0);
+
+        Assert.False(SettingsFile.Check(file, _now).HasPassword);
+        Assert.Equal(SettingsFileProblem.WrongPasswordOrDamaged, Assert.Throws<SettingsFileException>(() => SettingsFile.Read(file, null, _now)).Problem);
+    }
+
+    [Fact]
+    public void A_version_1_file_is_still_read()
+    {
+        var file = File();
+        BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(8), 1);
+        var header = file[..58];
+        var key = HKDF.DeriveKey(HashAlgorithmName.SHA256,
+            Rfc2898DeriveBytes.Pbkdf2(Encoding.UTF8.GetBytes(Password), header[14..30], SettingsFile.Iterations, HashAlgorithmName.SHA256, 32),
+            32, info: "yaar-settings-v1"u8.ToArray());
+        using (var aes = new AesGcm(key, 16))
+        {
+            aes.Encrypt(header.AsSpan(30, 12), _content, file.AsSpan(58, _content.Length), file.AsSpan(58 + _content.Length, 16), header);
+        }
+
+        Assert.True(SettingsFile.Check(file, _now).HasPassword);
+        Assert.Equal(_content, SettingsFile.Read(file, Password, _now));
+
+        // In version 1 there was no file without password: iterations 0 are out of range there.
+        BinaryPrimitives.WriteInt32LittleEndian(file.AsSpan(10), 0);
         Assert.Equal(SettingsFileProblem.NotAllowed, Problem(file));
     }
 

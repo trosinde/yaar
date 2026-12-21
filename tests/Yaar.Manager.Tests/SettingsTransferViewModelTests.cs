@@ -30,18 +30,23 @@ public sealed class SettingsTransferViewModelTests : IDisposable
         return (main, settings.Transfer);
     }
 
-    private async Task<string> ExportedFromTheOldComputer(bool withKey)
+    private async Task<string?> ExportedFromTheOldComputer(bool withKey)
     {
         _old.WithModels().WithProject("demo", _old.DemoCopy());
         _old.Keys.Write(ProtectedKeyStore.Target("YAAR_API_KEY"), "synthetic-test-key");
         var (_, transfer) = await Open(_old);
         transfer.IncludeKey = withKey;
-        transfer.GenerateCommand.Execute(null);
-        var password = transfer.Generated!;
+        string? password = null;
+        if (withKey)
+        {
+            transfer.GenerateCommand.Execute(null);
+            password = transfer.Generated!;
+        }
+
         _old.Shell.Chosen = File;
         await transfer.ExportCommand.ExecuteAsync();
         Assert.Null(transfer.ExportProblem);
-        Assert.StartsWith("Saved. Valid until ", transfer.ExportMessage, StringComparison.Ordinal);
+        Assert.StartsWith(withKey ? "Saved. Valid until " : "Saved. The file does not expire.", transfer.ExportMessage, StringComparison.Ordinal);
         Assert.Equal("", transfer.Password);
         Assert.Equal(password, transfer.Generated);
         return password;
@@ -66,7 +71,7 @@ public sealed class SettingsTransferViewModelTests : IDisposable
         await transfer.OpenCommand.ExecuteAsync();
         Assert.Equal("Wrong password or damaged file.", transfer.ImportProblem);
         Assert.True(transfer.AsksPassword);
-        transfer.ImportPassword = password;
+        transfer.ImportPassword = password!;
         await transfer.OpenCommand.ExecuteAsync();
 
         Assert.Null(transfer.ImportProblem);
@@ -94,12 +99,11 @@ public sealed class SettingsTransferViewModelTests : IDisposable
     [Fact]
     public async Task Import_without_the_key_ends_without_model_access()
     {
-        var password = await ExportedFromTheOldComputer(withKey: false);
+        Assert.Null(await ExportedFromTheOldComputer(withKey: false));
         var (main, transfer) = await Open(_new);
         _new.Shell.Chosen = File;
         transfer.ChooseCommand.Execute(null);
-        transfer.ImportPassword = password;
-        await transfer.OpenCommand.ExecuteAsync();
+        await transfer.OpenCommand.LastRun;
         Assert.False(transfer.DeleteAfter);
         await transfer.ImportCommand.ExecuteAsync();
 
@@ -114,14 +118,12 @@ public sealed class SettingsTransferViewModelTests : IDisposable
         _old.WithModels().WithProject("demo", _old.DemoCopy());
         var (oldMain, export) = await Open(_old);
         oldMain.Automation.Save(new AutomationSettings(Scheduled: true, Times: "06:00", Polling: true));
-        export.Password = export.Repeat = "synthetic password 1";
         _old.Shell.Chosen = File;
         await export.ExportCommand.ExecuteAsync();
         var (main, transfer) = await Open(_new);
         _new.Shell.Chosen = File;
         transfer.ChooseCommand.Execute(null);
-        transfer.ImportPassword = "synthetic password 1";
-        await transfer.OpenCommand.ExecuteAsync();
+        await transfer.OpenCommand.LastRun;
 
         await transfer.ImportCommand.ExecuteAsync();
         main.Navigate("todo"); // writes manager.json
@@ -132,16 +134,16 @@ public sealed class SettingsTransferViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task Key_and_backup_exclude_each_other_and_passwords_are_checked()
+    public async Task Password_is_needed_only_with_the_key()
     {
         _old.WithModels().WithKey().WithProject("demo", _old.DemoCopy());
         var (_, transfer) = await Open(_old);
-        transfer.NoExpiry = true;
+        Assert.False(transfer.IncludeKey);
+        Assert.StartsWith("The file holds no API key, needs no password and does not expire.", transfer.KeyNote, StringComparison.Ordinal);
+        Assert.True(transfer.ExportCommand.CanExecute(null));
         transfer.IncludeKey = true;
-        Assert.False(transfer.NoExpiry);
-        Assert.False(transfer.CanBeBackup);
-        transfer.NoExpiry = true;
-        Assert.False(transfer.NoExpiry);
+        Assert.Equal("Everyone with this file and the password can read the API key. The file expires after 24 hours.", transfer.KeyNote);
+        Assert.False(transfer.ExportCommand.CanExecute(null));
 
         _old.Shell.Chosen = File;
         transfer.Password = "synthetic password 1";
@@ -155,13 +157,44 @@ public sealed class SettingsTransferViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task Unticking_the_key_clears_the_passwords()
+    {
+        _old.WithModels().WithKey();
+        var (_, transfer) = await Open(_old);
+        transfer.IncludeKey = true;
+        transfer.GenerateCommand.Execute(null);
+        Assert.NotNull(transfer.Generated);
+
+        transfer.IncludeKey = false;
+
+        Assert.Equal(("", "", null), (transfer.Password, transfer.Repeat, transfer.Generated));
+        Assert.True(transfer.ExportCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task A_file_without_password_opens_the_preview_directly()
+    {
+        Assert.Null(await ExportedFromTheOldComputer(withKey: false));
+        var (_, transfer) = await Open(_new);
+        _new.Shell.Chosen = File;
+
+        transfer.ChooseCommand.Execute(null);
+        await transfer.OpenCommand.LastRun;
+
+        Assert.EndsWith("no password · no expiry", transfer.FileText, StringComparison.Ordinal);
+        Assert.False(transfer.AsksPassword);
+        Assert.True(transfer.HasPreview);
+        Assert.Null(transfer.ImportProblem);
+    }
+
+    [Fact]
     public async Task Without_a_key_it_cannot_be_included()
     {
         _old.WithModels();
         var (_, transfer) = await Open(_old);
         transfer.IncludeKey = true;
         Assert.False(transfer.IncludeKey);
-        Assert.Equal("No API key stored.", transfer.KeyNote);
+        Assert.StartsWith("No API key stored.", transfer.KeyNote, StringComparison.Ordinal);
     }
 
     /// <summary>Who adds a setting decides here whether it travels (design D6).</summary>

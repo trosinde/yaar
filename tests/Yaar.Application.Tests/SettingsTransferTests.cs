@@ -115,7 +115,7 @@ public sealed class SettingsTransferTests : IDisposable
     public void Automation_arrives_off_and_allow_becomes_ask()
     {
         FillA();
-        _a.Service.Export(File, new SettingsExportOptions(Password));
+        _a.Service.Export(File, new SettingsExportOptions());
         var plan = _b.Service.Open(File, Password);
         var result = _b.Service.Import(plan, ["Automation", "Posting per author"]);
 
@@ -137,8 +137,8 @@ public sealed class SettingsTransferTests : IDisposable
         FillA();
         _a.Variables["YAAR_AZDO_TOKEN"] = "synthetic-azdo-token";
         _a.Variables["YAAR_COPILOT_TOKEN"] = "synthetic-copilot-token";
-        _a.Service.Export(File, new SettingsExportOptions(Password));
-        var text = Encoding.UTF8.GetString(SettingsFile.Read(System.IO.File.ReadAllBytes(File), Password, _clock.GetUtcNow()));
+        _a.Service.Export(File, new SettingsExportOptions());
+        var text = Encoding.UTF8.GetString(SettingsFile.Read(System.IO.File.ReadAllBytes(File), null, _clock.GetUtcNow()));
 
         Assert.Contains("demo", text, StringComparison.Ordinal);
         foreach (var secret in new[] { Key, "synthetic-azdo-token", "synthetic-copilot-token", "opencode", "LastProject", "CopilotSignedIn", "LastPosts", "somewhere", "Paused" })
@@ -148,18 +148,64 @@ public sealed class SettingsTransferTests : IDisposable
     }
 
     [Fact]
-    public void The_key_needs_an_expiry_and_must_exist()
+    public void With_the_key_a_password_is_required_and_the_file_expires_after_24_hours()
     {
         FillA();
-        Assert.Throws<ArgumentException>(() => _a.Service.Export(File, new SettingsExportOptions(Password, IncludeApiKey: true, NoExpiry: true)));
-        Assert.Throws<ArgumentException>(() => _a.Service.Export(File, new SettingsExportOptions("short")));
+        Assert.Throws<ArgumentException>(() => _a.Service.Export(File, new SettingsExportOptions(IncludeApiKey: true)));
+        Assert.Throws<ArgumentException>(() => _a.Service.Export(File, new SettingsExportOptions("short", IncludeApiKey: true)));
         Assert.False(_b.Service.HasApiKey);
         Assert.Throws<InvalidOperationException>(() => _b.Service.Export(File, new SettingsExportOptions(Password, IncludeApiKey: true)));
         Assert.False(System.IO.File.Exists(File));
 
-        // A file made by another program: the import holds the same rule.
+        var exported = _a.Service.Export(File, new SettingsExportOptions(Password, IncludeApiKey: true));
+        Assert.Equal(_clock.GetUtcNow() + SettingsFile.Validity, exported.Expires);
+        Assert.True(_b.Service.Check(File).HasPassword);
+    }
+
+    [Fact]
+    public void Without_the_key_there_is_no_password_and_no_expiry()
+    {
+        FillA();
+        var exported = _a.Service.Export(File, new SettingsExportOptions());
+
+        Assert.Null(exported.Expires);
+        Assert.False(exported.WithApiKey);
+        Assert.False(_b.Service.Check(File).HasPassword);
+    }
+
+    [Fact]
+    public void A_password_without_the_key_is_refused()
+    {
+        FillA();
+        Assert.Throws<ArgumentException>(() => _a.Service.Export(File, new SettingsExportOptions(Password)));
+        Assert.False(System.IO.File.Exists(File));
+    }
+
+    [Fact]
+    public void A_file_without_password_is_imported_without_one()
+    {
+        FillA();
+        _a.Service.Export(File, new SettingsExportOptions());
+        var plan = _b.Service.Open(File);
+
+        Assert.False(plan.Header.HasPassword);
+        Assert.False(plan.WithApiKey);
+        _b.Service.Import(plan, All(plan));
+        Assert.True(System.IO.File.Exists(_b.Projects));
+    }
+
+    [Fact]
+    public void A_crafted_key_file_without_password_is_refused()
+    {
+        // Files made by another program: the import holds the rule of the export.
+        System.IO.File.WriteAllBytes(File, SettingsFile.Write("""{"ApiKey":"synthetic"}"""u8, null, _clock.GetUtcNow(), _clock.GetUtcNow().AddHours(1)));
+        Assert.Contains("without the protection", Assert.Throws<SettingsFileException>(() => _b.Service.Open(File)).Message, StringComparison.Ordinal);
+
         System.IO.File.WriteAllBytes(File, SettingsFile.Write("""{"ApiKey":"synthetic"}"""u8, Password, _clock.GetUtcNow(), null));
-        Assert.Contains("more than 24 hours", Assert.Throws<SettingsFileException>(() => _b.Service.Open(File, Password)).Message, StringComparison.Ordinal);
+        Assert.Contains("without the protection", Assert.Throws<SettingsFileException>(() => _b.Service.Open(File, Password)).Message, StringComparison.Ordinal);
+
+        System.IO.File.WriteAllBytes(File, SettingsFile.Write("""{"ApiKey":"synthetic"}"""u8, Password, _clock.GetUtcNow(), _clock.GetUtcNow().AddDays(2)));
+        Assert.Throws<SettingsFileException>(() => _b.Service.Open(File, Password));
     }
 
     [Fact]
@@ -168,7 +214,7 @@ public sealed class SettingsTransferTests : IDisposable
         FillA();
         ProjectSettings.Save(_a.Projects, new Project("secret", Code, "rules", "main", "https://user:token@git.example.local/rules.git", "main"));
 
-        var exported = _a.Service.Export(File, new SettingsExportOptions(Password));
+        var exported = _a.Service.Export(File, new SettingsExportOptions());
 
         Assert.Contains("secret", Assert.Single(exported.LeftOut), StringComparison.Ordinal);
         Assert.DoesNotContain("Project secret", All(_b.Service.Open(File, Password)));
@@ -180,7 +226,7 @@ public sealed class SettingsTransferTests : IDisposable
         FillA();
         ProjectSettings.Save(_b.Projects, new Project("demo", Code, Path.Join(_root, "b-rules"), "develop", "https://git.example.local/rules.git", "main"));
         ProjectSettings.Save(_b.Projects, new Project("only-here", Code, Path.Join(_root, "b-rules"), "main"));
-        _a.Service.Export(File, new SettingsExportOptions(Password));
+        _a.Service.Export(File, new SettingsExportOptions());
 
         var plan = _b.Service.Open(File, Password);
         var demo = plan.Entries.Single(e => e.Key == "Project demo");
@@ -201,7 +247,7 @@ public sealed class SettingsTransferTests : IDisposable
     public void Stored_key_is_not_sent_to_an_imported_endpoint()
     {
         FillA();
-        _a.Service.Export(File, new SettingsExportOptions(Password));
+        _a.Service.Export(File, new SettingsExportOptions());
         SetupService.SetEndpoint(_b.Models, "https://mine.example.local/v1");
         _b.Store("synthetic-key-of-b");
 
@@ -277,7 +323,7 @@ public sealed class SettingsTransferTests : IDisposable
     public void Expired_file_is_deleted_without_the_password()
     {
         FillA();
-        _a.Service.Export(File, new SettingsExportOptions(Password));
+        _a.Service.Export(File, new SettingsExportOptions(Password, IncludeApiKey: true));
         _clock.Now = _clock.Now.AddHours(25);
 
         Assert.Throws<SettingsFileException>(() => _b.Service.Check(File, deleteExpired: false));
@@ -292,7 +338,7 @@ public sealed class SettingsTransferTests : IDisposable
     public void A_file_that_expires_in_the_preview_is_not_imported()
     {
         FillA();
-        _a.Service.Export(File, new SettingsExportOptions(Password));
+        _a.Service.Export(File, new SettingsExportOptions(Password, IncludeApiKey: true));
         var plan = _b.Service.Open(File, Password);
         _clock.Now = _clock.Now.AddHours(24);
 
@@ -306,17 +352,28 @@ public sealed class SettingsTransferTests : IDisposable
     public void A_backup_without_key_stays_valid()
     {
         FillA();
-        Assert.Null(_a.Service.Export(File, new SettingsExportOptions(Password, NoExpiry: true)).Expires);
+        Assert.Null(_a.Service.Export(File, new SettingsExportOptions()).Expires);
         _clock.Now = _clock.Now.AddDays(30);
 
-        Assert.NotEmpty(_b.Service.Open(File, Password).Entries);
+        Assert.NotEmpty(_b.Service.Open(File).Entries);
+    }
+
+    [Fact]
+    public void An_old_file_without_key_still_expires()
+    {
+        // Written as before this change: a password and 24 hours although there is no key.
+        System.IO.File.WriteAllBytes(File, SettingsFile.Write("""{}"""u8, Password, _clock.GetUtcNow(), _clock.GetUtcNow() + SettingsFile.Validity));
+        _clock.Now = _clock.Now.AddDays(2);
+
+        Assert.Equal(SettingsFileProblem.Expired, Assert.Throws<SettingsFileException>(() => _b.Service.Check(File)).Problem);
+        Assert.False(System.IO.File.Exists(File));
     }
 
     [Fact]
     public void Wrong_password_wrong_clock_and_foreign_files_delete_nothing()
     {
         FillA();
-        _a.Service.Export(File, new SettingsExportOptions(Password));
+        _a.Service.Export(File, new SettingsExportOptions(Password, IncludeApiKey: true));
         Assert.Equal("Wrong password or damaged file.", Assert.Throws<SettingsFileException>(() => _b.Service.Open(File, "another password 2")).Message);
         Assert.True(System.IO.File.Exists(File));
 
@@ -334,7 +391,7 @@ public sealed class SettingsTransferTests : IDisposable
     public void Read_only_expired_file_gives_a_message()
     {
         FillA();
-        _a.Service.Export(File, new SettingsExportOptions(Password));
+        _a.Service.Export(File, new SettingsExportOptions(Password, IncludeApiKey: true));
         System.IO.File.SetAttributes(File, FileAttributes.ReadOnly);
         _clock.Now = _clock.Now.AddDays(2);
 
