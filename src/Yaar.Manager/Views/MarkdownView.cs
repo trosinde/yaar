@@ -192,7 +192,9 @@ public sealed class MarkdownView : FlowDocumentScrollViewer
 
                 return Link(link.Url ?? "", children.Count > 0 ? children : [new Run(link.Url ?? "")]);
             case LinkInline image:
-                return new Run("[" + (image.Title ?? image.Url) + "]");
+                // Pictures are not loaded but shown as a link (change change-finding-decision-area, D7).
+                var alt = string.Concat(image.Descendants<LiteralInline>().Select(l => l.Content.ToString()));
+                return Link(image.Url ?? "", [new Run("[picture: " + (alt.Length > 0 ? alt : image.Title ?? image.Url) + "]")]);
             case EmphasisInline emphasis:
                 Span span = emphasis.DelimiterChar is '~' ? new Span() : emphasis.DelimiterCount >= 2 ? new Bold() : new Italic();
                 if (emphasis.DelimiterChar is '~')
@@ -224,7 +226,8 @@ public sealed class MarkdownView : FlowDocumentScrollViewer
         }
 
         link.SetResourceReference(TextElement.ForegroundProperty, "AccentBrush");
-        if (Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https")
+        // Links only to http and https, the same limit as YAAR Web (Yaar.Application.CommentMarkdown).
+        if (Yaar.Application.CommentMarkdown.IsAllowedLink(url) && Uri.TryCreate(url, UriKind.Absolute, out var uri))
         {
             link.NavigateUri = uri;
             link.ToolTip = uri.AbsoluteUri;

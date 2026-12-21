@@ -12,7 +12,7 @@ internal static class ReviewCommand
 {
     private static readonly string[] Options =
         ["--repo", "--pr", "--rule", "--set", "--category", "--status", "--finding", "--models-file", "--cache", "--reviews", "--parallel",
-         "--api-version", "--target-branch", "--context", "--file", "--line", "--stats", "--fail-on", "--reason"];
+         "--api-version", "--target-branch", "--context", "--file", "--line", "--stats", "--fail-on", "--reason", "--comment"];
 
     /// <summary>Options without a value.</summary>
     private static readonly string[] Flags = ["--all", "--open", "--no-comments"];
@@ -427,7 +427,7 @@ internal static class ReviewCommand
         int? line = options.TryGetValue("--line", out var text)
             ? int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n >= 1 ? n : throw new ArgumentException("--line expects a line number")
             : null;
-        WriteAdded(review.Missed(root, id, ruleId, file, line), output);
+        WriteAdded(review.Missed(root, id, ruleId, file, line, options.GetValueOrDefault("--comment")), output);
         return 0;
     }
 

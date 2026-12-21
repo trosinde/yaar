@@ -82,10 +82,22 @@ public sealed class ReviewPagesTests : IDisposable
         var queue = Assert.IsType<FindingQueueViewModel>(main.Page);
         await queue.Loading;
         Assert.Equal("1 of " + findings, queue.Position);
-        Assert.Contains(queue.Current!.Finding.RuleId, queue.Comment, StringComparison.Ordinal);
         Assert.StartsWith("#42 Add order worker", queue.PullRequest, StringComparison.Ordinal);
-        Assert.StartsWith("Rules in this review: ", queue.RulesInReview, StringComparison.Ordinal);
-        Assert.Contains(queue.Current!.Finding.RuleId + " ", queue.RulesInReview, StringComparison.Ordinal);
+        // The bar of the pull request (change change-finding-decision-area, D3): numbers in the line, rules in "Show".
+        Assert.Matches(@"^Rules in this review: \d+ with findings", queue.RulesInReview);
+        Assert.Contains(queue.RuleGroups[0].Rules, r => r.RuleId == queue.Current!.Finding.RuleId);
+        Assert.False(queue.IsRulesOpen);
+        queue.ShowRulesCommand.Execute(null);
+        Assert.True(queue.IsRulesOpen);
+        // The finding once, as it will be posted (D5): message and fix are those of the posted comment.
+        var posted = ReviewWorkflow.Comment(queue.Current!);
+        Assert.Contains(queue.Current!.Finding.Message, queue.FindingMarkdown, StringComparison.Ordinal);
+        Assert.Contains(queue.Current!.Finding.Message, posted, StringComparison.Ordinal);
+        if (!string.IsNullOrWhiteSpace(queue.Current!.Finding.Fix))
+        {
+            Assert.Contains(queue.Current!.Finding.Fix, queue.FindingMarkdown, StringComparison.Ordinal);
+            Assert.Contains(queue.Current!.Finding.Fix, posted, StringComparison.Ordinal);
+        }
 
         await queue.PostCommand.ExecuteAsync(null);
         Assert.Contains(azure.Requests, r => r.Method == HttpMethod.Post && r.Path.EndsWith("/threads", StringComparison.Ordinal));
@@ -222,8 +234,7 @@ public sealed class ReviewPagesTests : IDisposable
         main.OpenQueue([42]);
         var queue = (FindingQueueViewModel)main.Page;
         await queue.Loading;
-        queue.WrongCommand.Execute(null);
-        queue.WrongReason = "The caller logs it.";
+        queue.DecisionComment = "The caller logs it.";
         // What the drop-down of the window does: when its entry leaves the list, it chooses nothing.
         main.Picker.Projects.CollectionChanged += (_, e) =>
         {
@@ -238,7 +249,7 @@ public sealed class ReviewPagesTests : IDisposable
 
         Assert.Same(queue, main.Page);
         Assert.Same(session, main.Session());
-        Assert.Equal("The caller logs it.", queue.WrongReason);
+        Assert.Equal("The caller logs it.", queue.DecisionComment);
 
         // Also when the command line added a project meanwhile.
         _manager.WithProject("another");
@@ -282,7 +293,7 @@ public sealed class ReviewPagesTests : IDisposable
         var page = Assert.Single(_manager.Shell.Opened);
         var category = RuleLoader.Load(main.Picker.Current!.Rules).Rules.Single(r => r.Id == rule).Category;
         Assert.Equal($"https://devops.example.local/tfs/DefaultCollection/Demo/_wiki/wikis/Rules?pagePath=/{category}/{rule}", page);
-        Assert.Contains($"[Rule {rule} in the wiki]({page})", queue.Comment, StringComparison.Ordinal);
+        Assert.Contains($"[Rule {rule} in the wiki]({page})", ReviewWorkflow.Comment(queue.Current!), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -310,27 +321,31 @@ public sealed class ReviewPagesTests : IDisposable
         await queue.Loading;
         var rule = queue.Current!.Finding.RuleId;
         var index = queue.Position;
+        var rules = main.Picker.Current!.Rules;
+        var focused = 0;
+        queue.FocusCommentRequested += (_, _) => focused++;
+        Assert.Equal(FindingQueueViewModel.CommentName, queue.CommentLabel);
+        Assert.StartsWith("Kept with your decision, not posted in the pull request.", queue.CommentHint, StringComparison.Ordinal);
 
-        queue.WrongCommand.Execute(null);
-        Assert.True(queue.IsExplaining);
-        Assert.False(queue.SaveWrongCommand.CanExecute(null)); // the comment is what the gym needs
-        queue.CancelWrongCommand.Execute(null);
-        Assert.False(queue.IsExplaining);
+        // F with an empty field stores nothing: the focus goes into the field and the page says why (D2).
+        await queue.WrongCommand.ExecuteAsync(null);
+        Assert.Equal(FindingQueueViewModel.WrongNeedsComment, queue.CommentProblem);
+        Assert.Equal(1, focused);
         Assert.Equal(index, queue.Position);
+        Assert.Empty(ExpectedFindings.FeedbackFiles(rules, rule));
 
-        queue.WrongCommand.Execute(null);
-        queue.WrongReason = "The exception is logged\nby the caller.";
-        await queue.SaveWrongCommand.ExecuteAsync();
+        queue.DecisionComment = "The exception is logged\nby the caller.";
+        Assert.Null(queue.CommentProblem);
+        Assert.False(queue.HasCommentPreview);
+        await queue.WrongCommand.ExecuteAsync(null);
         await queue.Publishing;
 
-        Assert.False(queue.IsExplaining);
-        Assert.Equal("", queue.WrongReason);
+        Assert.Equal("", queue.DecisionComment);
         Assert.Equal($"Measure {rule} again now", queue.MeasureAgainLabel);
         Assert.Equal("Test cases stay local: the rule folder has no remote 'origin'", queue.PublishText);
-        var rules = main.Picker.Current!.Rules;
         var added = ExpectedFindings.Load(rules).For(rule).Single(c => c.Reason is not null);
         Assert.StartsWith("good: false positive in pull request 42", added.Name, StringComparison.Ordinal);
-        Assert.Equal("The exception is logged by the caller.", added.Reason);
+        Assert.Equal("The exception is logged\nby the caller.", added.Reason);
         Assert.Equal(Assert.Single(ExpectedFindings.FeedbackFiles(rules, rule)), Assert.Single(new PublishService(_manager.Context().Environment).FeedbackFiles(rules)));
 
         TestManager.Git(rules, "add", "-A");
@@ -340,23 +355,101 @@ public sealed class ReviewPagesTests : IDisposable
         main.OpenRule(rule);
         var detail = (RuleDetailViewModel)main.Page;
         await detail.Loading;
-        Assert.Contains(detail.Cases, c => c.Reason == "The exception is logged by the caller.");
+        var row = Assert.Single(detail.Cases, c => c.Comment == "The exception is logged\nby the caller.");
+        Assert.Equal("The exception is logged by the caller.", row.Reason);
     }
 
     [Fact]
-    public async Task Missed_problem_adds_a_bad_case()
+    public async Task One_comment_field_keeps_two_lines_for_skip_and_its_text_per_finding()
+    {
+        var (main, _) = await Reviewed();
+        main.OpenQueue([42]);
+        var queue = (FindingQueueViewModel)main.Page;
+        await queue.Loading;
+        var first = queue.Current!;
+
+        queue.DecisionComment = "Not worth it:\n- generated code";
+        Assert.True(queue.HasCommentPreview);
+        if (queue.Items.Count > 1)
+        {
+            // Another finding has its own text; coming back finds the text again.
+            queue.NextCommand.Execute(null);
+            Assert.Equal("", queue.DecisionComment);
+            queue.BackCommand.Execute(null);
+            Assert.Equal("Not worth it:\n- generated code", queue.DecisionComment);
+        }
+
+        await queue.SkipCommand.ExecuteAsync(null);
+
+        var decided = main.Session().Workflow.Decisions(42).Single(d => d.RuleId == first.Finding.RuleId && d.Line == first.Finding.Line);
+        Assert.Equal(TriageDecision.Skip, decided.Decision);
+        Assert.Equal("Not worth it:\n- generated code", decided.Reason);
+        var row = queue.Items.Single(i => i.Item.Finding.Number == first.Finding.Number);
+        Assert.DoesNotContain("\n", row.DecisionDetail ?? "", StringComparison.Ordinal);
+        queue.Selected = row;
+        Assert.Contains(":\n\nNot worth it:\n- generated code", queue.DecisionNote, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Changing_a_posted_finding_says_that_the_text_goes_into_the_pull_request()
+    {
+        var (main, _) = await Reviewed();
+        main.OpenQueue([42]);
+        var queue = (FindingQueueViewModel)main.Page;
+        await queue.Loading;
+        var first = queue.Items[0];
+        await queue.PostCommand.ExecuteAsync(null);
+        queue.Selected = first;
+        Assert.False(queue.IsWithdrawing);
+
+        queue.ChangeCommand.Execute(null);
+
+        Assert.True(queue.IsWithdrawing);
+        Assert.StartsWith(FindingQueueViewModel.WithdrawnHint, queue.CommentHint, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Missed_problem_belongs_to_the_pull_request_and_needs_a_comment()
     {
         var (main, _) = await Reviewed();
         main.OpenQueue([42]);
         var queue = (FindingQueueViewModel)main.Page;
         await queue.Loading;
 
-        queue.MissedRule = "DEMO-001";
-        queue.MissedFile = "src/Demo/OrderWorker.cs";
-        queue.MissedLine = "5";
-        await queue.MissedCommand.ExecuteAsync(null);
+        queue.OpenMissedCommand.Execute(null);
+        var missed = Assert.IsType<MissedProblemViewModel>(queue.Missed);
+        Assert.Equal(42, missed.PullRequest);
+        var rule = missed.Rules[0];
+        missed.Rule = rule;
+        missed.File = "src/Demo/OrderWorker.cs";
+        missed.Line = "5";
+        Assert.False(missed.AddCommand.CanExecute(null)); // "What did the rule miss?" is empty
+        missed.Comment = "The exception is swallowed.";
+        await missed.AddCommand.ExecuteAsync(null);
 
-        Assert.StartsWith("DEMO-001: test case 'bad: missed in pull request 42 src/Demo/OrderWorker.cs:5'", queue.Message, StringComparison.Ordinal);
+        Assert.StartsWith(rule + ": test case 'bad: missed in pull request 42 src/Demo/OrderWorker.cs:5'", missed.Message, StringComparison.Ordinal);
+        Assert.Equal($"Measure {rule} again now", queue.MeasureAgainLabel);
+        var rules = main.Picker.Current!.Rules;
+        Assert.Contains(ExpectedFindings.Load(rules).For(rule), c => c.Reason == "The exception is swallowed." && c.Expect == Expectation.Finding);
+        queue.CloseMissedCommand.Execute(null);
+        Assert.Null(queue.Missed);
+    }
+
+    [Fact]
+    public async Task Missed_problem_is_offered_for_a_reviewed_pull_request_only()
+    {
+        var (main, _) = await Reviewed();
+        main.OpenPullRequests();
+        var prs = Assert.IsType<PullRequestsPageViewModel>(main.Page);
+        await prs.Loading;
+        var row = Assert.Single(prs.Rows);
+
+        Assert.True(prs.ReportMissedCommand.CanExecute(row));
+        Assert.False(prs.ReportMissedCommand.CanExecute(new PullRequestItem(row.Row with { Review = null })));
+        prs.ReportMissedCommand.Execute(row);
+
+        Assert.Equal(42, prs.Missed!.PullRequest);
+        Assert.Equal("Report a missed problem in #42", prs.Missed.Title);
     }
 
     [Fact]

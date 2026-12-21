@@ -233,20 +233,28 @@ their last review by severity, how many are decided, and "new commit since" when
   server; a job the server was stopped in is shown as failed, start it again. **Jobs** shows who or what started each one, its
   state and its step. Admins of the project end one with **Stop**; it can be started again at once.
 - **Findings.** **Last run** lists every reviewed pull request; **Findings** shows each finding with its place, the code
-  and the fix. **Post** writes it as a comment into the pull request (under the project's technical user), **Wrong (false
-  positive)** needs a reason and becomes a test case for the gym, **Skip** leaves it. To do counts what nobody decided.
+  and the fix. Below each finding is one text area, **Comment on your decision – Post, Wrong or Skip**, with the buttons
+  of the manager's editor – **Link** (Ctrl+K), **Bold** (Ctrl+B), **List**, **Code**, Enter in a list, an address pasted over a
+  word – and a preview below it while the text has formatting; the text is not coloured while typing. Ctrl+Enter in the
+  field stores the finding as wrong. **Post** writes the finding as a comment into the pull request (under the project's
+  technical user), **Wrong (false positive)** needs the comment and becomes a test case for the gym, **Skip** leaves it.
+  A stored comment is shown formatted with its lines; links only to `http://` and `https://`, HTML as text, no pictures.
+  Without JavaScript the text areas work as plain fields. To do counts what nobody decided.
+  Below the title, the bar of the pull request says how many rules of the review found something, failed, found nothing
+  or had no matching file; **Show** lists them.
   Decisions are shared with the managers of the team, in both directions and within about a minute, through the rule repository
   ([Review](08-review.md)); `"triage": { "shared": false }` in `yaar.json` keeps them on the server. The technical user needs the right
   to push the branch `yaar-stats`. Without it the decisions count on the server, and **Findings** says why they are not shared.
   **Change decision** under a decided finding gives it a new one, as in the manager ([Review](08-review.md#changing-a-decision)):
-  changing the decision of someone else needs a reason; posted → wrong or skip answers the comment "Withdrawn: …" and
-  closes its thread; wrong → post or skip takes the test case back, which leaves the rule repository with the next
+  changing the decision of someone else needs a comment; posted → wrong or skip answers the comment "Withdrawn: <your
+  comment>" and closes its thread – the field says so before you type; wrong → post or skip takes the test case back, which leaves the rule repository with the next
   **Commit and push**. The decision is replaced; the audit log keeps the old one.
   A comment that is on the pull request already, from the manager or the pipeline, shows the finding as posted and is never
   posted a second time. If someone decided a finding after you opened the page, YAAR tells you and changes nothing. A decision
   stays with its finding when the pull request is reviewed again.
-- **Report a missed problem** under the findings: a problem that a rule of this review did not find – the rule, the file as a
-  path in the repository and, if you know it, the line – becomes a bad test case of this pull request in the rule folder.
+- **Report a missed problem …** in the bar of the pull request, also for a review that found nothing: a problem that a rule
+  of this review did not find – the rule, the file as a path in the repository, if you know it the line, and what the rule
+  missed (needed) – becomes a bad test case of this pull request in the rule folder.
   Everybody who decides on findings can do it; **Commit and push** under Train sends it, and the next measurement shows
   whether the rule finds it.
 

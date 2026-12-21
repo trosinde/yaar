@@ -255,6 +255,7 @@ public sealed class PullRequestsPageViewModel : BusyViewModel
     private string? _lastSync;
     private string? _shareMessage;
     private bool _synced;
+    private MissedProblemViewModel? _missed;
 
     public PullRequestsPageViewModel(ManagerContext context, ReviewSession session, IReviewNavigator navigator)
     {
@@ -271,8 +272,30 @@ public sealed class PullRequestsPageViewModel : BusyViewModel
         SyncCommand.Failed += (_, ex) => LastSync = ex.Message;
         ShareCommand = new AsyncCommand(p => ShareAsync((PullRequestItem)p!), p => p is PullRequestItem { CanShare: true });
         ShareCommand.Failed += (_, ex) => ShareMessage = ex.Message;
+        ReportMissedCommand = new RelayCommand(p => Missed = new MissedProblemViewModel(_context, _session, ((PullRequestItem)p!).Row.Review!),
+            p => p is PullRequestItem { Row.Review: not null });
+        CloseMissedCommand = new RelayCommand(() => Missed = null);
         Reload();
     }
+
+    /// <summary>"Report a missed problem …" of a reviewed pull request, also one without findings (change
+    /// change-finding-decision-area, D4); null while closed. Not offered for a pull request without a review.</summary>
+    public MissedProblemViewModel? Missed
+    {
+        get => _missed;
+        private set
+        {
+            Set(ref _missed, value);
+            OnPropertyChanged(nameof(IsMissedOpen));
+        }
+    }
+
+    public bool IsMissedOpen => _missed is not null;
+
+    /// <summary>"Report a missed problem …" on the row of a reviewed pull request.</summary>
+    public RelayCommand ReportMissedCommand { get; }
+
+    public RelayCommand CloseMissedCommand { get; }
 
     /// <summary>A YAAR server is set for the project (change add-review-results-sync).</summary>
     public bool HasServer => _context.ResultsSync.Server(_session.Project.Name) is not null;
@@ -1100,16 +1123,22 @@ public sealed class FindingRow(int index, QueueItem item) : ObservableObject
         set => Set(ref _decision, value);
     }
 
-    /// <summary>Who decided what and when, for the tooltip; null while open.</summary>
-    public string? DecisionDetail => Item.State?.Note;
+    /// <summary>Who decided what and when, on one line for the tooltip; null while open.</summary>
+    public string? DecisionDetail => Item.State?.PlainNote;
 }
 
 /// <summary>"Going through findings" (requirements "Going through findings" and "Missed problem"): a list of all
 /// findings left and the chosen one right, with Previous / Next, as the design board "PRDetail" (owner test 19.12.2026).</summary>
 public sealed class FindingQueueViewModel : BusyViewModel
 {
-    public static readonly IReadOnlyList<string> Reasons =
-        ["", "Correct and important", "Correct, but not worth a comment"];
+    /// <summary>The name of the comment field: it names all three decisions, so nobody looks for another field (D2).</summary>
+    public const string CommentName = "Comment on your decision – Post, Wrong or Skip";
+
+    /// <summary>Said below the field when F is pressed while it is empty.</summary>
+    public const string WrongNeedsComment = "Say why the finding is wrong: the gym and the AI assistant use it to improve the rule.";
+
+    /// <summary>The hint while a posted comment is withdrawn: then the text goes into the pull request (D2).</summary>
+    public const string WithdrawnHint = "This text goes into the pull request as the answer \"Withdrawn: …\" to the posted comment.";
 
     private readonly ManagerContext _context;
     private readonly ReviewSession _session;
@@ -1120,18 +1149,16 @@ public sealed class FindingQueueViewModel : BusyViewModel
     private readonly HashSet<int> _decided = [];
     private int _index;
     private FindingExcerpt? _excerpt;
-    private string _reason = "";
+    private readonly Dictionary<int, string> _drafts = [];
     private string? _message;
     private string? _wrongRule;
     private string? _wikiProblem;
-    private bool _isExplaining;
-    private string _wrongReason = "";
+    private string? _commentProblem;
     private string? _publishText;
-    private string _missedRule = "";
-    private string _missedFile = "";
-    private string _missedLine = "";
     private string? _sharingNote;
     private bool _changing;
+    private bool _rulesOpen;
+    private MissedProblemViewModel? _missed;
 
     public FindingQueueViewModel(ManagerContext context, ReviewSession session, IReadOnlyList<int> pullRequests, IReviewNavigator review, ITrainNavigator train)
     {
@@ -1143,9 +1170,7 @@ public sealed class FindingQueueViewModel : BusyViewModel
         _review = review;
         _train = train;
         PostCommand = new AsyncCommand(() => DecideAsync(TriageDecision.Post), () => Current is not null && !IsDecided);
-        WrongCommand = new RelayCommand(() => IsExplaining = true, () => Current is not null && !IsDecided);
-        SaveWrongCommand = new AsyncCommand(() => DecideAsync(TriageDecision.Wrong), () => IsExplaining && !IsDecided && _wrongReason.Trim().Length > 0);
-        CancelWrongCommand = new RelayCommand(StopExplaining);
+        WrongCommand = new AsyncCommand(() => DecideAsync(TriageDecision.Wrong), () => Current is not null && !IsDecided);
         SkipCommand = new AsyncCommand(() => DecideAsync(TriageDecision.Skip), () => Current is not null && !IsDecided);
         BackCommand = new RelayCommand(() => Move(_index - 1), () => _index > 0);
         ChangeCommand = new RelayCommand(StartChange, () => Current is not null && _decided.Contains(_index) && !_changing);
@@ -1155,8 +1180,11 @@ public sealed class FindingQueueViewModel : BusyViewModel
         OpenWikiCommand = new RelayCommand(OpenWiki, () => Current is not null);
         RunAgainCommand = new RelayCommand(() => _review.OpenRunReview([Current!.Review.PullRequest], start: false), () => Current is not null);
         ToDoCommand = new RelayCommand(() => _review.OpenToDo());
-        MissedCommand = new AsyncCommand(MissedAsync, () => Current is not null && _missedRule.Length > 0 && _missedFile.Length > 0);
-        foreach (var command in new[] { PostCommand, SaveWrongCommand, SkipCommand, MissedCommand })
+        ShowRulesCommand = new RelayCommand(() => IsRulesOpen = !IsRulesOpen, () => RuleGroups.Count > 0);
+        CloseRulesCommand = new RelayCommand(() => IsRulesOpen = false);
+        OpenMissedCommand = new RelayCommand(OpenMissed, () => Current is not null);
+        CloseMissedCommand = new RelayCommand(() => Missed = null);
+        foreach (var command in new[] { PostCommand, WrongCommand, SkipCommand })
         {
             command.Failed += (_, ex) => Message = ex.Message;
         }
@@ -1232,11 +1260,6 @@ public sealed class FindingQueueViewModel : BusyViewModel
     /// <summary>The current decided finding gets a new decision: P, F and S work again (key C).</summary>
     public bool IsChanging => _changing;
 
-    /// <summary>The label of the reason: needed when the decision of someone else is changed.</summary>
-    public string ReasonLabel => _changing && Current?.State is { ByOther: true, Latest.By: { Length: > 0 } by }
-        ? "Reason (needed to change the decision of " + by + ")"
-        : "Reason to post or skip (optional)";
-
     public bool IsDone => _items.Count > 0 && _decided.Count == _items.Count;
 
     /// <summary>"1 of 4".</summary>
@@ -1259,9 +1282,53 @@ public sealed class FindingQueueViewModel : BusyViewModel
     /// title was not seen).</summary>
     public string OpenInAzureLabel => Current is not { } item ? "" : string.Create(CultureInfo.InvariantCulture, $"Open PR #{item.Review.PullRequest} in Azure DevOps ↗  (O)");
 
-    /// <summary>"Rules in this review: DEMO-001 1 finding · DEMO-004 nothing found · DEMO-003 no matching file" for the
-    /// pull request of the current finding (change polish-finding-queue).</summary>
+    /// <summary>"Rules in this review: 1 with findings · 1 nothing found" for the pull request of the current finding, in the
+    /// bar of the pull request (change change-finding-decision-area, D3); null for a review saved before the rules were
+    /// recorded.</summary>
     public string? RulesInReview => Current is { } item ? ReviewWorkflow.RulesInReview(item.Review) : null;
+
+    /// <summary>The rules of the review in groups, for the side panel "Show".</summary>
+    public IReadOnlyList<RuleGroup> RuleGroups => Current is { } item ? ReviewWorkflow.RuleGroups(item.Review) : [];
+
+    /// <summary>The side panel with the rules of the review is open.</summary>
+    public bool IsRulesOpen
+    {
+        get => _rulesOpen;
+        private set => Set(ref _rulesOpen, value);
+    }
+
+    /// <summary>"Show": opens or closes the rules of the review.</summary>
+    public RelayCommand ShowRulesCommand { get; }
+
+    public RelayCommand CloseRulesCommand { get; }
+
+    /// <summary>The side panel "Report a missed problem …" of the pull request; null while it is closed.</summary>
+    public MissedProblemViewModel? Missed
+    {
+        get => _missed;
+        private set
+        {
+            if (_missed is not null)
+            {
+                _missed.Added -= OnMissedAdded;
+            }
+
+            Set(ref _missed, value);
+            if (value is not null)
+            {
+                value.Added += OnMissedAdded;
+            }
+
+            OnPropertyChanged(nameof(IsMissedOpen));
+        }
+    }
+
+    public bool IsMissedOpen => _missed is not null;
+
+    /// <summary>"Report a missed problem …" in the bar of the pull request.</summary>
+    public RelayCommand OpenMissedCommand { get; }
+
+    public RelayCommand CloseMissedCommand { get; }
 
     /// <summary>"Rule DEMO-001 in the wiki ↗  (W)" (owner test 19.12.2026: the link stood only in the last line of the comment,
     /// and nowhere when yaar.json had no address). Without an address the button opens the rule in the manager.</summary>
@@ -1277,8 +1344,8 @@ public sealed class FindingQueueViewModel : BusyViewModel
 
     public string Fix => Current?.Finding.Fix ?? "";
 
-    /// <summary>"Marked wrong by Demo Reviewer on 2026-12-21 14:02: …" for a finding decided before this page was opened, by
-    /// someone else or on another day (change add-shared-triage); null for open findings.</summary>
+    /// <summary>"Marked wrong by Demo Reviewer on 2026-12-21 14:02: …" for a decided finding (change add-shared-triage), as
+    /// Markdown: the comment keeps its lines and is shown formatted (D6, D7); null for open findings.</summary>
     public string? DecisionNote => Current?.State?.Note;
 
     /// <summary>"2 decisions not shared yet: …" when the rule repository could not take them; null when all are shared.</summary>
@@ -1299,41 +1366,61 @@ public sealed class FindingQueueViewModel : BusyViewModel
     public string Code => _excerpt is null ? "" : _excerpt.NotInPullRequest ? "(the file is not in the pull request)"
         : string.Join(Environment.NewLine, _excerpt.Lines.Select(l => string.Create(CultureInfo.InvariantCulture, $"{(l.Marked ? ">>" : "  ")} {l.Number,4} | {l.Text}")));
 
-    /// <summary>The comment as it will appear in the pull request.</summary>
-    public string Comment => Current is null ? "" : ReviewWorkflow.Comment(Current);
-
-    public string Reason
+    /// <summary>The text of the comment field for the current finding, for Post, Wrong and Skip (D2). Choosing another
+    /// finding keeps it for its finding until the page is left.</summary>
+    public string DecisionComment
     {
-        get => _reason;
-        set => Set(ref _reason, value ?? "");
+        get => _drafts.GetValueOrDefault(_index, "");
+        set
+        {
+            var text = value ?? "";
+            if (text == DecisionComment)
+            {
+                return;
+            }
+
+            _drafts[_index] = text;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(HasCommentPreview));
+            if (text.Trim().Length > 0)
+            {
+                CommentProblem = null;
+            }
+        }
     }
+
+    /// <summary>"Comment on your decision – Post, Wrong or Skip", with "(needed to change the decision of …)" while the
+    /// decision of someone else is changed.</summary>
+    public string CommentLabel => _changing && Current?.State is { ByOther: true, Latest.By: { Length: > 0 } by }
+        ? CommentName + " (needed to change the decision of " + by + ")"
+        : CommentName;
+
+    /// <summary>A posted comment is withdrawn by the new decision: the text goes into the pull request.</summary>
+    public bool IsWithdrawing => _changing && Current?.State?.Latest.Decision == TriageDecision.Post;
+
+    /// <summary>Where the text goes, below the field; in the colour of a warning while <see cref="IsWithdrawing"/>.</summary>
+    public string CommentHint => IsWithdrawing
+        ? WithdrawnHint + " For Wrong it also goes into the test case for the gym."
+        : "Kept with your decision, not posted in the pull request. Needed for Wrong: there it goes into the test case for the gym; "
+            + "everyone with access to the rule repository can read it. Improve in OpenCode follows links; the gym does not.";
+
+    /// <summary>Why the decision was not stored, below the field; null when nothing is missing.</summary>
+    public string? CommentProblem
+    {
+        get => _commentProblem;
+        private set => Set(ref _commentProblem, value);
+    }
+
+    /// <summary>A formatted preview stands below the field while the text has formatting (D7).</summary>
+    public bool HasCommentPreview => CommentMarkdown.HasFormatting(DecisionComment);
+
+    /// <summary>Asks the view to put the focus into the comment field.</summary>
+    public event EventHandler? FocusCommentRequested;
 
     public string? Message
     {
         get => _message;
         private set => Set(ref _message, value);
-    }
-
-    /// <summary>"Wrong" was chosen: the finding asks why (owner request 19.12.2026).</summary>
-    public bool IsExplaining
-    {
-        get => _isExplaining;
-        private set
-        {
-            Set(ref _isExplaining, value);
-            SaveWrongCommand.Refresh();
-        }
-    }
-
-    /// <summary>Why the finding is wrong; stored with the test case in the rule repository for the training in the gym.</summary>
-    public string WrongReason
-    {
-        get => _wrongReason;
-        set
-        {
-            Set(ref _wrongReason, value ?? "");
-            SaveWrongCommand.Refresh();
-        }
     }
 
     /// <summary>"Test case published to main (pull request 418)." or why it stays local.</summary>
@@ -1349,43 +1436,14 @@ public sealed class FindingQueueViewModel : BusyViewModel
     /// <summary>"Measure DEMO-003 again now" after a wrong finding.</summary>
     public string? MeasureAgainLabel => _wrongRule is null || !_context.Access.IsAvailable ? null : $"Measure {_wrongRule} again now";
 
-    public string MissedRule
-    {
-        get => _missedRule;
-        set
-        {
-            Set(ref _missedRule, value?.Trim() ?? "");
-            MissedCommand.Refresh();
-        }
-    }
-
-    public string MissedFile
-    {
-        get => _missedFile;
-        set
-        {
-            Set(ref _missedFile, value?.Trim() ?? "");
-            MissedCommand.Refresh();
-        }
-    }
-
-    public string MissedLine
-    {
-        get => _missedLine;
-        set => Set(ref _missedLine, value?.Trim() ?? "");
-    }
-
     public AsyncCommand PostCommand { get; }
 
     /// <summary>Change the decision of the current finding (key C).</summary>
     public RelayCommand ChangeCommand { get; }
 
-    /// <summary>Asks why the finding is wrong; <see cref="SaveWrongCommand"/> stores it.</summary>
-    public RelayCommand WrongCommand { get; }
-
-    public AsyncCommand SaveWrongCommand { get; }
-
-    public RelayCommand CancelWrongCommand { get; }
+    /// <summary>"Wrong (false positive)" (F): needs the text of the comment field; with an empty field nothing is stored and
+    /// the focus goes there.</summary>
+    public AsyncCommand WrongCommand { get; }
 
     public AsyncCommand SkipCommand { get; }
 
@@ -1401,32 +1459,40 @@ public sealed class FindingQueueViewModel : BusyViewModel
 
     public RelayCommand ToDoCommand { get; }
 
-    public AsyncCommand MissedCommand { get; }
-
     private void StartChange()
     {
         _changing = true;
         Message = Current?.State is { ByOther: true } other
-            ? other.Note + " Choose the new decision and give a reason."
+            ? other.PlainNote + " Choose the new decision and give a reason."
             : "Choose the new decision.";
         Refresh();
+        FocusCommentRequested?.Invoke(this, EventArgs.Empty);
     }
 
     private async Task DecideAsync(TriageDecision decision)
     {
         var item = Current!;
-        var reason = decision == TriageDecision.Wrong ? _wrongReason.Trim() : _reason.Trim().Length > 0 ? _reason.Trim() : null;
+        var index = _index;
+        var reason = DecisionComment.Trim() is { Length: > 0 } written ? written : null;
+        if (decision == TriageDecision.Wrong && reason is null)
+        {
+            CommentProblem = WrongNeedsComment;
+            FocusCommentRequested?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+
         var changing = _changing;
         var before = item.State?.Latest.Decision;
         if (changing && item.State is { ByOther: true } other)
         {
             if (string.IsNullOrWhiteSpace(reason))
             {
-                Message = "Give a reason to change the decision of " + (other.Latest.By ?? "someone else") + ".";
+                CommentProblem = "Give a reason to change the decision of " + (other.Latest.By ?? "someone else") + ".";
+                FocusCommentRequested?.Invoke(this, EventArgs.Empty);
                 return;
             }
 
-            if (!_context.Shell.Confirm(other.Note + " Change to " + Word(decision) + "?"))
+            if (!_context.Shell.Confirm(other.PlainNote + " Change to " + Word(decision) + "?"))
             {
                 return;
             }
@@ -1434,7 +1500,7 @@ public sealed class FindingQueueViewModel : BusyViewModel
 
         var text = await _context.Jobs.Run($"{decision} finding {item.Finding.Number} of #{item.Review.PullRequest}",
             (_, _) => _session.Workflow.Decide(item, decision, reason));
-        _context.Log.Info("triage", $"#{item.Review.PullRequest} {item.Finding.RuleId} {Location}: {decision}{(reason is null ? "" : " (" + reason + ")")}{(changing ? " (changed)" : "")}");
+        _context.Log.Info("triage", $"#{item.Review.PullRequest} {item.Finding.RuleId} {Location}: {decision}{(reason is null ? "" : " (" + CommentMarkdown.Plain(reason) + ")")}{(changing ? " (changed)" : "")}");
         if (!changing)
         {
             _decided.Add(_index);
@@ -1470,9 +1536,11 @@ public sealed class FindingQueueViewModel : BusyViewModel
 
         Sharing = ShowSharingAsync();
 
-        StopExplaining();
+        _drafts.Remove(index);
+        CommentProblem = null;
         Message = text + (IsDone ? " All findings decided." : "");
-        Reason = "";
+        OnPropertyChanged(nameof(DecisionComment));
+        OnPropertyChanged(nameof(HasCommentPreview));
         OnPropertyChanged(nameof(MeasureAgainLabel));
         MeasureAgainCommand.Refresh();
         var next = Enumerable.Range(_index + 1, Math.Max(0, _items.Count - _index - 1)).FirstOrDefault(i => !_decided.Contains(i), -1);
@@ -1517,12 +1585,6 @@ public sealed class FindingQueueViewModel : BusyViewModel
             : string.Create(CultureInfo.InvariantCulture, $"{count} decisions not shared yet: {problem} They go with the next reading of the findings.");
     }
 
-    private void StopExplaining()
-    {
-        IsExplaining = false;
-        WrongReason = "";
-    }
-
     /// <summary>In the background: the next finding does not wait for the pull request.</summary>
     private void PublishFeedback()
     {
@@ -1530,15 +1592,15 @@ public sealed class FindingQueueViewModel : BusyViewModel
         Publishing = _session.PublishFeedbackAsync(text => PublishText = text);
     }
 
-    private async Task MissedAsync()
+    private void OpenMissed()
     {
-        var pr = Current!.Review.PullRequest;
-        int? line = int.TryParse(_missedLine, NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number : null;
-        var (rule, file) = (_missedRule, _missedFile);
-        var name = await _context.Jobs.Run("Report a missed problem", (_, _) => _session.Workflow.Missed(pr, rule, file, line));
-        _context.Log.Info("triage", $"#{pr}: missed {rule} {file}:{line}");
-        Message = $"{rule}: test case '{name}' added. Measure the rule again to see if it finds it.";
-        _wrongRule = rule;
+        IsRulesOpen = false;
+        Missed = new MissedProblemViewModel(_context, _session, Current!.Review);
+    }
+
+    private void OnMissedAdded(object? sender, EventArgs e)
+    {
+        _wrongRule = (sender as MissedProblemViewModel)?.AddedRule;
         PublishFeedback();
         OnPropertyChanged(nameof(MeasureAgainLabel));
         MeasureAgainCommand.Refresh();
@@ -1585,7 +1647,7 @@ public sealed class FindingQueueViewModel : BusyViewModel
             _context.Log.Warning("review", "no wiki page address: " + _wikiProblem);
         }
 
-        foreach (var name in new[] { nameof(Current), nameof(Comment), nameof(WikiLabel), nameof(WikiNote) })
+        foreach (var name in new[] { nameof(Current), nameof(FindingMarkdown), nameof(WikiLabel), nameof(WikiNote) })
         {
             OnPropertyChanged(name);
         }
@@ -1593,10 +1655,18 @@ public sealed class FindingQueueViewModel : BusyViewModel
 
     private void Move(int index)
     {
+        var pullRequest = Current?.Review.PullRequest;
         _index = Math.Clamp(index, 0, Math.Max(0, _items.Count - 1));
         _changing = false;
         _excerpt = null;
-        StopExplaining();
+        CommentProblem = null;
+        if (Current?.Review.PullRequest != pullRequest)
+        {
+            // The bar follows the pull request of the chosen finding.
+            IsRulesOpen = false;
+            Missed = null;
+        }
+
         Refresh();
         if (Current is { } item)
         {
@@ -1628,19 +1698,21 @@ public sealed class FindingQueueViewModel : BusyViewModel
     private void Refresh()
     {
         foreach (var name in new[] { nameof(Current), nameof(IsDecided), nameof(IsDone), nameof(Position), nameof(PullRequest), nameof(Rule),
-            nameof(Location), nameof(RulesInReview), nameof(OpenInAzureLabel), nameof(WikiLabel), nameof(WikiNote), nameof(FindingMessage), nameof(Fix), nameof(ObserveNote), nameof(Code), nameof(Comment),
+            nameof(Location), nameof(RulesInReview), nameof(RuleGroups), nameof(OpenInAzureLabel), nameof(WikiLabel), nameof(WikiNote), nameof(FindingMessage), nameof(Fix), nameof(ObserveNote), nameof(Code),
             nameof(Selected), nameof(FindingMarkdown), nameof(CodeText), nameof(CodeFirstLine), nameof(CodeMarkedLine), nameof(CodeFile),
-            nameof(HasCode), nameof(CodeNote), nameof(DecisionNote), nameof(IsChanging), nameof(ReasonLabel) })
+            nameof(HasCode), nameof(CodeNote), nameof(DecisionNote), nameof(IsChanging), nameof(CommentLabel), nameof(CommentHint), nameof(IsWithdrawing),
+            nameof(DecisionComment), nameof(HasCommentPreview) })
         {
             OnPropertyChanged(name);
         }
 
-        foreach (var command in new[] { PostCommand, SaveWrongCommand, SkipCommand, MissedCommand })
+        foreach (var command in new[] { PostCommand, WrongCommand, SkipCommand })
         {
             command.Refresh();
         }
 
-        WrongCommand.Refresh();
+        ShowRulesCommand.Refresh();
+        OpenMissedCommand.Refresh();
         ChangeCommand.Refresh();
         BackCommand.Refresh();
         NextCommand.Refresh();

@@ -76,7 +76,8 @@ public sealed record TriageState(TriageEntry Latest, bool Conflict, bool ByOther
         : ByOther && Latest.By is { Length: > 0 } by ? Word + " · " + by
         : Word;
 
-    /// <summary>"Marked wrong by Demo Reviewer on 2026-12-21 14:02: The caller logs it." – who decided what and when.</summary>
+    /// <summary>"Marked wrong by Demo Reviewer on 2026-12-21 14:02: The caller logs it." – who decided what and when; the
+    /// comment as Markdown with its lines (<see cref="PlainNote"/> for tables, tooltips and the log).</summary>
     public string Note
     {
         get
@@ -91,10 +92,16 @@ public sealed record TriageState(TriageEntry Latest, bool Conflict, bool ByOther
             var when = Latest.At > DateTimeOffset.UnixEpoch
                 ? " on " + Latest.At.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
                 : "";
-            var why = string.IsNullOrWhiteSpace(Latest.Reason) ? "." : ": " + Latest.Reason.Trim();
-            return what + who + when + why + (Conflict ? " Others decided this finding differently." : "");
+            // A comment of several lines starts on a line of its own, so a list or code in it stays one (change
+            // change-finding-decision-area, D6); one line stays behind the colon as before.
+            var reason = Latest.Reason?.Replace("\r\n", "\n", StringComparison.Ordinal).Trim();
+            var why = string.IsNullOrWhiteSpace(reason) ? "." : reason.Contains('\n', StringComparison.Ordinal) ? ":\n\n" + reason + "\n\n" : ": " + reason;
+            return (what + who + when + why + (Conflict ? " Others decided this finding differently." : "")).TrimEnd('\n');
         }
     }
+
+    /// <summary><see cref="Note"/> on one line.</summary>
+    public string PlainNote => CommentMarkdown.Plain(Note);
 }
 
 /// <summary>Decisions per pull request in a file next to the saved review: the decisions made on this computer, also the

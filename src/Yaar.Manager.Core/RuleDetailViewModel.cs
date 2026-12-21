@@ -20,7 +20,13 @@ public sealed record LadderStep(string Name, bool Reached, bool Current)
 public sealed record RuleSection(string Heading, string Text);
 
 /// <summary>A test case as the detail lists it.</summary>
-public sealed record CaseRow(string Kind, string Name, string Source, string Reason);
+/// <summary>A test case as the detail lists it; <paramref name="Comment"/> is the comment of the person with its lines (shown
+/// formatted below the table for the chosen case), <see cref="Reason"/> the same on one line for the table (change
+/// change-finding-decision-area, D6).</summary>
+public sealed record CaseRow(string Kind, string Name, string Source, string Comment)
+{
+    public string Reason => Yaar.Application.CommentMarkdown.Plain(Comment);
+}
 
 /// <summary>A stored measurement as the detail lists it.</summary>
 public sealed record MeasurementRow(string When, string Proposal, string Models, string File);
@@ -35,6 +41,7 @@ public sealed class RuleDetailViewModel : BusyViewModel
     private readonly ITrainNavigator _navigator;
     private readonly Func<ReviewSession?> _session;
     private RuleDetail? _detail;
+    private CaseRow? _selectedCase;
     private EffectivenessRow? _readiness;
     private readonly string _ruleId;
     private string _tab = Tabs[0];
@@ -154,6 +161,13 @@ public sealed class RuleDetailViewModel : BusyViewModel
     public string Text => _detail?.Text ?? "";
 
     public ObservableCollection<CaseRow> Cases { get; } = [];
+
+    /// <summary>The case chosen in "Test cases"; its comment is shown formatted below the table.</summary>
+    public CaseRow? SelectedCase
+    {
+        get => _selectedCase;
+        set => Set(ref _selectedCase, value);
+    }
 
     public ObservableCollection<MeasurementRow> Measurements { get; } = [];
 

@@ -21,6 +21,13 @@ public static partial class ExpectedFindings
     /// explain-false-positives): several people never change the same file.</summary>
     public const string FeedbackFolder = "evaluation/feedback";
 
+    /// <summary>The indent of every line of a text of several lines below <c>- reason: |</c> (change
+    /// change-finding-decision-area, D8).</summary>
+    public const string TextIndent = "    ";
+
+    /// <summary>The fields that may hold a text of several lines.</summary>
+    private static readonly string[] TextFields = ["reason", "finding"];
+
     [GeneratedRegex(@"^- ([A-Za-z][A-Za-z0-9_-]*):\s*(.*)$", RegexOptions.CultureInvariant)]
     private static partial Regex FieldPattern();
 
@@ -87,8 +94,17 @@ public static partial class ExpectedFindings
 
         for (var i = 0; i < lines.Count; i++)
         {
-            var line = lines[i];
+            var line = lines[i].TrimEnd('\r');
             var number = i + 1;
+            if (block is null && draft is not null && FieldPattern().Match(line) is { Success: true } textField
+                && textField.Groups[2].Value.Trim() == "|" && TextFields.Contains(textField.Groups[1].Value.ToLowerInvariant()))
+            {
+                var (text, last) = IndentedText(lines, i + 1);
+                draft.AddField(textField.Groups[1].Value.ToLowerInvariant(), text, number);
+                i = last;
+                continue;
+            }
+
             if (line.TrimStart().StartsWith("```", StringComparison.Ordinal))
             {
                 if (block is null)
@@ -145,6 +161,36 @@ public static partial class ExpectedFindings
         return new ExpectedFindingsFile(
             cases.ToDictionary(c => c.Key, c => (IReadOnlyList<TestCase>)c.Value, StringComparer.Ordinal),
             errors);
+    }
+
+    /// <summary>The lines below <c>- field: |</c> from <paramref name="start"/>: every line indented by
+    /// <see cref="TextIndent"/>, empty lines between them included. Returns the text without the indent and the index of
+    /// its last line.</summary>
+    private static (string Text, int Last) IndentedText(IReadOnlyList<string> lines, int start)
+    {
+        var text = new List<string>();
+        var last = start - 1;
+        for (var i = start; i < lines.Count; i++)
+        {
+            var line = lines[i].TrimEnd('\r');
+            if (line.StartsWith(TextIndent, StringComparison.Ordinal))
+            {
+                text.Add(line[TextIndent.Length..].TrimEnd());
+                last = i;
+            }
+            else if (line.Trim().Length == 0)
+            {
+                text.Add("");
+            }
+            else
+            {
+                break;
+            }
+        }
+
+        // Empty lines after the text belong to the file, not to the text.
+        var count = last - start + 1;
+        return (string.Join('\n', text.Take(Math.Max(0, count))).Trim('\n'), last);
     }
 
     /// <summary>Null when the rule has enough cases, else the message.</summary>

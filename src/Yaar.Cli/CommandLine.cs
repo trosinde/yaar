@@ -56,7 +56,7 @@ internal static class CommandLine
                 yaar review apply --repo <url> --pr <id> --finding <n>[,<n>]
                 yaar review false-positive <root> --repo <url> --pr <id> --finding <n> [--reason "<why it is wrong>"]
                 yaar review show --repo <url> --pr <id> [--finding <n>[,<n>]] [--context <lines>]
-                yaar review missed <root> --repo <url> --pr <id> --rule <id> --file <path> [--line <n>]
+                yaar review missed <root> --repo <url> --pr <id> --rule <id> --file <path> [--line <n>] [--comment <text>]
                 yaar review export <file> --project <name> [--since <yyyy-MM-dd>]   (saved reviews with code quotes, for another computer or YAAR Web)
                 yaar review import <file> [--dry-run]   (new and newer reviews of pull requests of your projects; cost nothing here)
                 yaar review sync --project <name>   (with the project's YAAR server: send waiting reviews, fetch new ones of others)

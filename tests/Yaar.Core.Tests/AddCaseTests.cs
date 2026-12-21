@@ -102,7 +102,54 @@ public class AddCaseTests
         Assert.Equal(before + 1, file.For("DEMO-001").Count); // the same finding counts once, both comments stay
         var added = file.For("DEMO-001")[^1];
         Assert.Equal("Exception is swallowed.", added.Reported);
-        Assert.Contains(added.Reason, new[] { "Logged by the caller.", "Expected during shutdown." });
+        Assert.Contains(added.Reason, new[] { "Logged by\nthe caller.", "Expected during shutdown." });
+    }
+
+    [Fact]
+    public void Comment_of_several_lines_keeps_its_lines_and_nothing_in_it_is_read_as_a_rule_case_or_field()
+    {
+        using var root = new TempRoot();
+        GymTestData.CopyDemo(root.Root);
+        var pr = new PullRequestRef("https://devops.example.local/tfs/C/Demo/_git/app", "refs/heads/feature", new string('1', 40), new string('2', 40));
+        const string comment = "The caller logs it:\n- `OrderWorker.Run` catches the exception\n- see [the guideline](https://dev.example.local/wiki/logging)\n\n"
+            + "```csharp\nlogger.LogError(ex, \"failed\");\n```\n## DEMO-002\n### good: injected\n- reason: not a field\n- expect: finding";
+
+        var relative = AddCase.AddFeedback(root.Root, "DEMO-001", "good: false positive in pull request 42 src/A.cs:3", Expectation.Clean, pr, 42,
+            "src/A.cs", 3, "Exception is swallowed.", comment);
+
+        var text = File.ReadAllText(Path.Join(root.Root, relative));
+        Assert.Contains("- reason: |\n    The caller logs it:\n    - `OrderWorker.Run`", text, StringComparison.Ordinal);
+        var file = ExpectedFindings.Load(root.Root);
+        Assert.Empty(file.Errors);
+        var added = Assert.Single(file.For("DEMO-001"), c => c.Name.StartsWith("good: false positive", StringComparison.Ordinal));
+        Assert.Equal(comment, added.Reason);
+        Assert.Equal(Expectation.Clean, added.Expect);
+        Assert.Equal("Exception is swallowed.", added.Reported);
+        Assert.DoesNotContain(file.For("DEMO-002"), c => c.Name == "good: injected");
+    }
+
+    [Fact]
+    public void Comment_of_one_line_is_written_as_before()
+    {
+        using var root = new TempRoot();
+        var pr = new PullRequestRef("https://devops.example.local/tfs/C/Demo/_git/app", "refs/heads/feature", new string('1', 40), new string('2', 40));
+
+        var relative = AddCase.AddFeedback(root.Root, "DEMO-001", "bad: missed in pull request 42 src/A.cs", Expectation.Finding, pr, 42,
+            "src/A.cs", null, null, "  The exception   is swallowed.\n");
+
+        Assert.EndsWith("- file: src/A.cs\n- reason: The exception is swallowed.\n", File.ReadAllText(Path.Join(root.Root, relative)), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Existing_demo_cases_read_as_before()
+    {
+        using var root = new TempRoot();
+        GymTestData.CopyDemo(root.Root);
+
+        var file = ExpectedFindings.Load(root.Root);
+
+        Assert.Empty(file.Errors);
+        Assert.All(file.Cases.Values.SelectMany(c => c), c => Assert.DoesNotContain('\n', c.Reason ?? ""));
     }
 
     [Fact]

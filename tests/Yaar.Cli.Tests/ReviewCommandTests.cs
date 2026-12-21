@@ -472,6 +472,20 @@ public sealed class ReviewCommandTests : IDisposable
         var cases = File.ReadAllText(Path.Join(_rules, Assert.Single(ExpectedFindings.FeedbackFiles(_rules, "DEMO-001"))));
         Assert.Contains("- expect: finding", cases, StringComparison.Ordinal);
         Assert.Contains("- line: 13", cases, StringComparison.Ordinal);
+        Assert.DoesNotContain("- reason:", cases, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Missed_problem_takes_a_comment()
+    {
+        Run("run", _rules, "--pr", "42", "--rule", "DEMO-001");
+
+        var (code, _) = Run("missed", _rules, "--pr", "42", "--rule", "DEMO-001", "--file", "src/Demo/OrderWorker.cs", "--line", "11",
+            "--comment", "The exception is swallowed.");
+
+        Assert.Equal(0, code);
+        var cases = File.ReadAllText(Path.Join(_rules, Assert.Single(ExpectedFindings.FeedbackFiles(_rules, "DEMO-001"))));
+        Assert.Contains("- reason: The exception is swallowed.", cases, StringComparison.Ordinal);
     }
 
     [Fact]

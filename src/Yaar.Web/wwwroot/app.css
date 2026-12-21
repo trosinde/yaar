@@ -117,6 +117,23 @@ dl.facts dd { margin: 0; word-break: break-all; }
 .command-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; }
 .decision { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
 
+/* Going through findings (change change-finding-decision-area): the bar of the pull request below the title, one comment
+   field per finding with the buttons of comment-editor.js above it and a preview below while the text has formatting. */
+.pr-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; padding-bottom: 14px; margin-bottom: 6px; border-bottom: 1px solid var(--CardBorderBrush); }
+.pr-panel > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 10px; font-size: 13px; color: var(--SubtleTextBrush); }
+.pr-panel > summary::-webkit-details-marker { display: none; }
+.pr-panel[open] { flex-basis: 100%; }
+.pr-panel-body { background: var(--CardBgBrush); border: 1px solid var(--CardBorderBrush); border-radius: 12px; padding: 16px 18px; margin-top: 10px; display: flex; flex-direction: column; gap: 10px; }
+ul.plain { list-style: none; padding: 0; margin: 4px 0 0; font-size: 13px; line-height: 20px; }
+.comment-area { display: flex; flex-direction: column; gap: 6px; }
+textarea.input.comment { font-family: var(--UiFont); font-size: 14px; min-height: 100px; max-height: 240px; resize: vertical; field-sizing: content; }
+.editor-bar { display: flex; gap: 6px; }
+.comment-preview { border: 1px solid var(--CardBorderBrush); border-radius: 8px; padding: 10px 12px; font-size: 14px; line-height: 20px; }
+.comment-preview p, .comment-shown p { margin: 0 0 6px; }
+.comment-shown { font-size: 14px; line-height: 20px; margin-top: 6px; }
+.comment-shown a, .comment-preview a { color: var(--AccentBrush); }
+.notice.warn { background: var(--YellowBgBrush); color: var(--YellowFgBrush); }
+
 /* Reporting (change add-web-reporting): cards with one number, bars of the months and levels. */
 .stat { font-family: var(--HeadingFont); font-size: 28px; font-weight: 600; color: var(--TextBrush); }
 .bars { display: flex; flex-direction: column; gap: 8px; }

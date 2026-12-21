@@ -229,7 +229,8 @@ public sealed class RuleImproveService(YaarEnvironment environment)
         + "(findings at the wrong place, vague findings, findings on a good case); several feedback reasons alike are one missing "
         + "\"Do not flag\". Then rewrite only the sections Instructions, Fail when and Do not flag. Step 3: the case is the problem; "
         + "then propose one synthetic case that clearly has the problem or clearly does not. Never repeat an earlier attempt. Never "
-        + "name a person, a project or a real file; the code of a case is invented. "
+        + "name a person, a project or a real file; the code of a case is invented. Feedback may link pages you cannot open: never "
+        + "guess what they say, and name in the evidence the links you did not read. "
         + (caseOnly ? "Only step 3 now: the rule text stays as it is, propose one case. " : "")
         + "Answer only with JSON: {\"diagnosis\":\"overlap|too-narrow|too-broad|case|none\",\"overlap\":\"<rule id or null>\","
         + "\"evidence\":\"<which case and run shows it>\",\"summary\":\"<one or two sentences>\",\"instructions\":[\"…\"] or null,"
@@ -238,7 +239,7 @@ public sealed class RuleImproveService(YaarEnvironment environment)
 
     /// <summary>What the model reads: the rule file, its cases, the newest result, feedback, earlier attempts, the other rules
     /// of the category.</summary>
-    private static string Input(string root, Rule rule, RuleSet rules)
+    internal static string Input(string root, Rule rule, RuleSet rules)
     {
         var text = new StringBuilder("Rule file ").Append(rule.RelativePath).Append(":\n")
             .Append(File.ReadAllText(Path.Join(root, rule.RelativePath)).Replace("\r\n", "\n", StringComparison.Ordinal)).Append("\n\nCases:\n");
@@ -253,7 +254,15 @@ public sealed class RuleImproveService(YaarEnvironment environment)
             text.Append(")\n");
             if (testCase.Reason is { Length: > 0 } reason)
             {
-                text.Append("Feedback: the rule reported \"").Append(testCase.Reported ?? "").Append("\"; wrong because: ").Append(reason).Append('\n');
+                // The comment with its lines (change change-finding-decision-area, D8): lists and code stay readable.
+                text.Append(testCase.Expect == Expectation.Finding
+                        ? "Feedback: the rule missed this problem; the person said:\n"
+                        : "Feedback: the rule reported \"" + (testCase.Reported ?? "") + "\"; wrong because:\n")
+                    .Append(string.Join('\n', reason.Split('\n').Select(l => "> " + l))).Append('\n');
+                if (CommentMarkdown.Links(reason) is { Count: > 0 } links)
+                {
+                    text.Append("Links in this feedback, not opened here: ").Append(string.Join(", ", links)).Append('\n');
+                }
             }
 
             foreach (var caseFile in testCase.Files.Take(2))

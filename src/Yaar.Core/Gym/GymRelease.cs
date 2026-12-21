@@ -238,13 +238,12 @@ public static class AddCase
         }
 
         var block = PullRequestBlock(name, expect, pullRequest, file, line);
-        foreach (var (field, value) in new[] { ("finding", OneLine(reported)), ("reason", OneLine(reason)) })
+        if (OneLine(reported) is { Length: > 0 } finding)
         {
-            if (value.Length > 0)
-            {
-                block.Append("- ").Append(field).Append(": ").Append(value).Append('\n');
-            }
+            block.Append("- finding: ").Append(finding).Append('\n');
         }
+
+        AppendText(block, "reason", reason);
 
         var text = "# Feedback from a review\n\nAdded by YAAR, one file per decision. The gym measures it like the cases in "
             + ExpectedFindings.RelativePath + ".\n\n## " + ruleId + "\n\n" + block;
@@ -264,6 +263,41 @@ public static class AddCase
 
     private static string OneLine(string? text) =>
         string.Join(' ', (text ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
+    /// <summary>A text of one line as <c>- field: text</c>, as before; a text of several lines as <c>- field: |</c> with
+    /// every line indented by four spaces (change change-finding-decision-area, D8), so a heading, a list or a code
+    /// block in it is never read as a rule, a case or a field. Empty lines stay empty.</summary>
+    private static void AppendText(StringBuilder block, string field, string? text)
+    {
+        var lines = (text ?? "").Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Split('\n')
+            .Select(l => l.TrimEnd()).ToList();
+        while (lines.Count > 0 && lines[0].Length == 0)
+        {
+            lines.RemoveAt(0);
+        }
+
+        while (lines.Count > 0 && lines[^1].Length == 0)
+        {
+            lines.RemoveAt(lines.Count - 1);
+        }
+
+        if (lines.Count == 0)
+        {
+            return;
+        }
+
+        if (lines.Count == 1)
+        {
+            block.Append("- ").Append(field).Append(": ").Append(OneLine(lines[0])).Append('\n');
+            return;
+        }
+
+        block.Append("- ").Append(field).Append(": |\n");
+        foreach (var line in lines)
+        {
+            block.Append(line.Length == 0 ? "" : ExpectedFindings.TextIndent + line).Append('\n');
+        }
+    }
 
     private static void Insert(string root, string ruleId, string name, string blockText)
     {

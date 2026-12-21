@@ -63,6 +63,28 @@ public sealed class GymMeasureTests : IDisposable
     }
 
     [Fact]
+    public async Task A_measurement_never_gives_the_model_the_comment_of_a_case()
+    {
+        const string comment = "The caller logs it. See https://dev.example.local/wiki/logging";
+        var seen = new System.Collections.Concurrent.ConcurrentBag<string>();
+        var measure = Measure((_, user, call) =>
+        {
+            seen.Add(user);
+            return BadOnlySometimes(user, call, 5);
+        });
+        var cases = DemoCases().Select(c => c with { Reason = comment, Reported = "Exception is swallowed." }).ToList();
+
+        await measure.MeasureAsync(DemoRule(), cases, [ModelA], cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.NotEmpty(seen);
+        Assert.All(seen, user =>
+        {
+            Assert.DoesNotContain("The caller logs it", user, StringComparison.Ordinal);
+            Assert.DoesNotContain("dev.example.local/wiki", user, StringComparison.Ordinal);
+        });
+    }
+
+    [Fact]
     public async Task Cheapest_passing_model_is_proposed()
     {
         var measure = Measure((_, user, call) => BadOnlySometimes(user, call, 4));

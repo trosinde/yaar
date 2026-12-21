@@ -136,31 +136,72 @@ public sealed partial class ReviewTests : IAsyncDisposable
         await Assertions.Expect(reviewer.GetByRole(AriaRole.Button, new() { Name = "Review selected" })).ToHaveCountAsync(0);
         await Assertions.Expect(reviewer.GetByLabel("Select 42")).ToHaveCountAsync(0);
         await reviewer.GotoAsync("/review/findings?repo=0&pr=42");
+        // The bar of the pull request (change change-finding-decision-area): the rules of the review as numbers.
+        await Assertions.Expect(reviewer.GetByTestId("rules-in-review")).ToContainTextAsync("Rules in this review: ");
         var open = reviewer.GetByRole(AriaRole.Button, new() { Name = "Wrong (false positive)" });
         if (await open.CountAsync() > 0)
         {
-            await reviewer.GetByLabel("Why is it wrong?").First.FillAsync("The test fixture ignores this on purpose.");
+            // One field for every decision; Wrong needs it.
             await open.First.ClickAsync();
-            await Assertions.Expect(reviewer.GetByText("wrong by vera").First).ToBeVisibleAsync();
+            await Assertions.Expect(reviewer.GetByText("Say why the finding is wrong")).ToBeVisibleAsync();
+            var undecided = reviewer.Locator("section.finding:not(:has([data-testid=decision]))").First;
+            var field = undecided.GetByLabel(CommentName);
+
+            // The editor of the browser: "Link" on a selected word, a preview while the text has formatting.
+            await field.FillAsync("guideline");
+            await field.SelectTextAsync();
+            await undecided.GetByRole(AriaRole.Button, new() { Name = "Link", Exact = true }).ClickAsync();
+            Assert.Equal("[guideline]()", await field.InputValueAsync());
+            await field.FillAsync("The test fixture ignores this on purpose.\n- see [the guideline](https://dev.example.local/wiki/fixtures)\n- [x](javascript:alert(1)) <b>y</b>");
+            await Assertions.Expect(undecided.GetByTestId("comment-preview")).ToBeVisibleAsync();
+            await Assertions.Expect(undecided.GetByTestId("comment-preview").Locator("li")).ToHaveCountAsync(2);
+
+            await open.First.ClickAsync();
+            var decision = reviewer.GetByTestId("decision").Filter(new() { HasText = "wrong by vera" }).First;
+            await Assertions.Expect(decision).ToContainTextAsync("The test fixture ignores this on purpose.");
+            await Assertions.Expect(decision.Locator("li")).ToHaveCountAsync(2);
+            await Assertions.Expect(decision.Locator("a[href='https://dev.example.local/wiki/fixtures']")).ToHaveCountAsync(1);
+            await Assertions.Expect(decision.Locator("a[href^='javascript']")).ToHaveCountAsync(0);
+            await Assertions.Expect(decision.Locator("b")).ToHaveCountAsync(0);
+            await Assertions.Expect(decision).ToContainTextAsync("<b>y</b>");
         }
+
+        // The preview is for signed-in members only.
+        var anonymous = await _browser.NewPageAsync();
+        var refused = await anonymous.Context.APIRequest.PostAsync("/review/comment-preview", new() { Form = anonymous.Context.APIRequest.CreateFormData().Set("text", "- one"), MaxRedirects = 0 });
+        Assert.NotEqual(200, refused.Status);
 
         await Assertions.Expect(reviewer.GetByText("posted by admin").First).ToBeVisibleAsync();
 
         // The reviewer changes the admin's decision (decision 86): without a reason nothing changes; with one the comment
         // is answered "Withdrawn" and closed, and the finding is skipped by her.
         await reviewer.GetByText("Change decision").First.ClickAsync();
+        // A posted comment is withdrawn with the text as its answer: the field says so before anything is typed.
+        await Assertions.Expect(reviewer.GetByTestId("withdrawn-hint").First).ToContainTextAsync("This text goes into the pull request");
         await reviewer.GetByRole(AriaRole.Button, new() { Name = "Skip instead" }).First.ClickAsync();
         await Assertions.Expect(reviewer.GetByText("Say why you change the decision of admin")).ToBeVisibleAsync();
-        await reviewer.GetByText("Change decision").First.ClickAsync();
-        await reviewer.GetByLabel("Why do you change the decision of admin?").First.FillAsync("Generated code, not worth a comment.");
+        await reviewer.GetByLabel("needed to change the decision of admin").First.FillAsync("Generated code, not worth a comment.");
         await reviewer.GetByRole(AriaRole.Button, new() { Name = "Skip instead" }).First.ClickAsync();
         await Assertions.Expect(reviewer.GetByText("Comment withdrawn.")).ToBeVisibleAsync();
         await Assertions.Expect(reviewer.GetByText("skipped by vera").First).ToBeVisibleAsync();
 
-        // A problem the rule did not find becomes a bad case (change add-web-train-parity), for reviewers too.
+        // A problem the rule did not find becomes a bad case (change add-web-train-parity), for reviewers too; it belongs to the
+        // pull request and needs a comment (change change-finding-decision-area).
+        await reviewer.GetByText("Report a missed problem …").ClickAsync();
         await reviewer.GetByLabel("File", new() { Exact = true }).FillAsync("src/Orders/Worker.cs");
         await reviewer.GetByRole(AriaRole.Button, new() { Name = "Add bad case" }).ClickAsync();
+        await Assertions.Expect(reviewer.GetByText("Say what the rule missed")).ToBeVisibleAsync();
+        await reviewer.GetByLabel("What did the rule miss?").FillAsync("The worker swallows the exception:\n- no log");
+        await reviewer.GetByRole(AriaRole.Button, new() { Name = "Add bad case" }).ClickAsync();
         await Assertions.Expect(reviewer.GetByText("Added as a case of")).ToBeVisibleAsync();
+
+        // Without the script the text areas stay plain fields.
+        var plain = await _browser.NewPageAsync(javaScript: false);
+        await Browser.SignInAsync(plain, "vera", Browser.NewPassword);
+        await plain.GotoAsync("/review/findings?repo=0&pr=42");
+        await plain.GetByText("Report a missed problem …").ClickAsync();
+        await Assertions.Expect(plain.GetByLabel("What did the rule miss?")).ToBeEditableAsync();
+        await Assertions.Expect(plain.Locator(".editor-bar")).ToHaveCountAsync(0);
         await Browser.SignOutAsync(reviewer);
 
         // The admin again: review results between a manager and the server.
@@ -215,6 +256,8 @@ public sealed partial class ReviewTests : IAsyncDisposable
         Assert.Equal(404, otherProject.Status);
         await Browser.SignOutAsync(admin);
     }
+
+    private const string CommentName = "Comment on your decision – Post, Wrong or Skip";
 
     [GeneratedRegex("\"SourceCommit\": \"[0-9a-f]+\"")]
     private static partial Regex OtherCommit();

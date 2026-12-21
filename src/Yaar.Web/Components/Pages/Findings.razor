@@ -4,8 +4,9 @@
 @inject ReviewBoard Board
 @inject DecisionSharing Sharing
 @inject WorkspaceFactory Workspaces
-@* Review · go through findings: each finding with its place and fix; Post, Wrong (with a reason) or Skip. Every person of
-   the project decides, reviewers included (decision 81). *@
+@* Review · go through findings: each finding with its place and fix; one comment for Post, Wrong (needs it) or Skip. Every
+   person of the project decides, reviewers included (decision 81). What belongs to the whole pull request – the rules of the
+   review and "Report a missed problem …" – stands in the bar below the title (change change-finding-decision-area). *@
 
 <Shell Area="review" Title="Findings">
     <Side><ReviewSide Active="last" /></Side>
@@ -19,6 +20,51 @@
         {
             <div class="title-row">
                 <div><h1>#@_review.PullRequest @_review.Title</h1><span class="subtle">@_review.Author · @_review.SourceRef.Replace("refs/heads/", "", StringComparison.Ordinal) · @_findings.Count(f => f.State is not null) of @_findings.Count decided</span></div>
+            </div>
+            <div class="pr-bar" aria-label="Pull request" data-testid="pr-bar">
+                @if (Yaar.Application.ReviewWorkflow.RulesInReview(_review) is { } rulesLine)
+                {
+                    <details class="pr-panel">
+                        <summary><span data-testid="rules-in-review">@rulesLine</span> <span class="btn small">Show</span></summary>
+                        <div class="pr-panel-body" aria-label="Rules in this review">
+                            @foreach (var group in Yaar.Application.ReviewWorkflow.RuleGroups(_review))
+                            {
+                                <div><strong>@group.Name</strong>
+                                    <ul class="plain">
+                                        @foreach (var rule in group.Rules)
+                                        {
+                                            <li><span class="mono">@rule.RuleId</span> @rule.Detail</li>
+                                        }
+                                    </ul>
+                                </div>
+                            }
+                        </div>
+                    </details>
+                }
+                <details class="pr-panel" open="@(_missedOpen)">
+                    <summary><span class="btn small">Report a missed problem …</span></summary>
+                    <EditForm Model="Miss" method="post" FormName="missed" OnSubmit="MissedAsync">
+                        <section class="pr-panel-body" aria-label="Report a missed problem">
+                            <p class="hint">A problem a rule of this review did not find becomes a bad test case of this pull request in the rule folder. Measure the rule again to see whether it finds it.</p>
+                            <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end">
+                                <label class="field">Rule
+                                    <select class="input" name="Miss.Rule">
+                                        @foreach (var rule in _review.Rules)
+                                        {
+                                            <option value="@rule" selected="@(rule == Miss.Rule)">@rule</option>
+                                        }
+                                    </select>
+                                </label>
+                                <label class="field" style="min-width:320px">File<input class="input" name="Miss.File" placeholder="src/Orders/Worker.cs" value="@Miss.File" /></label>
+                                <label class="field" style="max-width:140px">Line<input class="input" name="Miss.Line" inputmode="numeric" value="@Miss.Line" /></label>
+                            </div>
+                            <label class="field" for="missed-comment">What did the rule miss?</label>
+                            <textarea class="input comment" id="missed-comment" name="Miss.Comment" rows="5" data-comment-editor data-submit="missed-add">@Miss.Comment</textarea>
+                            <p class="hint">Goes into the test case for the gym; everyone with access to the rule repository can read it. Improve in OpenCode follows links; the gym does not.</p>
+                            <div><button type="submit" class="btn primary" id="missed-add">Add bad case</button></div>
+                        </section>
+                    </EditForm>
+                </details>
             </div>
             @if (_error is not null)
             {
@@ -70,20 +116,38 @@
                             }
                             @if (state is not null)
                             {
-                                <span class="state @(state.Word == "posted" ? "ok" : state.Word == "wrong" ? "bad" : "off")" data-testid="decision">@state.Word by @(state.Latest.By ?? "someone")@(state.Latest.Reason is null ? "" : $": {state.Latest.Reason}")</span>
-                                @* Change decision (decision 86): someone else's needs a reason; posted → other withdraws the comment,
-                                   wrong → other takes the test case back. *@
-                                <details class="change-decision">
+                                <div data-testid="decision">
+                                    <span class="state @(state.Word == "posted" ? "ok" : state.Word == "wrong" ? "bad" : "off")">@state.Word by @(state.Latest.By ?? "someone")</span>
+                                    @if (!string.IsNullOrWhiteSpace(state.Latest.Reason))
+                                    {
+                                        <div class="comment-shown">@((MarkupString)Yaar.Application.CommentMarkdown.Html(state.Latest.Reason))</div>
+                                    }
+                                </div>
+                                @* Change decision (decision 86): someone else's needs a comment; posted → other withdraws the comment
+                                   with the text as answer, wrong → other takes the test case back. *@
+                                <details class="change-decision" open="@(_open == finding.Number)">
                                     <summary>Change decision</summary>
+                                    <div class="comment-area">
+                                        <label class="field" for="@($"reason-{finding.Number}")">@CommentName@(state.ByOther ? $" (needed to change the decision of {state.Latest.By})" : "")</label>
+                                        <textarea class="input comment" id="@($"reason-{finding.Number}")" name="@($"reason-{finding.Number}")" rows="5" data-comment-editor
+                                                  data-submit="@($"wrong-{finding.Number}")">@Kept(finding.Number)</textarea>
+                                        @if (state.Word == "posted")
+                                        {
+                                            <div class="notice warn" data-testid="withdrawn-hint">@WithdrawnHint For Wrong it also goes into the test case for the gym.</div>
+                                        }
+                                        else
+                                        {
+                                            <p class="hint">@Hint</p>
+                                        }
+                                    </div>
                                     <div class="decision">
-                                        <label class="field" style="flex:1 1 260px">@(state.ByOther ? $"Why do you change the decision of {state.Latest.By}?" : "Why? (needed for wrong)")<input class="input" name="@($"reason-{finding.Number}")" /></label>
                                         @if (state.Word != "posted")
                                         {
                                             <button type="submit" name="Input.Action" value="@($"change-posted:{finding.Number}:{key}")" class="btn primary">Post instead</button>
                                         }
                                         @if (state.Word != "wrong")
                                         {
-                                            <button type="submit" name="Input.Action" value="@($"change-wrong:{finding.Number}:{key}")" class="btn">Wrong instead</button>
+                                            <button type="submit" id="@($"wrong-{finding.Number}")" name="Input.Action" value="@($"change-wrong:{finding.Number}:{key}")" class="btn">Wrong instead</button>
                                         }
                                         @if (state.Word != "skipped")
                                         {
@@ -95,10 +159,15 @@
                             }
                             else
                             {
+                                <div class="comment-area">
+                                    <label class="field" for="@($"reason-{finding.Number}")">@CommentName</label>
+                                    <textarea class="input comment" id="@($"reason-{finding.Number}")" name="@($"reason-{finding.Number}")" rows="5" data-comment-editor
+                                              data-submit="@($"wrong-{finding.Number}")">@Kept(finding.Number)</textarea>
+                                    <p class="hint">@Hint</p>
+                                </div>
                                 <div class="decision">
                                     <button type="submit" name="Input.Action" value="@($"posted:{finding.Number}:{key}")" class="btn primary">Post</button>
-                                    <label class="field" style="flex:1 1 260px">Why is it wrong?<input class="input" name="@($"reason-{finding.Number}")" /></label>
-                                    <button type="submit" name="Input.Action" value="@($"wrong:{finding.Number}:{key}")" class="btn">Wrong (false positive)</button>
+                                    <button type="submit" id="@($"wrong-{finding.Number}")" name="Input.Action" value="@($"wrong:{finding.Number}:{key}")" class="btn">Wrong (false positive)</button>
                                     <button type="submit" name="Input.Action" value="@($"skipped:{finding.Number}:{key}")" class="btn">Skip</button>
                                 </div>
                             }
@@ -106,31 +175,20 @@
                     }
                 </div>
             </EditForm>
-            <EditForm Model="Miss" method="post" FormName="missed" OnSubmit="MissedAsync">
-                <section class="card" aria-label="Report a missed problem" style="margin-top:20px">
-                    <h2>Report a missed problem</h2>
-                    <p class="hint">A problem a rule of this review did not find becomes a bad test case of this pull request in the rule folder. Measure the rule again to see whether it finds it.</p>
-                    <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end">
-                        <label class="field">Rule
-                            <select class="input" name="Miss.Rule">
-                                @foreach (var rule in _review.Rules)
-                                {
-                                    <option value="@rule">@rule</option>
-                                }
-                            </select>
-                        </label>
-                        <label class="field" style="min-width:320px">File<input class="input" name="Miss.File" placeholder="src/Orders/Worker.cs" /></label>
-                        <label class="field" style="max-width:140px">Line<input class="input" name="Miss.Line" inputmode="numeric" /></label>
-                        <button type="submit" class="btn">Add bad case</button>
-                    </div>
-                </section>
-            </EditForm>
         }
     </ChildContent>
 </Shell>
 
 @code {
+    private const string CommentName = "Comment on your decision – Post, Wrong or Skip";
+    private const string Hint = "Kept with your decision, not posted in the pull request. Needed for Wrong: there it goes into the test case for the gym; "
+        + "everyone with access to the rule repository can read it. Improve in OpenCode follows links; the gym does not.";
+    private const string WithdrawnHint = "This text goes into the pull request as the answer \"Withdrawn: …\" to the posted comment.";
+
     private Yaar.Core.Review.ReviewResult? _review;
+    private int? _open;
+    private int? _keep;
+    private bool _missedOpen;
     private IReadOnlyList<BoardFinding> _findings = [];
     private string? _repository;
     private string? _missing;
@@ -194,6 +252,9 @@
 
         (_error, var done) = await Board.DecideAsync(Project, _repository, PullRequest, parts[2], decision, FormValues.Get(HttpContext, $"reason-{number}"), change, Rights.UserName);
         _message = _error is null ? $"Finding {number}: {done}" : null;
+        // A refused decision keeps the typed text in its field, and an open "Change decision" stays open.
+        _keep = _error is null ? null : number;
+        _open = _error is not null && change ? number : null;
         await LoadAsync();
     }
 
@@ -206,10 +267,18 @@
             return;
         }
 
+        _missedOpen = true;
         var rule = (Miss.Rule ?? "").Trim();
         if (!_review.Rules.Contains(rule, StringComparer.Ordinal))
         {
             _error = "Choose a rule of this review.";
+            return;
+        }
+
+        var comment = (Miss.Comment ?? "").Trim();
+        if (comment.Length == 0)
+        {
+            _error = "Say what the rule missed: the gym and the AI assistant use it to improve the rule.";
             return;
         }
 
@@ -230,8 +299,10 @@
         var file = Miss.File ?? "";
         try
         {
-            var added = await Task.Run(() => Workspaces.Open(project).Missed(repository, PullRequest, rule, file, line));
+            var added = await Task.Run(() => Workspaces.Open(project).Missed(repository, PullRequest, rule, file, line, comment));
             _message = $"Added as a case of {added.RuleId}: {added.Name}. Commit and push under Train sends it to the rule repository.";
+            Miss = new MissedInput { Rule = rule };
+            _missedOpen = false;
         }
         catch (Exception ex) when (ex is InvalidOperationException or IOException or ArgumentException)
         {
@@ -239,9 +310,14 @@
         }
     }
 
+    /// <summary>The text typed for a finding whose decision was refused, so it is not lost.</summary>
+    private string Kept(int number) => _keep == number ? FormValues.Get(HttpContext, $"reason-{number}") : "";
+
     private sealed class MissedInput
     {
         public string? Rule { get; set; }
+
+        public string? Comment { get; set; }
 
         public string? File { get; set; }
 

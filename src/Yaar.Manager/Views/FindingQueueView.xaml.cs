@@ -6,15 +6,34 @@ using Yaar.Manager.Core;
 
 namespace Yaar.Manager.Views;
 
-/// <summary>The finding queue; takes the keyboard focus so P (post), F (wrong, asks why), S (skip), J (next) and K (previous) work
-/// at once; ↓ / ↑ move in the list.
-/// WPF key bindings do not take letters without a modifier, so the keys are handled here, except while typing.</summary>
+/// <summary>The finding queue; takes the keyboard focus so P (post), F (wrong), S (skip), C (change), J (next) and K (previous)
+/// work at once; ↓ / ↑ move in the list.
+/// WPF key bindings do not take letters without a modifier, so the keys are handled here, except while typing: letters in
+/// the comment field are text, Esc gives the focus back to the page and keeps the text (change change-finding-decision-area, D2).</summary>
 public partial class FindingQueueView : UserControl
 {
     public FindingQueueView()
     {
         InitializeComponent();
+        DataContextChanged += (_, e) =>
+        {
+            if (e.OldValue is FindingQueueViewModel old)
+            {
+                old.FocusCommentRequested -= OnFocusComment;
+            }
+
+            if (e.NewValue is FindingQueueViewModel vm)
+            {
+                vm.FocusCommentRequested += OnFocusComment;
+            }
+        };
     }
+
+    private void OnFocusComment(object? sender, EventArgs e) =>
+        Dispatcher.BeginInvoke(DecisionComment.FocusText, System.Windows.Threading.DispatcherPriority.Input);
+
+    /// <summary>Esc in the comment field: the page has the keys again.</summary>
+    private void OnCommentLeft(object sender, RoutedEventArgs e) => Focus();
 
     private void OnLoaded(object sender, RoutedEventArgs e) => Focus();
 
@@ -28,14 +47,10 @@ public partial class FindingQueueView : UserControl
         }
     }
 
-    /// <summary>The comment field takes the focus when it appears and gives it back for the keys when it goes.</summary>
-    private void OnReasonVisible(object sender, DependencyPropertyChangedEventArgs e) =>
-        Dispatcher.BeginInvoke(() => _ = e.NewValue is true ? WrongReason.Focus() : IsVisible && Focus(), System.Windows.Threading.DispatcherPriority.Input);
-
     private void OnKey(object sender, KeyEventArgs e)
     {
         if (DataContext is not FindingQueueViewModel vm || Keyboard.Modifiers != ModifierKeys.None
-            || e.OriginalSource is TextBox { IsReadOnly: false } or ComboBox or TextBoxBase { IsReadOnly: false })
+            || e.OriginalSource is TextBox { IsReadOnly: false } or ComboBox or TextBoxBase { IsReadOnly: false } or ICSharpCode.AvalonEdit.Editing.TextArea)
         {
             return;
         }
