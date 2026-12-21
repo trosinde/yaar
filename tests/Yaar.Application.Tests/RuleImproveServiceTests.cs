@@ -64,7 +64,7 @@ public sealed class RuleImproveServiceTests : IDisposable
         var record = File.ReadAllText(Path.Join(_fixture.Rules, "evaluation", "results", "DEMO-004", RuleImproveService.ImprovementsFile));
         Assert.Contains("- 2026-12-21 round 1 (YAAR Improve): Step 2 · too broad", record, StringComparison.Ordinal);
         Assert.Null(service.Proposal(_fixture.Rules, "DEMO-004"));
-        Assert.Equal(2, service.NextRound(_fixture.Rules, "DEMO-004"));
+        Assert.Equal(2, RuleImproveService.NextRound(_fixture.Rules, "DEMO-004"));
     }
 
     [Fact]

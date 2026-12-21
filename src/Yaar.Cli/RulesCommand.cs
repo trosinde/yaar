@@ -462,7 +462,7 @@ internal static class RulesCommand
                 return 0;
             }
 
-            var round = improve.NextRound(root, ruleId);
+            var round = RuleImproveService.NextRound(root, ruleId);
             if (round > RuleImproveService.MaxRounds)
             {
                 output.WriteLine(string.Create(CultureInfo.InvariantCulture,

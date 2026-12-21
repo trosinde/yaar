@@ -563,7 +563,7 @@ public sealed class ProjectWorkspace
     public int ImproveRound(string ruleId)
     {
         RequireRuleId(ruleId);
-        return new RuleImproveService(_environment).NextRound(RulesFolder, ruleId);
+        return RuleImproveService.NextRound(RulesFolder, ruleId);
     }
 
     /// <summary>Writes the proposal into the local rule folder; "Commit and push" sends it. Measure again next.</summary>

@@ -77,7 +77,7 @@ public sealed class RuleImproveService(YaarEnvironment environment)
     }
 
     /// <summary>The round the next proposal would be, 1 to <see cref="MaxRounds"/>; above it the person decides.</summary>
-    public int NextRound(string root, string ruleId) => Rounds(root, ruleId) + 1;
+    public static int NextRound(string root, string ruleId) => Rounds(root, ruleId) + 1;
 
     /// <summary>Asks the model for a proposal. <paramref name="caseOnly"/> skips to step 3 ("Reject · go to step 3"): the text
     /// stays, only a case. Refused after <see cref="MaxRounds"/> accepted rounds.</summary>

@@ -215,7 +215,7 @@ public sealed class RuleDetailViewModel : BusyViewModel
     public RelayCommand RejectCommand { get; }
 
     /// <summary>The round the next proposal would be, 1 to 3.</summary>
-    public int ImproveRound => Improver.NextRound(_project.Rules, _ruleId);
+    public int ImproveRound => RuleImproveService.NextRound(_project.Rules, _ruleId);
 
     /// <summary>"Improve · ≈ 0.01 USD", or "Improve"; after three rounds what to do instead.</summary>
     public string ImproveLabel
