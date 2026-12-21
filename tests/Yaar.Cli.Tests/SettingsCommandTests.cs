@@ -65,28 +65,67 @@ public sealed class SettingsCommandTests : IDisposable
     public void Changed_entries_only_with_overwrite()
     {
         SetupService.SetEndpoint(Path.Join(_temp, "b", "models.json"), "https://other.example.local");
-        Run("a", ["export", File, "--no-expiry"], Password, Password);
+        Run("a", ["export", File]);
 
-        var (_, kept) = Run("b", ["import", File], Password);
+        var (_, kept) = Run("b", ["import", File]);
         Assert.Contains("Model source: changed", kept, StringComparison.Ordinal);
         Assert.Contains("here: https://other.example.local/v1", kept, StringComparison.Ordinal);
         Assert.Contains("Nothing was imported.", kept, StringComparison.Ordinal);
 
-        Run("b", ["import", File, "--overwrite"], Password);
+        Run("b", ["import", File, "--overwrite"]);
         Assert.Equal("https://llm.example.local/v1", SetupService.CurrentEndpoint(Path.Join(_temp, "b", "models.json")));
     }
 
     [Fact]
     public void Wrong_input_is_explained()
     {
-        Assert.Contains("the two passwords differ", Run("a", ["export", File], Password, "something else 2").Output, StringComparison.Ordinal);
-        Assert.Contains("error: The password needs at least 12 characters.", Run("a", ["export", File], "short", "short").Output, StringComparison.Ordinal);
-        Assert.Contains("always expires", Run("a", ["export", File, "--include-api-key", "--no-expiry"], Password, Password).Output, StringComparison.Ordinal);
+        Assert.Contains("the two passwords differ", Run("a", ["export", File, "--include-api-key"], Password, "something else 2").Output, StringComparison.Ordinal);
+        Assert.Contains("error: The password needs at least 12 characters.", Run("a", ["export", File, "--include-api-key"], "short", "short").Output, StringComparison.Ordinal);
         Assert.False(System.IO.File.Exists(File));
-        Run("a", ["export", File], Password, Password);
+        Run("a", ["export", File, "--include-api-key"], Password, Password);
         Assert.Contains("exists already", Run("a", ["export", File], Password, Password).Output, StringComparison.Ordinal);
         Assert.Equal((1, "error: Wrong password or damaged file."), (Run("b", ["import", File], "another password").Code, Run("b", ["import", File], "another password").Output.Trim()));
         Assert.Null(Run("a", ["export", File, "--password", "x"]).Code);
         Assert.Null(Run("a", ["export"]).Code);
+    }
+
+    [Fact]
+    public void Export_without_the_key_asks_for_no_password()
+    {
+        var asked = 0;
+        using var output = new StringWriter(CultureInfo.InvariantCulture);
+        var environment = new YaarEnvironment(name => name switch
+        {
+            ProjectSettings.EnvironmentVariable => Path.Join(_temp, "a", "projects.json"),
+            "YAAR_MODELS" => Path.Join(_temp, "a", "models.json"),
+            _ => null,
+        });
+
+        var code = SettingsCommand.Run(["export", File], output, new SettingsTransferService(environment), (_, _) => { asked++; return Password; });
+
+        Assert.Equal((0, 0), (code, asked));
+        Assert.Contains("API key not included, no expiry", output.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("cannot recover the password", output.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void No_expiry_is_accepted_with_a_note()
+    {
+        var (code, output) = Run("a", ["export", File, "--include-api-key", "--no-expiry"], Password, Password);
+
+        Assert.Equal(0, code);
+        Assert.Contains("--no-expiry is no longer needed: files without the API key never expire.", output, StringComparison.Ordinal);
+        Assert.Contains("valid until ", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Import_of_a_file_without_password_reads_no_input()
+    {
+        Run("a", ["export", File]);
+
+        var (code, output) = Run("b", ["import", File], "this would be read wrongly");
+
+        Assert.Equal(0, code);
+        Assert.Contains("Imported: Model source.", output, StringComparison.Ordinal);
     }
 }

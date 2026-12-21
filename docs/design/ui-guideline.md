@@ -152,7 +152,7 @@ to this list in the same pull request; the test fails for a screen that is not l
 | `Views/OpenCodeView.xaml` | part: setup step 5 and Settings › OpenCode |
 | `Views/SettingsView.xaml` | Settings · all sections |
 | `Views/SettingsTransferView.xaml` | part: Settings › Export and import, cards as in the other sections (decision 88) |
-| `Views/ReviewTransferView.xaml` | part: Settings › Export and import › Review results, below the settings and apart by a line: export (project, reviewed since, warning about code quotes) and import with the preview new / newer / same / older / not possible (change add-review-transfer, decision 123) |
+| `Views/ReviewTransferView.xaml` | part: Settings › Export and import › Review results, below the settings and apart by a line: export (project, reviewed since, warning about code quotes) and import with the preview new / newer / same / older / not possible (change add-review-transfer, decision 124) |
 | `Views/BusyBar.xaml` | component: wait indicator of a page |
 | `Views/ModelAccessHint.xaml` | component: line "No model access …" with "Set up model access" on To do, Rules, Gym and Open pull requests (decision 87) |
 | `Views/JobRing.xaml` | component: jobs ring |

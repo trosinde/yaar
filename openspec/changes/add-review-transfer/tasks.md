@@ -14,4 +14,4 @@
 - [x] 2.3 YAAR Web: card "Review results" on Admin › Settings with upload (200 MB), preview, import and download; 403 for reviewers; audit log entry; page listed in the UI guideline. Verify: `ReviewTests` in `Web end-to-end (Linux)` (download, upload as newer, import, reviewer 403), `WebDesignTests`.
 
 ## 3. Docs
-- [x] 3.1 Manual chapters 3, 4, 8, 13, 15 and 16, README; decision 123 in `docs/decisions.md`; roadmap row 16h; screenshots by the workflow after the merge. Verify: `build/check-docs.py`.
+- [x] 3.1 Manual chapters 3, 4, 8, 13, 15 and 16, README; decision 124 in `docs/decisions.md`; roadmap row 16h; screenshots by the workflow after the merge. Verify: `build/check-docs.py`.

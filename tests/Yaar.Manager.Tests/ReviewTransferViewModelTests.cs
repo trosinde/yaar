@@ -4,7 +4,7 @@ using Yaar.Manager.Core;
 
 namespace Yaar.Manager.Tests;
 
-/// <summary>Settings › "Export and import" › Review results (change add-review-transfer, decision 123). Synthetic data only.</summary>
+/// <summary>Settings › "Export and import" › Review results (change add-review-transfer, decision 124). Synthetic data only.</summary>
 public sealed class ReviewTransferViewModelTests : IDisposable
 {
     private readonly TestManager _old = new();

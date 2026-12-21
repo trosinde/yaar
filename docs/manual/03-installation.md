@@ -75,10 +75,10 @@ You can open the assistant again at any time: the gear at the bottom left, then 
 Take its settings along instead of typing them again. On the old computer: Settings › **Export and import** › **Export
 settings…**. On the new one: **Import settings from a file…** on the first step of the assistant.
 
-1. **Export** – tick **Include API key** if the key should come along, give a password (at least 12 characters) or let
-   **Generate password** make one, and save the file. YAAR cannot recover the password.
-2. Bring the file and the password to the other computer, best on two different ways.
-3. **Import** – choose the file, type the password and look at the list: what is new is ticked, what differs from this
+1. **Export** – save the file. If the API key should come along, tick **Include API key** first: only then YAAR asks for a
+   password (at least 12 characters, or let **Generate password** make one). YAAR cannot recover the password.
+2. Bring the file to the other computer, and the password, if there is one, on a different way.
+3. **Import** – choose the file, type the password if it has one, and look at the list: what is new is ticked, what differs from this
    computer is not. Nothing is written before you click **Import**, and nothing is removed.
 4. Do what the list at the end says, for example sign in to GitHub Copilot. Your rule repositories are cloned again; for a
    project with a local rule folder choose the folder in the list.
@@ -87,10 +87,18 @@ In the file are projects, model source, prices, automation, review filters, revi
 the file: the GitHub Copilot sign-in, access tokens, reviews, measurements and folders of the old computer. Automatic runs
 arrive switched off, and "Allow" for posting becomes "Ask", so that not two computers review the same pull requests.
 
-**How long is the file valid?** 24 hours. After that YAAR does not import it and deletes it when somebody tries. Without the
-API key you can tick **No expiry (backup)**. Mind the limits: YAAR deletes only the file you chose, no copies in mails or
-cloud folders, and somebody who has both the file and the password can read it with other programs even later. If a file with
-the API key and its password fell into the wrong hands, have the key replaced.
+**Password and validity** depend on the API key:
+
+| | Password | Valid |
+|---|---|---|
+| without the API key | none | always – good as a backup |
+| with the API key | required | 24 hours; after that YAAR does not import it and deletes it when somebody tries |
+
+A file **without** the API key protects nothing: everyone with YAAR can read projects, repository addresses, model source and
+prices in it. A file **with** the key: YAAR deletes only the file you chose, no copies in mails or cloud folders, and somebody
+who has both the file and the password can read it with other programs even later. If a file with the API key and its password
+fell into the wrong hands, have the key replaced. Files exported before this rule keep the password and validity they were
+written with.
 
 ### Take the review results along
 

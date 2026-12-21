@@ -80,7 +80,7 @@ public sealed record ReviewsImported(int PullRequests, int Reviews);
 internal sealed record ImportGroup(string LocalUrl, int PullRequest, ReviewResult Latest, DateTimeOffset Saved,
     IReadOnlyList<(ReviewResult Review, DateTimeOffset Saved)> History);
 
-/// <summary>Review results from one computer to another (change add-review-transfer, decision 123): the saved reviews of a
+/// <summary>Review results from one computer to another (change add-review-transfer, decision 124): the saved reviews of a
 /// project with their history as one file, code quotes included, and the way back with a preview. Not encrypted and without
 /// expiry: no key, no token and no setting travels. Never for the rule repository (decision 37). Manager, YAAR Web and
 /// command line use this service; an imported review counts like an own one but costs nothing here.</summary>

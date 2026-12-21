@@ -66,12 +66,12 @@ public sealed class TransferRowViewModel : ObservableObject
 }
 
 /// <summary>Settings › "Export and import" (change add-settings-transfer, decision 88): the settings of this user as one
-/// encrypted file, and the way back with a preview.</summary>
+/// encrypted file, and the way back with a preview. A password and an expiry only with the API key (change
+/// change-settings-export-without-key).</summary>
 public sealed class SettingsTransferViewModel : ObservableObject
 {
     private readonly ManagerContext _context;
     private bool _includeKey;
-    private bool _noExpiry;
     private string _password = "";
     private string _repeat = "";
     private string? _generated;
@@ -80,6 +80,7 @@ public sealed class SettingsTransferViewModel : ObservableObject
     private string? _exported;
     private string _importPassword = "";
     private string? _file;
+    private bool _filePassword;
     private string? _fileText;
     private string? _importProblem;
     private string? _result;
@@ -92,11 +93,11 @@ public sealed class SettingsTransferViewModel : ObservableObject
         _context = context;
         GenerateCommand = new RelayCommand(Generate);
         CopyCommand = new RelayCommand(() => _context.Shell.CopyText(_generated!), () => _generated is not null);
-        ExportCommand = new AsyncCommand(ExportAsync, () => _password.Length > 0);
+        ExportCommand = new AsyncCommand(ExportAsync, () => !_includeKey || _password.Length > 0);
         ExportCommand.Failed += (_, ex) => ExportProblem = ex.Message;
         ShowInFolderCommand = new RelayCommand(() => _context.Shell.OpenUrl(Path.GetDirectoryName(_exported!)!), () => _exported is not null);
         ChooseCommand = new RelayCommand(Choose);
-        OpenCommand = new AsyncCommand(OpenAsync, () => _file is not null && _importPassword.Length > 0);
+        OpenCommand = new AsyncCommand(OpenAsync, () => _file is not null && (!_filePassword || _importPassword.Length > 0));
         OpenCommand.Failed += (_, ex) => Fail(ex);
         ImportCommand = new AsyncCommand(ImportAsync, () => Chosen > 0);
         ImportCommand.Failed += (_, ex) => Fail(ex);
@@ -108,11 +109,15 @@ public sealed class SettingsTransferViewModel : ObservableObject
 
     public bool HasApiKey => _context.Transfer.HasApiKey;
 
-    /// <summary>The note below "Include API key".</summary>
-    public string KeyNote => HasApiKey
-        ? "Everyone with this file and the password can read the API key. The file then always expires after 24 hours."
-        : "No API key stored.";
+    /// <summary>The note below "Include API key": what the file holds and how long it is valid.</summary>
+    public string KeyNote => !HasApiKey ? "No API key stored. " + WithoutKeyNote
+        : _includeKey ? "Everyone with this file and the password can read the API key. The file expires after 24 hours."
+        : WithoutKeyNote;
 
+    private const string WithoutKeyNote =
+        "The file holds no API key, needs no password and does not expire. Everyone with YAAR can read it: projects, repository addresses, model source and prices.";
+
+    /// <summary>The API key travels; only then a password is asked for and the file expires (design D1 and D4).</summary>
     public bool IncludeKey
     {
         get => _includeKey;
@@ -120,23 +125,18 @@ public sealed class SettingsTransferViewModel : ObservableObject
         {
             if (Set(ref _includeKey, value && HasApiKey))
             {
-                if (_includeKey)
+                if (!_includeKey)
                 {
-                    NoExpiry = false;
+                    // Nothing stays in memory unseen once the password fields are gone.
+                    Generated = null;
+                    Password = "";
+                    Repeat = "";
                 }
 
-                OnPropertyChanged(nameof(CanBeBackup));
+                OnPropertyChanged(nameof(KeyNote));
+                ExportCommand.Refresh();
             }
         }
-    }
-
-    /// <summary>"No expiry (backup)" is possible only without the API key.</summary>
-    public bool CanBeBackup => !_includeKey;
-
-    public bool NoExpiry
-    {
-        get => _noExpiry;
-        set => Set(ref _noExpiry, value && !_includeKey);
     }
 
     public string Password
@@ -206,8 +206,8 @@ public sealed class SettingsTransferViewModel : ObservableObject
         private set => Set(ref _fileText, value);
     }
 
-    /// <summary>A valid file was chosen and waits for its password.</summary>
-    public bool AsksPassword => _file is not null && _plan is null;
+    /// <summary>A valid file with a password was chosen and waits for it; a file without one opens the preview directly.</summary>
+    public bool AsksPassword => _file is not null && _plan is null && _filePassword;
 
     public string ImportPassword
     {
@@ -287,11 +287,14 @@ public sealed class SettingsTransferViewModel : ObservableObject
     {
         ExportMessage = null;
         ExportProblem = null;
-        SettingsFile.CheckPassword(_password);
-        if (_password != _repeat)
+        if (_includeKey)
         {
-            ExportProblem = "The two passwords differ.";
-            return;
+            SettingsFile.CheckPassword(_password);
+            if (_password != _repeat)
+            {
+                ExportProblem = "The two passwords differ.";
+                return;
+            }
         }
 
         if (_context.Shell.ChooseFileToSave(_context.Transfer.SuggestedName) is not { } file)
@@ -299,13 +302,13 @@ public sealed class SettingsTransferViewModel : ObservableObject
             return;
         }
 
-        var options = new SettingsExportOptions(_password, _includeKey, _noExpiry);
+        var options = new SettingsExportOptions(_includeKey ? _password : null, _includeKey);
         var transfer = _context.Transfer;
         var done = await _context.Jobs.Run("Export settings", (_, _) => transfer.Export(file, options));
         _exported = done.File;
         _context.Log.Info("settings", string.Create(CultureInfo.InvariantCulture, $"settings exported: {done.Entries} entries, API key {(done.WithApiKey ? "included" : "not included")}"));
         ExportMessage = (done.Expires is { } expires ? $"Saved. Valid until {Local(expires)}." : "Saved. The file does not expire.")
-            + " YAAR cannot recover the password."
+            + (done.WithApiKey ? " YAAR cannot recover the password." : "")
             + (done.LeftOut.Count > 0 ? " Left out: " + string.Join("; ", done.LeftOut) + "." : "");
         Password = "";
         Repeat = "";
@@ -327,7 +330,10 @@ public sealed class SettingsTransferViewModel : ObservableObject
         {
             var header = _context.Transfer.Check(file);
             _file = file;
-            FileText = $"{Path.GetFileName(file)} · exported {Local(header.Created)} · {(header.Expires is { } expires ? "valid until " + Local(expires) : "no expiry")}";
+            _filePassword = header.HasPassword;
+            FileText = $"{Path.GetFileName(file)} · exported {Local(header.Created)} · "
+                + (!header.HasPassword && header.Expires is null ? "no password · no expiry"
+                    : header.Expires is { } expires ? "valid until " + Local(expires) : "no expiry");
         }
         catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException)
         {
@@ -336,6 +342,11 @@ public sealed class SettingsTransferViewModel : ObservableObject
 
         OnPropertyChanged(nameof(AsksPassword));
         OpenCommand.Refresh();
+        if (_file is not null && !_filePassword)
+        {
+            // Nothing to type: straight to the preview (design D4).
+            OpenCommand.Execute(null);
+        }
     }
 
     private async Task OpenAsync()
@@ -404,6 +415,7 @@ public sealed class SettingsTransferViewModel : ObservableObject
     private void Close()
     {
         _file = null;
+        _filePassword = false;
         _plan = null;
         FileText = null;
         ImportProblem = null;

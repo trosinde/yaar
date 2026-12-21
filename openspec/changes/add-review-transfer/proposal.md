@@ -1,6 +1,6 @@
 # Proposal: add-review-transfer
 
-**Status: built** (owner, 2026-12-21; decision 123). Both ways in YAAR Web are built (owner: symmetric), the main case is manager → web. Slot: 16h, next to the settings transfer.
+**Status: built** (owner, 2026-12-21; decision 124). Both ways in YAAR Web are built (owner: symmetric), the main case is manager → web. Slot: 16h, next to the settings transfer.
 
 ## Why
 Saved reviews stay on the computer that ran them (`reviews/`, decision 37: never code or finding text in the rule
@@ -41,4 +41,4 @@ the same again to see them. The code itself reaches every computer by a pull; th
 - Reporting: `ReportingService.Pulse` ("Today") leaves imported reviews out of the money.
 - Manager: second card on `SettingsTransferView`; command line `yaar review export|import`.
 - YAAR Web: section "Review results" on `Admin/ProjectSettings.razor`, upload limit 200 MB, end-to-end test.
-- Manual chapters 3 (another computer), 4 (window), 8 (review), 13 and 15 (command line), 16 (YAAR Web), README; decision 123.
+- Manual chapters 3 (another computer), 4 (window), 8 (review), 13 and 15 (command line), 16 (YAAR Web), README; decision 124.

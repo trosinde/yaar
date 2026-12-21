@@ -252,7 +252,7 @@ app.MapPost("/admin/certificate/import", async (IFormFile certificate, IFormFile
     return Results.LocalRedirect(problem is null ? "/admin/certificate?imported=1" : "/admin/certificate?problem=" + Uri.EscapeDataString(problem));
 }).RequireAuthorization(policy => policy.RequireRole(WebDb.ServerAdminRole));
 
-// Review results of a manager or another server (change add-review-transfer, decision 123): admins of the chosen project and
+// Review results of a manager or another server (change add-review-transfer, decision 124): admins of the chosen project and
 // server admins only; reviewers get 403. The upload waits in the project folder until the person imports or cancels it on
 // Admin › Settings.
 app.MapPost("/admin/reviews/upload", async (IFormFile? file, HttpContext context, ProjectStore store, ReviewUploads uploads, AccountService accounts) =>

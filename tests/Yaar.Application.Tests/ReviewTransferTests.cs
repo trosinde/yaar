@@ -5,7 +5,7 @@ using Yaar.Core.Review;
 
 namespace Yaar.Application.Tests;
 
-/// <summary>Review results from one computer to another (change add-review-transfer, decision 123). Synthetic data only.</summary>
+/// <summary>Review results from one computer to another (change add-review-transfer, decision 124). Synthetic data only.</summary>
 public sealed class ReviewTransferTests : IDisposable
 {
     private const string Repo = "https://devops.example.local/tfs/Coll/Demo/_git/app";

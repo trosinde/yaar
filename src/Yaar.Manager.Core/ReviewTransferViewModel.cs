@@ -51,7 +51,7 @@ public sealed class ReviewImportRowViewModel : ObservableObject
     internal static string Local(DateTimeOffset time) => time.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
 }
 
-/// <summary>Settings › "Export and import" › Review results (change add-review-transfer, decision 123): the saved reviews of a
+/// <summary>Settings › "Export and import" › Review results (change add-review-transfer, decision 124): the saved reviews of a
 /// project as one file for another computer or YAAR Web, and the way back with a preview. Imported reviews cost nothing here.</summary>
 public sealed class ReviewTransferViewModel : ObservableObject
 {
