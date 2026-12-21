@@ -26,6 +26,7 @@
                                 @if (Project.HasModelAccess)
                                 {
                                     <button type="submit" name="Input.Action" value="measure" class="btn" disabled="@Queue.IsMeasuring(Project.Id, _row.Id)">Measure</button>
+                                    <button type="submit" name="Input.Action" value="improve" class="btn" disabled="@(_improving || _round > Yaar.Application.RuleImproveService.MaxRounds)">Improve</button>
                                 }
                                 @if (_row.Action == Yaar.Application.RuleAction.ReleaseObserve)
                                 {
@@ -51,6 +52,56 @@
                             <input type="hidden" name="Input.Token" value="@_token" />
                             <div class="actions"><button type="submit" name="Input.Action" value="@($"start-measure:{_measureRule}")" class="btn primary">Start</button><a class="btn" href="@($"/train/rule?id={Uri.EscapeDataString(Id)}")">Cancel</a></div>
                         </section>
+                    }
+                    @if (_improving)
+                    {
+                        <HeadContent><meta http-equiv="refresh" content="5" /></HeadContent>
+                        <div class="notice" role="status" data-testid="improving">Improve runs as a job · <a href="/jobs">Jobs</a></div>
+                    }
+                    @if (_improveQuestion is not null)
+                    {
+                        <section class="card" aria-label="Confirm Improve" data-testid="confirm-improve">
+                            <h2>@_improveQuestion</h2>
+                            <p data-testid="estimate">@_improveEstimate</p>
+                            <input type="hidden" name="Input.Token" value="@_token" />
+                            <div class="actions"><button type="submit" name="Input.Action" value="@_improveStart" class="btn primary">Start</button><a class="btn" href="@($"/train/rule?id={Uri.EscapeDataString(Id)}")">Cancel</a></div>
+                        </section>
+                    }
+                    @if (_proposal is { } proposal && _canChange)
+                    {
+                        <section class="card" aria-label="Proposal" data-testid="proposal">
+                            <h2>@string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Round {proposal.Round} of {Yaar.Application.RuleImproveService.MaxRounds} · {proposal.Step}")</h2>
+                            @if (proposal.Evidence.Length > 0)
+                            {
+                                <p class="hint">@proposal.Evidence</p>
+                            }
+                            <p>@proposal.Summary</p>
+                            @if (proposal.Diff.Length > 0)
+                            {
+                                <pre class="code" data-testid="proposal-diff">@proposal.Diff</pre>
+                            }
+                            @if (proposal.Case is { } proposed)
+                            {
+                                <p class="hint">@($"Case \"{proposed.Name}\" ({(proposed.Expect == Yaar.Core.Gym.Expectation.Finding ? "bad" : "good")}, {proposed.File})")</p>
+                                <pre class="code">@proposed.Code</pre>
+                            }
+                            <div class="actions">
+                                @if (proposal.HasChange)
+                                {
+                                    <button type="submit" name="Input.Action" value="accept-improve" class="btn primary">Accept and measure again</button>
+                                }
+                                @if (_round <= Yaar.Application.RuleImproveService.MaxRounds)
+                                {
+                                    <button type="submit" name="Input.Action" value="step-three" class="btn">Reject · go to step 3</button>
+                                }
+                                <button type="submit" name="Input.Action" value="reject-improve" class="btn">Reject</button>
+                            </div>
+                            <p class="hint">Accept writes the change and the case into the rule folder of this server and records the round in improvements.md; Commit and push on the page Rules sends it.</p>
+                        </section>
+                    }
+                    else if (_round > Yaar.Application.RuleImproveService.MaxRounds && _canChange)
+                    {
+                        <p class="hint">@($"{Yaar.Application.RuleImproveService.MaxRounds} rounds of Improve done: decide yourself – change the cases, improve it in OpenCode in the manager, or retire the rule.")</p>
                     }
                     @if (_message is not null)
                     {
@@ -112,6 +163,12 @@
     private string? MeasureAgain { get; set; }
 
     private Yaar.Application.EffectivenessRow? _readiness;
+    private Yaar.Application.ImproveProposal? _proposal;
+    private bool _improving;
+    private int _round = 1;
+    private string? _improveQuestion;
+    private string? _improveEstimate;
+    private string _improveStart = "";
 
     [SupplyParameterFromForm]
     private GymInput Input { get; set; } = default!;
@@ -166,6 +223,9 @@
                 // The id of the rule as read from the rule folder, never the address: no path from the browser.
                 var rule = _row.Id;
                 _table = (await Task.Run(() => workspace.GymResults(rule))).Table;
+                _proposal = workspace.ImprovePending(rule);
+                _round = workspace.ImproveRound(rule);
+                _improving = Queue.IsImproving(project.Id, rule);
             }
         }
         catch (Exception ex) when (ex is InvalidOperationException or IOException or ArgumentException)
@@ -189,6 +249,35 @@
             var action = Input.Action.StartsWith("start-measure:", StringComparison.Ordinal) ? "start-measure" : Input.Action;
             switch (action)
             {
+                case "improve":
+                case "step-three":
+                case "start-improve":
+                case "start-step-three":
+                    // One model call; the estimate comes first and the token covers this rule and this step (decision 112).
+                    var caseOnly = action.EndsWith("step-three", StringComparison.Ordinal);
+                    string[] selection = [_row.Id, caseOnly ? "case" : "text"];
+                    if (action.StartsWith("start-", StringComparison.Ordinal) && Confirm.Verify(Input.Token, Project.Id, "improve", selection, Rights.UserId))
+                    {
+                        Queue.EnqueueDiscovery(Project, $"improve:{_row.Id}:{selection[1]}", (caseOnly ? "Propose a case for " : "Improve ") + _row.Id, Rights.UserName);
+                        Navigation.NavigateTo($"/train/rule?id={Uri.EscapeDataString(_row.Id)}", forceLoad: true);
+                        return;
+                    }
+
+                    _improveQuestion = caseOnly ? $"Propose a case for {_row.Id}?" : $"Improve {_row.Id}?";
+                    _improveEstimate = workspace.EstimateImprove(_row.Id).Text;
+                    _improveStart = caseOnly ? "start-step-three" : "start-improve";
+                    _token = Confirm.Sign(Project.Id, "improve", selection, Rights.UserId);
+                    return;
+                case "accept-improve":
+                    var accepted = await Task.Run(() => workspace.AcceptImprove(_row.Id, DateOnly.FromDateTime(DateTime.UtcNow)));
+                    _message = $"{_row.Id}: written and recorded in improvements.md (round {accepted.Round}). Measure again:";
+                    await LoadAsync(Project);
+                    _ = Measure(Project, _row.Id, start: false);
+                    return;
+                case "reject-improve":
+                    workspace.RejectImprove(_row.Id);
+                    _message = $"{_row.Id}: proposal dropped, nothing changed.";
+                    break;
                 case "measure":
                 case "start-measure":
                     if (Project.HasModelAccess && Measure(Project, _row.Id, start: action == "start-measure"))

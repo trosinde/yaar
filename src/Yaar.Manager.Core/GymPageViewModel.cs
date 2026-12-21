@@ -82,6 +82,7 @@ public sealed class MeasurementViewModel : ObservableObject, IDisposable
             async () => Message = await OpenCodeLauncher.OpenAsync(_context, _project, AssistantService.ImprovePrompt(RuleId, _project.Name)).ConfigureAwait(true),
             () => _state == MeasurementState.NoModelPassed);
         AgainCommand = new RelayCommand(() => _navigator.Measure([RuleId]), () => _state is MeasurementState.Incomplete or MeasurementState.Stopped or MeasurementState.Failed);
+        ImproveHereCommand = new RelayCommand(() => _navigator.OpenRule(RuleId), () => _state == MeasurementState.NoModelPassed);
     }
 
     /// <summary>Whether a model can be called; what needs one is hidden without it (decision 87).</summary>
@@ -113,6 +114,7 @@ public sealed class MeasurementViewModel : ObservableObject, IDisposable
                 StopCommand.Refresh();
                 ReleaseCommand.Refresh();
                 ImproveCommand.Refresh();
+                ImproveHereCommand.Refresh();
                 AgainCommand.Refresh();
             }
         }
@@ -162,6 +164,9 @@ public sealed class MeasurementViewModel : ObservableObject, IDisposable
     public RelayCommand ReleaseCommand { get; }
 
     public AsyncCommand ImproveCommand { get; }
+
+    /// <summary>"Improve" without OpenCode: opens the rule detail with its proposal panel (change add-rule-improve).</summary>
+    public RelayCommand ImproveHereCommand { get; }
 
     public RelayCommand AgainCommand { get; }
 

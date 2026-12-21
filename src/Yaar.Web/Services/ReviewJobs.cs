@@ -148,6 +148,11 @@ public sealed partial class ReviewJobs(IServiceScopeFactory scopes, WorkspaceFac
         return Add(_ => true, project, "discovery", step, "", 0, title, ReviewTrigger.Hand, by);
     }
 
+    /// <summary>True while "Improve" of this rule waits or runs.</summary>
+    public bool IsImproving(int projectId, string ruleId) =>
+        _jobs.Values.Any(j => j.Active && j.ProjectId == projectId && j.Kind == "discovery"
+            && (j.RuleId ?? "").StartsWith("improve:" + ruleId + ":", StringComparison.Ordinal));
+
     /// <summary>The newest discovery step of a project, or null.</summary>
     public WebJob? LastDiscovery(int projectId) => _jobs.Values.Where(j => j.ProjectId == projectId && j.Kind == "discovery").MaxBy(j => j.Id);
 
@@ -496,6 +501,10 @@ public sealed partial class ReviewJobs(IServiceScopeFactory scopes, WorkspaceFac
 
                 return string.Create(System.Globalization.CultureInfo.InvariantCulture, $"done · {drafts.Drafts.Count} draft(s), measured next")
                     + (drafts.Problems.Count == 0 ? "" : " · not written: " + string.Join("; ", drafts.Problems));
+            case "improve":
+                // improve:<rule>:<case> – one proposal for the rule; "case" goes to step 3 (change add-rule-improve).
+                var proposal = workspace.Improve(parts.Length > 1 ? parts[1] : "", parts.Length > 2 && parts[2] == "case", now, cancel);
+                return "done · " + proposal.Step;
             case "cases":
                 var cases = workspace.AddCommentCases(Keys(), today, steps, cancel);
                 return string.Create(System.Globalization.CultureInfo.InvariantCulture, $"done · {cases.Cases.Count} case(s)")

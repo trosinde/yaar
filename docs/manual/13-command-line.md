@@ -115,6 +115,16 @@ shows them again. `create` writes the named candidates as English draft rules wi
 prints the `yaar gym measure` command for each, `cases` adds a case to the rule that already covers a candidate, `skip`
 notes it in `evaluation/discovery.md`. The skill `yaar-rule-discovery` runs these commands for you.
 
+```text
+yaar rules improve --project demo DEMO-001 [--case-only] [--yes]
+yaar rules improve --project demo DEMO-001 --show | --accept | --reject
+```
+
+`improve` prints what one proposal costs and asks the model only with `--yes`: the step that applies, the change of the
+rule text as a diff and a synthetic case. `--case-only` keeps the text and asks for a case. `--accept` writes it and notes
+the round in `improvements.md`, then measure again with `yaar gym measure`; `--reject` drops it; `--show` prints the open
+proposal. After three rounds without passing it stops and leaves the decision to you.
+
 ## Measure and release in the terminal
 
 ```text

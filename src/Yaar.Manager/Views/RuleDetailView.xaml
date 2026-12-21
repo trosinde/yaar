@@ -12,6 +12,8 @@
     <WrapPanel Margin="0,0,0,10">
       <Button Content="{Binding Source={x:Static vm:RuleDetailViewModel.TryOnPullRequest}}" IsEnabled="False" Margin="0,0,8,4" Visibility="{Binding Access.IsAvailable, Converter={StaticResource Visible}}" />
       <Button Content="Measure" Command="{Binding MeasureCommand}" Margin="0,0,8,4" Visibility="{Binding Access.IsAvailable, Converter={StaticResource Visible}}" />
+      <Button Content="{Binding ImproveLabel}" Command="{Binding ImproveHereCommand}" Margin="0,0,8,4" Visibility="{Binding Access.IsAvailable, Converter={StaticResource Visible}}"
+              ToolTip="One model call with the default model of yaar.json: overlap with another rule, too narrow or too broad, or the case; the proposal comes as a diff (at most three rounds)" />
       <Button Content="Improve in OpenCode" Command="{Binding ImproveCommand}" Margin="0,0,8,4" Visibility="{Binding Access.IsAvailable, Converter={StaticResource Visible}}" />
       <Button Style="{StaticResource Primary}" Content="{Binding ReleaseLabel}" Command="{Binding ReleaseCommand}" Margin="0,0,8,4" />
       <Button Content="Demote to observe" Command="{Binding DemoteCommand}" Margin="0,0,8,4" />
@@ -70,6 +72,24 @@
       </TextBlock.Style>
     </TextBlock>
     <TextBlock Text="{Binding Message}" Style="{StaticResource Subtle}" Margin="0,0,0,10" Visibility="{Binding Message, Converter={StaticResource Visible}}" />
+    <!-- Improve without OpenCode (change add-rule-improve, board "Trainieren · Regel verbessern"). -->
+    <Border Style="{StaticResource Card}" Margin="0,0,0,12" Visibility="{Binding HasProposal, Converter={StaticResource Visible}}">
+      <StackPanel>
+        <TextBlock Text="{Binding ProposalHeading}" FontWeight="SemiBold" />
+        <TextBlock Text="{Binding Proposal.Evidence}" Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding Proposal.Evidence, Converter={StaticResource Visible}}" />
+        <TextBlock Text="{Binding Proposal.Summary}" TextWrapping="Wrap" Margin="0,6,0,0" />
+        <TextBox Style="{StaticResource Mono}" Text="{Binding Proposal.Diff, Mode=OneWay}" IsReadOnly="True" TextWrapping="NoWrap" Margin="0,8,0,0"
+                 HorizontalScrollBarVisibility="Auto" Visibility="{Binding Proposal.Diff, Converter={StaticResource Visible}}" AutomationProperties.Name="Proposed change" />
+        <TextBox Style="{StaticResource Mono}" Text="{Binding ProposalCase, Mode=OneWay}" IsReadOnly="True" TextWrapping="NoWrap" Margin="0,8,0,0"
+                 HorizontalScrollBarVisibility="Auto" Visibility="{Binding ProposalCase, Converter={StaticResource Visible}}" AutomationProperties.Name="Proposed case" />
+        <WrapPanel Margin="0,10,0,0">
+          <Button Style="{StaticResource Primary}" Content="Accept and measure again" Command="{Binding AcceptCommand}" Margin="0,0,8,4"
+                  ToolTip="Writes the change and the case into the rule folder (nothing is committed), records the round in improvements.md and measures again" />
+          <Button Content="Reject · go to step 3" Command="{Binding StepThreeCommand}" Margin="0,0,8,4" ToolTip="The rule text stays; the model proposes a synthetic case" />
+          <Button Style="{StaticResource Link}" Content="Reject" Command="{Binding RejectCommand}" Margin="0,0,8,4" VerticalAlignment="Center" />
+        </WrapPanel>
+      </StackPanel>
+    </Border>
     <views:ReleaseView DataContext="{Binding Release}" Visibility="{Binding Converter={StaticResource Visible}}" />
 
     <TabControl SelectedValue="{Binding Tab, Mode=TwoWay}" SelectedValuePath="Header" MinHeight="320">
