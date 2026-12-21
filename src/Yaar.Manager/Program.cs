@@ -48,8 +48,9 @@ internal static class InstallHooks
                 install.AddToPath(AppFolder);
             }
         });
-        Step(log, $"{(firstInstall ? "install" : "update")} {version}: skills to {SetupService.DefaultSkillsFolder}",
-            () => InstallService.InstallSkills(Path.Join(AppFolder, "skills"), SetupService.DefaultSkillsFolder));
+        // Every assistant folder that has the YAAR skills gets the new ones (change add-assistant-setup); OpenCode's always.
+        Step(log, $"{(firstInstall ? "install" : "update")} {version}: skills",
+            () => new AssistantSetupService(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Path.Join(AppFolder, "skills")).UpdateWhereSetUp());
         if (firstInstall)
         {
             Step(log, $"install {version}: start with Windows", () => new RegistryAutostart(ManagerExe).SetEnabled(true));
@@ -63,7 +64,7 @@ internal static class InstallHooks
         var log = DiagnosticLog.ForCurrentUser("install");
         Step(log, $"uninstall {version}: PATH", () => InstallService.ForCurrentUser().RemoveFromPath(AppFolder));
         Step(log, $"uninstall {version}: start with Windows", () => new RegistryAutostart(ManagerExe).SetEnabled(false));
-        Step(log, $"uninstall {version}: skills", () => InstallService.RemoveSkills(SetupService.DefaultSkillsFolder));
+        Step(log, $"uninstall {version}: skills", () => new AssistantSetupService(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Path.Join(AppFolder, "skills")).RemoveEverywhere());
         log.Info("install", "data folder kept: " + Path.GetDirectoryName(log.Folder));
     }
 

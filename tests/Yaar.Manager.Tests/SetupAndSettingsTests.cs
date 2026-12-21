@@ -29,7 +29,33 @@ public sealed class SetupAndSettingsTests : IDisposable
     {
         Assert.Equal(new[] { "Model source", "Models", "Project", "Gym models", "OpenCode" }, SetupAssistantViewModel.StepTitles);
         Assert.Equal(SetupAssistantViewModel.StepTitles, SettingsViewModel.Sections.Take(5));
-        Assert.Equal(new[] { "Automation and posting", "Notifications", "Repository cache", "Export and import", "About and updates" }, SettingsViewModel.Sections.Skip(5));
+        Assert.Equal(new[] { "AI assistants", "Automation and posting", "Notifications", "Repository cache", "Export and import", "About and updates" }, SettingsViewModel.Sections.Skip(5));
+    }
+
+    [Fact]
+    public void Ai_assistants_set_up_the_skills_per_tool_and_copy_prompt_and_zips()
+    {
+        _manager.WithModels().WithProject("app");
+        var main = new MainViewModel(_manager.Context(), new UpdateViewModel(new FakeUpdates("0.5.0", installed: false), _manager.Shell, () => 0));
+        main.OpenSettings(SettingsViewModel.AssistantsSection);
+        var settings = Assert.IsType<SettingsViewModel>(main.Page);
+        var page = settings.Assistants;
+        Assert.Equal(SettingsViewModel.AssistantsSection, settings.Section);
+        Assert.Equal(new[] { "Claude", "GitHub Copilot", "OpenCode" }, page.Cards.Select(c => c.Tool));
+        var claudeCode = page.Cards[0].Cli;
+        Assert.Equal("not set up", claudeCode.StateText);
+
+        claudeCode.SetUpCommand.Execute(null);
+
+        Assert.StartsWith("set up · ", page.Cards[0].Cli.StateText, StringComparison.Ordinal);
+        Assert.StartsWith("Claude Code: ", page.Message, StringComparison.Ordinal);
+        page.Cards[2].Cli.CopyPromptCommand.Execute(null);
+        Assert.Contains(AssistantSetupService.TestQuestion, _manager.Shell.Copied[^1], StringComparison.Ordinal);
+        var desktop = page.Cards[0].Desktop;
+        Assert.False(desktop.HasFolder);
+        _manager.Shell.Chosen = Path.Join(_manager.Root, "zips");
+        desktop.SaveZipsCommand.Execute(null);
+        Assert.NotEmpty(Directory.GetFiles(Path.Join(_manager.Root, "zips"), "yaar-*.zip"));
     }
 
     [Fact]

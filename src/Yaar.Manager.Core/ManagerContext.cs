@@ -89,6 +89,7 @@ public sealed class ManagerContext
         Costs = new CostService(environment);
         Transfer = new SettingsTransferService(environment);
         Assistant = assistant ?? AssistantService.ForCurrentUser();
+        AssistantSetup = AssistantSetupService.ForCurrentUser();
         Log = log ?? new DiagnosticLog(DiagnosticLog.ResolveFolder(environment.Variables), "manager");
         Jobs = new JobRegistry(dispatcher, Log);
         ProjectsFile = Projects.ProjectsFile(null);
@@ -146,6 +147,9 @@ public sealed class ManagerContext
     public string PostingFile { get; }
 
     public AssistantService Assistant { get; }
+
+    /// <summary>The YAAR skills in Claude, GitHub Copilot and OpenCode (change add-assistant-setup); tests set their own folders.</summary>
+    public AssistantSetupService AssistantSetup { get; set; }
 
     /// <summary>Environment variables of the Windows user that the manager sets for OpenCode.</summary>
     public UserVariables UserVariables { get; set; } = UserVariables.ForCurrentUser();

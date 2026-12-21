@@ -18,12 +18,13 @@ public sealed class SettingsViewModel : ObservableObject
     public const string GymModelsSection = "Gym models";
     public const string OpenCodeSection = "OpenCode";
     public const string TransferSection = "Export and import";
+    public const string AssistantsSection = "AI assistants";
 
     /// <summary>The steps of the setup assistant, in this order.</summary>
     public static readonly IReadOnlyList<string> StepSections = [ModelSourceSection, ModelsSection, ProjectSection, GymModelsSection, OpenCodeSection];
 
     public static readonly IReadOnlyList<string> Sections =
-        [.. StepSections, "Automation and posting", "Notifications", "Repository cache", TransferSection, "About and updates"];
+        [.. StepSections, AssistantsSection, "Automation and posting", "Notifications", "Repository cache", TransferSection, "About and updates"];
 
     private readonly ManagerContext _context;
     private readonly ProjectPickerViewModel _picker;
@@ -45,6 +46,7 @@ public sealed class SettingsViewModel : ObservableObject
         OpenCode = new OpenCodeViewModel(context, () => picker.Current?.Rules);
         Updates = updates;
         Transfer = new SettingsTransferViewModel(context);
+        Assistants = new AssistantsViewModel(context.Shell, context.AssistantSetup);
         Transfer.Imported += (_, _) => AfterImport();
         Transfer.AssistantRequested += (_, _) => AssistantRequested?.Invoke(this, 0);
         Steps =
@@ -134,6 +136,9 @@ public sealed class SettingsViewModel : ObservableObject
     /// <summary>"Export and import" (change add-settings-transfer).</summary>
     public SettingsTransferViewModel Transfer { get; }
 
+    /// <summary>Settings › AI assistants (change add-assistant-setup).</summary>
+    public AssistantsViewModel Assistants { get; }
+
     /// <summary>Everything the window shows follows the imported files, without a restart.</summary>
     private void AfterImport()
     {
@@ -169,6 +174,9 @@ public sealed class SettingsViewModel : ObservableObject
                 break;
             case TransferSection:
                 Transfer.Refresh();
+                break;
+            case AssistantsSection:
+                Assistants.Refresh();
                 break;
         }
 

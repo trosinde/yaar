@@ -233,6 +233,10 @@
         </DataGrid>
       </StackPanel>
 
+      <!-- AI assistants -->
+      <views:AssistantsView DataContext="{Binding Assistants}"
+                            Visibility="{Binding DataContext.Section, RelativeSource={RelativeSource AncestorType={x:Type views:SettingsView}}, Converter={StaticResource EqualsTo}, ConverterParameter='AI assistants'}" />
+
       <!-- Export and import -->
       <views:SettingsTransferView DataContext="{Binding Transfer}"
                                   Visibility="{Binding DataContext.Section, RelativeSource={RelativeSource AncestorType={x:Type views:SettingsView}}, Converter={StaticResource EqualsTo}, ConverterParameter='Export and import'}" />

@@ -67,6 +67,7 @@ public static class NavigationMap
         // (decision 71).
         new(Setup, "Setup assistant", null, Area.Settings),
         .. SettingsViewModel.StepSections.Select(s => new NavEntry(Section(s), s, "Setup", Area.Settings)),
+        new(Section(SettingsViewModel.AssistantsSection), SettingsViewModel.AssistantsSection, "Setup", Area.Settings),
         new(Section("Automation and posting"), "Automation and posting", "Automation", Area.Settings),
         new(Section("Notifications"), "Notifications", "Automation", Area.Settings),
         new(Section("Repository cache"), "Repository cache", "This computer", Area.Settings),
