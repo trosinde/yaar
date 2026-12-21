@@ -135,7 +135,7 @@ to this list in the same pull request; the test fails for a screen that is not l
 | `Views/RuleDetailView.xaml` | Rule detail · overview, rule text, test cases, wiki, history |
 | `Views/ReleaseView.xaml` | part: release panel of the rule detail (board "Dialog · release as released") |
 | `Views/GymPageView.xaml` | Train · gym |
-| `Views/NewRulesPageView.xaml` | Train · new rules from review comments |
+| `Views/NewRulesPageView.xaml` | Train · new rules from review comments: "Find candidates" with estimate and "Start" next to "Find candidates in OpenCode", candidates table with "Create N drafts and measure", "Add N as cases", "Skip", single comments folded (change add-comment-analysis) |
 | `Views/QualityReportView.xaml` | Reporting · quality report |
 | `Views/EffectivenessView.xaml` | Reporting · rule effectiveness |
 | `Views/CoverageView.xaml` | Reporting · review coverage |
@@ -181,6 +181,7 @@ Benutzerverwaltung".
 | `Components/Pages/Findings.razor` | Review · going through findings: Post, Wrong with a reason, Skip; "Report a missed problem" |
 | `Components/Pages/Jobs.razor` | jobs list: reviews running in the container |
 | `Components/Pages/Train.razor` | Train · rules (as in the manager): next step, "ready for released", measure and "Measure untested" with estimate card, write examples and wiki pages, update, commit and push |
+| `Components/Pages/NewRules.razor` | Train · New rules (board "Train · Neue Regeln · «Find candidates»"): whose comments, collect, estimate card with "Start", candidates table with "Create drafts and measure", "Add as cases", "Skip"; every step a job, admins of the project only |
 | `Components/Pages/RuleGym.razor` | Train · gym of one rule: result table, readiness for released, measure with estimate card (also from "Back to gym"), release as observe or released |
 | `Components/Pages/Reporting/Quality.razor` | Reporting · Quality (board NO-Report in the web frame): options in the address, cards, months and levels as bars, by rule, notable pull requests, downloads, "Review new pull requests" with estimate for admins |
 | `Components/Pages/Reporting/Effectiveness.razor` | Reporting · Rule effectiveness (as in the manager): readiness of observe rules with "Release as released" and "Back to gym" for admins, table per rule, threads and statistics for admins |
@@ -223,9 +224,7 @@ Drawn, not built yet. The change that builds a screen moves its line into the ta
 
 | Planned file | Board | Change |
 |---|---|---|
-| `Views/NewRulesPageView.xaml` (extended) | "Trainieren · Neue Regeln": "Find candidates" next to "Find candidates in OpenCode", candidates table with "Add N as cases" and "Skip", "Create N drafts and measure" | add-comment-analysis |
 | a new view for improving one rule | "Trainieren · Regel verbessern": diagnosis in three steps, proposal as a diff, "Accept and measure again", "Improve in OpenCode", "Reject · go to step 3", at most three rounds; "Improve" also in rule list, rule detail and gym | add-rule-improve |
-| a new web page for new rules, side bar Train › New rules | "Train · Neue Regeln · «Find candidates»" (web canvas): no OpenCode button, runs as a job in the container after the estimate | add-comment-analysis |
 | a new web page for improving one rule; button "Improve" in `Components/Pages/Train.razor` | "Train · Regel verbessern · «Improve»" and "Train · Regeln mit «Improve»" (web canvas) | add-rule-improve |
 
 ## 9. Designs and screenshots

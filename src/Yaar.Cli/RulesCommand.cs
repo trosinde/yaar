@@ -166,7 +166,13 @@ internal static class RulesCommand
 
     internal const string DiscoverUsage =
         "usage: yaar rules discover reviewers <root> --repo <url> [--target-branch <branch>] [--from <yyyy-mm-dd>] [--to <yyyy-mm-dd>]\n"
-        + "       yaar rules discover collect <root> --repo <url> [--target-branch <branch>] [--from <yyyy-mm-dd>] [--to <yyyy-mm-dd>] [--reviewers <id,id>] [--since-last]";
+        + "       yaar rules discover collect <root> --repo <url> [--target-branch <branch>] [--from <yyyy-mm-dd>] [--to <yyyy-mm-dd>] [--reviewers <id,id>] [--since-last]\n"
+        + "       yaar rules discover analyze <root> --repo <url> [--yes]\n"
+        + "       yaar rules discover candidates <root> --repo <url>\n"
+        + "       yaar rules discover create|cases|skip <root> --repo <url> --candidates <c1,c2>";
+
+    /// <summary>Actions of the analysis without OpenCode (change add-comment-analysis).</summary>
+    private static readonly string[] AnalysisActions = ["analyze", "candidates", "create", "cases", "skip"];
 
     /// <summary><c>yaar rules discover reviewers|collect</c> (change add-rule-discovery, decision 66). <c>reviewers</c> lists
     /// everyone who opened a review thread in the completed pull requests of the period, alphabetical and without counts;
@@ -179,13 +185,19 @@ internal static class RulesCommand
         ArgumentNullException.ThrowIfNull(output);
         var options = new Dictionary<string, string>(StringComparer.Ordinal);
         var sinceLast = false;
+        var yes = false;
         for (var i = 0; i < flags.Count; i++)
         {
             if (flags[i] == "--since-last" && action == "collect")
             {
                 sinceLast = true;
             }
-            else if (flags[i] is "--repo" or "--target-branch" or "--from" or "--to" or "--name" || (flags[i] == "--reviewers" && action == "collect"))
+            else if (flags[i] == "--yes" && action == "analyze")
+            {
+                yes = true;
+            }
+            else if (flags[i] is "--repo" or "--target-branch" or "--from" or "--to" or "--name" || (flags[i] == "--reviewers" && action == "collect")
+                || (flags[i] == "--candidates" && action is "create" or "cases" or "skip"))
             {
                 if (i + 1 >= flags.Count)
                 {
@@ -202,7 +214,7 @@ internal static class RulesCommand
             }
         }
 
-        if (action is not ("reviewers" or "collect") || !options.TryGetValue("--repo", out var repo))
+        if ((action is not ("reviewers" or "collect") && !AnalysisActions.Contains(action)) || !options.TryGetValue("--repo", out var repo))
         {
             output.WriteLine(DiscoverUsage);
             return 1;
@@ -222,6 +234,11 @@ internal static class RulesCommand
 
         var name = options.TryGetValue("--name", out var given) ? given : repo.TrimEnd('/').Split('/')[^1];
         var project = new Project(name, repo, root, options.GetValueOrDefault("--target-branch"));
+        if (AnalysisActions.Contains(action))
+        {
+            return Analysis(action, project, options, yes, output, new YaarEnvironment(environment, store, handler), to);
+        }
+
         var discovery = new DiscoveryService(new YaarEnvironment(environment, store, handler));
         try
         {
@@ -261,6 +278,138 @@ internal static class RulesCommand
             output.WriteLine("error: " + ex.Message);
             return 1;
         }
+    }
+
+    /// <summary><c>analyze</c> shows the estimate and reads the comments with <c>--yes</c>; <c>candidates</c> shows the last
+    /// analysis; <c>create</c>, <c>cases</c> and <c>skip</c> act on the candidates named in <c>--candidates</c>.</summary>
+    private static int Analysis(string action, Project project, Dictionary<string, string> options, bool yes, TextWriter output,
+        YaarEnvironment environment, DateTimeOffset now)
+    {
+        var analysis = new CommentAnalysisService(environment);
+        var today = DateOnly.FromDateTime(now.Date);
+        string[] keys = options.TryGetValue("--candidates", out var list)
+            ? list.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            : [];
+        if (action is "create" or "cases" or "skip" && keys.Length == 0)
+        {
+            output.WriteLine(DiscoverUsage);
+            return 1;
+        }
+
+        try
+        {
+            switch (action)
+            {
+                case "analyze":
+                    var estimate = analysis.Estimate(project);
+                    if (estimate.Comments == 0)
+                    {
+                        output.WriteLine("No review comments collected yet; run yaar rules discover collect first.");
+                        return 1;
+                    }
+
+                    output.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                        $"{estimate.Comments} collected review comments, read with {estimate.Model ?? "no default model"}: {estimate.Cost.Text}."));
+                    if (!yes)
+                    {
+                        output.WriteLine("Add --yes to read them.");
+                        return 0;
+                    }
+
+                    var result = analysis.Analyze(project, now);
+                    output.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                        $"{result.Problems} of {result.Comments} comments name a problem; {result.Calls} model calls")
+                        + (result.CostUsd is { } usd ? string.Create(CultureInfo.InvariantCulture, $", {usd:0.00} USD.") : "."));
+                    WriteCandidates(result, output);
+                    return 0;
+                case "candidates":
+                    if (analysis.Load(project) is not { } last)
+                    {
+                        output.WriteLine("No analysis yet; run yaar rules discover analyze --yes.");
+                        return 1;
+                    }
+
+                    WriteCandidates(last, output);
+                    return 0;
+                case "create":
+                    var drafts = analysis.CreateDrafts(project, keys, today);
+                    foreach (var draft in drafts.Drafts)
+                    {
+                        output.WriteLine($"{draft.Candidate}  {draft.RuleId}  {draft.RuleFile}  (draft, one bad and one good case)");
+                    }
+
+                    foreach (var problem in drafts.Problems)
+                    {
+                        output.WriteLine("not created: " + problem);
+                    }
+
+                    if (drafts.Drafts.Count > 0)
+                    {
+                        output.WriteLine("Measure each draft with the gym, cheapest model first: "
+                            + string.Join("; ", drafts.Drafts.Select(d => $"yaar gym measure {project.Rules} {d.RuleId}")));
+                    }
+
+                    return drafts.Problems.Count == 0 ? 0 : 1;
+                case "cases":
+                    var cases = analysis.AddAsCases(project, keys, today);
+                    foreach (var added in cases.Cases)
+                    {
+                        output.WriteLine($"{added.RuleId}  case added: {added.Name}");
+                    }
+
+                    foreach (var problem in cases.Problems)
+                    {
+                        output.WriteLine("not added: " + problem);
+                    }
+
+                    return cases.Problems.Count == 0 ? 0 : 1;
+                default:
+                    foreach (var title in analysis.Skip(project, keys, today))
+                    {
+                        output.WriteLine($"skipped: {title} (noted in {CommentAnalysisService.SkippedFile})");
+                    }
+
+                    return 0;
+            }
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or IOException or HttpRequestException or UnauthorizedAccessException)
+        {
+            output.WriteLine("error: " + ex.Message);
+            return 1;
+        }
+    }
+
+    private static void WriteCandidates(CommentAnalysis analysis, TextWriter output)
+    {
+        if (analysis.Candidates.Count == 0)
+        {
+            output.WriteLine("No candidates.");
+            return;
+        }
+
+        foreach (var (kind, heading) in new[] { (CandidateKind.New, "New rules"), (CandidateKind.Covered, "Covered by a rule"), (CandidateKind.Rare, "Single comments") })
+        {
+            var rows = analysis.Of(kind).ToList();
+            if (rows.Count == 0)
+            {
+                continue;
+            }
+
+            output.WriteLine(heading + ":");
+            foreach (var row in rows)
+            {
+                var covered = row.CoveredBy is null ? "" : " → " + row.CoveredBy;
+                output.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                    $"  {row.Key,-4} {row.Title} ({row.Category}, {row.Level}) · {row.Comments.Count} comments in {row.PullRequests} pull requests, {row.Fixed} fixed{covered}"));
+            }
+        }
+
+        if (analysis.Skipped > 0)
+        {
+            output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{analysis.Skipped} candidates skipped before are left out ({CommentAnalysisService.SkippedFile})."));
+        }
+
+        output.WriteLine("Next: create <keys> writes draft rules, cases <keys> adds covered ones as cases, skip <keys> leaves them out.");
     }
 
     private static bool Date(Dictionary<string, string> options, string name, ref DateTimeOffset value, TextWriter output)

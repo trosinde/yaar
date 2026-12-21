@@ -1,7 +1,8 @@
-@* Side bar of the area Train (decision 79). New rules from review comments stay in the manager for now. *@
+@* Side bar of the area Train (decision 79); New rules from review comments without OpenCode (change add-comment-analysis). *@
 <nav class="side" aria-label="Train">
     <h2>Train</h2>
     <a class="side-item @(Active == "rules" ? "on" : "")" href="/train">Rules</a>
+    <a class="side-item @(Active == "new" ? "on" : "")" href="/train/new">New rules</a>
     <a class="side-item" href="/jobs">Jobs</a>
 </nav>
 

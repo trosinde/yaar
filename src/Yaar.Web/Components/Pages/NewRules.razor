@@ -1,0 +1,362 @@
+@page "/train/new"
+@attribute [Authorize]
+@inherits WebPage
+@inject WorkspaceFactory Workspaces
+@inject ReviewJobs Queue
+@inject Confirmations Confirm
+@using System.Globalization
+@* Train · New rules from review comments without OpenCode (change add-comment-analysis, decision 118): whose comments,
+   collect them, estimate card with "Start", candidates table. Only admins of the project; every step runs as a job in the
+   container. Results never name a person or count per person (decision 66). *@
+
+<Shell Area="train" Title="New rules">
+    <Side><TrainSide Active="new" /></Side>
+    <ChildContent>
+        @if (!Allowed || Project is null)
+        {
+            <h1>No access</h1>
+            <p>@Refusal</p>
+        }
+        else
+        {
+            @if (_running is not null)
+            {
+                <HeadContent><meta http-equiv="refresh" content="5" /></HeadContent>
+            }
+            <EditForm Model="Input" method="post" FormName="new-rules" OnSubmit="SubmitAsync">
+                <div style="display:flex;flex-direction:column;gap:20px">
+                    <div class="title-row">
+                        <div><h1>New rules</h1><span class="subtle">@Project.Name · from review comments · rules are written in English as drafts</span></div>
+                    </div>
+                    <ModelAccessNotice Project="Project" Rights="Rights" />
+                    @if (_running is not null)
+                    {
+                        <div class="notice" role="status" data-testid="discovery-job">@_running.Title: @_running.Step · <a href="/jobs">Jobs</a></div>
+                    }
+                    @if (_message is not null)
+                    {
+                        <div class="notice ok" role="status">@_message</div>
+                    }
+                    @if (_error is not null)
+                    {
+                        <div class="notice error" role="alert">@_error</div>
+                    }
+                    @if (_confirm is not null)
+                    {
+                        <section class="card" aria-label="Confirm" data-testid="confirm">
+                            <h2>@_confirm</h2>
+                            <p data-testid="estimate">@_confirmText</p>
+                            <input type="hidden" name="Input.Token" value="@_token" />
+                            <div class="actions"><button type="submit" name="Input.Action" value="@_startValue" class="btn primary">Start</button><a class="btn" href="/train/new">Cancel</a></div>
+                        </section>
+                    }
+
+                    <section class="card" aria-label="Whose comments">
+                        <h2>Whose comments</h2>
+                        <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end">
+                            @if (_repositories.Count > 1)
+                            {
+                                <label class="field">Repository
+                                    <select class="input" name="repo">
+                                        @for (var i = 0; i < _repositories.Count; i++)
+                                        {
+                                            var index = i;
+                                            <option value="@index">@_repositories[index]</option>
+                                        }
+                                    </select>
+                                </label>
+                            }
+                            <label class="field">Period
+                                <select class="input" name="months">
+                                    <option value="3">3 months</option>
+                                    <option value="6">6 months</option>
+                                    <option value="12" selected>12 months</option>
+                                </select>
+                            </label>
+                            <button type="submit" name="Input.Action" value="scan" class="btn" disabled="@(_running is not null)">Scan who wrote comments</button>
+                        </div>
+                        @if (_people.Count > 0)
+                        {
+                            <p class="hint">@_scanText</p>
+                            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px">
+                                @foreach (var person in _people)
+                                {
+                                    <label class="check"><input type="checkbox" class="check-box" name="person" value="@person.Reviewer.Id" checked="@person.Chosen" /><span>@person.Reviewer.Name</span>@if (!person.Found) { <span class="hint"> · not found in the last scan</span> }</label>
+                                }
+                            </div>
+                            <div class="actions" style="margin-top:10px"><button type="submit" name="Input.Action" value="people" class="btn">Save choice</button></div>
+                        }
+                        else
+                        {
+                            <p class="hint">Scan the completed pull requests to choose whose review comments are read.</p>
+                        }
+                        <p class="hint">Only chooses which comments are read; saved in yaar.json of the rule folder, sent with "Commit and push" on the page Rules. Results never show names or counts per person.</p>
+                    </section>
+
+                    <section class="card" aria-label="Find candidates">
+                        <h2>Find candidates</h2>
+                        <p class="hint">@_chosenText</p>
+                        <div class="actions">
+                            <button type="submit" name="Input.Action" value="collect" class="btn" disabled="@(_chosen.Count == 0 || _running is not null)">Collect comments</button>
+                            @if (Project.HasModelAccess && _estimate is { Comments: > 0 })
+                            {
+                                <button type="submit" name="Input.Action" value="analyze" class="btn primary" disabled="@(_running is not null)">Find candidates</button>
+                            }
+                        </div>
+                        @if (_estimate is { Comments: > 0 } collected)
+                        {
+                            <p class="hint" data-testid="collected">@string.Create(CultureInfo.InvariantCulture, $"{collected.Comments} review comments collected in the container; reading them: {collected.Cost.Text}.")</p>
+                        }
+                        <p class="hint">Collecting asks no model. "Find candidates" reads the comments with the default model of yaar.json, groups equal problems and checks them against your rules.</p>
+                    </section>
+
+                    @if (_analysis is { } analysis)
+                    {
+                        <section class="card flush" aria-label="Candidates">
+                            <p class="hint" style="padding:12px 22px 0" data-testid="analysis">@AnalysisText(analysis)</p>
+                            @if (analysis.Candidates.Count == 0)
+                            {
+                                <p style="padding:0 22px 12px">No candidates.</p>
+                            }
+                            else
+                            {
+                                <div class="scroll">
+                                    <table class="list" data-testid="candidates">
+                                        <thead><tr><th scope="col"><span class="hint">Choose</span></th><th scope="col">Candidate</th><th scope="col">Comments</th><th scope="col">Fixed</th><th scope="col">Level</th><th scope="col">Category</th><th scope="col">Covered by</th></tr></thead>
+                                        <tbody>
+                                            @foreach (var candidate in analysis.Candidates)
+                                            {
+                                                <tr>
+                                                    <td><input type="checkbox" class="check-box" name="candidate" value="@candidate.Key" checked="@(_confirmKeys.Count > 0 ? _confirmKeys.Contains(candidate.Key) : candidate.Kind == Yaar.Application.CandidateKind.New)" aria-label="@($"Choose {candidate.Key}")" /></td>
+                                                    <th scope="row">@candidate.Title<div class="hint">@candidate.Problem@(candidate.Kind == Yaar.Application.CandidateKind.Rare ? " · single comments" : "")</div></th>
+                                                    <td>@string.Create(CultureInfo.InvariantCulture, $"{candidate.Comments.Count} in {candidate.PullRequests} PRs")</td>
+                                                    <td>@candidate.Fixed</td>
+                                                    <td>@candidate.Level</td>
+                                                    <td>@candidate.Category</td>
+                                                    <td class="mono">@(candidate.CoveredBy ?? "–")</td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                                <div class="actions" style="padding:12px 22px">
+                                    @if (Project.HasModelAccess)
+                                    {
+                                        <button type="submit" name="Input.Action" value="drafts" class="btn primary" disabled="@(_running is not null)">Create drafts and measure</button>
+                                        <button type="submit" name="Input.Action" value="cases" class="btn" disabled="@(_running is not null)">Add as cases</button>
+                                    }
+                                    <button type="submit" name="Input.Action" value="skip" class="btn">Skip</button>
+                                </div>
+                                <p class="hint" style="padding:0 22px 12px">Drafts and cases go into the rule folder of this server; "Commit and push" on the page Rules sends them. A candidate an existing rule covers becomes a case of that rule, never a new rule.</p>
+                            }
+                        </section>
+                    }
+                </div>
+            </EditForm>
+        }
+    </ChildContent>
+</Shell>
+
+@code {
+    private IReadOnlyList<string> _repositories = [];
+    private List<PersonRow> _people = [];
+    private IReadOnlyList<Yaar.Core.DiscoveryReviewer> _chosen = [];
+    private string? _scanText;
+    private string _chosenText = "";
+    private Yaar.Application.AnalysisEstimate? _estimate;
+    private Yaar.Application.CommentAnalysis? _analysis;
+    private WebJob? _running;
+    private string? _message;
+    private string? _error;
+    private string? _confirm;
+    private string? _confirmText;
+    private string _startValue = "";
+    private string _token = "";
+    private IReadOnlyList<string> _confirmKeys = [];
+
+    [SupplyParameterFromForm]
+    private NewRulesInput Input { get; set; } = default!;
+
+    protected override async Task OnPageAsync()
+    {
+        Input ??= new NewRulesInput();
+        if (Project is null || !Rights.CanEditProject(Project.Id))
+        {
+            // New rules change the rule folder and cost money: admins of the project only (decision 102).
+            Refuse();
+            return;
+        }
+
+        await LoadAsync(Project);
+    }
+
+    private async Task LoadAsync(WebProject project)
+    {
+        try
+        {
+            var workspace = Workspaces.Open(project);
+            _repositories = workspace.CodeRepositories;
+            await Task.Run(workspace.EnsureRules);
+            var scan = workspace.LastScan();
+            _chosen = workspace.ChosenReviewers();
+            var found = scan?.Reviewers ?? [];
+            _people = [.. found.Select(r => new PersonRow(r, _chosen.Any(c => c.Id.Equals(r.Id, StringComparison.OrdinalIgnoreCase)), true))
+                .Concat(_chosen.Where(c => !found.Any(r => r.Id.Equals(c.Id, StringComparison.OrdinalIgnoreCase))).Select(c => new PersonRow(c, true, false)))
+                .OrderBy(p => p.Reviewer.Name, StringComparer.CurrentCultureIgnoreCase)];
+            _scanText = scan is null ? null : string.Create(CultureInfo.InvariantCulture,
+                $"{found.Count} people wrote review comments in {scan.PullRequests} completed pull requests ({scan.From:yyyy-MM-dd} to {scan.To:yyyy-MM-dd}).");
+            _chosenText = _chosen.Count == 0 ? "Nobody chosen yet." : string.Create(CultureInfo.InvariantCulture, $"{_chosen.Count} people chosen.");
+            _estimate = workspace.EstimateComments();
+            _analysis = workspace.Candidates();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or ArgumentException or HttpRequestException)
+        {
+            _error = ex.Message;
+        }
+
+        _running = Queue.LastDiscovery(project.Id) is { Active: true } job ? job : null;
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (!Allowed || Project is null || !Rights.CanEditProject(Project.Id))
+        {
+            _error = "Only admins of this project find new rules.";
+            return;
+        }
+
+        var project = Project;
+        await LoadAsync(project);
+        var workspace = Workspaces.Open(project);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var repository = Repository();
+        var months = Months();
+        var keys = Keys();
+        try
+        {
+            switch (Input.Action)
+            {
+                case "scan":
+                    Queue.EnqueueDiscovery(project, string.Create(CultureInfo.InvariantCulture, $"scan:{repository}:{months}"), "Scan who wrote review comments", Rights.UserName);
+                    Navigation.NavigateTo("/train/new", forceLoad: true);
+                    return;
+                case "people":
+                    var ticked = FormValues.All(HttpContext, "person").ToHashSet(StringComparer.OrdinalIgnoreCase);
+                    var reviewers = _people.Where(p => ticked.Contains(p.Reviewer.Id)).Select(p => p.Reviewer).ToList();
+                    await Task.Run(() => workspace.SaveReviewers(reviewers));
+                    _message = string.Create(CultureInfo.InvariantCulture, $"Saved in yaar.json: {reviewers.Count} people. Commit and push on the page Rules sends it.");
+                    break;
+                case "collect":
+                    Queue.EnqueueDiscovery(project, string.Create(CultureInfo.InvariantCulture, $"collect:{repository}:{months}"), "Collect review comments", Rights.UserName);
+                    Navigation.NavigateTo("/train/new", forceLoad: true);
+                    return;
+                case "analyze":
+                case "start-analyze":
+                    if (_estimate is not { Comments: > 0 } estimate)
+                    {
+                        _error = "Collect the review comments first.";
+                        break;
+                    }
+
+                    // Paid work starts only after the estimate was shown and confirmed for these comments (decision 112).
+                    string[] collected = [estimate.Comments.ToString(CultureInfo.InvariantCulture)];
+                    if (Input.Action == "start-analyze" && Confirm.Verify(Input.Token, project.Id, "comments", collected, Rights.UserId))
+                    {
+                        Queue.EnqueueDiscovery(project, "analyze", "Find rule candidates", Rights.UserName);
+                        Navigation.NavigateTo("/train/new", forceLoad: true);
+                        return;
+                    }
+
+                    Ask(string.Create(CultureInfo.InvariantCulture, $"Read {estimate.Comments} review comments with {estimate.Model ?? "the default model"}?"),
+                        estimate.Cost.Text, "start-analyze", Confirm.Sign(project.Id, "comments", collected, Rights.UserId), []);
+                    break;
+                case "drafts":
+                case "cases":
+                case "start-drafts":
+                case "start-cases":
+                    var cases = Input.Action.EndsWith("cases", StringComparison.Ordinal);
+                    if (keys.Count == 0)
+                    {
+                        _error = "Choose a candidate first.";
+                        break;
+                    }
+
+                    var kind = cases ? "cases" : "drafts";
+                    if (Input.Action.StartsWith("start-", StringComparison.Ordinal) && Confirm.Verify(Input.Token, project.Id, kind, keys, Rights.UserId))
+                    {
+                        Queue.EnqueueDiscovery(project, kind + ":" + string.Join(',', keys), cases ? "Add cases from review comments" : "Write draft rules", Rights.UserName);
+                        Navigation.NavigateTo("/jobs", forceLoad: true);
+                        return;
+                    }
+
+                    var calls = keys.Count == 1 ? "At most 1 model call" : string.Create(CultureInfo.InvariantCulture, $"At most {keys.Count} model calls");
+                    Ask(cases ? string.Create(CultureInfo.InvariantCulture, $"Add {keys.Count} candidate(s) as cases of their rules?")
+                            : string.Create(CultureInfo.InvariantCulture, $"Write {keys.Count} draft rule(s) and measure them?"),
+                        cases ? calls + "." : calls + " for the drafts; each draft is then measured in the gym, cheapest model first, as its own job.",
+                        "start-" + kind, Confirm.Sign(project.Id, kind, keys, Rights.UserId), keys);
+                    break;
+                case "skip":
+                    if (keys.Count == 0)
+                    {
+                        _error = "Choose a candidate first.";
+                        break;
+                    }
+
+                    var titles = await Task.Run(() => workspace.SkipCandidates(keys, today));
+                    _message = "Skipped: " + string.Join("; ", titles) + ". Noted in evaluation/discovery.md; Commit and push on the page Rules sends it.";
+                    break;
+            }
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or ArgumentException)
+        {
+            _error = ex.Message;
+        }
+
+        await LoadAsync(project);
+    }
+
+    private void Ask(string question, string text, string start, string token, List<string> keys)
+    {
+        _confirm = question;
+        _confirmText = text;
+        _startValue = start;
+        _token = token;
+        _confirmKeys = keys;
+    }
+
+    /// <summary>The code repository of the form, only one the project has.</summary>
+    private int Repository() =>
+        int.TryParse(FormValues.Get(HttpContext, "repo"), NumberStyles.None, CultureInfo.InvariantCulture, out var index) && index < _repositories.Count ? index : 0;
+
+    /// <summary>3, 6 or 12 months; anything else is 12.</summary>
+    private int Months() => FormValues.Get(HttpContext, "months") switch
+    {
+        "3" => 3,
+        "6" => 6,
+        _ => 12,
+    };
+
+    /// <summary>The ticked candidates that the last analysis has; never a key from the browser that it does not know.</summary>
+    private List<string> Keys()
+    {
+        var known = _analysis?.Candidates.Select(c => c.Key).ToHashSet(StringComparer.Ordinal) ?? [];
+        return [.. FormValues.All(HttpContext, "candidate").Where(known.Contains).Distinct(StringComparer.Ordinal)];
+    }
+
+    private static string AnalysisText(Yaar.Application.CommentAnalysis analysis)
+    {
+        var cost = analysis.CostUsd is { } usd ? string.Create(CultureInfo.InvariantCulture, $" · {usd:0.00} USD") : "";
+        var skipped = analysis.Skipped > 0 ? string.Create(CultureInfo.InvariantCulture, $" · {analysis.Skipped} skipped before left out") : "";
+        return string.Create(CultureInfo.InvariantCulture,
+            $"Last analysis {analysis.Time:yyyy-MM-dd HH:mm} UTC · {analysis.Problems} of {analysis.Comments} comments name a problem · {analysis.Calls} calls{cost}{skipped}");
+    }
+
+    private sealed record PersonRow(Yaar.Core.DiscoveryReviewer Reviewer, bool Chosen, bool Found);
+
+    private sealed class NewRulesInput
+    {
+        public string Action { get; set; } = "";
+
+        public string Token { get; set; } = "";
+    }
+}

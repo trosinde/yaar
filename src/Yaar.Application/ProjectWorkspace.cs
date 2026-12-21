@@ -62,6 +62,7 @@ public sealed class ProjectWorkspace
             ["YAAR_CACHE"] = Path.Join(settings.Folder, "cache"),
             ["YAAR_REVIEWS"] = Path.Join(settings.Folder, "reviews"),
             ["YAAR_STATS"] = Path.Join(settings.Folder, "stats"),
+            [DiscoveryService.FolderVariable] = Path.Join(settings.Folder, "discovery"),
             [GitRunner.TimeoutVariable] = Environment.GetEnvironmentVariable(GitRunner.TimeoutVariable),
         };
         var git = new Dictionary<string, string>(GitAccess(settings.Token), StringComparer.Ordinal)
@@ -417,6 +418,120 @@ public sealed class ProjectWorkspace
         var project = new Project(Name, _settings.CodeRepositories.Count > 0 ? _settings.CodeRepositories[0] : _settings.RulesRepository, RulesFolder, null,
             _settings.RulesRepository, _settings.RulesBranch);
         return new CostService(_environment).Overview(project, refresh, plannedRules, now, Path.Join(_settings.Folder, "stats"));
+    }
+
+    /// <summary>Who opened review threads in the completed pull requests of the last <paramref name="months"/> months of one
+    /// code repository (change add-comment-analysis); kept in the project's discovery folder for the page, without counts.</summary>
+    public ReviewerScan ScanReviewers(int repository, int months, DateTimeOffset now, IProgress<string>? progress = null, CancellationToken cancel = default)
+    {
+        EnsureRules();
+        var scan = new DiscoveryService(_environment).Reviewers(ReportProject(repository), DiscoveryService.Start(now, months), now, progress, cancel);
+        Directory.CreateDirectory(DiscoveryFolder);
+        File.WriteAllText(Path.Join(DiscoveryFolder, ScanFile), System.Text.Json.JsonSerializer.Serialize(scan, ScanJson));
+        return scan;
+    }
+
+    /// <summary>The last scan of <see cref="ScanReviewers"/>, or null.</summary>
+    public ReviewerScan? LastScan()
+    {
+        var file = Path.Join(DiscoveryFolder, ScanFile);
+        try
+        {
+            return File.Exists(file) ? System.Text.Json.JsonSerializer.Deserialize<ReviewerScan>(File.ReadAllText(file), ScanJson) : null;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>The people chosen in <c>yaar.json</c> of the local rule folder.</summary>
+    public IReadOnlyList<DiscoveryReviewer> ChosenReviewers() => DiscoveryService.Chosen(RulesFolder);
+
+    /// <summary>Saves the chosen people in <c>yaar.json</c> of the local rule folder; "Commit and push" sends it.</summary>
+    public void SaveReviewers(IReadOnlyList<DiscoveryReviewer> reviewers)
+    {
+        EnsureRules();
+        lock (RulesGate)
+        {
+            DiscoveryService.SaveChosen(RulesFolder, reviewers);
+        }
+    }
+
+    /// <summary>Collects the review comments of the chosen people of one code repository into the project's discovery folder
+    /// (no model call) and returns what reading them costs.</summary>
+    public AnalysisEstimate CollectComments(int repository, int months, DateTimeOffset now, IProgress<string>? progress = null, CancellationToken cancel = default)
+    {
+        EnsureRules();
+        var project = ReportProject(repository);
+        new DiscoveryService(_environment).Collect(project, DiscoveryService.Start(now, months), now, null, sinceLast: false, progress, cancel);
+        File.WriteAllText(Path.Join(DiscoveryFolder, RepositoryFile), repository.ToString(CultureInfo.InvariantCulture));
+        return EstimateComments();
+    }
+
+    /// <summary>What reading the collected comments costs; 0 comments before the first collection.</summary>
+    public AnalysisEstimate EstimateComments() => new CommentAnalysisService(_environment).Estimate(DiscoveryProject());
+
+    /// <summary>Reads the collected comments with the project's model access and keeps the candidates; this costs money.</summary>
+    public CommentAnalysis AnalyzeComments(DateTimeOffset now, IProgress<string>? progress = null, CancellationToken cancel = default)
+    {
+        EnsureRules();
+        WriteModels();
+        return new CommentAnalysisService(_environment).Analyze(DiscoveryProject(), now, progress, cancel);
+    }
+
+    /// <summary>The candidates of the last analysis, or null.</summary>
+    public CommentAnalysis? Candidates() => new CommentAnalysisService(_environment).Load(DiscoveryProject());
+
+    /// <summary>Writes draft rules with synthetic cases into the local rule folder; "Commit and push" sends them.</summary>
+    public DraftsResult CreateDrafts(IReadOnlyList<string> keys, DateOnly today, IProgress<string>? progress = null, CancellationToken cancel = default)
+    {
+        EnsureRules();
+        WriteModels();
+        lock (RulesGate)
+        {
+            return new CommentAnalysisService(_environment).CreateDrafts(DiscoveryProject(), keys, today, progress, cancel);
+        }
+    }
+
+    /// <summary>Adds synthetic cases to the rules that already check the chosen candidates, in the local rule folder.</summary>
+    public CasesResult AddCommentCases(IReadOnlyList<string> keys, DateOnly today, IProgress<string>? progress = null, CancellationToken cancel = default)
+    {
+        EnsureRules();
+        WriteModels();
+        lock (RulesGate)
+        {
+            return new CommentAnalysisService(_environment).AddAsCases(DiscoveryProject(), keys, today, progress, cancel);
+        }
+    }
+
+    /// <summary>Notes the chosen candidates in <c>evaluation/discovery.md</c> of the local rule folder.</summary>
+    public IReadOnlyList<string> SkipCandidates(IReadOnlyList<string> keys, DateOnly today)
+    {
+        EnsureRules();
+        lock (RulesGate)
+        {
+            return new CommentAnalysisService(_environment).Skip(DiscoveryProject(), keys, today);
+        }
+    }
+
+    private string DiscoveryFolder => new DiscoveryService(_environment).Folder(new Project(Name, "", RulesFolder));
+
+    private const string ScanFile = "reviewers.json";
+
+    private const string RepositoryFile = "repository.txt";
+
+    private static readonly System.Text.Json.JsonSerializerOptions ScanJson = new(System.Text.Json.JsonSerializerDefaults.Web);
+
+    /// <summary>The project of the collected comments: the code repository they came from (the first one before any).</summary>
+    private Project DiscoveryProject()
+    {
+        var file = Path.Join(DiscoveryFolder, RepositoryFile);
+        var repository = File.Exists(file) && int.TryParse(File.ReadAllText(file).Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var index)
+            && index < _settings.CodeRepositories.Count ? index : 0;
+        return _settings.CodeRepositories.Count == 0
+            ? new Project(Name, _settings.RulesRepository, RulesFolder, null, _settings.RulesRepository, _settings.RulesBranch)
+            : ReportProject(repository);
     }
 
     /// <summary>Rules to measure: next step "measure" or measured with an older prompt (change add-web-train-parity).</summary>

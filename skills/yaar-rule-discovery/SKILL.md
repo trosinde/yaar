@@ -19,29 +19,31 @@ protocol and every file in English. Never commit or push.
    many comments it kept, the file (`comments.jsonl`, one JSON object per line: pullRequest, thread, file, line,
    sourceCommit, status, text, published) and the estimate in tokens and USD. **Show the estimate and wait for a yes**
    before you read the comments.
-3. **Read.** Read the file in packages of about 50 comments. For each comment write one English sentence "which
-   problem", a category from `templates/categories.md` and a level proposal (L1–L4). Drop questions, praise and
-   discussion. German and English comments about the same problem belong to the same candidate.
-4. **Group.** Merge the same problem into one candidate.
-5. **Check against the rules.** `yaar rules list --project <name> --plain` and the rule texts: a candidate an existing
-   rule covers gets no new rule – note "covered by <rule id>: add these comments as cases" for `yaar-gym-improve`.
-   Read `evaluation/discovery.md` of the rule repository: candidates rejected before are not proposed again.
+3. **Read with YAAR.** Run `yaar rules discover analyze --project <name>`: it prints the number of model calls and the
+   estimate. **Show the estimate and wait for a yes**, then run it again with `--yes`. YAAR reads the comments in
+   packages of 50 with the project's model access, writes one English problem sentence per comment, groups equal
+   problems, checks them against the rules and leaves out what `evaluation/discovery.md` lists as skipped (change
+   add-comment-analysis, decision 118). Do not read `comments.jsonl` yourself.
+4. **Candidates.** `yaar rules discover candidates --project <name>` prints the result: new rules (above the thresholds),
+   candidates an existing rule covers, single comments. Keys are `c1`, `c2`, …
+5. **Check.** Look at the covered ones and the new ones together with the user; a candidate an existing rule covers
+   gets no new rule – `yaar rules discover cases --project <name> --candidates <keys>` adds a synthetic case to that rule.
 6. **Show.** One table, most comments first:
 
-   | # | Candidate | Comments | PRs | of them fixed | Level | Category | Covered by |
+   | Key | Candidate | Comments | PRs | of them fixed | Level | Category | Covered by |
 
    A candidate needs at least `discovery.minComments` comments (default 3) in `discovery.minPullRequests` pull
-   requests (default 2) of `yaar.json`; the others go into a second, short list "single cases". Thread state "fixed"
-   is the strongest signal: the author changed the code.
+   requests (default 2) of `yaar.json`; the others are "single comments". Thread state "fixed" is the strongest signal:
+   the author changed the code.
 7. **The user chooses.** Nothing is written without a choice.
-8. **Write the rule.** For each chosen candidate follow `yaar-new-rule` (template, category, next free id, English,
-   `status: draft`, objective, pass when, fail when, do not flag). Show it as a diff and write it only after a yes.
-   `sources` says "review comments, <period>" – never a name.
-9. **Test cases.** Take the one to three clearest comments (prefer "fixed", with file and line). Check out the commit
-   before the fix with `yaar cache checkout <repository url> <branch> <sourceCommit>` and add the case with
-   `yaar gym add-case --project <name> <rule-id> --name "review: PR <id> thread <id>" --expect finding --file <path> --from <file in the worktree> --line <n>`.
-   Where the fixed state is at hand, add it with `--expect clean`. A comment's text stays in its language in the
-   case's baseline; never put a name in a case.
+8. **Write the rule.** `yaar rules discover create --project <name> --candidates <keys>` writes one English draft per
+   chosen candidate (next free id of the category, `status: draft`, `sources` "review comments (rule discovery,
+   <date>)", never a name) with one synthetic bad and one synthetic good case. Show each draft as a diff; change it
+   with `yaar-new-rule` when the user wants. `yaar rules discover skip --project <name> --candidates <keys>` notes
+   rejected ones in `evaluation/discovery.md`, so they do not come back.
+9. **Test cases.** Add the one to three clearest comments (prefer "fixed", with file and line) as pull request cases
+   when the user wants real cases besides the synthetic ones: check out the commit and use `yaar gym add-case`; never
+   put a name in a case.
 10. **Measure.** Ask with the number of model calls, then `yaar gym measure --project <name> <rule-id>` (cheapest
     model first). Below 4 of 5: offer `yaar-gym-improve`.
 11. **Protocol.** Append to `evaluation/discovery.md` of the rule repository (English): date, period, and per

@@ -170,6 +170,13 @@ jobs:
           dotnet test --project tests/Yaar.Web.EndToEnd/Yaar.Web.EndToEnd.csproj -c Release --no-build
           --report-xunit-trx --results-directory TestResults/webhook
 
+      - name: End-to-end (new rules from review comments)
+        env:
+          YAAR_WEB_E2E_STAGE: discovery
+        run: >
+          dotnet test --project tests/Yaar.Web.EndToEnd/Yaar.Web.EndToEnd.csproj -c Release --no-build
+          --report-xunit-trx --results-directory TestResults/discovery
+
       - name: Certificate before restart (the imported one)
         run: echo | openssl s_client -connect localhost:8443 2>/dev/null | openssl x509 -noout -fingerprint -sha256 -issuer | tee /tmp/before.txt
 

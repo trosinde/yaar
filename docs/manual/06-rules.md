@@ -111,13 +111,23 @@ outdated template.
   branch). People chosen earlier who wrote nothing in the period show "not found in this period". The filter field,
   **Select all** and **Clear** help with long lists. YAAR's own comments, bots, system threads, short remarks like
   "LGTM" and the author's threads in their own pull request never count.
-- **Find candidates in OpenCode** – collects the comments of the chosen people on this computer (no model call, never
-  into a repository, no names) and opens OpenCode with the skill `yaar-rule-discovery`. The skill shows what reading
-  them costs and waits for your yes, then groups the comments into candidates – at least 3 comments in 2 pull requests,
-  changeable as `discovery.minComments` and `discovery.minPullRequests` – checks them against your rules and shows one
-  table. The candidates you choose become English draft rules with test cases from the comments, measured in the gym;
-  a candidate an existing rule covers goes to that rule as new cases. The decisions are kept in
-  `evaluation/discovery.md`, with pull request and thread ids only.
+- **Find candidates** – collects the comments of the chosen people on this computer (no model call, never into a
+  repository, no names) and shows what reading them costs: "Read 42 review comments with gpt-4.1-mini? At most 3 model
+  calls · about 0.05 USD". **Start** reads them with the default model of `yaar.json` through YAAR's own model access –
+  no OpenCode needed (decision 118): one English problem sentence per comment, equal problems grouped into candidates,
+  each checked against your rules. The button shows the estimate of the comments collected last time.
+- **Candidates** – one table, most comments first: candidate, comments and pull requests, how many were fixed, level,
+  category and **Covered by**. A candidate with at least 3 comments in 2 pull requests (`discovery.minComments` and
+  `discovery.minPullRequests`) that no rule covers is ticked; the others are folded under **Single comments**.
+  - **Create N drafts and measure** writes one English draft rule per ticked candidate (`status: draft`, the next free
+    id of the category, `sources` "review comments (rule discovery, <date>)") with one synthetic bad and one synthetic
+    good case, then measures it in the gym, cheapest model first. Nothing is committed; push it with the rule branch.
+  - **Add N as cases** adds a synthetic case to the rule that already covers the candidate; no new rule.
+  - **Skip** notes the candidate in `evaluation/discovery.md` of the rule repository; later analyses leave it out.
+  The table stays until the next analysis.
+- **Find candidates in OpenCode** – collects the comments the same way and opens OpenCode with the skill
+  `yaar-rule-discovery`, which asks YAAR for the analysis (`yaar rules discover analyze`) and talks the candidates through
+  with you.
 
 Results never show names or counts per person: the people only choose which comments are read.
 

@@ -117,8 +117,9 @@ Done:
   (every model call counted, calls without price named instead of added as 0)
 - **Pipeline** – pull request check with the released rules in Azure Pipelines
 - **Examples and wiki** – examples in every released rule, a wiki page per rule linked from every comment
-- **New rules from review comments** – Train › New rules: choose reviewers, collect their comments of a period, group
-  them into candidates, write the chosen ones as draft rules with test cases and measure them in the gym
+- **New rules from review comments** – Train › New rules in the manager and in YAAR Web: choose reviewers, collect their
+  comments of a period, let YAAR group them into candidates with its own model access (no OpenCode needed), write the
+  chosen ones as draft rules with synthetic test cases and measure them in the gym
 
 In progress: **YAAR Web** – the web client in a Docker container: sign-in, roles, users, projects, reviews, gym,
 reporting, webhooks and a certificate signed by IT.

@@ -19,7 +19,7 @@ installing or updating, so it reads both.
 | Rules | "show the rules of demo" | `yaar rules list --project demo` |
 | Rules › Refresh | – | `yaar projects sync demo`, `yaar rules validate --project demo` |
 | Rules › Update wiki | "publish the wiki of demo" | `yaar rules wiki --project demo --publish` (writes the examples too) |
-| New rules › Review comments | "find rules in the review comments of demo" (skill `yaar-rule-discovery`) | `yaar rules discover reviewers --project demo`, `yaar rules discover collect --project demo` |
+| New rules › Review comments | "find rules in the review comments of demo" (skill `yaar-rule-discovery`) | `yaar rules discover reviewers --project demo`, `yaar rules discover collect --project demo`, `yaar rules discover analyze --project demo` |
 | Rules › Update template | "write a new rule for demo" (skill `yaar-new-rule` uses the templates) | `yaar rules template --project demo --publish` |
 | Measure (gym) | "measure DEMO-001 in demo" | `yaar gym measure --project demo DEMO-001` |
 | Gym › results | "show the gym results of DEMO-001" | `yaar gym show --project demo DEMO-001` |
@@ -98,13 +98,22 @@ of demo" and it shows the table as it is.
 ```text
 yaar rules discover reviewers --project demo [--from 2026-01-01] [--to 2026-12-31]
 yaar rules discover collect --project demo [--reviewers ada@example.local,ben@example.local] [--since-last]
+yaar rules discover analyze --project demo [--yes]
+yaar rules discover candidates --project demo
+yaar rules discover create --project demo --candidates c1,c3
+yaar rules discover cases --project demo --candidates c2
+yaar rules discover skip --project demo --candidates c4
 ```
 
 `reviewers` lists, alphabetically and without counts, everyone who opened a review thread in the completed pull
 requests of the period (default: the last twelve months); `[x]` marks the people chosen in `yaar.json`. `collect`
 keeps the review comments of the chosen people (or of `--reviewers` for one run) in `comments.jsonl` of the local data
 folder and prints what reading them would cost; `--since-last` adds only what was closed since the last run. Without
-anyone chosen it stops. The skill `yaar-rule-discovery` does the rest.
+anyone chosen it stops. `analyze` prints what reading the collected comments costs and reads them only with `--yes`,
+with the default model of `yaar.json` and without OpenCode; it prints the candidates with keys `c1`, `c2`, … `candidates`
+shows them again. `create` writes the named candidates as English draft rules with a synthetic bad and good case and
+prints the `yaar gym measure` command for each, `cases` adds a case to the rule that already covers a candidate, `skip`
+notes it in `evaluation/discovery.md`. The skill `yaar-rule-discovery` runs these commands for you.
 
 ## Measure and release in the terminal
 

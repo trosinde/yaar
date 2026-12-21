@@ -460,7 +460,7 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
             _ when entry.Area == Area.Settings => SettingsPage(entry.Label),
             NavigationMap.Rules when Picker.Current is not null => RulesPage(),
             NavigationMap.Gym when Picker.Current is not null => GymPage(),
-            NavigationMap.NewRules when Picker.Current is not null => Loaded(entry.Key, (p, open) => new NewRulesPageViewModel(_context, p, open: open)),
+            NavigationMap.NewRules when Picker.Current is not null => Loaded(entry.Key, (p, open) => new NewRulesPageViewModel(_context, p, open: open, navigator: this)),
             NavigationMap.ToDo when Picker.Current is not null => new ToDoPageViewModel(_context, Session(), this, this),
             NavigationMap.PullRequests when Picker.Current is not null => new PullRequestsPageViewModel(_context, Session(), this),
             NavigationMap.LastRun when Picker.Current is not null => new LastRunPageViewModel(_context, Session(), this),
