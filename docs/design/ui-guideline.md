@@ -6,7 +6,7 @@ request. A change that needs something the guideline does not have changes the g
 same pull request – never a screen alone.
 
 Reference design: the design canvas "YAAR Fat Client – durchgängiges UI-Design", page "4 · Night Ops · alle Screens"
-(owner's choice, 19.12.2026). For the navigation the design canvas "YAAR Navigation" counts (boards Train, Review, To do;
+(owner's choice, 19.12.2026; state of every board in its title, section 9). For the navigation the design canvas "YAAR Navigation" counts (boards Train, Review, To do;
 decision 79). The tokens in [`tokens.json`](tokens.json) are the single source of colours, fonts,
 sizes and radii.
 
@@ -111,6 +111,7 @@ manager uses the Windows fonts above with the same roles.
 | Progress | jobs ring in the header, bars in the accent; never a modal wait |
 | Cost chart | one stacked bar per month: execution `AccentBrush`, training `InfoFgBrush`, expected total as an outline in `SubtleTextBrush`, calls without price named in `YellowFgBrush`; a bar is a `Link` button that selects its month (change fix-costs-count-every-call) |
 | Allow / Ask / Block | segmented switch: Allow accent, Ask `MajorBrush`, Block `CriticalBrush`, text `OnAccentBrush` |
+| Learning buttons | a button that opens OpenCode ends in "in OpenCode" ("Find candidates in OpenCode", "Improve in OpenCode", "Add cases in OpenCode") and is a normal button, manager only; the same task without OpenCode has the short name ("Find candidates", "Improve") and runs with the project's model access in the manager and in YAAR Web (decision 118, board "Lernen · zwei Wege") |
 
 The templates of the standard controls are in `Themes/Controls.xaml`. The Windows templates paint light surfaces whatever
 `Background` says, so a view never uses a standard control without a template there.
@@ -216,7 +217,29 @@ Benutzerverwaltung".
 8. The contrast of every pair in `tokens.json`; status and severity in tables in colour.
 9. Every standard control used in a view has a template in `Themes/`, and no table has a fixed height.
 
+### Planned screens (decision 118)
+
+Drawn, not built yet. The change that builds a screen moves its line into the tables above.
+
+| Planned file | Board | Change |
+|---|---|---|
+| `Views/NewRulesPageView.xaml` (extended) | "Trainieren · Neue Regeln": "Find candidates" next to "Find candidates in OpenCode", candidates table with "Add N as cases" and "Skip", "Create N drafts and measure" | add-comment-analysis |
+| a new view for improving one rule | "Trainieren · Regel verbessern": diagnosis in three steps, proposal as a diff, "Accept and measure again", "Improve in OpenCode", "Reject · go to step 3", at most three rounds; "Improve" also in rule list, rule detail and gym | add-rule-improve |
+| a new web page for new rules, side bar Train › New rules | "Train · Neue Regeln · «Find candidates»" (web canvas): no OpenCode button, runs as a job in the container after the estimate | add-comment-analysis |
+| a new web page for improving one rule; button "Improve" in `Components/Pages/Train.razor` | "Train · Regel verbessern · «Improve»" and "Train · Regeln mit «Improve»" (web canvas) | add-rule-improve |
+
 ## 9. Designs and screenshots
 
 Designs and screenshots use synthetic data only (CLAUDE.md). New screens are designed on the canvas first, with
 realistic synthetic content, then built.
+
+So that design and software do not drift apart, the canvases say what is real:
+
+- Every board title ends in "umgesetzt" (built) or "geplant" with the change that builds it. A pull request that builds
+  a planned board changes its title to "umgesetzt" and moves its line in section 7 from "Planned screens" to the table
+  of its client.
+- The page "5 · Ist-Stand" of the Fat Client canvas and the page "Ist-Stand" of the web canvas show the screenshots of
+  [`docs/manual/images`](../manual/images/), rendered from the real views. Where a board and a screenshot differ, the
+  screenshot is the state of the software and the board is the target.
+- The board "Lernen · zwei Wege (Entscheidung 118)" on the page "4 · Night Ops" lists every learning button, where it is
+  and whether it is built.
