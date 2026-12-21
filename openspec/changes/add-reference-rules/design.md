@@ -30,6 +30,7 @@ The first is exact and may block a merge. The second varies from run to run, so 
 |---|---|---|
 | `DESIGN-001` One interface, one concern | diff; for an extended interface the whole file | judgement and reading the changed file |
 | `DESIGN-002` An interface does not show its technology | diff | plain judgement on one line |
+| `DESIGN-003` One class, one responsibility | diff; for an extended class the whole file | judgement where counting would be wrong |
 | `ERROR-001` A failure is not a result | diff | plain judgement, with an allowed look-alike |
 | `ARCH-001` One workflow per use case | a file named under Context | reading a file outside the change |
 

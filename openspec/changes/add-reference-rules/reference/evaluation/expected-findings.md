@@ -228,6 +228,93 @@ public interface IDbConnectionFactory
 }
 ```
 
+## DESIGN-003
+
+### bad: new class weighs and sends mail
+- expect: finding
+- line: 3
+- file: src/Demo/Devices/DeviceService.cs
+
+```csharp
+namespace Demo.Devices;
+
+public sealed class DeviceService(IDevicePort port) : IScale, IReportSender
+{
+    public Task<Weight> WeighAsync(CancellationToken token) => port.ReadWeightAsync(token);
+
+    public Task TareAsync(CancellationToken token) => port.SendAsync("T", token);
+
+    public async Task SendAsync(Report report, CancellationToken token)
+    {
+        using var client = new SmtpClient();
+        await client.SendMailAsync(report.ToMail(), token);
+    }
+}
+```
+
+### bad: class gets an interface of another task
+- expect: finding
+- line: 3
+- before: src/Demo/Devices/DeviceService.cs
+
+```csharp
+namespace Demo.Devices;
+
+public sealed class DeviceService(IDevicePort port) : IScale
+{
+    public Task<Weight> WeighAsync(CancellationToken token) => port.ReadWeightAsync(token);
+
+    public Task TareAsync(CancellationToken token) => port.SendAsync("T", token);
+}
+```
+
+- file: src/Demo/Devices/DeviceService.cs
+
+```csharp
+namespace Demo.Devices;
+
+public sealed class DeviceService(IDevicePort port) : IScale, IReportSender
+{
+    public Task<Weight> WeighAsync(CancellationToken token) => port.ReadWeightAsync(token);
+
+    public Task TareAsync(CancellationToken token) => port.SendAsync("T", token);
+
+    public async Task SendAsync(Report report, CancellationToken token)
+    {
+        using var client = new SmtpClient();
+        await client.SendMailAsync(report.ToMail(), token);
+    }
+}
+```
+
+### good: three interfaces, one task
+- expect: clean
+- file: src/Demo/Devices/WeightSeries.cs
+
+```csharp
+namespace Demo.Devices;
+
+public sealed class WeightSeries(IReadOnlyList<Weight> weights) : IReadOnlyList<Weight>, IEquatable<WeightSeries>, IFormattable
+{
+    public int Count => weights.Count;
+
+    public Weight this[int index] => weights[index];
+
+    public IEnumerator<Weight> GetEnumerator() => weights.GetEnumerator();
+
+    IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+
+    public bool Equals(WeightSeries? other) => other is not null && weights.SequenceEqual(other);
+
+    public override bool Equals(object? obj) => Equals(obj as WeightSeries);
+
+    public override int GetHashCode() => weights.Count;
+
+    public string ToString(string? format, IFormatProvider? provider) =>
+        string.Join("; ", weights.Select(w => w.ToString(format, provider)));
+}
+```
+
 ## ERROR-001
 
 ### bad: unreadable file becomes an empty list
