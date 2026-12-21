@@ -1,18 +1,23 @@
 # Tasks: change-finding-decision-area
 
-## 1. Rules in this review
-- [ ] 1.1 `ReviewWorkflow`: short line with numbers and groups per outcome (D2). Verify: `ReviewWorkflowTests` with all four outcomes, without failed rules, and a review without recorded rules.
-- [ ] 1.2 `FindingQueueView`: closed line below the title, groups when opened, gone from the card (D1). Verify: `ReviewPagesTests` (line, groups, stays open on the next finding); manual check with 40 rules at the smallest window size.
+## 1. Core and command line
+- [ ] 1.1 `ReviewWorkflow`: short line with numbers and groups per outcome (D3). Verify: `ReviewWorkflowTests` with all four outcomes, without failed rules, and a review without recorded rules.
+- [ ] 1.2 `Missed` takes a comment and writes it into the feedback file; `yaar review missed --comment` (D4). Verify: tests of the file with and without comment, no name of a person in it; `ReviewCommand` test.
 
-## 2. Your decision
-- [ ] 2.1 Card with text field and ready-made reasons instead of the drop-down (D3). Verify: `ReviewPagesTests`: two lines stored, ready-made reason added to typed text, reason needed for the decision of someone else.
-- [ ] 2.2 Esc leaves the field, letters in the field are text (D3). Verify: manual check of P, F, S and C inside and outside the field.
-- [ ] 2.3 Text goes along to "Wrong" and back on Cancel (D4). Verify: `ReviewPagesTests`.
-- [ ] 2.4 Line breaks in list, tooltip and note; one line in the log (D5). Verify: `ReviewPagesTests`.
+## 2. Page "Going through findings"
+- [ ] 2.1 One field "Your comment" for Post, Wrong and Skip; drop-down and second card removed (D2). Verify: `ReviewPagesTests`: two lines stored, F without text stores nothing, F with text stores the case, comment needed for the decision of someone else.
+- [ ] 2.2 Keys: letters in the field are text, Esc leaves it, Ctrl+Enter stores as wrong (D2). Verify: manual check of P, F, S and C inside and outside the field.
+- [ ] 2.3 Bar of the pull request with rules and "Report a missed problem …", both as side panels (D1, D3, D4). Verify: `ReviewPagesTests`; manual check with 40 rules at the smallest window size.
+- [ ] 2.4 Fold-outs "Comment as it will appear in the pull request" and "Markdown source" removed (D5). Verify: test that shown message and fix equal those of the posted comment.
+- [ ] 2.5 Line breaks in list, tooltip and note; one line in the log (D6). Verify: `ReviewPagesTests`.
 
-## 3. YAAR Web
-- [ ] 3.1 Text areas for the reason, line breaks shown (new decision and "Change decision"). Verify: `ReviewTests` in `Yaar.Web.EndToEnd` with a reason of two lines.
+## 3. Open pull requests
+- [ ] 3.1 "Report a missed problem …" on reviewed pull requests, also without findings; not on pull requests without a review (D4). Verify: `ReviewPagesTests`.
 
-## 4. Look and docs
-- [ ] 4.1 UI guideline: only existing tokens and components. Verify: `DesignGuidelineTests`.
-- [ ] 4.2 Manual chapters 8 (going through findings) and 16 (YAAR Web). Verify: `build/check-docs.py`, `ManualTests`; screenshots come from the workflow after the merge.
+## 4. YAAR Web
+- [ ] 4.1 One text area per finding for all decisions, line breaks shown. Verify: `ReviewTests` in `Yaar.Web.EndToEnd` with a comment of two lines.
+- [ ] 4.2 Missed problem with comment, also for a review without findings. Verify: `ReviewTests` in `Yaar.Web.EndToEnd`.
+
+## 5. Look and docs
+- [ ] 5.1 UI guideline: only existing tokens and components. Verify: `DesignGuidelineTests`.
+- [ ] 5.2 Manual chapters 7, 8, 13 and 16, among them "Why a finding is wrong". Verify: `build/check-docs.py`, `ManualTests`; screenshots come from the workflow after the merge.

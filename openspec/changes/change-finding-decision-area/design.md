@@ -1,40 +1,57 @@
 # Design: change-finding-decision-area
 
-## D1 Three levels, three places
-| Belongs to | Shown | Where |
+## D1 The page
+```
+← To do                                                             Run again
+#42 Add order worker · Demo Author · feature
+Rules in this review: 1 with findings · 1 nothing found   [Show]   [Report a missed problem …]
+--------------------------------------------------------------------------------
+list of findings | DEMO-003 Dispose disposable fields · major · L3   ‹ Previous  Next ›
+                 | src/Shop/InvoiceExport.cs:5     [Rule in the wiki] [Open PR #42]
+                 | message, fix, code
+                 |
+                 | Your comment
+                 | [ free text, full width                                       ]
+                 | Kept with your decision, never posted in the pull request. Needed for
+                 | Wrong: there it goes into the test case for the gym.
+                 | [Post as comment (P)] [Wrong (false positive) (F)] [Skip (S)]
+```
+Above the line: the pull request. Below: the finding. The bar follows the pull request of the chosen finding.
+
+## D2 One field, three decisions
+| Decision | Comment | Goes to |
 |---|---|---|
-| the review of the pull request | "Rules in this review" | closed `Expander` below the page title, over the full width |
-| the finding | rule, place, message, fix, code, comment preview | card on the right, as today without the rules |
-| the user | text and buttons | card "Your decision" below the finding |
+| Post | optional | decision |
+| Skip | optional | decision |
+| Wrong | needed | decision and test case in the rule repository |
+| any change of someone else's decision | needed | decision, as today |
 
-The line follows the pull request of the chosen finding. It keeps open or closed while the user moves between findings, and
-starts closed. The page height stays bound to the window; the opened groups scroll on their own (at most 200 px), so list
-and finding stay usable.
+- F with an empty field: nothing is stored, the focus goes into the field, and below it stands "Say why the finding is wrong: the
+  gym and the AI assistant use it to improve the rule." Ctrl+Enter in the field then stores it as wrong.
+- Letters in the field are text. Esc gives the focus back to the page and keeps the text, then P, F and S work.
+- The text is cleared after a decision. Choosing another finding with text in the field keeps it for its finding until the page is left.
+- "Change decision (C)" shows only for a decided finding, in place of the three buttons.
+- The hint stays visible: text for Wrong can be read by everyone with access to the rule repository.
+- The ready-made reasons ("Correct and important", "Correct, but not worth a comment") are not replaced: Post and Skip say the
+  same. Reasons already stored stay readable.
 
-## D2 Rules by outcome
-`ReviewWorkflow` returns the groups (outcome, rule ids, number of findings per rule) next to the short line; the view only
-shows them. Order: findings, failed, nothing found, no matching file. "Failed" comes second because it needs attention: such a
-rule did not check anything. Groups without a rule are left out, in the line too.
+## D3 Rules in this review
+`ReviewWorkflow` returns the groups (outcome, rule ids, findings per rule) next to the short line. "Show" opens a side panel as on
+"Last run", so the finding does not move. Order: findings, failed, nothing found, no matching file. "Failed" comes second: such a
+rule did not check anything. Outcomes without a rule are left out.
 
-## D3 Card "Your decision"
-```
-Your decision
-Comment (optional) – kept with your decision, not posted in the pull request
-[ free text, full width, at least 72 px, grows to 200 px, then scrolls     ]
-[Correct and important] [Correct, but not worth a comment]
-[Post as comment (P)] [Wrong (false positive) … (F)] [Skip (S)] [Change decision (C)]
-```
-- The text field is the same kind as "Why is this finding wrong?": Enter makes a new line.
-- A ready-made reason fills an empty field and is added as a new line to a text; it never replaces typed text.
-- P / F / S work as before while the focus is outside the field. Esc in the field gives the focus back to the page, so a
-  decision by key needs no mouse; the text stays.
-- When the decision of someone else is changed, the label is "Reason (needed to change the decision of …)" as today.
-- "Decisions are shared with the team" is why the hint does not say "only you see it".
+## D4 Report a missed problem
+A side panel with rule, file, line (optional) and "What did the rule miss?". The rule is chosen from the rules of the review, so no id
+has to be typed; the file is typed or pasted. The comment is needed, for the same reason as for Wrong. The file under
+`evaluation/feedback/<rule>/` holds it like the comment of a false positive; without the name of the person.
 
-## D4 Text carried over to "Wrong"
-"Wrong …" puts the text of the field into "Why is this finding wrong?" and the focus at its end. Cancel (Esc) puts the text, with
-what was changed, back into the field. Saving clears both. Choosing another finding keeps today's behaviour.
+Two ways lead there: the bar of the page, and "Report a missed problem …" on the row of a reviewed pull request in "Open pull
+requests" – the way for pull requests without findings. On the command line `yaar review missed` takes `--comment`, optional, so
+existing scripts go on.
 
-## D5 Line breaks
-A reason may now have several lines. The list, tooltips and "Skipped by you on …: …" show it with its lines; the log file writes it
-on one line, so one decision stays one log entry.
+## D5 The finding as it will be posted
+Message and fix are already rendered the same way as the comment. The line "The rule is in observe: it posts only when you decide
+so." stays. A test compares the shown message and fix with the posted comment, so they cannot drift apart unnoticed.
+
+## D6 Line breaks
+List, tooltips and "Skipped by you on …" show a comment with its lines; the log file writes it on one line, one entry per decision.

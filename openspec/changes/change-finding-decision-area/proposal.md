@@ -1,30 +1,37 @@
 # Proposal: change-finding-decision-area
 
 ## Why
-Owner test 2026-12-21, page "Going through findings":
+Owner test 2026-12-21, page "Going through findings": too many fields and fold-outs, each for another case.
 
-- The only field in sight, "Reason to post or skip (optional)", is a narrow drop-down. It looks like the place for the
-  comment on a wrong finding, and nobody sees that it takes free text. The large field "Why is this finding wrong?" exists,
-  but appears only after a click on "Wrong (false positive) …".
-- "Rules in this review" stands inside the card of the chosen finding, between its buttons and its message. It belongs to the
-  whole review of the pull request, but reads as if it were part of the finding. With 40 and more rules it is a block of six
-  lines that pushes the finding down.
+- **Two fields for one thing.** "Reason to post or skip" is a narrow drop-down; the comment on a wrong finding goes into another,
+  large field that appears only after "Wrong (false positive) …". The user looked for one place to write a comment that the gym
+  can use, and took the drop-down for it.
+- **Things of the pull request stand at the finding.** "Rules in this review" is inside the card of the finding, "Report a
+  missed problem" directly below its buttons. Both belong to the whole pull request, but read as part of the finding.
+- **A missed problem cannot be reported where it matters most:** the form needs a finding on the page, so a pull request
+  without findings has none. It also takes no comment, so the gym does not learn what was missed.
+- **The same text twice.** Message and fix stand above the code and again in the fold-out "Comment as it will appear in the
+  pull request", with a third fold-out "Markdown source" inside.
 
 ## What Changes
-- **Rules in this review** leaves the card of the finding. It becomes one closed line below the title of the pull request,
-  above the list and the finding, with the numbers only: "Rules in this review: 9 with findings · 14 nothing found ·
-  1 failed · 20 no matching file". Opened, it shows the rules in one group per outcome.
-- **Your decision**: a card of its own below the finding, apart from what the model wrote. It holds a free text field over the
-  full width, several lines high, and the buttons.
-- **The two ready-made reasons** of the drop-down stay as small buttons that fill the field; the drop-down is gone.
-- **Text typed first is not lost**: "Wrong (false positive) …" takes what is in the field over into "Why is this finding wrong?".
-- The field says where the text goes: it is kept with the decision and is not posted in the pull request.
-- **YAAR Web**: the one-line reason fields of a finding become text areas of several lines.
+- **One comment field for every decision**: free text, several lines, full width, always there. Post, Wrong and Skip use the same
+  text. The drop-down with its ready-made reasons and the second card "Why is this finding wrong?" are gone.
+- **Wrong needs the text**: with text it is stored at once; with an empty field the focus goes there and the page says why.
+- **A bar for the pull request** below the title: "Rules in this review" as numbers and "Report a missed problem …". Nothing of the
+  pull request stands at the finding any more.
+- **Missed problem with a comment and without findings**: the form asks what the rule missed, and opens also from "Open pull
+  requests" for a reviewed pull request without findings.
+- **The finding once**: message, fix and code. The two fold-outs are gone; the finding is shown as it will be posted.
+- **YAAR Web** the same way: one text area per finding for all decisions, a comment for a missed problem.
+
+After that the finding has no drop-down and no fold-out.
 
 ## Impact
 - Capabilities `manager-review`, `web-client`.
-- Code: `Yaar.Application` (`ReviewWorkflow.RulesInReview`), `Yaar.Manager.Core` (`FindingQueueViewModel`), `Yaar.Manager`
-  (`FindingQueueView`), `Yaar.Web` (`Findings.razor`).
-- Screen: changes `Views/FindingQueueView.xaml`, board "PRDetail"; no new screen, no new token.
-- Data: none. The reason is already a text without a format; line breaks are kept.
-- Not part: what is stored for a wrong finding, and the text of the posted comment.
+- Code: `Yaar.Application` (`ReviewWorkflow`, `ReviewService.Missed`, `ProjectWorkspace.Missed`), `Yaar.Manager.Core`
+  (`FindingQueueViewModel`, open pull requests), `Yaar.Manager` (`FindingQueueView`, open pull requests), `Yaar.Web`
+  (`Findings.razor`), `Yaar.Cli` (`review missed --comment`).
+- Screen: changes `Views/FindingQueueView.xaml` (board "PRDetail") and the page "Open pull requests"; no new token.
+- Data: the comment of a missed problem goes into its file under `evaluation/feedback/`, as for a false positive. Existing files
+  and decisions stay as they are.
+- Not part: the text of the posted comment.

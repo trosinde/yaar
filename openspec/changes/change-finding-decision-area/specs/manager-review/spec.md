@@ -1,22 +1,68 @@
 ## MODIFIED Requirements
 
+### Requirement: Going through findings
+The queue SHALL show the undecided findings one at a time, most severe first, with pull request, rule, status, file and
+line, message and fix as they will be posted, and the code around the line. The finding SHALL have no drop-down and no
+fold-out. "Post" (P), "Wrong" (F) and "Skip" (S) SHALL decide and go to the next finding; "Back" (K) SHALL return to the
+previous one.
+
+#### Scenario: Post
+- **WHEN** the user presses P on a finding of an unchanged pull request
+- **THEN** the comment is posted under the user's account, the decision is stored and the next finding is shown
+
+#### Scenario: Wrong
+- **WHEN** the user has written a comment and presses F outside the field
+- **THEN** the finding becomes a good test case of its rule, the decision is stored and "Measure <rule> again now" is
+  offered
+
+### Requirement: Comment on a false positive
+"Wrong (false positive)" SHALL need the text of the comment field and SHALL store it with the finding as a good case in the rule
+repository. The manager SHALL bring it to the rule branch in the background and SHALL say how that ended. The name of the person
+SHALL NOT be stored.
+
+#### Scenario: Wrong with a comment
+- **WHEN** the user writes "The caller logs it." and clicks "Wrong (false positive)"
+- **THEN** `evaluation/feedback/<rule>/` has a file with the finding and the comment, and the next finding is shown at once
+
+#### Scenario: No comment
+- **WHEN** the field is empty and the user presses F
+- **THEN** nothing is stored, the focus is in the field and the page says "Say why the finding is wrong: the gym and the AI
+  assistant use it to improve the rule."
+
+#### Scenario: Not published
+- **WHEN** the rule folder has no remote or the push is refused
+- **THEN** the page says why; the file stays in the rule folder and goes with the next one
+
+### Requirement: Missed problem
+"Report a missed problem …" SHALL belong to the pull request, not to a finding. It SHALL ask for a rule of the review, a file, an
+optional line and what the rule missed, and SHALL add a bad test case with that comment (as `yaar review missed`). It SHALL be
+offered on the page of the findings and for every reviewed pull request in "Open pull requests", also without findings.
+
+#### Scenario: Missed problem
+- **WHEN** the user reports DEMO-001 at OrderWorker.cs line 11 of pull request 42 with "The exception is swallowed."
+- **THEN** a bad case "bad: missed in pull request 42 …" with the comment is added to the rule
+
+#### Scenario: Pull request without findings
+- **WHEN** the review of pull request 43 found nothing and the user chooses "Report a missed problem …" on its row
+- **THEN** the same form opens for pull request 43
+
+#### Scenario: No comment
+- **WHEN** the field "What did the rule miss?" is empty
+- **THEN** "Add bad case" is disabled
+
 ### Requirement: Rules in this review
-The finding queue SHALL show for the pull request of the chosen finding what the rules of the review did, outside the card of
-the finding, as one closed line below the title of the pull request with the number of rules per outcome. Opened, it SHALL list
-the rules in groups: with findings, failed, nothing found, no matching file. Outcomes without a rule SHALL be left out.
+The finding queue SHALL show for the pull request of the chosen finding what the rules of the review did, outside the
+finding, as one line below the title of the pull request with the number of rules per outcome. "Show" SHALL list the rules in
+groups: with findings, failed, nothing found, no matching file. Outcomes without a rule SHALL be left out.
 
 #### Scenario: Three rules
 - **WHEN** a review of pull request 42 ran DEMO-001 with 2 findings, DEMO-003 without a finding and DEMO-004 without a matching file
 - **THEN** the page shows "Rules in this review: 1 with findings · 1 nothing found · 1 no matching file" below the title, and
-  nothing about the other rules in the card of the finding
+  the finding shows nothing about the other rules
 
 #### Scenario: Opened
-- **WHEN** the user opens the line
+- **WHEN** the user clicks "Show"
 - **THEN** DEMO-001 stands under "With findings" with "2 findings", DEMO-003 under "Nothing found" and DEMO-004 under "No matching file"
-
-#### Scenario: Next finding
-- **WHEN** the line is open and the user goes to the next finding of the same pull request
-- **THEN** the line stays open and unchanged
 
 #### Scenario: Older review
 - **WHEN** the review was saved before the rules of a review were recorded
@@ -24,32 +70,15 @@ the rules in groups: with findings, failed, nothing found, no matching file. Out
 
 ## ADDED Requirements
 
-### Requirement: Own area for the decision
-The finding queue SHALL show the decision in a card "Your decision" of its own below the finding, with a free text field of several
-lines over the full width and the buttons. The field SHALL say that the text is kept with the decision and is not posted in the
-pull request. "Correct and important" and "Correct, but not worth a comment" SHALL be buttons that add their text to the field and
-never replace typed text.
+### Requirement: One comment field for every decision
+The finding queue SHALL have one free text field "Your comment" of several lines over the full width, always shown, for Post, Wrong
+and Skip. It SHALL be optional for Post and Skip. The page SHALL say that the text is never posted in the pull request, and
+that for Wrong it goes into the test case.
 
-#### Scenario: Several lines
-- **WHEN** the user types two lines and presses "Skip"
+#### Scenario: Skip with two lines
+- **WHEN** the user types two lines and clicks "Skip"
 - **THEN** the decision is stored with both lines, and nothing is posted
-
-#### Scenario: Ready-made reason after typed text
-- **WHEN** the field holds "Same as in the import." and the user clicks "Correct and important"
-- **THEN** the field holds both, each on its own line
 
 #### Scenario: Keys
 - **WHEN** the user types "p" in the field, then presses Esc and P
 - **THEN** the first p is text, and the finding is posted only by the second one
-
-### Requirement: Typed text goes along to Wrong
-"Wrong (false positive) …" SHALL take the text of the decision field over into "Why is this finding wrong?", and Cancel SHALL bring it
-back.
-
-#### Scenario: Typed first, then Wrong
-- **WHEN** the user types "The caller logs it." and then clicks "Wrong (false positive) …"
-- **THEN** "Why is this finding wrong?" holds "The caller logs it." and "Save as false positive" is enabled
-
-#### Scenario: Cancel
-- **WHEN** the user cancels
-- **THEN** nothing is stored, and the decision field holds the text again
