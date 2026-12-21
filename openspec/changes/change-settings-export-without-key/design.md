@@ -17,7 +17,7 @@ along or protects the folder). Changes to preview, posting, automation or key st
 ## Decisions
 
 ### D1 The key decides, there is no second choice
-`SettingsExportOptions(bool IncludeApiKey, string? Password)`: `NoExpiry` goes away. With `IncludeApiKey` the password is
+`SettingsExportOptions(string? Password = null, bool IncludeApiKey = false)`: `NoExpiry` goes away. With `IncludeApiKey` the password is
 required and checked as today (`MinPasswordLength`), the expiry is `now + Validity`. Without it a password is refused
 (`ArgumentException`, so no client can write a password-protected file without key by mistake) and the expiry is `null`.
 Alternative "optional password without key" was left out (Non-Goals).

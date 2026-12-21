@@ -57,7 +57,7 @@ internal static class CommandLine
                 yaar review false-positive <root> --repo <url> --pr <id> --finding <n> [--reason "<why it is wrong>"]
                 yaar review show --repo <url> --pr <id> [--finding <n>[,<n>]] [--context <lines>]
                 yaar review missed <root> --repo <url> --pr <id> --rule <id> --file <path> [--line <n>]
-                yaar settings export <file> [--include-api-key | --no-expiry]   (encrypted; asks for a password; valid for 24 hours)
+                yaar settings export <file> [--include-api-key]   (with the API key: asks for a password, valid for 24 hours; without: neither)
                 yaar settings import <file> [--dry-run] [--overwrite] [--delete-after]   (new entries; --overwrite also changed ones)
                 yaar stats collect [<root>]   (usage records of reviews into the rule repository's branch yaar-stats)
                 yaar stats show <root> [--since <yyyy-MM-dd>] [--json]   (per rule: applicable, findings, tokens, cost)

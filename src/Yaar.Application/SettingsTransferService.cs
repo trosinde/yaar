@@ -8,10 +8,11 @@ using Yaar.Core.Transfer;
 
 namespace Yaar.Application;
 
-/// <summary>Options of an export.</summary>
-/// <param name="IncludeApiKey">The API key travels too; then the file always expires after 24 hours.</param>
-/// <param name="NoExpiry">A backup without expiry; only without the API key.</param>
-public sealed record SettingsExportOptions(string Password, bool IncludeApiKey = false, bool NoExpiry = false);
+/// <summary>Options of an export (change change-settings-export-without-key, design D1): the API key decides. With it the
+/// file needs a password and expires after 24 hours; without it the file has neither.</summary>
+/// <param name="Password">Required with the API key, refused without it.</param>
+/// <param name="IncludeApiKey">The API key travels too.</param>
+public sealed record SettingsExportOptions(string? Password = null, bool IncludeApiKey = false);
 
 /// <summary>What was exported. <paramref name="LeftOut"/> names projects that stayed behind, with the reason.</summary>
 public sealed record SettingsExported(string File, DateTimeOffset? Expires, int Entries, bool WithApiKey, IReadOnlyList<string> LeftOut);
@@ -46,8 +47,9 @@ public sealed class SettingsImportPlan
 public sealed record SettingsImported(IReadOnlyList<string> Imported, IReadOnlyList<string> Open, bool FileDeleted);
 
 /// <summary>Export and import of the settings of this user (change add-settings-transfer, decision 88): projects, model
-/// source, prices, automation, review filters, reviewer groups and posting, encrypted with a password; the API key only on
-/// request; never the GitHub Copilot sign-in, tokens or folders. Manager and command line use the same service.</summary>
+/// source, prices, automation, review filters, reviewer groups and posting in one encrypted file; the API key only on
+/// request, and only then with a password and an expiry of 24 hours (change change-settings-export-without-key); never the
+/// GitHub Copilot sign-in, tokens or folders. Manager and command line use the same service.</summary>
 public sealed class SettingsTransferService
 {
     private static readonly JsonSerializerOptions _indented = new() { WriteIndented = true };
@@ -91,10 +93,13 @@ public sealed class SettingsTransferService
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(file);
         ArgumentNullException.ThrowIfNull(options);
-        SettingsFile.CheckPassword(options.Password);
-        if (options is { IncludeApiKey: true, NoExpiry: true })
+        if (options.IncludeApiKey)
         {
-            throw new ArgumentException("A file with the API key always expires after 24 hours.", nameof(options));
+            SettingsFile.CheckPassword(options.Password ?? "");
+        }
+        else if (options.Password is not null)
+        {
+            throw new ArgumentException("A file without the API key has no password.", nameof(options));
         }
 
         var leftOut = new List<string>();
@@ -105,7 +110,7 @@ public sealed class SettingsTransferService
         }
 
         var now = _time.GetUtcNow();
-        DateTimeOffset? expires = options.NoExpiry ? null : now + SettingsFile.Validity;
+        DateTimeOffset? expires = options.IncludeApiKey ? now + SettingsFile.Validity : null;
         var plain = JsonSerializer.SerializeToUtf8Bytes(content, TransferContent.Json);
         try
         {
@@ -128,12 +133,13 @@ public sealed class SettingsTransferService
     }
 
     /// <summary>Decrypts a file and compares it with this computer. Writes nothing; deletes an expired file as
-    /// <see cref="Check"/> does.</summary>
-    public SettingsImportPlan Open(string file, string password, bool deleteExpired = true)
+    /// <see cref="Check"/> does. <paramref name="password"/> is needed only when <see cref="SettingsFileHeader.HasPassword"/>;
+    /// for a file without password it is ignored.</summary>
+    public SettingsImportPlan Open(string file, string? password = null, bool deleteExpired = true)
     {
         var bytes = ReadFile(file);
         var header = Checked(file, bytes, deleteExpired);
-        var plain = SettingsFile.Read(bytes, password, _time.GetUtcNow());
+        var plain = SettingsFile.Read(bytes, header.HasPassword ? password ?? "" : null, _time.GetUtcNow());
         TransferContent content;
         try
         {
@@ -148,9 +154,9 @@ public sealed class SettingsTransferService
             CryptographicOperations.ZeroMemory(plain);
         }
 
-        if (content.ApiKey is not null && (header.Expires is null || header.Expires > header.Created + SettingsFile.Validity))
+        if (content.ApiKey is not null && (!header.HasPassword || header.Expires is null || header.Expires > header.Created + SettingsFile.Validity))
         {
-            throw new SettingsFileException(SettingsFileProblem.NotAllowed, "This file holds an API key and is valid for more than 24 hours; YAAR does not import it.");
+            throw new SettingsFileException(SettingsFileProblem.NotAllowed, "This file holds an API key without the protection YAAR requires; YAAR does not import it.");
         }
 
         return new SettingsImportPlan(file, header, content, Compare(content, Current([])));

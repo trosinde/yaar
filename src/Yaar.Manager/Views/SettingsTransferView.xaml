@@ -6,26 +6,26 @@
   <!-- Settings › Export and import (change add-settings-transfer, decision 88). -->
   <StackPanel>
     <TextBlock Style="{StaticResource Lead}" TextWrapping="Wrap" MaxWidth="680" HorizontalAlignment="Left" Margin="0,0,0,12"
-               Text="Take your settings to another computer, or keep them for a new installation: projects, model source, prices, automation, filters and posting in one encrypted file. The GitHub Copilot sign-in and access tokens never travel." />
+               Text="Take your settings to another computer, or keep them for a new installation: projects, model source, prices, automation, filters and posting in one file. The API key only on request, then with a password and for 24 hours. The GitHub Copilot sign-in and access tokens never travel." />
 
     <Border Style="{StaticResource Card}" Margin="0,0,0,14">
       <StackPanel>
         <TextBlock Style="{StaticResource SectionTitle}" Text="Export" Margin="0,0,0,8" />
         <CheckBox Content="Include API key" IsChecked="{Binding IncludeKey, Mode=TwoWay}" IsEnabled="{Binding HasApiKey}" />
         <TextBlock Style="{StaticResource Subtle}" FontSize="12" Text="{Binding KeyNote}" TextWrapping="Wrap" Margin="26,2,0,8" />
-        <CheckBox Content="No expiry (backup)" IsChecked="{Binding NoExpiry, Mode=TwoWay}" IsEnabled="{Binding CanBeBackup}" />
-        <TextBlock Style="{StaticResource Subtle}" FontSize="12" TextWrapping="Wrap" Margin="26,2,0,8"
-                   Text="Without it YAAR imports the file for 24 hours only and deletes it after that when somebody tries." />
-        <TextBlock Style="{StaticResource Label}" Text="Password (at least 12 characters)" Margin="0,4,0,4" />
-        <StackPanel Orientation="Horizontal">
-          <PasswordBox x:Name="ExportBox" Width="260" PasswordChanged="OnPasswordChanged" AutomationProperties.Name="Password" />
-          <Button Content="Generate password" Command="{Binding GenerateCommand}" Margin="8,0,0,0" ToolTip="A random password of 20 characters, shown below so you can keep it" />
-        </StackPanel>
-        <TextBlock Style="{StaticResource Label}" Text="Repeat the password" Margin="0,8,0,4" />
-        <PasswordBox x:Name="RepeatBox" Width="260" HorizontalAlignment="Left" PasswordChanged="OnRepeatChanged" AutomationProperties.Name="Repeat the password" />
-        <StackPanel Orientation="Horizontal" Margin="0,8,0,0" Visibility="{Binding Generated, Converter={StaticResource Visible}}">
-          <TextBlock Text="{Binding Generated}" FontFamily="{StaticResource MonoFont}" VerticalAlignment="Center" />
-          <Button Style="{StaticResource Link}" Content="Copy" Command="{Binding CopyCommand}" Margin="8,0,0,0" VerticalAlignment="Center" />
+        <!-- A password only with the API key (change change-settings-export-without-key, design D4). -->
+        <StackPanel Visibility="{Binding IncludeKey, Converter={StaticResource Visible}}">
+          <TextBlock Style="{StaticResource Label}" Text="Password (at least 12 characters)" Margin="0,4,0,4" />
+          <StackPanel Orientation="Horizontal">
+            <PasswordBox x:Name="ExportBox" Width="260" PasswordChanged="OnPasswordChanged" AutomationProperties.Name="Password" />
+            <Button Content="Generate password" Command="{Binding GenerateCommand}" Margin="8,0,0,0" ToolTip="A random password of 20 characters, shown below so you can keep it" />
+          </StackPanel>
+          <TextBlock Style="{StaticResource Label}" Text="Repeat the password" Margin="0,8,0,4" />
+          <PasswordBox x:Name="RepeatBox" Width="260" HorizontalAlignment="Left" PasswordChanged="OnRepeatChanged" AutomationProperties.Name="Repeat the password" />
+          <StackPanel Orientation="Horizontal" Margin="0,8,0,0" Visibility="{Binding Generated, Converter={StaticResource Visible}}">
+            <TextBlock Text="{Binding Generated}" FontFamily="{StaticResource MonoFont}" VerticalAlignment="Center" />
+            <Button Style="{StaticResource Link}" Content="Copy" Command="{Binding CopyCommand}" Margin="8,0,0,0" VerticalAlignment="Center" />
+          </StackPanel>
         </StackPanel>
         <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
           <Button Style="{StaticResource Primary}" Content="Export settings…" Command="{Binding ExportCommand}" />

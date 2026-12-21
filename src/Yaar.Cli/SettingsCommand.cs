@@ -5,7 +5,8 @@ using Yaar.Application;
 namespace Yaar.Cli;
 
 /// <summary><c>yaar settings export</c> and <c>import</c> (change add-settings-transfer): the same service as Settings ›
-/// "Export and import" of the manager. The password is asked for hidden or read from standard input, never an argument.</summary>
+/// "Export and import" of the manager. A password only with the API key (change change-settings-export-without-key); it is
+/// asked for hidden or read from standard input, never an argument.</summary>
 internal static class SettingsCommand
 {
     private static readonly string[] _exportFlags = ["--include-api-key", "--no-expiry"];
@@ -73,14 +74,25 @@ internal static class SettingsCommand
             return 1;
         }
 
-        var secret = password("Password (at least 12 characters): ", output) ?? "";
-        if (confirm && password("Repeat the password: ", output) != secret)
+        if (flags.Contains("--no-expiry"))
         {
-            output.WriteLine("error: the two passwords differ");
-            return 1;
+            // Kept for scripts of the earlier version (design D5).
+            output.WriteLine("--no-expiry is no longer needed: files without the API key never expire.");
         }
 
-        var done = transfer.Export(file, new SettingsExportOptions(secret, flags.Contains("--include-api-key"), flags.Contains("--no-expiry")));
+        var withKey = flags.Contains("--include-api-key");
+        string? secret = null;
+        if (withKey)
+        {
+            secret = password("Password (at least 12 characters): ", output) ?? "";
+            if (confirm && password("Repeat the password: ", output) != secret)
+            {
+                output.WriteLine("error: the two passwords differ");
+                return 1;
+            }
+        }
+
+        var done = transfer.Export(file, new SettingsExportOptions(secret, withKey));
         output.WriteLine(string.Create(CultureInfo.InvariantCulture,
             $"Saved: {done.File} ({done.Entries} entries, API key {(done.WithApiKey ? "included" : "not included")}, {(done.Expires is { } expires ? "valid until " + Local(expires) : "no expiry")})"));
         foreach (var left in done.LeftOut)
@@ -88,15 +100,20 @@ internal static class SettingsCommand
             output.WriteLine("  left out: " + left);
         }
 
-        output.WriteLine("YAAR cannot recover the password.");
+        if (withKey)
+        {
+            output.WriteLine("YAAR cannot recover the password.");
+        }
+
         return 0;
     }
 
     private static int Import(string file, string[] flags, TextWriter output, SettingsTransferService transfer, Func<string, TextWriter, string?> password)
     {
         var dryRun = flags.Contains("--dry-run");
-        transfer.Check(file, deleteExpired: !dryRun);
-        var plan = transfer.Open(file, password("Password of the file: ", output) ?? "", deleteExpired: !dryRun);
+        var header = transfer.Check(file, deleteExpired: !dryRun);
+        var secret = header.HasPassword ? password("Password of the file: ", output) ?? "" : null;
+        var plan = transfer.Open(file, secret, deleteExpired: !dryRun);
         var chosen = plan.Entries.Where(e => e.ChosenAtFirst || (flags.Contains("--overwrite") && e is { Blocked: null, State: TransferState.Changed })).Select(e => e.Key).ToList();
         foreach (var entry in plan.Entries)
         {
