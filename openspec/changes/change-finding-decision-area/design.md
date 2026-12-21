@@ -10,7 +10,7 @@ list of findings | DEMO-003 Dispose disposable fields · major · L3   ‹ Previ
                  | src/Shop/InvoiceExport.cs:5     [Rule in the wiki] [Open PR #42]
                  | message, fix, code
                  |
-                 | Your comment
+                 | Comment on your decision – Post, Wrong or Skip
                  | [ free text, full width                                       ]
                  | Kept with your decision, never posted in the pull request. Needed for
                  | Wrong: there it goes into the test case for the gym.
@@ -26,6 +26,8 @@ Above the line: the pull request. Below: the finding. The bar follows the pull r
 | Wrong | needed | decision and test case in the rule repository |
 | any change of someone else's decision | needed | decision, as today |
 
+- The name of the field names all three decisions, so nobody looks for another one. While the decision of someone else is changed,
+  "(needed to change the decision of …)" follows the name.
 - F with an empty field: nothing is stored, the focus goes into the field, and below it stands "Say why the finding is wrong: the
   gym and the AI assistant use it to improve the rule." Ctrl+Enter in the field then stores it as wrong.
 - Letters in the field are text. Esc gives the focus back to the page and keeps the text, then P, F and S work.

@@ -15,7 +15,7 @@ Owner test 2026-12-21, page "Going through findings": too many fields and fold-o
 
 ## What Changes
 - **One comment field for every decision**: free text, several lines, full width, always there. Post, Wrong and Skip use the same
-  text. The drop-down with its ready-made reasons and the second card "Why is this finding wrong?" are gone.
+  text, and its name says so: "Comment on your decision – Post, Wrong or Skip". The drop-down with its ready-made reasons and the second card "Why is this finding wrong?" are gone.
 - **Wrong needs the text**: with text it is stored at once; with an empty field the focus goes there and the page says why.
 - **A bar for the pull request** below the title: "Rules in this review" as numbers and "Report a missed problem …". Nothing of the
   pull request stands at the finding any more.

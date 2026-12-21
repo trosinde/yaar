@@ -71,9 +71,13 @@ groups: with findings, failed, nothing found, no matching file. Outcomes without
 ## ADDED Requirements
 
 ### Requirement: One comment field for every decision
-The finding queue SHALL have one free text field "Your comment" of several lines over the full width, always shown, for Post, Wrong
-and Skip. It SHALL be optional for Post and Skip. The page SHALL say that the text is never posted in the pull request, and
+The finding queue SHALL have one free text field of several lines over the full width, always shown, for Post, Wrong and Skip.
+It SHALL be named "Comment on your decision – Post, Wrong or Skip". It SHALL be optional for Post and Skip. The page SHALL say that the text is never posted in the pull request, and
 that for Wrong it goes into the test case.
+
+#### Scenario: Name of the field
+- **WHEN** a finding is shown
+- **THEN** "Comment on your decision – Post, Wrong or Skip" stands above the field, and the three buttons directly below it
 
 #### Scenario: Skip with two lines
 - **WHEN** the user types two lines and clicks "Skip"

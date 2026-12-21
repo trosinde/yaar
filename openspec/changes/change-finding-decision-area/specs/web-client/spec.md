@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: One comment per finding in the browser
-The findings page of YAAR Web SHALL offer one text area of several lines per finding for "Post", "Wrong (false positive)" and
+The findings page of YAAR Web SHALL offer one text area of several lines per finding, named "Comment on your decision – Post, Wrong or Skip", for "Post", "Wrong (false positive)" and
 "Skip", needed only for wrong and for changing the decision of someone else, and SHALL show a stored comment with its line breaks.
 
 #### Scenario: Comment with two lines

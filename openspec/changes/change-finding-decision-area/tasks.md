@@ -5,7 +5,7 @@
 - [ ] 1.2 `Missed` takes a comment and writes it into the feedback file; `yaar review missed --comment` (D4). Verify: tests of the file with and without comment, no name of a person in it; `ReviewCommand` test.
 
 ## 2. Page "Going through findings"
-- [ ] 2.1 One field "Your comment" for Post, Wrong and Skip; drop-down and second card removed (D2). Verify: `ReviewPagesTests`: two lines stored, F without text stores nothing, F with text stores the case, comment needed for the decision of someone else.
+- [ ] 2.1 One field "Comment on your decision – Post, Wrong or Skip"; drop-down and second card removed (D2). Verify: `ReviewPagesTests`: two lines stored, F without text stores nothing, F with text stores the case, comment needed for the decision of someone else.
 - [ ] 2.2 Keys: letters in the field are text, Esc leaves it, Ctrl+Enter stores as wrong (D2). Verify: manual check of P, F, S and C inside and outside the field.
 - [ ] 2.3 Bar of the pull request with rules and "Report a missed problem …", both as side panels (D1, D3, D4). Verify: `ReviewPagesTests`; manual check with 40 rules at the smallest window size.
 - [ ] 2.4 Fold-outs "Comment as it will appear in the pull request" and "Markdown source" removed (D5). Verify: test that shown message and fix equal those of the posted comment.
