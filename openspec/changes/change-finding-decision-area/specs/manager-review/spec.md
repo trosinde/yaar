@@ -72,7 +72,7 @@ groups: with findings, failed, nothing found, no matching file. Outcomes without
 
 ### Requirement: One comment field for every decision
 The finding queue SHALL have one free text field of several lines over the full width, always shown, for Post, Wrong and Skip.
-It SHALL be named "Comment on your decision – Post, Wrong or Skip". It SHALL be optional for Post and Skip. The page SHALL say that the text is never posted in the pull request, and
+It SHALL be named "Comment on your decision – Post, Wrong or Skip". It SHALL be optional for Post and Skip. The page SHALL say that the text is not posted in the pull request, and
 that for Wrong it goes into the test case.
 
 #### Scenario: Long comment
@@ -86,6 +86,10 @@ that for Wrong it goes into the test case.
 #### Scenario: Skip with two lines
 - **WHEN** the user types two lines and clicks "Skip"
 - **THEN** the decision is stored with both lines, and nothing is posted
+
+#### Scenario: Posted comment is withdrawn
+- **WHEN** the user presses "Change decision" on a posted finding
+- **THEN** the page says "This text goes into the pull request as the answer "Withdrawn: …" to the posted comment." instead
 
 #### Scenario: Keys
 - **WHEN** the user types "p" in the field, then presses Esc and P

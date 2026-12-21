@@ -12,7 +12,7 @@ list of findings | DEMO-003 Dispose disposable fields · major · L3   ‹ Previ
                  |
                  | Comment on your decision – Post, Wrong or Skip
                  | [ free text, full width                                       ]
-                 | Kept with your decision, never posted in the pull request. Needed for
+                 | Kept with your decision, not posted in the pull request. Needed for
                  | Wrong: there it goes into the test case for the gym.
                  | [Post as comment (P)] [Wrong (false positive) (F)] [Skip (S)]
 ```
@@ -32,6 +32,9 @@ Above the line: the pull request. Below: the finding. The bar follows the pull r
   No limit on the length of the text.
 - F with an empty field: nothing is stored, the focus goes into the field, and below it stands "Say why the finding is wrong: the
   gym and the AI assistant use it to improve the rule." Ctrl+Enter in the field then stores it as wrong.
+- **One case goes into the pull request**: changing a *posted* finding to Wrong or Skip answers the posted comment with "Withdrawn: <text of
+  the field>". While such a decision is changed, the hint says so instead: "This text goes into the pull request as the answer
+  "Withdrawn: …" to the posted comment." It is shown before the user types, in the colour of a warning.
 - Letters in the field are text. Esc gives the focus back to the page and keeps the text, then P, F and S work.
 - The text is cleared after a decision. Choosing another finding with text in the field keeps it for its finding until the page is left.
 - "Change decision (C)" shows only for a decided finding, in place of the three buttons.
@@ -83,6 +86,12 @@ for both comments (owner, 2026-12-21).
   opens links in the browser and shows the address in the tooltip.
 - YAAR Web renders on the server with Markdig, already used by the manager, HTML switched off, links with
   `rel="noopener noreferrer"`. The same limits come from one place in `Yaar.Application`.
+- **Editor in YAAR Web**: the text area gets the same buttons (Link, Bold, List, Code), the same keys (Ctrl+K, Ctrl+B, Ctrl+Enter for
+  Wrong, Enter in a list) and an address pasted over selected text becomes a link. It is a small script of our own,
+  `wwwroot/comment-editor.js`, without a package: AvalonEdit runs on Windows only, and a ready-made browser editor would bring a
+  large script from others into the server for four buttons. The one difference to the manager: the text is not coloured while typing.
+  The preview comes from the server, rendered by the same function as the stored comment, so both always look the same; the address
+  for it needs a signed-in member of the project and takes at most 20,000 characters. Without the script the text area works as before.
 - The hint of the field ends with "Improve in OpenCode follows links; the gym does not."
 
 ## D9 Who follows the links

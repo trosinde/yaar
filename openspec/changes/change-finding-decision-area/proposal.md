@@ -16,6 +16,8 @@ Owner test 2026-12-21, page "Going through findings": too many fields and fold-o
 ## What Changes
 - **One comment field for every decision**: free text, several lines, full width, always there. Post, Wrong and Skip use the same
   text, and its name says so: "Comment on your decision – Post, Wrong or Skip". The drop-down with its ready-made reasons and the second card "Why is this finding wrong?" are gone.
+- **The field says where the text goes**: not into the pull request – except when a posted comment is withdrawn, then the text is the
+  answer "Withdrawn: …" there, and the field says so before.
 - **Wrong needs the text**: with text it is stored at once; with an empty field the focus goes there and the page says why.
 - **A bar for the pull request** below the title: "Rules in this review" as numbers and "Report a missed problem …". Nothing of the
   pull request stands at the finding any more.
@@ -28,7 +30,7 @@ Owner test 2026-12-21, page "Going through findings": too many fields and fold-o
 - **The gym gets the comment with its lines.** Today the test case holds it pressed into one line, which would break lists and code.
 - **"Improve in OpenCode" follows the links** in these comments, above all to architecture documentation: the rule is sharpened or
   corrected from what stands there, and names the page as its source. Measuring in the gym does not: there the rule has to work without help.
-- **YAAR Web** the same way, with a plain text area that takes Markdown instead of the editor: one text area per finding for all decisions, a comment for a missed problem.
+- **YAAR Web** the same way, with the same buttons, keys and preview in the browser, only without colours while typing: one text area per finding for all decisions, a comment for a missed problem.
 
 After that the finding has no drop-down and no fold-out.
 

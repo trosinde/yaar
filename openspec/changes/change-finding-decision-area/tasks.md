@@ -18,6 +18,9 @@
 - [ ] 4.1 One text area per finding for all decisions, line breaks shown. Verify: `ReviewTests` in `Yaar.Web.EndToEnd` with a comment of two lines.
 - [ ] 4.2 Missed problem with comment, also for a review without findings. Verify: `ReviewTests` in `Yaar.Web.EndToEnd`.
 
+- [ ] 4.3 Hint for a posted comment that is withdrawn, in the manager and in YAAR Web (D2). Verify: `ReviewPagesTests`, `ReviewTests` in `Yaar.Web.EndToEnd`.
+- [ ] 4.4 Editor in the browser: `comment-editor.js` with buttons, keys and preview from the server (D7). Verify: `Yaar.Web.EndToEnd`: each button with and without a selection, pasted address, preview equals the stored comment, preview refused without a session, text area usable with JavaScript off; `WebDesignTests`.
+
 ## 5. Markdown in both comments
 - [ ] 5.1 Test case with a comment of several lines, written and read (D8). Verify: gym tests: list, code block, "## DEMO-002" and "- reason:" inside a comment, one line as before, existing files under `demo/`.
 - [ ] 5.2 Limits in one place: links `http`/`https` only, HTML as text, no pictures (D7). Verify: tests with `file:`, `javascript:`, HTML and a picture.
