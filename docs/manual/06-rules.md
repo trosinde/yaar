@@ -4,7 +4,7 @@
 
 **Train** › **Rules** lists the rules of the current project, sorted by category, with one button for the next step.
 
-![The page Rules: five demo rules with category, title, status, level, severity, test cases and the next step; Measure for DEMO-001 and Add cases for DEMO-002](images/rules.png)
+![The page Rules: five demo rules with category, title, status, level, severity, test cases and the next step; Measure for DEMO-001 and Add cases in OpenCode for DEMO-002](images/rules.png)
 
 Above the table: the branch and commit of the rule folder, new commits on the server, local commits not pushed, and
 the number of errors in rule files. The buttons:
@@ -36,9 +36,9 @@ sorts the table; the arrow shows the sorted column.
 
 | Next step | When | What happens |
 |---|---|---|
-| **Add cases** | a bad or a good test case is missing | opens OpenCode in the rule folder; the prompt is on the clipboard – paste it |
+| **Add cases in OpenCode** | a bad or a good test case is missing | opens OpenCode in the rule folder; the prompt is on the clipboard – paste it |
 | **Measure** | test cases complete, never measured | starts the measurement in the gym ([chapter 7](07-gym.md)) |
-| **Improve** | measured, no model passed | opens OpenCode with the prompt to improve the rule |
+| **Improve in OpenCode** | measured, no model passed | opens OpenCode with the prompt to improve the rule |
 | **Release** | draft with a passing model, or observe | opens the release panel |
 
 An observe rule that did well in enough reviews says **ready for released** below its status; the tooltip shows the numbers. In the rule

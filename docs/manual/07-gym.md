@@ -6,7 +6,7 @@ is it cheapest?** Language models do not answer the same way every time, so the 
 ## Test cases
 
 Each rule needs at least one **bad** case (the rule must find something) and one **good** case (the rule must stay
-quiet). The column "Cases" on the page Rules shows how many a rule has; **Add cases** opens OpenCode, which writes
+quiet). The column "Cases" on the page Rules shows how many a rule has; **Add cases in OpenCode** opens OpenCode, which writes
 them with you. You also get cases on the way:
 
 - a finding you mark **Wrong** in a review becomes a good case ([chapter 8](08-review.md#going-through-findings)),

@@ -8,7 +8,7 @@ install it, because OpenCode is a program of its own with its own updates and li
 1. Open <https://opencode.ai/download> and download OpenCode Desktop for Windows.
 2. Run its installer and start OpenCode once, so it can sign you in.
 
-Without OpenCode everything except "Add cases" and "Improve in OpenCode" works. If you install it later, the manager
+Without OpenCode everything except "Add cases in OpenCode" and "Improve in OpenCode" works. If you install it later, the manager
 finds it by itself (Settings › OpenCode).
 
 ## 2. Run the setup

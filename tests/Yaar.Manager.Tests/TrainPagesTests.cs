@@ -108,7 +108,7 @@ public sealed class TrainPagesTests : IDisposable
 
         Assert.Equal(5, page.Rows.Count);
         Assert.Equal("Measure", page.Rows.Single(r => r.Row.Id == "DEMO-001").ActionLabel);
-        Assert.Equal("Add cases", page.Rows.Single(r => r.Row.Id == "DEMO-002").ActionLabel);
+        Assert.Equal("Add cases in OpenCode", page.Rows.Single(r => r.Row.Id == "DEMO-002").ActionLabel);
         Assert.Equal("Release", page.Rows.Single(r => r.Row.Id == "DEMO-003").ActionLabel);
         Assert.False(page.Rows.Single(r => r.Row.Id == "DEMO-004").HasAction);
         Assert.StartsWith("rules on main · ", page.State, StringComparison.Ordinal);
