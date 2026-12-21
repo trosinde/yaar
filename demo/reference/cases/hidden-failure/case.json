@@ -1,0 +1,8 @@
+{
+  "rule": "ERROR-001",
+  "why": "The removed and the added lines stand side by side, so the rule sees that the failure got lost.",
+  "inDiff": [
+    "-            throw new OrdersUnavailableException(path, ex);",
+    "+            return [];"
+  ]
+}

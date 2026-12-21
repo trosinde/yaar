@@ -1,0 +1,19 @@
+{
+  "rule": "DESIGN-001",
+  "why": "Changed files that do not match applies_to stay out of the diff, but can be read.",
+  "inDiff": [
+    "SendReportAsync"
+  ],
+  "notInDiff": [
+    "SmtpClient",
+    "Release notes"
+  ],
+  "readable": {
+    "src/Demo/Devices/DeviceService.cs": [
+      "SmtpClient"
+    ],
+    "docs/notes.md": [
+      "Release notes"
+    ]
+  }
+}

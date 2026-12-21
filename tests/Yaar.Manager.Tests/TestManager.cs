@@ -169,7 +169,9 @@ internal sealed class TestManager : IDisposable
         }
 
         using var process = Process.Start(start)!;
+        var error = process.StandardError.ReadToEndAsync();
         var output = process.StandardOutput.ReadToEnd().Trim();
+        error.GetAwaiter().GetResult();
         process.WaitForExit();
         return output;
     }
@@ -252,8 +254,10 @@ internal sealed class TestManager : IDisposable
         }
 
         using var process = Process.Start(start)!;
-        process.StandardOutput.ReadToEnd();
+        // Both at the same time: git stops when nobody reads the one it writes to.
+        var output = process.StandardOutput.ReadToEndAsync();
         var error = process.StandardError.ReadToEnd();
+        output.GetAwaiter().GetResult();
         process.WaitForExit();
         Assert.True(process.ExitCode == 0, error);
     }

@@ -1,0 +1,7 @@
+{
+  "rule": "DESIGN-002",
+  "why": "One added line is enough for the rule.",
+  "inDiff": [
+    "+    Task<SqlDataReader> LoadOpenAsync"
+  ]
+}

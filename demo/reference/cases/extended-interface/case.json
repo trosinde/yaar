@@ -1,0 +1,23 @@
+{
+  "rule": "DESIGN-001",
+  "why": "The diff shows the added member and three lines around it. The other members come only through read_file, and so does a caller.",
+  "inDiff": [
+    "SendReportAsync",
+    "FirmwareVersion"
+  ],
+  "notInDiff": [
+    "WeighAsync",
+    "CalibrateAsync",
+    "WeighingPage"
+  ],
+  "readable": {
+    "src/Demo/Devices/IDeviceService.cs": [
+      "WeighAsync",
+      "CalibrateAsync",
+      "SendReportAsync"
+    ],
+    "src/Demo/Ui/WeighingPage.cs": [
+      "device.WeighAsync"
+    ]
+  }
+}

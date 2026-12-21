@@ -1,0 +1,18 @@
+{
+  "rule": "DESIGN-003",
+  "why": "The head of the class is in the diff, what the class does stands further down.",
+  "inDiff": [
+    "IScale, IReportSender"
+  ],
+  "notInDiff": [
+    "ReadWeightAsync",
+    "port.SendAsync"
+  ],
+  "readable": {
+    "src/Demo/Devices/DeviceService.cs": [
+      "ReadWeightAsync",
+      "port.SendAsync",
+      "IReportSender"
+    ]
+  }
+}
