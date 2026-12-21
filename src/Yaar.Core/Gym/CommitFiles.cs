@@ -9,7 +9,8 @@ public sealed class CommitFiles(GitRunner git, string repository, string commit)
 {
     private readonly ConcurrentDictionary<string, string?> _read = new(StringComparer.Ordinal);
 
-    /// <summary>Content of <paramref name="path"/> in the commit, or null when the commit has no such file.</summary>
+    /// <summary>Content of <paramref name="path"/> in the commit, or null when the commit has no such file. Of a PNG it is the
+    /// draw.io diagram in it as text, or a line that says there is none (change add-drawio-review).</summary>
     /// <exception cref="ArgumentException">The path leaves the repository.</exception>
     public string? Read(string path)
     {
@@ -21,8 +22,18 @@ public sealed class CommitFiles(GitRunner git, string repository, string commit)
 
         return _read.GetOrAdd(normalized, file =>
         {
+            if (DrawioPng.IsPicture(file))
+            {
+                return git.ReadBlob(repository, commit, file, DrawioPng.MaxBytes) is { } picture
+                    ? DrawioPng.Describe(picture) ?? DrawioPng.NoDiagram
+                    : null;
+            }
+
             var result = git.RunUntrimmed(repository, "cat-file", "blob", commit + ":" + file);
             return result.Succeeded ? result.Output : null;
         });
     }
+
+    /// <summary>The draw.io diagram of a PNG as text; null when the commit has no such file or the picture has no diagram.</summary>
+    public string? Diagram(string path) => Read(path) is { } text && text != DrawioPng.NoDiagram ? text : null;
 }

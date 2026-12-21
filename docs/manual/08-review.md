@@ -75,6 +75,26 @@ requests checked. **Full matrix** shows every pull request and every rule in one
 goes back. The command line also writes the overview as
 a page for the browser (`yaar review overview --open`).
 
+## Diagrams in PNG files
+
+A review also reads architecture diagrams, when the picture brings its diagram along. In draw.io choose **File › Export as ›
+PNG** and tick **Include a copy of my diagram**; a file saved as `.drawio.png` has it always.
+
+The rules then see what the diagram says, not how it looks: which shapes there are, which box they stand in, and what is
+connected with what, for example:
+
+```text
+page [Context]
+  box [Order Worker] in [Shop]
+  connection [Order Worker] -> [Billing Database]: writes
+```
+
+- Only changes of the content count. Moving a box or another colour changes nothing for the review.
+- The rule must apply to the picture: a rule without `applies_to` sees every file, one with `applies_to` needs a pattern such as
+  `docs/**/*.png`.
+- A finding in a diagram quotes the shape or connection. Its comment stands on the file in the pull request, not on a line.
+- A PNG without the diagram, such as a screenshot or a photo, cannot be read; YAAR does not guess from the picture.
+
 ## Going through findings
 
 **Go through findings** (on To do, Run review or Last run) lists all findings on the left – severity, rule, level, pull
