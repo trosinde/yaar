@@ -60,9 +60,9 @@ public sealed class RuleRowViewModel(RuleRow row, int number, bool modelAccess =
 
     public static string Label(RuleAction action) => action switch
     {
-        RuleAction.AddCases => "Add cases",
+        RuleAction.AddCases => "Add cases in OpenCode",
         RuleAction.Measure => "Measure",
-        RuleAction.Improve => "Improve",
+        RuleAction.Improve => "Improve in OpenCode",
         RuleAction.ReleaseObserve or RuleAction.ReleaseReleased => "Release",
         _ => "",
     };

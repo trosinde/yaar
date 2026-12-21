@@ -149,7 +149,7 @@ public sealed class ModelAccessTests : IDisposable
         Assert.Same(pullRequests, main.Page);
 
         var todo = await Open<ToDoPageViewModel>(main, "todo");
-        Assert.DoesNotContain(todo.Rules, r => r.Action is "Measure" or "Improve");
+        Assert.DoesNotContain(todo.Rules, r => r.Action is "Measure" or "Improve in OpenCode");
         todo.GoThroughCommand.Execute(null);
         var queue = Assert.IsType<FindingQueueViewModel>(main.Page);
         await queue.Loading;
