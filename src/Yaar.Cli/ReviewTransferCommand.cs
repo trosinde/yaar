@@ -1,19 +1,26 @@
 using System.Globalization;
 using Yaar.Application;
 using Yaar.Core;
+using Yaar.Core.Models;
 
 namespace Yaar.Cli;
 
 /// <summary><c>yaar review export</c> and <c>yaar review import</c> (change add-review-transfer): review results from one
-/// computer to another, the same service as Settings › "Export and import" › Review results of the manager.</summary>
+/// computer to another, the same service as Settings › "Export and import" › Review results of the manager.
+/// <c>yaar review sync</c> (change add-review-results-sync): the same as "Sync" of the manager with the project's YAAR server.</summary>
 internal static class ReviewTransferCommand
 {
     private static readonly string[] _exportOptions = ["--repo", "--since", "--reviews", "--projects-file"];
     private static readonly string[] _importOptions = ["--reviews", "--projects-file"];
 
     /// <summary>Runs the command; returns the exit code, or null for unknown arguments.</summary>
-    public static int? Run(string[] args, TextWriter output, Func<string, string?> environment, TimeProvider? time = null)
+    public static int? Run(string[] args, TextWriter output, Func<string, string?> environment, TimeProvider? time = null, IKeyStore? store = null)
     {
+        if (args is ["sync", .. var syncArgs])
+        {
+            return Sync(syncArgs, output, new YaarEnvironment(environment, store), time);
+        }
+
         if (args is not [var action and ("export" or "import"), var file, .. var rest] || file.StartsWith('-'))
         {
             return null;
@@ -48,6 +55,33 @@ internal static class ReviewTransferCommand
                 : Import(file, dryRun, projects, transfer, output);
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or IOException or UnauthorizedAccessException)
+        {
+            output.WriteLine("error: " + ex.Message);
+            return 1;
+        }
+    }
+
+    /// <summary><c>yaar review sync --project &lt;name&gt;</c> (expanded to <c>--repo &lt;url&gt;</c>): sends what waits, fetches what is
+    /// new, prints what it did. Exit code 1 when the sync failed.</summary>
+    private static int Sync(string[] args, TextWriter output, YaarEnvironment yaar, TimeProvider? time)
+    {
+        if (args is not ["--repo", var repository])
+        {
+            output.WriteLine("error: yaar review sync --project <name>");
+            return 2;
+        }
+
+        try
+        {
+            var project = ProjectService.List(new ProjectService(yaar).ProjectsFile(null))
+                .FirstOrDefault(p => ReviewTransferService.SameRepository(p.Repository, repository))
+                ?? throw new InvalidOperationException("no project with the repository " + repository);
+            var sync = ReviewResultsSync.ForUser(yaar, time);
+            var result = sync.SyncAsync(project.Name, [project.Repository], new LineProgress(output)).GetAwaiter().GetResult();
+            output.WriteLine(result.Text);
+            return result.Problem is null ? 0 : 1;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or IOException)
         {
             output.WriteLine("error: " + ex.Message);
             return 1;
@@ -113,4 +147,10 @@ internal static class ReviewTransferCommand
     }
 
     private static string Short(string commit) => commit.Length > 8 ? commit[..8] : commit;
+
+    /// <summary>Prints each step at once, in order.</summary>
+    private sealed class LineProgress(TextWriter output) : IProgress<string>
+    {
+        public void Report(string value) => output.WriteLine(value);
+    }
 }

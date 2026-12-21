@@ -233,6 +233,10 @@
         </DataGrid>
       </StackPanel>
 
+      <!-- Shared results (change add-review-results-sync) -->
+      <views:ResultsServerView DataContext="{Binding ResultsServer}"
+                               Visibility="{Binding DataContext.Section, RelativeSource={RelativeSource AncestorType={x:Type views:SettingsView}}, Converter={StaticResource EqualsTo}, ConverterParameter='Shared results'}" />
+
       <!-- AI assistants -->
       <views:AssistantsView DataContext="{Binding Assistants}"
                             Visibility="{Binding DataContext.Section, RelativeSource={RelativeSource AncestorType={x:Type views:SettingsView}}, Converter={StaticResource EqualsTo}, ConverterParameter='AI assistants'}" />

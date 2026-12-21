@@ -139,10 +139,10 @@ public sealed class SettingsTransferViewModelTests : IDisposable
         _old.WithModels().WithKey().WithProject("demo", _old.DemoCopy());
         var (_, transfer) = await Open(_old);
         Assert.False(transfer.IncludeKey);
-        Assert.StartsWith("The file holds no API key, needs no password and does not expire.", transfer.KeyNote, StringComparison.Ordinal);
+        Assert.StartsWith("The file holds no key, needs no password and does not expire.", transfer.KeyNote, StringComparison.Ordinal);
         Assert.True(transfer.ExportCommand.CanExecute(null));
         transfer.IncludeKey = true;
-        Assert.Equal("Everyone with this file and the password can read the API key. The file expires after 24 hours.", transfer.KeyNote);
+        Assert.Equal("Everyone with this file and the password can read the keys: the API key and the results keys. The file expires after 24 hours.", transfer.KeyNote);
         Assert.False(transfer.ExportCommand.CanExecute(null));
 
         _old.Shell.Chosen = File;
@@ -194,7 +194,7 @@ public sealed class SettingsTransferViewModelTests : IDisposable
         var (_, transfer) = await Open(_old);
         transfer.IncludeKey = true;
         Assert.False(transfer.IncludeKey);
-        Assert.StartsWith("No API key stored.", transfer.KeyNote, StringComparison.Ordinal);
+        Assert.StartsWith("No API key or results key stored.", transfer.KeyNote, StringComparison.Ordinal);
     }
 
     /// <summary>Who adds a setting decides here whether it travels (design D6).</summary>

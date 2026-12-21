@@ -49,6 +49,8 @@
       </StackPanel>
       <views:OpenCodeView DataContext="{Binding Settings.OpenCode}"
                           Visibility="{Binding DataContext.Step, RelativeSource={RelativeSource AncestorType={x:Type views:SetupAssistantView}}, Converter={StaticResource EqualsTo}, ConverterParameter=4}" />
+      <views:ResultsServerView DataContext="{Binding Settings.ResultsServer}"
+                               Visibility="{Binding DataContext.Step, RelativeSource={RelativeSource AncestorType={x:Type views:SetupAssistantView}}, Converter={StaticResource EqualsTo}, ConverterParameter=5}" />
     </Grid>
 
     <TextBlock Text="{Binding Problem}" Foreground="{DynamicResource RedFgBrush}" TextWrapping="Wrap" Margin="0,12,0,0" Visibility="{Binding Problem, Converter={StaticResource Visible}}" />

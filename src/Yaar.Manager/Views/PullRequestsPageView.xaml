@@ -16,6 +16,13 @@
         <ComboBox ItemsSource="{x:Static vm:PullRequestsPageViewModel.Views}" SelectedItem="{Binding View, Mode=TwoWay}" Width="180" Margin="16,0,0,0" AutomationProperties.Name="View" />
         <TextBlock Style="{StaticResource Subtle}" Text="{Binding Counts}" Margin="12,0,0,0" VerticalAlignment="Center" />
       </StackPanel>
+      <!-- Shared results (change add-review-results-sync): visible trigger and visible time of the last sync. -->
+      <StackPanel Orientation="Horizontal" Margin="0,0,0,10" Visibility="{Binding HasServer, Converter={StaticResource Visible}}">
+        <Button Content="Sync" Command="{Binding SyncCommand}" ToolTip="Send waiting reviews to the YAAR server and fetch new ones of your colleagues" />
+        <TextBlock Style="{StaticResource Subtle}" Text="{Binding LastSync}" Margin="12,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap" />
+      </StackPanel>
+      <TextBlock Text="{Binding ShareMessage}" Foreground="{DynamicResource GreenFgBrush}" Margin="0,0,0,10" TextWrapping="Wrap"
+                 Visibility="{Binding ShareMessage, Converter={StaticResource Visible}}" />
       <views:BusyBar />
       <TextBlock Text="{Binding Problem}" Foreground="{DynamicResource RedFgBrush}" Margin="0,0,0,10" Visibility="{Binding Problem, Converter={StaticResource Visible}}" />
     </StackPanel>
@@ -57,6 +64,17 @@
         <DataGridTextColumn Header="State" Binding="{Binding State}" Width="105" ElementStyle="{StaticResource CellText}" />
         <DataGridTextColumn Header="Findings" Binding="{Binding Findings}" Width="135" ElementStyle="{StaticResource CellText}" />
         <DataGridTextColumn Header="Decided" Binding="{Binding Decided}" Width="78" MinWidth="78" />
+        <DataGridTemplateColumn Header="Shared" Width="150" MinWidth="120" SortMemberPath="Shared">
+          <DataGridTemplateColumn.CellTemplate>
+            <DataTemplate>
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Text="{Binding Shared}" VerticalAlignment="Center" TextWrapping="NoWrap" />
+                <Button Style="{StaticResource CellLink}" Content="Share now" Margin="8,0,0,0" Command="{Binding DataContext.ShareCommand, ElementName=Root}" CommandParameter="{Binding}"
+                        Visibility="{Binding CanShare, Converter={StaticResource Visible}}" ToolTip="Send this review to the YAAR server now" />
+              </StackPanel>
+            </DataTemplate>
+          </DataGridTemplateColumn.CellTemplate>
+        </DataGridTemplateColumn>
       </DataGrid.Columns>
     </DataGrid>
   </DockPanel>

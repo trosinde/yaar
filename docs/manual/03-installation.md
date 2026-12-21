@@ -25,7 +25,7 @@ anyway". If a company policy blocks it, ask your IT to allow `YaarManager-win-Se
 
 ## 3. The setup assistant
 
-On the first start the manager opens its **setup assistant**. It has five steps; "Next" saves a step
+On the first start the manager opens its **setup assistant**. It has six steps, the last one optional; "Next" saves a step
 and opens the next one, "Back" goes back. The row at the top shows all steps with ✓ (done) or ! (something missing); click one
 to open it.
 
@@ -51,8 +51,10 @@ to open it.
 4. **Gym models** – the models the gym compares, cheapest first; tick two or three of different price and choose the
    **default model**. "Next" writes them into `yaar.json` of the rule folder and commits it; push it later on the Rules page.
 5. **OpenCode** – whether OpenCode and the YAAR skills are found. When OpenCode is missing,
-   **Download OpenCode Desktop** opens <https://opencode.ai/download>; YAAR downloads nothing itself. **Open OpenCode** tries it at once. "Done" opens the
-   page "To do".
+   **Download OpenCode Desktop** opens <https://opencode.ai/download>; YAAR downloads nothing itself. **Open OpenCode** tries it at once.
+6. **Shared results** – optional, for teams: the address of YAAR Web, the name of the project there and the **results key**
+   the project admin gave you. Then reviews are shared, so nobody reviews the same pull request twice
+   ([Sharing reviews in a team](#sharing-reviews-in-a-team)). Working alone? Leave it empty. "Done" opens the page "To do".
 
 Every step is also a section of the settings with the same name and the same form; **More in Settings › …** at the bottom opens
 it. There you find what the assistant does not ask for, for example prices or the wiki. What you typed stays.
@@ -75,7 +77,8 @@ You can open the assistant again at any time: the gear at the bottom left, then 
 Take its settings along instead of typing them again. On the old computer: Settings › **Export and import** › **Export
 settings…**. On the new one: **Import settings from a file…** on the first step of the assistant.
 
-1. **Export** – save the file. If the API key should come along, tick **Include API key** first: only then YAAR asks for a
+1. **Export** – save the file. If the keys should come along – the API key and the results keys of
+   [shared results](#sharing-reviews-in-a-team) – tick **Include keys** first: only then YAAR asks for a
    password (at least 12 characters, or let **Generate password** make one). YAAR cannot recover the password.
 2. Bring the file to the other computer, and the password, if there is one, on a different way.
 3. **Import** – choose the file, type the password if it has one, and look at the list: what is new is ticked, what differs from this
@@ -83,16 +86,20 @@ settings…**. On the new one: **Import settings from a file…** on the first s
 4. Do what the list at the end says, for example sign in to GitHub Copilot. Your rule repositories are cloned again; for a
    project with a local rule folder choose the folder in the list.
 
-In the file are projects, model source, prices, automation, review filters, reviewer groups and posting per author. Never in
+In the file are projects, model source, prices, automation, review filters, reviewer groups, posting per author and the YAAR
+servers of the projects (address, project name, confirmed certificate). Never in
 the file: the GitHub Copilot sign-in, access tokens, reviews, measurements and folders of the old computer. Automatic runs
 arrive switched off, and "Allow" for posting becomes "Ask", so that not two computers review the same pull requests.
 
-**Password and validity** depend on the API key:
+**Password and validity** depend on the keys:
 
 | | Password | Valid |
 |---|---|---|
-| without the API key | none | always – good as a backup |
-| with the API key | required | 24 hours; after that YAAR does not import it and deletes it when somebody tries |
+| without keys | none | always – good as a backup |
+| with keys (API key, results keys) | required | 24 hours; after that YAAR does not import it and deletes it when somebody tries |
+
+A team lead can make the setup short this way: export the settings with **Include keys**, give the file and its password to
+a new colleague, who imports it on the first step of the assistant – the YAAR server is then set as well.
 
 A file **without** the API key protects nothing: everyone with YAAR can read projects, repository addresses, model source and
 prices in it. A file **with** the key: YAAR deletes only the file you chose, no copies in mails or cloud folders, and somebody
@@ -119,6 +126,37 @@ the scheduled run does not review that commit again. It costs nothing on this co
 review ran. The review list says "imported" and the day. A review you run yourself later replaces it. Decisions do not
 travel in the file; they are shared through the rule repository anyway. In YAAR Web the same file is imported under
 **Admin** › **Settings** › **Review results** ([chapter 16](16-web-client.md#review-results-from-a-manager)).
+
+### Sharing reviews in a team
+
+With [file export](#take-the-review-results-along) you hand reviews over by hand. In a team it goes by itself through YAAR
+Web: the server keeps the review results of the project, every manager sends its own reviews there and fetches those of the
+others. Training, OpenCode and rule work stay on your computer. **You post under your own name** – the server never posts
+for you – and decisions are shared through the rule repository as before.
+
+**Set it up** under setup step 6 or Settings › **Shared results** (for the current project):
+
+1. The project admin makes a **results key** in YAAR Web under Admin › Settings, card **Results key for managers**, and
+   gives it to the team. It allows only upload and download of review results of this project.
+2. Type the **address of YAAR Web** (only `https://`), the **name of the project there**, and paste the key. It is kept in
+   the Windows credential store.
+3. **Test connection**. Has YAAR Web a certificate Windows does not know yet – at first it is self-signed – the manager
+   shows its fingerprint (SHA-256). Compare it with the one on the card in YAAR Web; only when both are the same click
+   **Trust this certificate**. From then on exactly this certificate is accepted. When the server gets another one later,
+   for example signed by IT, the sync stops and asks again.
+4. **Save**. **Stop sharing** removes the server and the key from this computer.
+
+**In use**, on Review › Open pull requests:
+
+- **Sync** sends your waiting reviews and fetches new ones of your colleagues; it runs as a job you can stop. Next to it
+  stands when the last sync was and what it did ("Last sync 14:02 · 1 sent · 3 fetched · 0 waiting"), or why it failed.
+  Opening the page runs the same job once, and the scheduled run syncs before and after it reviews – never invisibly.
+- The column **Shared** says per pull request: **shared** (the server has this review), **waiting** (yours, not sent yet –
+  **Share now** sends it at once and says what the server did), **from a colleague** (fetched; costs nothing here), or
+  **only here** (no server set).
+- Two reviews of the same pull request: the newer commit wins; for the same commit the review sent last counts on the
+  server, and a computer that has that commit already keeps its own. Decisions still find their findings – they are matched
+  by rule, file and line, not by number.
 
 ### You have YADE installed
 

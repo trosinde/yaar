@@ -191,6 +191,28 @@ public sealed partial class ReviewTests : IAsyncDisposable
         await admin.GetByLabel("PR 42", new() { Exact = true }).CheckAsync();
         await admin.GetByRole(AriaRole.Button, new() { Name = "Import chosen pull requests", Exact = true }).ClickAsync();
         await Assertions.Expect(admin.GetByText("Imported 1 pull request.")).ToBeVisibleAsync();
+
+        // Review results API for managers (change add-review-results-sync): a results key shown once, the list and one review
+        // with it, nothing without it.
+        await admin.GotoAsync("/admin/settings");
+        await admin.GetByRole(AriaRole.Button, new() { Name = "New results key", Exact = true }).ClickAsync();
+        var resultsKey = (await admin.GetByTestId("results-key").InnerTextAsync()).Trim();
+        Assert.StartsWith("yaar_rk_", resultsKey, StringComparison.Ordinal);
+        await Assertions.Expect(admin.GetByTestId("certificate-fingerprint")).ToBeVisibleAsync();
+        var bearer = new Dictionary<string, string> { ["Authorization"] = "Bearer " + resultsKey };
+        var list = await admin.Context.APIRequest.GetAsync("/api/projects/review-demo/reviews", new() { Headers = bearer });
+        Assert.Equal(200, list.Status);
+        Assert.Contains("\"pullRequest\":42", await list.TextAsync(), StringComparison.Ordinal);
+        var one = await admin.Context.APIRequest.GetAsync("/api/projects/review-demo/reviews/42?repository=" + Uri.EscapeDataString(Code), new() { Headers = bearer });
+        Assert.Equal(200, one.Status);
+        Assert.Contains("yaar-reviews/1", await one.TextAsync(), StringComparison.Ordinal);
+        var wrong = await admin.Context.APIRequest.GetAsync("/api/projects/review-demo/reviews",
+            new() { Headers = new Dictionary<string, string> { ["Authorization"] = "Bearer yaar_rk_wrong" } });
+        Assert.Equal(401, wrong.Status);
+        var none = await admin.Context.APIRequest.GetAsync("/api/projects/review-demo/reviews", new() { Headers = new Dictionary<string, string> { ["Authorization"] = "" } });
+        Assert.Equal(401, none.Status);
+        var otherProject = await admin.Context.APIRequest.GetAsync("/api/projects/no-such-project/reviews", new() { Headers = bearer });
+        Assert.Equal(404, otherProject.Status);
         await Browser.SignOutAsync(admin);
     }
 

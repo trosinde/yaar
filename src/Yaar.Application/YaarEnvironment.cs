@@ -61,6 +61,21 @@ public sealed class YaarEnvironment
     }
 
     /// <summary>Path of the model settings: the option, else <c>YAAR_MODELS</c>, else the default file.</summary>
+    /// <summary>An HTTP client whose server certificate is checked by <paramref name="accept"/> (change add-review-results-sync: a
+    /// self-signed certificate of YAAR Web is accepted only when its fingerprint was confirmed). Tests with their own handler get
+    /// that handler; there is no certificate then.</summary>
+    public HttpClient CreateHttp(Func<System.Security.Cryptography.X509Certificates.X509Certificate2?, System.Net.Security.SslPolicyErrors, bool> accept, TimeSpan timeout)
+    {
+        ArgumentNullException.ThrowIfNull(accept);
+        if (_handler is not null)
+        {
+            return new HttpClient(_handler, disposeHandler: false) { Timeout = timeout };
+        }
+
+        var handler = new HttpClientHandler { ServerCertificateCustomValidationCallback = (_, certificate, _, errors) => accept(certificate, errors) };
+        return new HttpClient(handler, disposeHandler: true) { Timeout = timeout };
+    }
+
     public string ModelSettingsPath(string? option) => ModelSettings.ResolvePath(option, Variables);
 
     public ModelSettings LoadModelSettings(string? option) => ModelSettings.Load(ModelSettingsPath(option));

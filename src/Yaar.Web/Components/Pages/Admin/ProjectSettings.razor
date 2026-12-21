@@ -2,6 +2,7 @@
 @attribute [Authorize]
 @inherits WebPage
 @inject ReviewUploads Uploads
+@inject CertificateStore Tls
 @* Board "Projekt-Admin · Projekt-Settings": Azure DevOps user, repositories, the project's own API key. Secrets are never
    shown again (design D4). *@
 
@@ -116,6 +117,20 @@
                         }
                         <p class="hint">In Azure DevOps: Project settings › Service hooks › Web Hooks, events "Pull request created" and "Pull request updated", the address above, and the secret as HTTP header <span class="mono">X-YAAR-Secret: &lt;secret&gt;</span> (or as basic-auth password).</p>
                     </section>
+                    <section class="card" aria-label="Results key for managers">
+                        <h2>Results key for managers</h2>
+                        <p class="hint">Managers of the team share their review results through this server with this key (Settings › Shared results in the manager): upload and download of results of this project, nothing else. They post comments under their own names; decisions are shared through the rule repository.</p>
+                        <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
+                            <span class="hint">Results key · @Stored(Project.ProtectedResultsKey)</span>
+                            <button type="submit" name="Input.Action" value="resultskey" class="btn">New results key</button>
+                        </div>
+                        <p class="hint">Certificate of this server (SHA-256), to compare when a manager asks to confirm it: <span class="mono" data-testid="certificate-fingerprint">@Tls.Fingerprint</span></p>
+                        @if (_resultsKey is not null)
+                        {
+                            <p>Results key, shown only now – the old one no longer works:</p>
+                            <div><span class="secret" data-testid="results-key">@_resultsKey</span></div>
+                        }
+                    </section>
                     @if (Rights.CanDeleteProjects)
                     {
                         <section class="card">
@@ -198,6 +213,7 @@
     private string? _error;
     private ConnectionReport? _report;
     private string? _secret;
+    private string? _resultsKey;
 
     [SupplyParameterFromForm]
     private SettingsForm Input { get; set; } = default!;
@@ -287,6 +303,11 @@
             _secret = await Store.NewWebhookSecretAsync(Project, Rights.UserName);
         }
 
+        if (Input.Action == "resultskey")
+        {
+            _resultsKey = await Store.NewResultsKeyAsync(Project, Rights.UserName);
+        }
+
         await Store.SaveAsync(Project, Input, Rights.UserName);
         Input.NewToken = "";
         Input.NewApiKey = "";
@@ -294,7 +315,7 @@
         {
             _report = await Task.Run(() => Store.TestConnection(Project));
         }
-        else if (Input.Action != "secret")
+        else if (Input.Action is not ("secret" or "resultskey"))
         {
             _message = "Settings saved.";
         }

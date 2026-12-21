@@ -68,6 +68,58 @@ public sealed class ReviewUploads(WebPaths paths, WorkspaceFactory workspaces)
         return Transfer(workspace).ExportBytes(project.Name, workspace.CodeRepositories, new ReviewExportOptions(repository, since));
     }
 
+    /// <summary>The latest review of every pull request of the project, for managers (change add-review-results-sync).</summary>
+    public IReadOnlyList<ReviewSummary> List(WebProject project)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        var workspace = _workspaces.Open(project);
+        return Transfer(workspace).Summary(workspace.CodeRepositories);
+    }
+
+    /// <summary>One pull request with its history as a review results file; null when the repository is not one of the project or
+    /// there is no review.</summary>
+    public byte[]? Download(WebProject project, string repository, int pullRequest)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        var workspace = _workspaces.Open(project);
+        var local = workspace.CodeRepositories.FirstOrDefault(r => ReviewTransferService.SameRepository(r, repository));
+        if (local is null || pullRequest <= 0)
+        {
+            return null;
+        }
+
+        var transfer = Transfer(workspace);
+        return transfer.Summary([local]).Any(r => r.PullRequest == pullRequest)
+            ? transfer.ExportBytes(project.Name, [local], new ReviewExportOptions(PullRequests: [pullRequest]))
+            : null;
+    }
+
+    /// <summary>Takes the reviews a manager sends: new and newer become the latest, for the same commit the one saved later wins
+    /// (design D4a), older ones go into the history. Answers per pull request; null when the body is empty or too large.</summary>
+    public async Task<IReadOnlyList<ReviewImportRow>?> ReceiveAsync(WebProject project, Stream body, long length)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        var folder = Folder(project);
+        if (await ReviewTransferService.ReceiveAsync(body, length, folder).ConfigureAwait(false) is not { } token
+            || ReviewTransferService.Received(folder, token) is not { } file)
+        {
+            return null;
+        }
+
+        try
+        {
+            var workspace = _workspaces.Open(project);
+            var transfer = Transfer(workspace);
+            var plan = transfer.Open(file, workspace.CodeRepositories, laterWinsOnSameCommit: true);
+            transfer.Import(plan, [.. plan.Rows.Where(r => r.CanChoose).Select(r => r.Key)]);
+            return plan.Rows;
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
     private static ReviewTransferService Transfer(ProjectWorkspace workspace) => new(workspace.ReviewsFolder);
 
     private string Folder(WebProject project) => Path.Join(_paths.ProjectFolder(project.Name), "imports");

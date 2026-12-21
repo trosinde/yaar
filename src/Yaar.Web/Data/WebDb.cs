@@ -73,6 +73,10 @@ public sealed class WebProject
 
     public string? ProtectedWebhookSecret { get; set; }
 
+    /// <summary>Key with which managers share review results of this project (change add-review-results-sync); only upload and
+    /// download of results, nothing else.</summary>
+    public string? ProtectedResultsKey { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 }
 

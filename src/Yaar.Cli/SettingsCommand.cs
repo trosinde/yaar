@@ -9,7 +9,7 @@ namespace Yaar.Cli;
 /// asked for hidden or read from standard input, never an argument.</summary>
 internal static class SettingsCommand
 {
-    private static readonly string[] _exportFlags = ["--include-api-key", "--no-expiry"];
+    private static readonly string[] _exportFlags = ["--include-keys", "--include-api-key", "--no-expiry"];
     private static readonly string[] _importFlags = ["--dry-run", "--overwrite", "--delete-after"];
 
     /// <summary>Runs the command; returns the exit code, or null for unknown arguments.</summary>
@@ -80,7 +80,7 @@ internal static class SettingsCommand
             output.WriteLine("--no-expiry is no longer needed: files without the API key never expire.");
         }
 
-        var withKey = flags.Contains("--include-api-key");
+        var withKey = flags.Contains("--include-keys") || flags.Contains("--include-api-key"); // the old name still works
         string? secret = null;
         if (withKey)
         {

@@ -128,8 +128,9 @@ repository the page says "1 decision not shared yet: …"; it goes with the next
 Decisions you made before this version are shared the same way, with your name. Teams that do not want names in the rule
 repository untick **Share decisions with the team** in the project settings; then decisions stay on each computer.
 
-The findings themselves stay on the computer that reviewed. To hand them to a colleague or to YAAR Web without paying for
-the reviews again, export them under Settings › **Export and import** › **Review results**
+The findings themselves stay on the computer that reviewed. In a team, set up [shared results](03-installation.md#sharing-reviews-in-a-team):
+then Open pull requests shows per pull request whether its review is shared, and **Sync** and **Share now** send and fetch
+reviews through YAAR Web. Without a server, export them under Settings › **Export and import** › **Review results**
 ([chapter 3](03-installation.md#take-the-review-results-along)).
 
 ### Changing a decision

@@ -59,7 +59,8 @@ internal static class CommandLine
                 yaar review missed <root> --repo <url> --pr <id> --rule <id> --file <path> [--line <n>]
                 yaar review export <file> --project <name> [--since <yyyy-MM-dd>]   (saved reviews with code quotes, for another computer or YAAR Web)
                 yaar review import <file> [--dry-run]   (new and newer reviews of pull requests of your projects; cost nothing here)
-                yaar settings export <file> [--include-api-key]   (with the API key: asks for a password, valid for 24 hours; without: neither)
+                yaar review sync --project <name>   (with the project's YAAR server: send waiting reviews, fetch new ones of others)
+                yaar settings export <file> [--include-keys]   (with the API key and the results keys: asks for a password, valid for 24 hours; without: neither)
                 yaar settings import <file> [--dry-run] [--overwrite] [--delete-after]   (new entries; --overwrite also changed ones)
                 yaar stats collect [<root>]   (usage records of reviews into the rule repository's branch yaar-stats)
                 yaar stats show <root> [--since <yyyy-MM-dd>] [--json]   (per rule: applicable, findings, tokens, cost)
@@ -112,7 +113,7 @@ internal static class CommandLine
         ["rules", "list", var listRoot, .. var listFlags] => ProjectsCommand.ListRules(listRoot, output, listFlags, aligned: !Console.IsOutputRedirected),
         ["projects", .. var projectArgs] => ProjectsCommand.Run(projectArgs, output, Environment.GetEnvironmentVariable, Console.In,
             store: Store) ?? PrintUsage(output),
-        ["review", "export" or "import", ..] => ReviewTransferCommand.Run(args[1..], output, Environment.GetEnvironmentVariable) ?? PrintUsage(output),
+        ["review", "export" or "import" or "sync", ..] => ReviewTransferCommand.Run(args[1..], output, Environment.GetEnvironmentVariable, store: Store) ?? PrintUsage(output),
         ["review", .. var reviewArgs] => ReviewCommand.Run(
             reviewArgs, output, Environment.GetEnvironmentVariable,
             store: Store, aligned: !Console.IsOutputRedirected) ?? PrintUsage(output),

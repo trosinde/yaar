@@ -335,6 +335,84 @@ app.MapGet("/admin/reviews/export", async (HttpContext context, ProjectStore sto
     }
 }).RequireAuthorization();
 
+// Review results for managers (change add-review-results-sync, decision 125): the results key of the project in the header,
+// nothing else; no cookies, no antiforgery. Wrong key 401, a key of another project 404. Posting and decisions stay in the
+// managers.
+var results = app.MapGroup("/api/projects/{name}/reviews").AllowAnonymous().DisableAntiforgery();
+results.MapGet("", async (string name, HttpContext context, WebDb db, SecretBox secrets, ReviewUploads uploads) =>
+{
+    var (project, refusal) = await ResultsAccess.CheckAsync(name, context, db, secrets);
+    if (project is null)
+    {
+        return refusal!;
+    }
+
+    var list = await Task.Run(() => uploads.List(project));
+    return Results.Json(new
+    {
+        reviews = list.Select(r => new
+        {
+            repository = r.Repository,
+            pullRequest = r.PullRequest,
+            sourceCommit = r.SourceCommit,
+            saved = r.Saved.ToUniversalTime().ToString("O", System.Globalization.CultureInfo.InvariantCulture),
+        }),
+    });
+});
+results.MapGet("/{pr:int}", async (string name, int pr, string? repository, HttpContext context, WebDb db, SecretBox secrets, ReviewUploads uploads,
+    AccountService accounts) =>
+{
+    var (project, refusal) = await ResultsAccess.CheckAsync(name, context, db, secrets);
+    if (project is null)
+    {
+        return refusal!;
+    }
+
+    var bytes = await Task.Run(() => uploads.Download(project, repository ?? "", pr));
+    if (bytes is null)
+    {
+        return Results.NotFound();
+    }
+
+    await accounts.AuditAsync("manager", string.Create(System.Globalization.CultureInfo.InvariantCulture, $"downloaded the review of pull request {pr} of {project.Name}"));
+    return Results.File(bytes, "application/json");
+});
+results.MapPut("", async (string name, HttpContext context, WebDb db, SecretBox secrets, ReviewUploads uploads, AccountService accounts) =>
+{
+    var (project, refusal) = await ResultsAccess.CheckAsync(name, context, db, secrets);
+    if (project is null)
+    {
+        return refusal!;
+    }
+
+    if (context.Request.ContentLength is not { } length)
+    {
+        return Results.StatusCode(StatusCodes.Status411LengthRequired);
+    }
+
+    IReadOnlyList<ReviewImportRow>? rows;
+    try
+    {
+        rows = await uploads.ReceiveAsync(project, context.Request.Body, length);
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.BadRequest(new { problem = ex.Message });
+    }
+
+    if (rows is null)
+    {
+        return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
+    }
+
+    await accounts.AuditAsync("manager", string.Create(System.Globalization.CultureInfo.InvariantCulture,
+        $"received review results of {rows.Count(r => r.Blocked is null)} pull requests for {project.Name}"));
+    return Results.Json(new
+    {
+        pullRequests = rows.Select(r => new { repository = r.Repository, pullRequest = r.PullRequest, state = r.Blocked is null ? r.StateText : "not possible: " + r.Blocked }),
+    });
+}).WithMetadata(new RequestSizeLimitAttribute(ReviewTransferService.MaxBytes + 1_000_000));
+
 app.MapStaticAssets();
 app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 await app.RunAsync();

@@ -40,8 +40,9 @@ be released.
 
 Findings come one at a time, most severe first: the rule, the code around the line and the comment exactly as it will
 appear in the pull request. Post it, mark it wrong – it becomes a test case, so the rule gets better – or skip it.
-Reviews made on one computer travel as a file to a colleague's manager or to YAAR Web (Settings › Export and import ›
-Review results), so nobody pays for the same review twice.
+Reviews made on one computer travel to a colleague's manager or to YAAR Web – in a team automatically through YAAR Web
+(Settings › Shared results, "Sync" on Open pull requests), otherwise as a file (Settings › Export and import › Review
+results) – so nobody pays for the same review twice. Everyone still posts under the own name.
 
 <img src="docs/assets/feature-review.png" width="720" alt="Going through findings: a critical finding of the rule Dispose disposable fields with the code and the comment as it will appear in the pull request">
 
@@ -127,6 +128,9 @@ Done:
   synthetic case; accept it and measure again, at most three rounds
 - **Review results between computers** – export the saved reviews of a project and import them in another manager or in
   YAAR Web, with a preview; imported reviews count like own ones and cost nothing there
+- **Shared results in a team** – managers share their reviews through YAAR Web with a results key per project: "Sync",
+  "Share now" and a column "Shared"; posting stays under the own name, a self-signed certificate is trusted only after its
+  fingerprint was confirmed
 
 In progress: **YAAR Web** – the web client in a Docker container: sign-in, roles, users, projects, reviews, gym,
 reporting, webhooks and a certificate signed by IT.

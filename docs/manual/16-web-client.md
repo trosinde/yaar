@@ -171,6 +171,29 @@ results…** below gives the way back: the reviews of the project – of one cod
 choose – as a file a manager imports. The file holds code quotes: give it only to people with access to the code, never
 into the rule repository. Reviewers have neither import nor export.
 
+### Shared results for the managers of a team
+
+Managers of the team can share their reviews through the server ([chapter 3](03-installation.md#sharing-reviews-in-a-team)).
+On **Admin** › **Settings**, card **Results key for managers**, a project admin clicks **New results key**; it is shown
+only once – pass it on to the team – and the old one stops working at once. Below it stands the **certificate fingerprint**
+(SHA-256) of this server; a manager shows the same fingerprint when the certificate is self-signed, so the person can compare
+before trusting it.
+
+With the key a manager can only list, download and upload review results of this project – no review, no decision, no
+settings, no posting. Comments are posted by each manager under its user's own name; decisions go through the rule
+repository as before. Uploads count like imports: the newer commit wins, for the same commit the review sent last; they cost
+nothing on this server and appear on Review and Findings at once. Every upload and download is in the audit log.
+
+The interface for programs, all with `Authorization: Bearer <results key>` and only over https:
+
+| Call | Answer |
+|---|---|
+| `GET /api/projects/<name>/reviews` | one line per pull request: repository, pull request, source commit, saved |
+| `GET /api/projects/<name>/reviews/<pr>?repository=<url>` | the review with its history as a `.yaar-reviews` file |
+| `PUT /api/projects/<name>/reviews` | a `.yaar-reviews` file (at most 200 MB); answers per pull request new, newer, same, older or not possible |
+
+No key or a wrong one: 401. A key of another project: 404.
+
 ## Users and members
 
 - **Server admins**: **Admin** › **Users** lists everybody with roles, last sign-in and status. **Add user** creates an

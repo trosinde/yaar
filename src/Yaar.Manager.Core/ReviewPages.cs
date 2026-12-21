@@ -13,6 +13,8 @@ namespace Yaar.Manager.Core;
 public sealed class PullRequestItem(PullRequestRow row) : ObservableObject
 {
     private bool _isSelected;
+    private string _shared = "–";
+    private bool _canShare;
 
     public PullRequestRow Row { get; } = row;
 
@@ -58,6 +60,20 @@ public sealed class PullRequestItem(PullRequestRow row) : ObservableObject
         : review.Findings.Count == 0 ? (review.Rules.Count == 0 ? "no rule applies" : "✓ clean")
         : string.Join(" · ", review.Findings.GroupBy(f => f.Severity).OrderBy(g => g.Key)
             .Select(g => string.Create(CultureInfo.InvariantCulture, $"{g.Count()} {GymClassify.Name(g.Key)}")));
+
+    /// <summary>Where the review is (change add-review-results-sync): "shared", "waiting", "from a colleague", "only here", or "–".</summary>
+    public string Shared
+    {
+        get => _shared;
+        set => Set(ref _shared, value);
+    }
+
+    /// <summary>The review can be sent now with "Share now".</summary>
+    public bool CanShare
+    {
+        get => _canShare;
+        set => Set(ref _canShare, value);
+    }
 
     /// <summary>"1 / 3" decided of all findings.</summary>
     public string Decided => Row.Findings == 0 ? "–" : string.Create(CultureInfo.InvariantCulture, $"{Row.Findings - Row.Undecided} / {Row.Findings}");
@@ -236,6 +252,9 @@ public sealed class PullRequestsPageViewModel : BusyViewModel
     private List<PullRequestItem> _all = [];
     private string _view = Views[0];
     private string? _problem;
+    private string? _lastSync;
+    private string? _shareMessage;
+    private bool _synced;
 
     public PullRequestsPageViewModel(ManagerContext context, ReviewSession session, IReviewNavigator navigator)
     {
@@ -248,8 +267,35 @@ public sealed class PullRequestsPageViewModel : BusyViewModel
             () => _navigator.OpenRunReview([.. _all.Where(p => p.IsSelected).Select(p => p.Id)], start: false),
             () => _all.Any(p => p.IsSelected));
         OpenCommand = new RelayCommand(p => Open((PullRequestItem)p!), p => p is PullRequestItem item && (item.Row.Reviewed || _context.Access.IsAvailable));
+        SyncCommand = new AsyncCommand(SyncAsync, () => HasServer);
+        SyncCommand.Failed += (_, ex) => LastSync = ex.Message;
+        ShareCommand = new AsyncCommand(p => ShareAsync((PullRequestItem)p!), p => p is PullRequestItem { CanShare: true });
+        ShareCommand.Failed += (_, ex) => ShareMessage = ex.Message;
         Reload();
     }
+
+    /// <summary>A YAAR server is set for the project (change add-review-results-sync).</summary>
+    public bool HasServer => _context.ResultsSync.Server(_session.Project.Name) is not null;
+
+    /// <summary>"Last sync 14:02 · 1 sent · 3 fetched · 1 waiting", or why it failed; null before the first.</summary>
+    public string? LastSync
+    {
+        get => _lastSync;
+        private set => Set(ref _lastSync, value);
+    }
+
+    /// <summary>What the server did with "Share now".</summary>
+    public string? ShareMessage
+    {
+        get => _shareMessage;
+        private set => Set(ref _shareMessage, value);
+    }
+
+    /// <summary>"Sync": sends what waits and fetches what is new, as a job; the automatic sync on opening is the same job.</summary>
+    public AsyncCommand SyncCommand { get; }
+
+    /// <summary>"Share now" of one review.</summary>
+    public AsyncCommand ShareCommand { get; }
 
     /// <summary>Whether a model can be called; what starts a review is hidden without it (decision 87).</summary>
     public ModelAccessViewModel Access => _context.Access;
@@ -319,6 +365,7 @@ public sealed class PullRequestsPageViewModel : BusyViewModel
         }
 
         _all = [.. (loaded.rows ?? []).Select(r => new PullRequestItem(r))];
+        ShowShared();
         foreach (var item in _all)
         {
             item.PropertyChanged += (_, _) =>
@@ -330,7 +377,67 @@ public sealed class PullRequestsPageViewModel : BusyViewModel
         }
 
         Filter();
+
+        // Opening the list syncs once, as the same visible job as "Sync" (owner, 2026-12-21: no invisible mechanism).
+        if (!_synced && HasServer && loaded.problem is null)
+        {
+            _synced = true;
+            _ = SyncCommand.ExecuteAsync();
+        }
     });
+
+    private async Task SyncAsync()
+    {
+        var (sync, project, repository) = (_context.ResultsSync, _session.Project.Name, _session.Project.Repository);
+        var result = await _context.Jobs.Run("Sync review results", (step, cancel) =>
+            sync.SyncAsync(project, [repository], step, cancel).GetAwaiter().GetResult(), canStop: true);
+        _context.Log.Info("reviews", result.Text);
+        LastSync = result.Text;
+        if (result.Fetched > 0)
+        {
+            Reload();
+        }
+        else
+        {
+            ShowShared();
+        }
+    }
+
+    private async Task ShareAsync(PullRequestItem item)
+    {
+        ShareMessage = null;
+        var (sync, project, review) = (_context.ResultsSync, _session.Project.Name, item.Row.Review!);
+        var answer = await _context.Jobs.Run(string.Create(CultureInfo.InvariantCulture, $"Share review of #{item.Id}"),
+            (_, cancel) => sync.ShareAsync(project, review, cancel).GetAwaiter().GetResult());
+        ShareMessage = string.Create(CultureInfo.InvariantCulture, $"#{item.Id}: {answer.Text}");
+        ShowShared();
+    }
+
+    /// <summary>Fills the column "Shared" from the state of the last sync.</summary>
+    private void ShowShared()
+    {
+        var sync = _context.ResultsSync;
+        var project = _session.Project.Name;
+        var hasServer = sync.Server(project) is not null;
+        LastSync = hasServer ? sync.LastSync(project)?.Text ?? "Not synced yet." : null;
+        foreach (var item in _all)
+        {
+            var state = item.Row.Review is { } review ? sync.StateOf(project, review) : (SharedState?)null;
+            item.Shared = state switch
+            {
+                SharedState.Shared => "shared",
+                SharedState.Waiting => "waiting",
+                SharedState.FromColleague => "from a colleague",
+                SharedState.OnlyHere => "only here",
+                _ => "–",
+            };
+            item.CanShare = hasServer && state is SharedState.Waiting;
+        }
+
+        OnPropertyChanged(nameof(HasServer));
+        SyncCommand.Refresh();
+        ShareCommand.Refresh();
+    }
 
     private static bool Matches(string view, PullRequestItem item) => view switch
     {

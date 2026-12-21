@@ -112,6 +112,31 @@ public sealed class SettingsTransferTests : IDisposable
     }
 
     [Fact]
+    public void Yaar_server_travels_and_its_key_only_with_include_keys()
+    {
+        FillA();
+        var servers = new ReviewResultsSync(_a.Environment, _a.Projects, Path.Join(_root, "a-reviews"), _clock);
+        servers.Configure("demo", new ResultsServer("https://yaar.example.local:8443", "demo-web"), "yaar_rk_synthetic-results-key");
+
+        _a.Service.Export(File, new SettingsExportOptions());
+        var withoutKeys = _b.Service.Open(File);
+        var entry = Assert.Single(withoutKeys.Entries, e => e.Kind == TransferKind.SharedResults);
+        Assert.Equal("Shared results demo", entry.Name);
+        Assert.False(_b.Service.Check(File).HasPassword);
+        Assert.DoesNotContain("synthetic-results-key", Encoding.UTF8.GetString(SettingsFile.Read(System.IO.File.ReadAllBytes(File), null, _clock.GetUtcNow())), StringComparison.Ordinal);
+        System.IO.File.Delete(File);
+
+        _a.Service.Export(File, new SettingsExportOptions(Password, IncludeApiKey: true));
+        var plan = _b.Service.Open(File, Password);
+        var result = _b.Service.Import(plan, ["Shared results demo"]);
+
+        Assert.Contains("Shared results demo", result.Imported);
+        var there = new ReviewResultsSync(_b.Environment, _b.Projects, Path.Join(_root, "b-reviews"), _clock);
+        Assert.Equal(("https://yaar.example.local:8443", "demo-web"), (there.Server("demo")!.Address, there.Server("demo")!.Project));
+        Assert.Equal("yaar_rk_synthetic-results-key", _b.Keys.Read(ReviewResultsSync.KeyTarget("demo")));
+    }
+
+    [Fact]
     public void Automation_arrives_off_and_allow_becomes_ask()
     {
         FillA();
