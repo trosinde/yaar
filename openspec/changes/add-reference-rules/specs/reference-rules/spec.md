@@ -1,34 +1,27 @@
 ## ADDED Requirements
 
 ### Requirement: Reference set
-The repository SHALL hold a set of synthetic rules with bad and good cases under `demo/reference/` that shows whether the rule system works.
+The repository SHALL hold a set of synthetic rules under `demo/reference/`, each with at least one pull request case.
 
-#### Scenario: Complete
-- **WHEN** a rule of the set has no bad case, no good case or no expected view
-- **THEN** a test fails and names the rule
+#### Scenario: Rule without a case
+- **WHEN** a rule of the set has no case
+- **THEN** a test fails
 
-### Requirement: Expected view of every case
-Every pull request to YAAR SHALL be checked, without a model, for what the model gets in each case of the set.
+### Requirement: Context of every case
+Every build SHALL check for each case of the set, without a real model, what a review gives the model.
 
-#### Scenario: Diff shows more than before
-- **WHEN** a change of YAAR puts lines into the diff that a case lists as not in the diff
-- **THEN** a test fails and names the case and the line
+#### Scenario: Text missing in the diff
+- **WHEN** the diff does not hold a text the case expects
+- **THEN** the build fails and names the case and the text
 
-#### Scenario: File no longer readable
-- **WHEN** `read_file` does not return a file that a case lists as readable
-- **THEN** a test fails and names the case and the file
+#### Scenario: Diff shows too much
+- **WHEN** the diff holds a text the case lists as not in the diff
+- **THEN** the build fails and names the case and the text
 
-### Requirement: Baseline with real models
-A person SHALL be able to measure the set with real models and compare the result with the stored baseline.
+#### Scenario: File not readable
+- **WHEN** `read_file` does not return the expected content of a file
+- **THEN** the build fails and names the case and the path
 
-#### Scenario: Rule got worse
-- **WHEN** a rule passed gate 1 or gate 2 in the baseline and fails now with the same model
-- **THEN** the script names the rule, the model and the gate and ends with exit code 1
-
-#### Scenario: Baseline out of date in a pull request
-- **WHEN** prompt version, rules or cases are newer than the baseline
-- **THEN** CI shows a warning and the pull request can be merged
-
-#### Scenario: Baseline out of date in a release
-- **WHEN** a release starts while an existing baseline is out of date
-- **THEN** the release stops and says how to measure again
+#### Scenario: Rule incomplete in the prompt
+- **WHEN** a section of the rule does not reach the model
+- **THEN** the build fails and names the section

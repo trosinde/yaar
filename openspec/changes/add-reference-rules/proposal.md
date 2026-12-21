@@ -1,31 +1,18 @@
 # Proposal: add-reference-rules
 
 ## Why
-YAAR measures the rules of its users, but nothing measures YAAR itself. A change of the prompt, of the diff or of the read tool can make
-every rule better or worse, and today nobody notices until real reviews go wrong. The demo rules prove that files load, not that a rule
-sees what it needs.
+A rule can only judge what the model gets. A change of the diff, of `applies_to` or of the read tool can take away what a rule needs, and today
+nobody notices until real reviews go wrong.
 
-Owner request, 2026-12-21: a fixed set of best practice rules (interface design and others) with good and bad cases that always runs in the
-development of YAAR, so that the quality of the rule system stays known.
-
-A second gap shows up on the way: a dry-run case gives every file as new. A rule that has to read the unchanged part of a file, or a file
-outside the change, cannot be tested with synthetic data, because everything already stands in the diff.
+Owner decision, 2026-12-21: what has to be tested is whether the right files reach the context, and a failure breaks the build. How a model
+judges is not part of the tests of YAAR.
 
 ## What Changes
-- **Reference set** `demo/reference/`: rules with bad and good cases, synthetic only, chosen by what the model has to see: the diff alone,
-  the rest of a changed file, or a file the rule names.
-- **Dry-run cases with a state before the change** (`- before: <path>`): the diff holds only what really changes, unchanged files can be read
-  with `read_file` but do not stand in the diff. Useful for the rules of every user, not only for the reference set.
-- **Every pull request, without a model:** tests check that the set loads and that each case shows the model exactly what it should: what
-  stands in the diff, what must not, and what `read_file` returns. No key, no cost, the same result every time.
-- **With real models, started by a person:** `build/Measure-Reference.ps1` measures the set and compares it with the stored baseline: hits,
-  false positives, tokens, cost. The result is committed.
-- **Reminder:** when prompt version, rules or cases are newer than the baseline, CI says so as a warning on the pull request, and the
-  release stops until the set has been measured again.
+- **Reference set** `demo/reference/`: five synthetic best practice rules (interface design, technology behind an interface, responsibility of
+  a class, hidden failures, one workflow per use case) and small pull requests for them, each with the files before and after the change.
+- **`ReferenceContextTests`** in the normal test run: every case runs through the real review with a stand-in for the model. It checks what stands
+  in the diff, what must not stand there, what `read_file` returns, and that the whole rule stands in the prompt.
 
 ## Impact
-- Capabilities: new `reference-rules`, changed `gym-measure`.
-- Code: `ExpectedFindings`, `TestCase`, `CaseInput`; new tests in `Yaar.Core.Tests`; script in `build/`; `ci.yml`, `release.yml`.
-- The prompt stays as it is. Existing dry-run cases without `before` give the same diff as today.
-- Not part: a run with real models in GitHub Actions (needs a key in a public repository), rules for reviewing the code of YAAR (they belong
-  into their own rule repository), pull requests of other projects.
+- New capability `reference-rules`. Tests and demo data only; the product does not change.
+- Not part: hits and false positives with real models. That stays with the gym, for the rules of a project.

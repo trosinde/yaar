@@ -1,57 +1,30 @@
 # Design: add-reference-rules
 
-## D1 Two questions, two checks
-| Question | Check | When | Cost |
-|---|---|---|---|
-| Does the model get what the rule needs? | Tests on `CaseInput`, no model | every pull request | none |
-| Does the model judge it right? | Gym with real models | by hand, at the latest before a release that changed prompt, rules or cases | model calls |
+## D1 The real path, not a copy
+A case becomes a git repository with two commits and is reviewed with `Reviewer`. So fetching, merge base, diff, `applies_to`, prompt and
+`read_file` are the ones of a review. Only the HTTP endpoint is a stand-in: it asks for the files the case names and answers without findings.
 
-The first is exact and may block a merge. The second varies from run to run, so it never blocks a pull request.
-
-## D2 State before the change
+## D2 A case
 ```
-### bad: foreign member added to an existing interface
-- expect: finding
-- line: 17
-- before: src/Demo/Devices/IDeviceService.cs
-  (code block: the file before)
-- file: src/Demo/Devices/IDeviceService.cs
-  (code block: the file after)
+demo/reference/cases/<name>/
+  case.json   rule, why, inDiff, notInDiff, readable
+  before/     files on the target branch (missing: none)
+  after/      files the pull request adds or changes
 ```
-- `before` and `file` with the same path: a changed file. The diff is made by git with three lines of context, as in a review.
-- `before` alone: an unchanged file. It is not in the diff; `read_file` returns it.
-- `file` alone: a new file, as today.
-- The name `base` is taken by pull request cases (commit id), hence `before`.
-- `read_file` returns every file of the case, also outside `applies_to`. A review does the same; today a dry run answers "file not found".
-- The diff comes from a git repository in a temporary folder through `ChangeDiff`, so review, pull request case and dry run share one path.
+`notInDiff` matters as much as `inDiff`: if the diff shows more one day, somebody decides whether that was meant.
 
-## D3 What the set covers
-| Rule | Needs | Shows |
+## D3 What the cases cover
+| Case | Rule | Shows |
 |---|---|---|
-| `DESIGN-001` One interface, one concern | diff; for an extended interface the whole file | judgement and reading the changed file |
-| `DESIGN-002` An interface does not show its technology | diff | plain judgement on one line |
-| `DESIGN-003` One class, one responsibility | diff; for an extended class the whole file | judgement where counting would be wrong |
-| `ERROR-001` A failure is not a result | diff | plain judgement, with an allowed look-alike |
-| `ARCH-001` One workflow per use case | a file named under Context | reading a file outside the change |
+| `new-interface` | DESIGN-001 | a new file stands in the diff completely |
+| `extended-interface` | DESIGN-001 | three lines of context; the rest of the file and a caller only through `read_file` |
+| `files-outside-applies-to` | DESIGN-001 | changed files outside `applies_to` are not in the diff, but readable |
+| `extended-class` | DESIGN-003 | the head of the class in the diff, its body through `read_file` |
+| `second-workflow` | ARCH-001 | a file outside the change, named under Context |
+| `technology-in-interface` | DESIGN-002 | one added line is enough |
+| `hidden-failure` | ERROR-001 | removed and added lines side by side |
 
-Later, each with its own reason: a rule on a draw.io diagram (a dry run holds text only, so it needs a pull request case or a picture in the
-set), a rule with a large diff.
+Diagrams in PNG files have their own tests (`ChangeDiffTests`, `ReviewerTests`).
 
-Ids belong to the set and say nothing about rules of the same id elsewhere.
-
-## D4 Expected view
-`demo/reference/visibility.json` says per case what the model must find in the diff, what must not stand there, and which files it can read:
-```json
-{ "rule": "DESIGN-001", "case": "bad: foreign member added to an existing interface",
-  "inDiff": ["SendReportAsync"], "notInDiff": ["WeighAsync"], "readable": { "src/Demo/Devices/IDeviceService.cs": ["WeighAsync"] } }
-```
-This is the point where the limits of a rule become a test: if the diff ever gets more or less context, a test turns red and somebody
-decides whether that was meant.
-
-## D5 Baseline
-`demo/reference/baseline.json`: date, prompt version, hash of rules and cases, and per rule and model hits, false positives, tokens and cost.
-- Worse means: a rule that passed gate 1 or gate 2 no longer passes with the same model. The script says so and ends with exit code 1.
-- More tokens is a note, not a failure.
-- The script uses the models of `demo/reference/yaar.json`; the owner sets them to models of his endpoint with `-Models`. No address, no key
-  and no internal model name goes into the repository; `baseline.json` holds the names given with `-Label`.
-- Without a baseline there is only the warning. The release stops only when a baseline exists and is out of date.
+## D4 Limit
+The test shows that a file can be read and that the rule asks for it. Whether a real model then does read it depends on the model.

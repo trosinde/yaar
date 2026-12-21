@@ -90,7 +90,7 @@ Status 2026-12-17: changes 0–4 are merged. Changes 1, 3 and 4 wait for the own
 | 16h | `add-review-transfer` | Review results as a file from one computer to another: second card "Review results" on Settings › Export and import, `yaar review export|import`, import and export in YAAR Web (Admin › Project settings), preview new/newer/same/older, imported reviews cost nothing here (decision 124) | 16g | `ReviewTransferTests` on synthetic reviews, `DesignGuidelineTests`, end-to-end test in the web | done |
 | 16i | `add-review-results-sync` | Review results shared through YAAR Web: results key per project, API for upload/list/download, manager pushes after every review and pulls on refresh, posting stays under the own name, settings export "Include keys" (decision 125) | 16h | tests against a fake server, end-to-end test of the API | done |
 | 16j | `add-drawio-review` | Reviews and gym read the draw.io diagram stored in a PNG: shapes and connections as text in the diff and in `read_file` (decision 126) | – | `DrawioPngTests`, `ChangeDiffTests`, `ReviewerTests`; owner tries a pull request with a real diagram | in progress |
-| 16k | `add-reference-rules` | Reference set of best practice rules with good and bad cases that checks YAAR itself: what the model sees in every pull request without a model, hits against a baseline with real models by hand; dry-run cases with a state before the change | – | `ReferenceRulesTests`, `ReferenceVisibilityTests`; owner measures the first baseline | proposed |
+| 16k | `add-reference-rules` | Reference set of best practice rules whose cases check in every build that the right files reach the model: diff, `applies_to`, `read_file`, prompt; no real model (decision 127) | – | `ReferenceContextTests` | done (#175) |
 
 ## Order from 2026-12-21 (owner)
 
@@ -106,7 +106,7 @@ Status 2026-12-17: changes 0–4 are merged. Changes 1, 3 and 4 wait for the own
 
 Also built (owner, 2026-12-21): 16h `add-review-transfer` – review results from one computer to another, and between manager and YAAR Web.
 
-Proposed (owner request, 2026-12-21), slot still open: 16k `add-reference-rules`.
+Also built (owner, 2026-12-21): 16k `add-reference-rules` – tests that the right files reach the context of a rule.
 
 Noted, without a slot: 16e `add-feedback-link` (not to be built yet), 16f `add-web-backup` (idea).
 `spike-opencode-server` (row 12) is not needed any more.

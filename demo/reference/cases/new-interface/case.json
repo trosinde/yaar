@@ -1,0 +1,9 @@
+{
+  "rule": "DESIGN-001",
+  "why": "A new file stands in the diff completely.",
+  "inDiff": [
+    "WeighAsync",
+    "UpdateFirmwareAsync",
+    "SendReportAsync"
+  ]
+}

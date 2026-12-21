@@ -1,0 +1,17 @@
+{
+  "rule": "ARCH-001",
+  "why": "The existing workflow is not part of the change. The rule names its path, so the model can read it.",
+  "inDiff": [
+    "NightlyImport",
+    "OrderState.Released"
+  ],
+  "notInDiff": [
+    "EnsureCoveredAsync"
+  ],
+  "readable": {
+    "src/Demo/Orders/OrderRelease.cs": [
+      "EnsureCoveredAsync",
+      "WriteAsync"
+    ]
+  }
+}
