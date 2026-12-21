@@ -87,6 +87,7 @@ public sealed class ManagerContext
         Discovery = new DiscoveryService(environment);
         Publish = new PublishService(environment);
         Costs = new CostService(environment);
+        Performance = new PerformanceService(environment);
         Transfer = new SettingsTransferService(environment);
         Assistant = assistant ?? AssistantService.ForCurrentUser();
         AssistantSetup = AssistantSetupService.ForCurrentUser();
@@ -136,6 +137,9 @@ public sealed class ManagerContext
 
     /// <summary>Costs of the whole team from the rule repository (change add-direct-push).</summary>
     public CostService Costs { get; }
+
+    /// <summary>Time and cost per run of the rules, from the same records as the costs (change add-performance-reporting).</summary>
+    public PerformanceService Performance { get; }
 
     /// <summary>Tray notifications; none by default (tests, command line).</summary>
     public INotifier Notifier { get; set; } = NoNotifier.Instance;

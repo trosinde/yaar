@@ -1,0 +1,81 @@
+@page "/admin/performance"
+@attribute [Authorize(Roles = WebDb.ServerAdminRole)]
+@inherits WebPage
+@using System.Globalization
+@using Yaar.Core.Stats
+@inject WorkspaceFactory Workspaces
+@* Server-Admin · performance of all projects (change add-performance-reporting): per project reviews and pull requests per
+   week and year, run time, cost and marked rules, sorted by run time; the details are the project's Reporting › Performance. *@
+
+<Shell Area="admin" Title="Performance of all projects">
+    <Side><AdminSide Permissions="Rights" Project="Project" Active="performance" /></Side>
+    <ChildContent>
+        <div style="display:flex;flex-direction:column;gap:20px">
+            <div class="title-row"><div><h1>Performance of all projects</h1><span class="subtle">Reviews and run time, from the statistics of each rule repository</span></div></div>
+            @foreach (var problem in _problems)
+            {
+                <div class="notice error">@problem</div>
+            }
+            <section class="card flush" aria-label="Projects">
+                <table class="list" data-testid="server-performance">
+                    <thead><tr><th scope="col">Project</th><th scope="col">Reviews this week</th><th scope="col">Reviews this year</th><th scope="col">Pull requests this year</th><th scope="col">Run time this year</th><th scope="col">Mean time</th><th scope="col">Cost this year USD</th><th scope="col">Marked rules</th><th scope="col"><span class="hint">Note</span></th></tr></thead>
+                    <tbody>
+                        @foreach (var row in _rows.OrderByDescending(r => r.TotalSeconds).ThenBy(r => r.Project, StringComparer.Ordinal))
+                        {
+                            var year = row.Report.Periods[^1];
+                            <tr>
+                                <th scope="row"><a href="@($"/project/select?name={Uri.EscapeDataString(row.Project)}&back=/reporting/performance")">@row.Project</a></th>
+                                <td>@row.Report.Periods[1].Reviews</td>
+                                <td>@year.Reviews</td>
+                                <td>@year.PullRequests</td>
+                                <td class="mono">@PerformanceReport.Seconds(year.Timed == 0 ? null : row.TotalSeconds)</td>
+                                <td class="mono">@PerformanceReport.Seconds(year.MeanSeconds)</td>
+                                <td class="mono">@(year.CostUsd is { } cost ? cost.ToString("0.00", CultureInfo.InvariantCulture) : "–")</td>
+                                <td>@row.Report.Rules.Count(r => r.RemovalCandidate || r.Expensive)</td>
+                                <td class="hint">@(row.SharedWith.Count == 0 ? "" : "shared rule repository with " + string.Join(", ", row.SharedWith))</td>
+                            </tr>
+                        }
+                        @if (_rows.Count == 0)
+                        {
+                            <tr><td colspan="9">No project yet.</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </section>
+            <p class="hint">Projects of the same rule repository share its statistics and show the same numbers. The rules of a project are under Reporting › Performance of that project.</p>
+        </div>
+    </ChildContent>
+</Shell>
+
+@code {
+    private readonly List<Row> _rows = [];
+    private readonly List<string> _problems = [];
+
+    protected override async Task OnPageAsync()
+    {
+        var read = new List<(string Project, string Repository, PerformanceReport Report)>();
+        foreach (var project in Visible)
+        {
+            var current = project;
+            try
+            {
+                var workspace = Workspaces.Open(current);
+                var report = await Task.Run(() => workspace.Performance(false, DateTimeOffset.Now));
+                read.Add((current.Name, workspace.RulesRepository, report));
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or IOException or ArgumentException)
+            {
+                _problems.Add($"{current.Name}: {ex.Message}");
+            }
+        }
+
+        foreach (var (name, repository, report) in read)
+        {
+            var year = report.Periods[^1];
+            var shared = read.Where(r => r.Project != name && r.Repository == repository && repository.Length > 0).Select(r => r.Project).ToList();
+            _rows.Add(new Row(name, report, (year.MeanSeconds ?? 0) * year.Timed, shared));
+        }
+    }
+
+    private sealed record Row(string Project, PerformanceReport Report, double TotalSeconds, IReadOnlyList<string> SharedWith);
+}

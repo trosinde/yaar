@@ -34,6 +34,22 @@ public sealed class ReportingPagesTests : IDisposable
     }
 
     [Fact]
+    public async Task Performance_page_shows_the_periods_and_the_marks()
+    {
+        var main = await Main();
+        main.Navigate("performance");
+        var page = Assert.IsType<PerformancePageViewModel>(main.Page);
+        await page.Loading;
+
+        Assert.Null(page.Problem);
+        Assert.True(page.HasReport);
+        Assert.Equal(new[] { "Day", "Week", "Month", "Year" }, page.Periods.Select(p => p.Period));
+        Assert.Equal(4, page.Cards.Count);
+        Assert.StartsWith("Data of ", page.DataText, StringComparison.Ordinal);
+        Assert.Contains("Removal candidate", PerformancePageViewModel.MarksText, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Reading_costs_is_a_job_in_the_jobs_list()
     {
         var main = await Main();

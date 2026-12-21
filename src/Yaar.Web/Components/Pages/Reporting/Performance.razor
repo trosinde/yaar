@@ -1,0 +1,143 @@
+@page "/reporting/performance"
+@attribute [Authorize]
+@inherits WebPage
+@using System.Globalization
+@using Yaar.Core.Stats
+@inject WorkspaceFactory Workspaces
+@* Reporting › Performance (change add-performance-reporting): reviews per day, week, month and year with their time, and per
+   rule time, cost per run, findings and the marks "removal candidate" and "expensive". Same rights as the costs. *@
+
+<Shell Area="reporting" Title="Performance">
+    <Side><ReportingSide Active="performance" ShowCosts="true" /></Side>
+    <ChildContent>
+        @if (!Allowed || Project is null)
+        {
+            <h1>No access</h1>
+            <p>@Refusal</p>
+        }
+        else
+        {
+            <div style="display:flex;flex-direction:column;gap:20px">
+                <EditForm Model="Input" method="post" FormName="performance" OnSubmit="RefreshAsync">
+                    <div class="title-row">
+                        <div><h1>Performance</h1><span class="subtle">@Project.Name · @DataText</span></div>
+                        <div class="actions"><button type="submit" name="Input.Action" value="refresh" class="btn">Refresh</button></div>
+                    </div>
+                </EditForm>
+                <p class="hint">How many reviews ran, how long they took, and which rules are slow, expensive or never find anything. All users of the rule repository, from its statistics; costs nothing.</p>
+                @if (_error is not null)
+                {
+                    <div class="notice error" role="alert">@_error</div>
+                }
+                @if (_report is { } report)
+                {
+                    <section class="card flush" aria-label="Reviews">
+                        <h2>Reviews</h2>
+                        <table class="list" data-testid="performance-periods">
+                            <thead><tr><th scope="col">Period</th><th scope="col">Reviews</th><th scope="col">Pull requests</th><th scope="col">Mean time</th><th scope="col">Longest</th><th scope="col">Cost USD</th></tr></thead>
+                            <tbody>
+                                @foreach (var p in report.Periods)
+                                {
+                                    <tr>
+                                        <th scope="row">@p.Name</th>
+                                        <td>@p.Reviews</td>
+                                        <td>@p.PullRequests</td>
+                                        <td class="mono">@PerformanceReport.Seconds(p.MeanSeconds)</td>
+                                        <td class="mono">@PerformanceReport.Seconds(p.LongestSeconds)</td>
+                                        <td class="mono">@(p.CostUsd is { } cost ? cost.ToString("0.00", CultureInfo.InvariantCulture) : "–")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </section>
+                    var slowest = Math.Max(0.01, report.Rules.Select(r => r.MeanSeconds ?? 0).DefaultIfEmpty(0).Max());
+                    <section class="card flush" aria-label="Rules">
+                        <h2>Rules, slowest first (last year)</h2>
+                        <div class="scroll">
+                            <table class="list" data-testid="performance-rules">
+                                <thead><tr><th scope="col">Rule</th><th scope="col">Mean time</th><th scope="col">Longest</th><th scope="col">Share of time</th><th scope="col">Runs</th><th scope="col">Cost per run USD</th><th scope="col">Findings</th><th scope="col">Last finding</th><th scope="col">Mark</th></tr></thead>
+                                <tbody>
+                                    @foreach (var r in report.Rules)
+                                    {
+                                        <tr>
+                                            <th scope="row" class="mono">@r.RuleId</th>
+                                            <td><div class="bar-row" style="grid-template-columns:minmax(0,1fr) 90px"><span class="bar"><i class="accent" style="@Width(r.MeanSeconds ?? 0, slowest)"></i></span><span class="mono">@PerformanceReport.Seconds(r.MeanSeconds)</span></div></td>
+                                            <td class="mono">@PerformanceReport.Seconds(r.LongestSeconds)</td>
+                                            <td class="mono">@(r.Share is { } share ? (share * 100).ToString("0", CultureInfo.InvariantCulture) + " %" : "–")</td>
+                                            <td>@r.Runs</td>
+                                            <td class="mono">@(r.CostPerRun is { } per ? per.ToString("0.0000", CultureInfo.InvariantCulture) : "–")</td>
+                                            <td>@r.Findings</td>
+                                            <td class="mono">@(r.LastFinding is { } last ? last.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : $"none in {r.Runs} runs")</td>
+                                            <td>@if (PerformanceReport.Mark(r) is { Length: > 0 } mark) { <span class="pill warn" data-testid="performance-mark">@mark</span> }</td>
+                                        </tr>
+                                    }
+                                    @if (report.Rules.Count == 0)
+                                    {
+                                        <tr><td colspan="9">No rule ran in the last year.</td></tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+                    <p class="hint">@($"Removal candidate: no finding in the last {PerformanceReport.RemovalRuns} runs. Expensive: the costliest or slowest tenth of the rules. Marks are hints; nothing changes by itself.")</p>
+                }
+            </div>
+        }
+    </ChildContent>
+</Shell>
+
+@code {
+    private PerformanceReport? _report;
+    private string? _error;
+
+    [SupplyParameterFromForm]
+    private PerformanceInput Input { get; set; } = default!;
+
+    private string DataText => _report is not { } r ? ""
+        : string.Create(CultureInfo.InvariantCulture, $"{r.Records} reviews in the last year")
+            + (r.WithoutTime > 0 ? string.Create(CultureInfo.InvariantCulture, $" · {r.WithoutTime} recorded before times were measured") : "");
+
+    protected override async Task OnPageAsync()
+    {
+        Input ??= new PerformanceInput();
+        if (Project is null || !Rights.CanSeeCosts(Project.Id))
+        {
+            // Same rights as the costs: reviewers see no money (change add-performance-reporting).
+            Refuse();
+            return;
+        }
+
+        await LoadAsync(Project, refresh: false);
+    }
+
+    private async Task LoadAsync(WebProject project, bool refresh)
+    {
+        try
+        {
+            _report = await Task.Run(() => Workspaces.Open(project).Performance(refresh, DateTimeOffset.Now));
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or ArgumentException)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private async Task RefreshAsync()
+    {
+        if (Project is null || !Rights.CanSeeCosts(Project.Id))
+        {
+            Refuse();
+            return;
+        }
+
+        await LoadAsync(Project, refresh: true);
+    }
+
+    private static string Width(double part, double most) =>
+        string.Create(CultureInfo.InvariantCulture, $"width:{100 * part / most:0.#}%");
+
+    private sealed class PerformanceInput
+    {
+        public string Action { get; set; } = "";
+    }
+}

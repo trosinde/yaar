@@ -74,7 +74,8 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
             SetRun(null);
             _gym?.Refresh();
             if (_pageKey is NavigationMap.Rules or NavigationMap.Gym or NavigationMap.NewRules or NavigationMap.ToDo or NavigationMap.PullRequests or NavigationMap.LastRun
-                or NavigationMap.QualityReport or NavigationMap.Effectiveness or NavigationMap.Coverage or NavigationMap.Costs)
+                or NavigationMap.QualityReport or NavigationMap.Effectiveness or NavigationMap.Coverage or NavigationMap.Costs
+                or NavigationMap.Performance)
             {
                 Navigate(_pageKey);
             }
@@ -468,6 +469,7 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
             NavigationMap.Effectiveness when Picker.Current is not null => Loaded(entry.Key, (p, open) => new EffectivenessViewModel(_context, p, this, open)),
             NavigationMap.Coverage when Picker.Current is not null => Loaded(entry.Key, (p, open) => new CoverageViewModel(_context, p, open)),
             NavigationMap.Costs when Picker.Current is not null => Loaded(entry.Key, (p, open) => new CostsPageViewModel(_context, p, open)),
+            NavigationMap.Performance when Picker.Current is not null => Loaded(entry.Key, (p, open) => new PerformancePageViewModel(_context, p, open)),
             _ when Picker.Current is null => new PlannedPageViewModel(entry, setup: () => ShowSetup()),
             _ => new PlannedPageViewModel(entry),
         };

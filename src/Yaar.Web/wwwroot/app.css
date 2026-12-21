@@ -75,6 +75,7 @@ table.list tbody th { font-family: var(--UiFont); font-size: 14px; font-weight: 
 .pill.server { background: var(--GreenBgBrush); color: var(--GreenFgBrush); }
 .pill.admin { background: var(--InfoBgBrush); color: var(--InfoFgBrush); }
 .pill.reviewer { background: var(--GreyBgBrush); color: var(--GreyFgBrush); }
+.pill.warn { background: var(--YellowBgBrush); color: var(--YellowFgBrush); }
 .state { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; }
 .state.ok { color: var(--GreenFgBrush); }
 .state.warn { color: var(--YellowFgBrush); }

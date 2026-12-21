@@ -9,7 +9,7 @@ using Yaar.Core.Review;
 
 namespace Yaar.Cli;
 
-/// <summary><c>yaar report quality|effectiveness|coverage|costs</c>: the reports of the manager's Reporting area on the
+/// <summary><c>yaar report quality|effectiveness|coverage|costs|performance</c>: the reports of the manager's Reporting area on the
 /// command line, as Markdown or JSON (change add-report-cli). The numbers come from <see cref="ReportingService"/> and
 /// <see cref="CostService"/>; this class only reads the options and writes the result.</summary>
 internal static class ReportCommand
@@ -19,12 +19,14 @@ internal static class ReportCommand
                 yaar report effectiveness <root> --repo <url> [--from <date>] [--threads]
                 yaar report coverage <root> --repo <url> [--from <date>] [--to <date>] [--group <reviewer group>] [--mine]
                 yaar report costs <root> --repo <url> [--planned-rules <n>] [--refresh]
+                yaar report performance <root> --repo <url> [--refresh]
                 common: [--format md|json] (costs: md|csv) [--out <file>] [--name <project>] [--target-branch <b>]
                         [--reviews <dir>] [--cache <dir>] [--models-file <file>]
         --project <name> replaces <root> and --repo. The period is the last 90 days unless --from and --to say otherwise.
         quality reads the saved reviews; --review-new reviews the pull requests not covered by the rules in scope at their
         current commit first (it costs money: without --yes it only shows the estimate). --with-observe counts observe rules
-        too; without a released rule they are counted anyway.
+        too; without a released rule they are counted anyway. performance shows reviews per day, week, month and year
+        and per rule time, cost per run, findings and the marks "removal candidate" and "expensive"; it costs nothing.
         """;
 
     private static readonly string[] ValueOptions =
@@ -70,7 +72,7 @@ internal static class ReportCommand
             }
         }
 
-        if (positional is not [("quality" or "effectiveness" or "coverage" or "costs") and var kind, var root] || !options.TryGetValue("--repo", out var repo))
+        if (positional is not [("quality" or "effectiveness" or "coverage" or "costs" or "performance") and var kind, var root] || !options.TryGetValue("--repo", out var repo))
         {
             output.WriteLine(Usage);
             return 1;
@@ -99,6 +101,8 @@ internal static class ReportCommand
                 "quality" => Quality(new ReportingService(yaar), project, period, switches, format, today, output),
                 "effectiveness" => Format(new ReportingService(yaar).Effectiveness(project, period.Start, switches.Contains("--threads")), format, r => r.ToMarkdown()),
                 "coverage" => Format(Coverage(new ReportingService(yaar), project, period, options.GetValueOrDefault("--group"), switches.Contains("--mine"), today), format, r => r.ToMarkdown()),
+                "performance" => Format(new PerformanceService(yaar).Report(project, switches.Contains("--refresh"), now ?? DateTimeOffset.Now),
+                    format, r => r.ToMarkdown()),
                 _ => Costs(new CostService(yaar), project, options, switches, format, now ?? DateTimeOffset.Now, output),
             };
             if (text is null)

@@ -32,7 +32,11 @@ public sealed record ReviewResult(
     string RepositoryUrl, int PullRequest, string Title, string SourceRef, string SourceCommit, string BaseCommit, string CloneUrl,
     string? RulesCommit, IReadOnlyList<string> Rules, IReadOnlyList<string> Skipped, IReadOnlyList<string> Errors,
     IReadOnlyList<ReviewFinding> Findings, decimal? CostUsd, IReadOnlyList<RuleRun>? Runs = null, string? Author = null,
-    string? Selection = null);
+    string? Selection = null)
+{
+    /// <summary>Time of the whole review, fetching included (change add-performance-reporting); null in reviews saved before.</summary>
+    public double? Seconds { get; init; }
+}
 
 /// <summary>Step of a review: <see cref="ReviewPhase.Fetching"/> before the repository is fetched, then
 /// <see cref="ReviewPhase.Rules"/> after each rule with matching files (<paramref name="Done"/> of <paramref name="Total"/>).</summary>
@@ -121,6 +125,7 @@ public sealed class Reviewer(ModelGateway gateway, RepoCache cache, GitRunner gi
                 $"pull request {pr.Id} has no merge commits from Azure DevOps yet (merge not computed or in conflict); open it in the web UI and try again"));
         }
 
+        var total = System.Diagnostics.Stopwatch.StartNew();
         progress?.Report(new ReviewProgress(ReviewPhase.Fetching, 0, 0, null));
         cache.EnsureCommit(pr.CloneUrl, pr.TargetRef, pr.TargetCommit);
         cache.EnsureCommit(pr.CloneUrl, pr.SourceRef, pr.SourceCommit);
@@ -171,11 +176,12 @@ public sealed class Reviewer(ModelGateway gateway, RepoCache cache, GitRunner gi
             .ToList();
         return new ReviewResult(repositoryUrl, pr.Id, pr.Title, pr.SourceRef, pr.SourceCommit, baseCommit, pr.CloneUrl, rulesCommit,
             rules.Select(r => r.Id).ToList(), skipped, errors, findings, cost,
-            runs.OrderBy(r => r.RuleId, StringComparer.Ordinal).ToList(), pr.Author);
+            runs.OrderBy(r => r.RuleId, StringComparer.Ordinal).ToList(), pr.Author) { Seconds = Math.Round(total.Elapsed.TotalSeconds, 2) };
 
         async Task RunAsync(Rule rule, string diff)
         {
             await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            var watch = System.Diagnostics.Stopwatch.StartNew();
             try
             {
                 var answer = await RuleCall.AskAsync(gateway, models[rule.Id], GymMeasure.SystemPrompt(rule), GymMeasure.UserPrompt(diff),
@@ -186,7 +192,7 @@ public sealed class Reviewer(ModelGateway gateway, RepoCache cache, GitRunner gi
                     raw.AddRange(parsed.Select(f => (rule, f)));
                     cost = cost is null || answer.CostUsd is null ? null : cost + answer.CostUsd;
                     runs.Add(new RuleRun(rule.Id, parsed.Count > 0 ? RuleOutcome.Finding : RuleOutcome.Checked, parsed.Count,
-                        models[rule.Id].Id, answer.InputTokens, answer.OutputTokens, answer.CostUsd));
+                        models[rule.Id].Id, answer.InputTokens, answer.OutputTokens, answer.CostUsd, Math.Round(watch.Elapsed.TotalSeconds, 2)));
                 }
             }
             catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or TaskCanceledException
@@ -195,7 +201,7 @@ public sealed class Reviewer(ModelGateway gateway, RepoCache cache, GitRunner gi
                 lock (raw)
                 {
                     errors.Add($"{rule.Id}: {ex.Message}");
-                    runs.Add(new RuleRun(rule.Id, RuleOutcome.Error, 0, models[rule.Id].Id, 0, 0, null));
+                    runs.Add(new RuleRun(rule.Id, RuleOutcome.Error, 0, models[rule.Id].Id, 0, 0, null, Math.Round(watch.Elapsed.TotalSeconds, 2)));
                 }
             }
             finally

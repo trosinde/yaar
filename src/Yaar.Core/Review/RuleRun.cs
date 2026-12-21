@@ -17,5 +17,8 @@ public enum RuleOutcome
 }
 
 /// <summary>One rule in one review: outcome, number of findings, model, tokens and cost of its call.</summary>
+/// <param name="Seconds">Time of the rule's model call, retries included (change add-performance-reporting); null for a rule
+/// that was not asked and in reviews saved before.</param>
 public sealed record RuleRun(
-    string RuleId, RuleOutcome Outcome, int Findings, string? Model, long InputTokens, long OutputTokens, decimal? CostUsd);
+    string RuleId, RuleOutcome Outcome, int Findings, string? Model, long InputTokens, long OutputTokens, decimal? CostUsd,
+    double? Seconds = null);

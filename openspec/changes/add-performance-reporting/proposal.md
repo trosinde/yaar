@@ -1,6 +1,6 @@
 # Proposal: add-performance-reporting
 
-**Status: planned** (owner, 2026-12-21). Slot: after 16d `add-assistant-setup`, before `add-web-sso`.
+**Status: built** (owner, 2026-12-21; decision 122). Slot: after 16d `add-assistant-setup`, before GitHub and `add-web-sso`.
 
 ## Why
 Costs are visible today, time is not. In a company with many projects the owner wants to see, besides the cost, how
@@ -9,20 +9,19 @@ for removal. A server admin and a project admin ask different questions, so they
 
 ## What Changes
 - **Measure the time.** Every review records how long each rule took (model call including retries) and how long the
-  whole run took; YAAR Web also records how long a job waited in the queue. Added to the usage record next to tokens and
-  cost; older records have no time and say "no time recorded", never 0.
+  whole run took. Added to the usage record next to tokens and cost; older records have no time and say "no time
+  recorded", never 0. The waiting time in the queue of YAAR Web comes with `add-web-workers` (the jobs live in memory
+  until then).
 - **Project view – Reporting › Performance** (manager and YAAR Web, project admins):
-  - Throughput: reviews and reviewed pull requests per day, week, month and year; pull requests completed in the period
-    (from review coverage); mean and longest run time.
-  - One row per rule: runs, mean and longest time, share of the run time, cost per review, findings, share of findings
-    marked wrong in triage, last finding.
-  - Marks: **removal candidate** (no finding in the last N reviews, or at least X % of its findings marked wrong) and
-    **expensive** (top Y % by cost or by time). N, X and Y are settings of the project (defaults 50, 50 %, 10 %).
-  - Value against cost: each rule placed by cost per review and confirmed findings, so expensive rules that find little
-    stand out.
+  - Throughput: reviews and reviewed pull requests per day, week, month and year; mean and longest run time; cost.
+  - One row per rule over the last year: runs, mean and longest time, share of the run time, cost per run, findings,
+    last finding.
+  - Marks: **removal candidate** (no finding in the last 50 runs) and **expensive** (costliest or slowest tenth of the
+    rules). Fixed thresholds for now; settings in `yaar.json` when the numbers show they are needed.
+  - Share marked wrong stays in Rule effectiveness, completed pull requests in Review coverage: no second copy here.
 - **Server view – Admin › Performance** (YAAR Web, server admins): one row per project – pull requests per day, week,
-  month and year, reviews, run time in total and mean, waiting time in the queue, cost, number of rules and of marked
-  rules; sorted by run time. Same sum rule as Admin › Costs (projects of one rule repository counted once).
+  and year, reviews, run time in total and mean, cost, number of marked rules; sorted by run time. Projects of one rule
+  repository share their statistics and are marked.
 - Command line: `yaar report performance` with the same numbers as JSON for the pipeline and for own dashboards.
 
 ## Not in this change
@@ -32,6 +31,7 @@ for removal. A server admin and a project admin ask different questions, so they
 
 ## Impact
 - Usage record (`UsageEntry`, `UsageRecord`): new optional fields for durations; old records stay readable.
-- `ReportingService` / `ProjectWorkspace` in `Yaar.Application`: performance report and server overview.
+- `PerformanceReport` in `Yaar.Core`, `PerformanceService` (records read through `CostService`) and
+  `ProjectWorkspace.Performance` in `Yaar.Application`.
 - Manager: new Reporting page; YAAR Web: Reporting › Performance and Admin › Performance; UI guideline section 7.
-- Manual chapters Reporting and YAAR Web administration; `docs/decisions.md` gets a decision when it is built.
+- Manual chapters Reporting and YAAR Web administration; decision 122.

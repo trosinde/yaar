@@ -1,9 +1,9 @@
 # Reports
 
-**Reporting** in the activity bar on the far left opens four read-only reports of the current project. Quality report, rule
+**Reporting** in the activity bar on the far left opens five read-only reports of the current project. Quality report, rule
 effectiveness and review coverage read the saved reviews on this computer and the decisions of the team (only your own
 when decisions are not shared, see [Review](08-review.md#working-on-the-same-pull-requests-as-a-team)); per finding the
-newest decision counts; **Costs** reads the whole
+newest decision counts; **Costs** and **Performance** read the whole
 team's data from the rule repository. Each report has a period: pick the first and the last day in the calendars; the report reads again at once. **Apply**
 reads again with the other filters.
 
@@ -147,3 +147,25 @@ into rule candidates in OpenCode (Train › New rules) runs outside YAAR; only m
 
 **Export Markdown and CSV** writes both files into the folder `reports` next to `projects.json` and opens the Markdown
 file.
+
+## Performance
+
+How many reviews ran, how long they took, and which rules are slow, expensive or never find anything – for everyone who
+works with the rule repository. The page reads the same usage statistics as **Costs**, at the same time and with the
+same **Refresh**; reading it costs nothing.
+
+- **Cards**: reviews this week, mean time of a review in the last 30 days, removal candidates and expensive rules.
+- **Reviews**: per day, week (7 days), month (30 days) and year (365 days) the reviews, the pull requests reviewed, the
+  mean and the longest time of a review, and the cost.
+- **Rules, slowest first**: every rule that a model checked in the last year with its mean time (with a bar), longest
+  time, share of the time of all rules, runs, cost per run, findings and the day of its last finding.
+
+Marks are hints; nothing changes by itself:
+
+- **removal candidate** – no finding in the last 50 runs. Look at the rule: maybe it checks something that no longer
+  happens, or it overlaps with another one.
+- **expensive** – among the costliest or slowest tenth of the rules. A cheaper model or a narrower `applies_to` may help.
+
+Reviews recorded before YAAR measured times count for reviews and cost and show "no time
+recorded" instead of a time; they are left out of mean and longest time. How often a finding was marked wrong is under
+**Rule effectiveness**, completed pull requests under **Review coverage**.

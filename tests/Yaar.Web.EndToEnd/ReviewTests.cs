@@ -94,6 +94,13 @@ public sealed partial class ReviewTests : IAsyncDisposable
         await Assertions.Expect(admin.GetByRole(AriaRole.Heading, new() { Name = "Costs", Exact = true })).ToBeVisibleAsync();
         await admin.GotoAsync("/admin/costs");
         await Assertions.Expect(admin.GetByTestId("server-costs-sum")).ToBeVisibleAsync();
+        // Performance (change add-performance-reporting): the review above is counted with its time.
+        await admin.GotoAsync("/reporting/performance");
+        await Assertions.Expect(admin.GetByRole(AriaRole.Heading, new() { Name = "Performance", Exact = true })).ToBeVisibleAsync();
+        await Assertions.Expect(admin.GetByTestId("performance-periods")).ToBeVisibleAsync();
+        await Assertions.Expect(admin.GetByTestId("performance-rules")).ToBeVisibleAsync();
+        await admin.GotoAsync("/admin/performance");
+        await Assertions.Expect(admin.GetByTestId("server-performance")).ToBeVisibleAsync();
 
         // The finding of the fake model; the admin posts the first one to the fake Azure DevOps.
         await admin.GotoAsync("/review/findings?repo=0&pr=42");
@@ -120,6 +127,8 @@ public sealed partial class ReviewTests : IAsyncDisposable
         Assert.Equal(403, costs!.Status);
         var costFile = await reviewer.Context.APIRequest.GetAsync("/reporting/costs/export?format=csv");
         Assert.Equal(403, costFile.Status);
+        var performance = await reviewer.GotoAsync("/reporting/performance");
+        Assert.Equal(403, performance!.Status);
         await reviewer.GotoAsync("/review");
         await Assertions.Expect(reviewer.GetByText("Add order worker")).ToBeVisibleAsync();
         await Assertions.Expect(reviewer.GetByRole(AriaRole.Button, new() { Name = "Review selected" })).ToHaveCountAsync(0);

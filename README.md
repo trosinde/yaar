@@ -114,7 +114,8 @@ Done:
 - **YAAR Manager** – window and tray: setup assistant, training, review, jobs, settings, updates
 - **Automation** – scheduled runs, budget, posting per author, notifications
 - **Reports** – quality report, rule effectiveness, review coverage, costs per month with execution and training
-  (every model call counted, calls without price named instead of added as 0)
+  (every model call counted, calls without price named instead of added as 0), performance with reviews per period and
+  time and cost per rule, rules without findings marked as removal candidates
 - **Pipeline** – pull request check with the released rules in Azure Pipelines
 - **Examples and wiki** – examples in every released rule, a wiki page per rule linked from every comment
 - **New rules from review comments** – Train › New rules in the manager and in YAAR Web: choose reviewers, collect their

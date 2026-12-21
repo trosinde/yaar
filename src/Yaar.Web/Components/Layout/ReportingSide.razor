@@ -7,6 +7,7 @@
     @if (ShowCosts)
     {
         <a class="side-item @(Active == "costs" ? "on" : "")" href="/reporting/costs">Costs</a>
+        <a class="side-item @(Active == "performance" ? "on" : "")" href="/reporting/performance">Performance</a>
     }
 </nav>
 
@@ -14,7 +15,8 @@
     [Parameter]
     public string Active { get; set; } = "";
 
-    /// <summary>Costs only for admins of the project and server admins (change add-web-costs).</summary>
+    /// <summary>Costs and performance only for admins of the project and server admins (changes add-web-costs and
+    /// add-performance-reporting).</summary>
     [Parameter]
     public bool ShowCosts { get; set; }
 }
