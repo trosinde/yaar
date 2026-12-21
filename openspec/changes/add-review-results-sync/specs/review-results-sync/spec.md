@@ -33,8 +33,13 @@ new and newer reviews from the server with the rules of the import. Pulled revie
 - **THEN** the manager takes it, shows its findings, and the scheduled run does not review that pull request
 
 ### Requirement: Sync state is visible and can be pushed by hand
-The manager SHALL show per reviewed pull request whether its review is shared, waiting, from a colleague or only here, and
-SHALL offer "Share now" for a single review and "Share all waiting".
+The manager SHALL show per reviewed pull request whether its review is shared, waiting, from a colleague or only here,
+SHALL offer "Share now" for a single review, and a button "Sync" that sends what waits and fetches what is new, as a
+visible job, with the time and result of the last sync next to it.
+
+#### Scenario: Sync by hand
+- **WHEN** the person clicks "Sync" on Open pull requests
+- **THEN** a job sends the waiting reviews and fetches new ones with progress, and "Last sync" shows the time and what it did
 
 #### Scenario: Waiting review
 - **WHEN** a review could not be sent

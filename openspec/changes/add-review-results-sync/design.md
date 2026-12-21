@@ -36,7 +36,11 @@ posts with the person's own sign-in (name in the pull request is right, no token
 - Column "Shared" in Open pull requests and Last run, from the outbox and the last list call: **shared** (the server has
   this commit), **waiting** (in the outbox; tooltip: last try and reason), **from a colleague** (pulled, marked imported),
   **only here** (no server set, or a review from before the server was set). "Share now" on a row sends that review at
-  once and shows the answer of the server (new, newer, same, older, not possible); "Share all waiting" sends the outbox.
+  once and shows the answer of the server (new, newer, same, older, not possible).
+- Button "Sync" above Open pull requests (and on Last run): push the outbox, then list and pull – the same work the
+  automatic sync does, by hand. It is a job of the job list with progress ("Fetching 3 of 12 reviews …") and can be
+  stopped; the list updates when it is done. Next to the button: time of the last sync and what it did, or the reason it
+  failed. The automatic sync on opening the list and before the scheduled run is the same job, so it is never invisible.
   A review "only here" can be shared by hand too – that is how reviews from before the setup reach the server.
 - Setup assistant: optional step "Shared results" after the project step, with "Skip"; the same form as the project
   settings section. An import of the settings with "Include keys" fills it.

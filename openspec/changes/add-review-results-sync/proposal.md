@@ -28,7 +28,10 @@ results; the manager posts with the person's own sign-in, as today.
   (schedule, webhook) come the same way.
 - **Sync state per pull request** in Open pull requests and Last run: a column "Shared" – shared, waiting (with the
   reason on hover), from a colleague, only here – and a button "Share now" per review (owner, 2026-12-21: see what is
-  shared and push a single result by hand). "Share all waiting" above the list.
+  shared and push a single result by hand). Above the list a button **"Sync"**: sends what waits and fetches what is new
+  on the server, as a job with progress; next to it "Last sync 14:02 · 3 fetched · 1 waiting" (owner, 2026-12-21:
+  implicit mechanisms need a visible trigger and a visible time). The automatic sync on opening the list runs as the
+  same visible job.
 - **Setup:** the setup assistant gets an optional step "Shared results" (address, project name there, results key, "Test
   connection", "Skip" for people who work alone). Simplest way for a team: the admin exports the settings with "Include
   keys", the new person imports them on the first step, the server is set.
