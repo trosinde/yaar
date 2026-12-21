@@ -71,7 +71,6 @@ public sealed class RuleImproveServiceTests : IDisposable
         _model.Answer = new
         {
             diagnosis = "not-seen",
-            overlap = (string?)null,
             evidence = "bad case missed by every model: the list of names is not in the change",
             summary = "The rule compares with a list the model never gets.",
             instructions = new[] { "Read docs/names.md with read_file and compare the new name with it." },

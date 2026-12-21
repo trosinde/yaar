@@ -234,7 +234,10 @@ public sealed partial class CommentAnalysisService(YaarEnvironment environment)
             }
 
             // A problem the model forgot stays a candidate of its own.
-            groups.AddRange(left.Order().Select(i => (read[i].Problem, read[i].Problem, category.Key, new List<int> { i }, (string?)null)));
+            foreach (var i in left.Order())
+            {
+                groups.Add((read[i].Problem, read[i].Problem, category.Key, [i], null));
+            }
         }
 
         // 3. Check against the rules and the thresholds; leave out what was skipped before.
