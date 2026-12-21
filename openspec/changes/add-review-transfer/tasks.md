@@ -11,7 +11,7 @@
 ## 2. Clients
 - [x] 2.1 Manager: `ReviewTransferView` below the settings on Settings › Export and import, apart by a line; preview list like the settings import; "imported <date>" in the review list; file dialogs for `*.yaar-reviews`; UI guideline entry. Verify: `ReviewTransferViewModelTests`, `DesignGuidelineTests`.
 - [x] 2.2 Command line `yaar review export <file> --project <name> [--since <yyyy-MM-dd>]` and `yaar review import <file> [--dry-run]`. Verify: service tests above; usage text in `CommandLine`.
-- [x] 2.3 YAAR Web: card "Review results" on Admin › Settings with upload (200 MB), preview, import and download; 403 for reviewers; audit log entry; page listed in the UI guideline. Verify: `ReviewTests` in `Web end-to-end (Linux)` (download, upload as newer, import, reviewer 403), `WebDesignTests`.
+- [x] 2.3 YAAR Web: card "Review results" on Admin › Settings with upload (200 MB), preview, import and download; 403 for reviewers; audit log entry; page listed in the UI guideline. Verify: `ReviewTests` in `Web end-to-end (Linux)` (download, the same file with an older commit as "older", ticked and imported into the history, reviewer 403), `WebDesignTests`.
 
 ## 3. Docs
 - [x] 3.1 Manual chapters 3, 4, 8, 13, 15 and 16, README; decision 124 in `docs/decisions.md`; roadmap row 16h; screenshots by the workflow after the merge. Verify: `build/check-docs.py`.
