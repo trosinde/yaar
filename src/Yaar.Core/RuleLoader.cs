@@ -135,7 +135,7 @@ public static partial class RuleLoader
             }
 
             var rule = new Rule(id, title, category, path, enabled.Value, level, severity.Value, status.Value, model,
-                tags, sources, appliesTo, sets, sections);
+                tags, sources, appliesTo, sets, sections) { Version = Gym.GymResults.RuleFingerprint(string.Join('\n', lines)) };
             return (rule, LineOf("id") ?? 1);
         }
 

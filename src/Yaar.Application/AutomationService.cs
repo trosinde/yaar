@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Yaar.Core;
-using Yaar.Core.Review;
 
 namespace Yaar.Application;
 
@@ -137,12 +136,9 @@ public sealed class AutomationService(YaarEnvironment environment)
             }
 
             var placed = steps is null ? null : new Placed(s => steps.Report(s with { Index = index, Count = open.Count }));
-            var line = workflow.Run([pr], selection, options.SkipUnchanged, options.Version, null, placed, cancel)[0];
+            var line = workflow.Run([pr], selection, options.SkipUnchanged, options.Version, null, placed, automatic: true, cancel)[0];
             lines.Add(line);
-            if (!line.Skipped)
-            {
-                spent += workflow.SavedReview(pr.Id) is { } saved ? ReviewCost.Priced(saved) : 0m;
-            }
+            spent += line.CostUsd;
         }
 
         if (shared && lines.Any(l => !l.Skipped && !l.Failed))
@@ -151,12 +147,12 @@ public sealed class AutomationService(YaarEnvironment environment)
         }
 
         var policy = PostingStore.Load(postingFile);
-        var reviewed = lines.Where(l => !l.Skipped && !l.Failed).Select(l => l.PullRequest).ToHashSet();
+        var reviewed = lines.Where(l => !l.Skipped && !l.Failed).ToDictionary(l => l.PullRequest, l => l.Rules.ToHashSet(StringComparer.Ordinal));
         var authors = open.ToDictionary(p => p.Id, p => p.Author);
         int posted = 0, blocked = 0, refused = 0, waiting = 0, severe = 0;
         foreach (var item in workflow.Queue(open.Select(p => p.Id)))
         {
-            var isNew = reviewed.Contains(item.Review.PullRequest);
+            var isNew = reviewed.TryGetValue(item.Review.PullRequest, out var ran) && ran.Contains(item.Finding.RuleId);
             if (isNew && item.Finding.Severity is Severity.Critical or Severity.Major)
             {
                 severe++;

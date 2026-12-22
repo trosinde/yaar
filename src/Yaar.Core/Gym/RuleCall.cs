@@ -7,7 +7,11 @@ namespace Yaar.Core.Gym;
 
 /// <summary>Findings of one rule on one change, with tokens and cost of all calls.</summary>
 /// <param name="Corrected">The model was asked a second time because a finding had no complete reference to the code.</param>
-public sealed record RuleAnswer(IReadOnlyList<Finding> Findings, long InputTokens, long OutputTokens, decimal? CostUsd, bool Corrected);
+public sealed record RuleAnswer(IReadOnlyList<Finding> Findings, long InputTokens, long OutputTokens, decimal? CostUsd, bool Corrected)
+{
+    /// <summary>The model had to answer before it had read all it wanted (change fix-lost-rule-answers).</summary>
+    public bool LimitReached { get; init; }
+}
 
 /// <summary>Asks a model to check one rule on one change. Gym and review use the same call, so a measurement says what a
 /// review will do. Findings without a complete reference to the code are sent back to the model exactly once (decision 80).</summary>
@@ -24,11 +28,20 @@ public static class RuleCall
         ArgumentNullException.ThrowIfNull(tool);
         IReadOnlyList<IReadTool> tools = list is null ? [tool] : [tool, list];
         var first = await gateway.RunAsync(model, system, user, tools, cancellationToken: cancellationToken).ConfigureAwait(false);
-        var findings = Findings.Parse(first.Json).Select(f => CodeReference.Check(f, tool.Content)).ToList();
+        List<CheckedFinding> findings;
+        try
+        {
+            findings = [.. Findings.Parse(first.Json).Select(f => CodeReference.Check(f, tool.Content))];
+        }
+        catch (Exception ex) when (ModelSpend.Note(ex, first.InputTokens, first.OutputTokens, first.CostUsd))
+        {
+            throw;
+        }
+
         var open = Enumerable.Range(0, findings.Count).Where(i => findings[i].Missing.Count > 0).ToList();
         if (open.Count == 0)
         {
-            return new RuleAnswer([.. findings.Select(f => f.Finding)], first.InputTokens, first.OutputTokens, first.CostUsd, Corrected: false);
+            return new RuleAnswer([.. findings.Select(f => f.Finding)], first.InputTokens, first.OutputTokens, first.CostUsd, Corrected: false) { LimitReached = first.LimitReached };
         }
 
         GatewayResult second;
@@ -39,8 +52,10 @@ public static class RuleCall
         }
         catch (Exception ex) when ((GymMeasure.IsUnavailable(ex) || ex is InvalidOperationException) && !cancellationToken.IsCancellationRequested)
         {
-            // The first answer stands; a failed correction must not cost a finding.
-            return new RuleAnswer([.. findings.Select(f => f.Finding)], first.InputTokens, first.OutputTokens, first.CostUsd, Corrected: true);
+            // The first answer stands; a failed correction must not cost a finding, but what it used counts.
+            var spent = ModelSpend.Of(ex) ?? new ModelSpend(0, 0, 0m);
+            return new RuleAnswer([.. findings.Select(f => f.Finding)], first.InputTokens + spent.InputTokens, first.OutputTokens + spent.OutputTokens,
+                first.CostUsd + spent.CostUsd, Corrected: true) { LimitReached = first.LimitReached };
         }
 
         var answers = Answers(second.Json);
@@ -58,7 +73,7 @@ public static class RuleCall
         }
 
         return new RuleAnswer([.. findings.Select(f => f.Finding)], first.InputTokens + second.InputTokens,
-            first.OutputTokens + second.OutputTokens, first.CostUsd + second.CostUsd, Corrected: true);
+            first.OutputTokens + second.OutputTokens, first.CostUsd + second.CostUsd, Corrected: true) { LimitReached = first.LimitReached };
     }
 
     /// <summary>The second question: which findings lack what, and to send exactly these again.</summary>

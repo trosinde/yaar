@@ -100,7 +100,7 @@ public sealed class SharedTriageTests : IDisposable
         _fixture.Azure.User = "Demo Reviewer";
         using (var first = new ReviewWorkflow(_fixture.Environment(), _fixture.Project))
         {
-            first.Run([Assert.Single(first.PullRequests()).PullRequest], ReviewFixture.DemoRule, skipUnchanged: false, "0.0.0-test", cancel: TestContext.Current.CancellationToken);
+            first.Run([Assert.Single(first.PullRequests()).PullRequest], ReviewFixture.DemoRule, onlyMissing: false, "0.0.0-test", cancel: TestContext.Current.CancellationToken);
             var item = Assert.Single(first.Queue([42]));
             Assert.Equal("Skipped.", first.Decide(item, TriageDecision.Skip, "Correct, but not worth a comment"));
             await first.Sharing;
@@ -119,7 +119,7 @@ public sealed class SharedTriageTests : IDisposable
 
         _fixture.Azure.User = "Other Reviewer";
         using var second = new ReviewWorkflow(_fixture.OtherComputer(), _fixture.Project);
-        second.Run([Assert.Single(second.PullRequests()).PullRequest], ReviewFixture.DemoRule, skipUnchanged: false, "0.0.0-test", cancel: TestContext.Current.CancellationToken);
+        second.Run([Assert.Single(second.PullRequests()).PullRequest], ReviewFixture.DemoRule, onlyMissing: false, "0.0.0-test", cancel: TestContext.Current.CancellationToken);
 
         Assert.Empty(second.Queue([42]));
         var shown = Assert.Single(second.Findings([42]));
@@ -136,7 +136,7 @@ public sealed class SharedTriageTests : IDisposable
         var bare = _fixture.RulesWithRemote();
         _git.Check(_fixture.Rules, "remote", "set-url", "origin", new Uri(Path.Join(_fixture.Root, "missing.git")).AbsoluteUri);
         using var workflow = new ReviewWorkflow(_fixture.Environment(), _fixture.Project);
-        workflow.Run([Assert.Single(workflow.PullRequests()).PullRequest], ReviewFixture.DemoRule, skipUnchanged: false, "0.0.0-test", cancel: TestContext.Current.CancellationToken);
+        workflow.Run([Assert.Single(workflow.PullRequests()).PullRequest], ReviewFixture.DemoRule, onlyMissing: false, "0.0.0-test", cancel: TestContext.Current.CancellationToken);
 
         workflow.Decide(Assert.Single(workflow.Queue([42])), TriageDecision.Skip, null);
         await workflow.Sharing;
@@ -159,7 +159,7 @@ public sealed class SharedTriageTests : IDisposable
         var bare = _fixture.RulesWithRemote();
         RuleConfigFile.Save(_fixture.Rules, RuleConfigFile.Settings(_fixture.Rules) with { ShareDecisions = false });
         using var workflow = new ReviewWorkflow(_fixture.Environment(), _fixture.Project);
-        workflow.Run([Assert.Single(workflow.PullRequests()).PullRequest], ReviewFixture.DemoRule, skipUnchanged: false, "0.0.0-test", cancel: TestContext.Current.CancellationToken);
+        workflow.Run([Assert.Single(workflow.PullRequests()).PullRequest], ReviewFixture.DemoRule, onlyMissing: false, "0.0.0-test", cancel: TestContext.Current.CancellationToken);
 
         workflow.Decide(Assert.Single(workflow.Queue([42])), TriageDecision.Skip, null);
         await workflow.Sharing;
@@ -173,7 +173,7 @@ public sealed class SharedTriageTests : IDisposable
     {
         _fixture.Azure.YaarComment = true;
         using var workflow = new ReviewWorkflow(_fixture.Environment(), _fixture.Project);
-        workflow.Run([Assert.Single(workflow.PullRequests()).PullRequest], ReviewFixture.DemoRule, skipUnchanged: false, "0.0.0-test", cancel: TestContext.Current.CancellationToken);
+        workflow.Run([Assert.Single(workflow.PullRequests()).PullRequest], ReviewFixture.DemoRule, onlyMissing: false, "0.0.0-test", cancel: TestContext.Current.CancellationToken);
 
         var item = Assert.Single(workflow.Findings([42]));
         Assert.Equal("posted · Carla Reviewer", item.State!.Text);
@@ -188,7 +188,7 @@ public sealed class SharedTriageTests : IDisposable
     {
         _fixture.Azure.YaarComment = true;
         using var workflow = new ReviewWorkflow(_fixture.Environment(), _fixture.Project);
-        workflow.Run([Assert.Single(workflow.PullRequests()).PullRequest], ReviewFixture.DemoRule, skipUnchanged: false, "0.0.0-test", cancel: TestContext.Current.CancellationToken);
+        workflow.Run([Assert.Single(workflow.PullRequests()).PullRequest], ReviewFixture.DemoRule, onlyMissing: false, "0.0.0-test", cancel: TestContext.Current.CancellationToken);
         var item = Assert.Single(workflow.Findings([42]));
 
         var refused = Assert.Throws<ArgumentException>(() => workflow.Decide(item, TriageDecision.Skip, null));
@@ -206,7 +206,7 @@ public sealed class SharedTriageTests : IDisposable
     public void Changing_a_wrong_finding_takes_the_test_case_back()
     {
         using var workflow = new ReviewWorkflow(_fixture.Environment(), _fixture.Project);
-        workflow.Run([Assert.Single(workflow.PullRequests()).PullRequest], ReviewFixture.DemoRule, skipUnchanged: false, "0.0.0-test", cancel: TestContext.Current.CancellationToken);
+        workflow.Run([Assert.Single(workflow.PullRequests()).PullRequest], ReviewFixture.DemoRule, onlyMissing: false, "0.0.0-test", cancel: TestContext.Current.CancellationToken);
         var item = Assert.Single(workflow.Queue([42]));
         workflow.Decide(item, TriageDecision.Wrong, "The caller logs it");
         var added = Assert.Single(workflow.Decisions(42)).Case;

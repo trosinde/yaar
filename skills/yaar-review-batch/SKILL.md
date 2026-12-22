@@ -22,12 +22,14 @@ posting is `yaar-review`, finding by finding, after the user's approval. For one
    matches, say so, offer `yaar-gym` for rules that are not ready and stop. If there is no open pull request, say so
    and stop.
 3. **One confirmation for the whole batch.** One sentence: how many pull requests, how many rules, the most model
-   calls (pull requests × rules; a rule with no applicable file costs nothing, so it is usually less). Ask once:
+   calls (pull requests × rules; a rule with no applicable file costs nothing, so it is usually less, and rules with a result for the
+   current commit do not run again). Ask once:
    start? After the yes, do not ask again until the batch is done.
 4. **Per pull request, in order:**
    `yaar review run --project <name> --pr <id> [--category <c>] [--status <s>]`, in the foreground. Show only one
    line per pull request: `[2/4] #42 Add order worker · 3 findings · 0.006 USD` (or `· error: <error line>`). Do not
-   show the findings here. If an error concerns everything (network, sign-in, token, model source, settings) or two
+   show the findings here. `Unchanged: …` means every rule has a result already: write "unchanged" and go on; use `--all` only
+   when the user wants everything again. If an error concerns everything (network, sign-in, token, model source, settings) or two
    pull requests in a row fail, stop the batch and go to step 5 with what is done.
 5. **Result.** `yaar review overview --project <name> --pr <id>,<id>,…` (only what needs attention; add `--all`
    when the user asks for the full matrix). Its output **is** the answer: copy it completely and exactly as printed,

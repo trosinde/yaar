@@ -20,6 +20,11 @@ public sealed record CostEstimate(int Calls, decimal? Usd, int Basis, int Unpric
     {
         get
         {
+            if (Calls == 0)
+            {
+                return "No model call needed";
+            }
+
             var calls = Calls == 1 ? "At most 1 model call" : string.Create(CultureInfo.InvariantCulture, $"At most {Calls} model calls");
             var unpriced = Unpriced == 0 ? "" : string.Create(CultureInfo.InvariantCulture, $"{Unpriced} {(Unpriced == 1 ? "call" : "calls")} without price");
             if (Usd is { } usd)

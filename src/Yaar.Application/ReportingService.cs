@@ -594,8 +594,8 @@ public sealed class ReportingService(YaarEnvironment environment)
             cancel.ThrowIfCancellationRequested();
             var selection = pr.Completed ? Selection(plan.Scope) : new ReviewSelection();
             var placed = steps is null ? null : new Placed(s => steps.Report(s with { Index = index, Count = count }));
-            // A review at the same commit that lacks rules of the scope is run again, so no unchanged-skip here.
-            lines.AddRange(workflow.Run([pr.PullRequest], selection, skipUnchanged: false, version, null, placed, cancel));
+            // A review at the same commit that lacks rules of the scope gets only these (change rerun-missing-rules).
+            lines.AddRange(workflow.Run([pr.PullRequest], selection, onlyMissing: true, version, null, placed, cancel: cancel));
         }
 
         return lines;
@@ -712,10 +712,15 @@ public sealed class ReportingService(YaarEnvironment environment)
         var earlier = saved.Where(s => s.Saved > before && s.Saved <= start).ToList();
         // An imported review was paid on the computer that ran it (change add-review-transfer): no cost and no call today.
         var today = saved.Where(s => s.Saved.ToOffset(now.Offset).Date == now.Date && s.Review.Imported is null).ToList();
+        // Results kept from another day were paid then (change rerun-missing-rules); reviews saved before have no time per rule.
+        ReviewResult OfToday(ReviewResult review) => review.Runs is { } runs && runs.Any(r => r.At is not null)
+            ? review with { CostUsd = null, Runs = [.. runs.Where(r => r.At is { } at && at.ToOffset(now.Offset).Date == now.Date)] }
+            : review;
+        var paid = today.Select(s => OfToday(s.Review)).ToList();
         return new ReviewPulse(Share(recent, Severe), Share(earlier, Severe), recent.Count,
-            today.Sum(s => ReviewCost.Priced(s.Review)),
-            today.Sum(s => s.Review.Runs?.Count(r => r.Outcome != RuleOutcome.NotApplicable) ?? 0),
-            today.Sum(s => ReviewCost.Unpriced(s.Review)));
+            paid.Sum(r => ReviewCost.Priced(r)),
+            paid.Sum(r => r.Runs?.Count(x => x.Outcome != RuleOutcome.NotApplicable) ?? 0),
+            paid.Sum(r => ReviewCost.Unpriced(r)));
     }
 
     /// <summary>The period of the same length directly before <paramref name="period"/>.</summary>

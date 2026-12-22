@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -30,6 +31,10 @@ public sealed record GatewayResult(
 
     /// <summary>Why the endpoint failed, when <see cref="FallbackModel"/> answered.</summary>
     public string? FallbackReason { get; init; }
+
+    /// <summary>The model had used all its tool rounds and was told to answer with what it had read (change
+    /// fix-lost-rule-answers): "nothing found" may be incomplete.</summary>
+    public bool LimitReached { get; init; }
 }
 
 /// <summary>One call per rule with forced JSON and read tools (design D3, D4).</summary>
@@ -37,6 +42,15 @@ public sealed class ModelGateway(ModelSettings settings, HttpClient http, string
 {
     public const int DefaultMaxToolRounds = 8;
     private const int DefaultMaxOutputTokens = 16_000;
+
+    /// <summary>From this number of rounds left on, the model is told how many there are.</summary>
+    private const int RoundsLeftNotice = 2;
+
+    private const string AnswerNow =
+        "No more files can be read. Answer now with the JSON object, based on what you have read. Report only what you can prove from it.";
+
+    /// <summary>The second question when an answer was not one JSON object (change fix-lost-rule-answers, design D4).</summary>
+    public const string OnlyTheObject = "Your answer was not a single JSON object. Send only the JSON object, no other text.";
 
     /// <summary>Creates a gateway with the key from the variable named in the settings, else from the key store.</summary>
     public static ModelGateway Create(ModelSettings settings, HttpClient http, Func<string, string?> environment, IKeyStore? store = null)
@@ -78,7 +92,10 @@ public sealed class ModelGateway(ModelSettings settings, HttpClient http, string
             && fallback.Id.StartsWith(fallbackBackend.Prefix, StringComparison.Ordinal))
         {
             var answer = await fallbackBackend.RunAsync(fallback, system, user, tools, cancellationToken).ConfigureAwait(false);
-            return answer with { FallbackModel = fallback.Id, FallbackReason = ex.Message };
+            // Rounds the endpoint answered before it failed are paid too.
+            return (ModelSpend.Of(ex) is { } spent
+                ? answer with { InputTokens = answer.InputTokens + spent.InputTokens, OutputTokens = answer.OutputTokens + spent.OutputTokens, CostUsd = answer.CostUsd + spent.CostUsd }
+                : answer) with { FallbackModel = fallback.Id, FallbackReason = ex.Message };
         }
     }
 
@@ -93,45 +110,108 @@ public sealed class ModelGateway(ModelSettings settings, HttpClient http, string
 
         long input = 0, output = 0;
         var usageMissing = false;
-        for (var round = 1; round <= maxToolRounds + 1; round++)
+        // At the limit and for a correction the model gets no tools: it has to answer.
+        bool atLimit = false, corrected = false;
+        try
         {
-            var answer = await PostAsync(model, messages, tools, cancellationToken).ConfigureAwait(false);
-            var usage = answer["usage"];
-            if (usage is null)
+            for (var round = 1; ; round++)
             {
-                usageMissing = true;
-            }
-            else
-            {
-                input += usage["prompt_tokens"]?.GetValue<long>() ?? 0;
-                output += usage["completion_tokens"]?.GetValue<long>() ?? 0;
-            }
-
-            var message = answer["choices"]?[0]?["message"]
-                ?? throw new InvalidOperationException($"model {model.Id} returned no message");
-            if (message["tool_calls"] is JsonArray calls && calls.Count > 0)
-            {
-                if (round > maxToolRounds)
+                var answer = atLimit || corrected
+                    ? await PostClosingAsync(model, messages, tools, cancellationToken).ConfigureAwait(false)
+                    : await PostAsync(model, messages, tools, "auto", cancellationToken).ConfigureAwait(false);
+                var usage = answer["usage"];
+                if (usage is null)
                 {
-                    throw new InvalidOperationException("tool round limit reached");
+                    usageMissing = true;
+                }
+                else
+                {
+                    input += usage["prompt_tokens"]?.GetValue<long>() ?? 0;
+                    output += usage["completion_tokens"]?.GetValue<long>() ?? 0;
                 }
 
-                messages.Add(message.DeepClone());
-                foreach (var call in calls)
+                var choice = answer["choices"]?[0];
+                var message = choice?["message"]
+                    ?? throw new InvalidOperationException($"model {model.Id} returned no message");
+                var raw = message["content"] is JsonValue content && content.TryGetValue<string>(out var text) ? text : "";
+                var finish = choice["finish_reason"] is JsonValue reason && reason.TryGetValue<string>(out var name) ? name : null;
+                if (message["tool_calls"] is JsonArray calls && calls.Count > 0)
                 {
-                    messages.Add(RunTool(call!, tools));
+                    if (atLimit)
+                    {
+                        throw new InvalidOperationException("tool round limit reached");
+                    }
+
+                    if (corrected)
+                    {
+                        throw NoObject(model.Id, raw, finish, MaxOutputTokens(model));
+                    }
+
+                    messages.Add(message.DeepClone());
+                    foreach (var call in calls)
+                    {
+                        messages.Add(RunTool(call!, tools));
+                    }
+
+                    var left = maxToolRounds - round;
+                    if (left <= 0)
+                    {
+                        atLimit = true;
+                        messages.Add(new JsonObject { ["role"] = "user", ["content"] = AnswerNow });
+                    }
+                    else if (left <= RoundsLeftNotice)
+                    {
+                        // Part of the message only: the file text the quotes are checked against stays as it is.
+                        var last = messages[^1]!;
+                        last["content"] = last["content"]!.GetValue<string>()
+                            + string.Create(CultureInfo.InvariantCulture, $"\n[YAAR: {left} {(left == 1 ? "round" : "rounds")} left. Ask for several files in one round.]");
+                    }
+
+                    continue;
                 }
 
-                continue;
-            }
+                if (FindObject(raw) is { } json)
+                {
+                    return new GatewayResult(json, raw, input, output, model.Price?.Cost(input, output), usageMissing, round) { LimitReached = atLimit };
+                }
 
-            var raw = message["content"]?.GetValue<string>() ?? "";
-            return new GatewayResult(
-                ParseJson(model.Id, raw), raw, input, output, model.Price?.Cost(input, output), usageMissing, round);
+                // Cut off or filtered, it would end the same way again.
+                if (corrected || finish is "length" or "content_filter")
+                {
+                    throw NoObject(model.Id, raw, finish, MaxOutputTokens(model));
+                }
+
+                corrected = true;
+                if (raw.Length > 0)
+                {
+                    messages.Add(new JsonObject { ["role"] = "assistant", ["content"] = raw });
+                }
+
+                messages.Add(new JsonObject { ["role"] = "user", ["content"] = OnlyTheObject });
+            }
         }
-
-        throw new InvalidOperationException("tool round limit reached");
+        catch (Exception ex) when (ModelSpend.Note(ex, input, output, model.Price?.Cost(input, output)))
+        {
+            throw;
+        }
     }
+
+    /// <summary>A request the model has to answer without tools. The tools stay listed, because the conversation holds calls
+    /// of them; an endpoint that does not know <c>tool_choice: none</c> (400) is asked the usual way.</summary>
+    private async Task<JsonNode> PostClosingAsync(
+        ModelInfo model, JsonArray messages, IReadOnlyList<IReadTool> tools, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await PostAsync(model, messages, tools, "none", cancellationToken).ConfigureAwait(false);
+        }
+        catch (ModelUnavailableException ex) when (ex.StatusCode == (int)HttpStatusCode.BadRequest && tools.Count > 0)
+        {
+            return await PostAsync(model, messages, tools, "auto", cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private static int MaxOutputTokens(ModelInfo model) => (int)Math.Min(DefaultMaxOutputTokens, model.MaxOutputTokens ?? DefaultMaxOutputTokens);
 
     /// <summary>Sends a tiny request to check that the model answers; returns null when it does, else a short reason.</summary>
     public async Task<string?> ProbeAsync(ModelInfo model, CancellationToken cancellationToken = default)
@@ -178,14 +258,14 @@ public sealed class ModelGateway(ModelSettings settings, HttpClient http, string
     }
 
     private async Task<JsonNode> PostAsync(
-        ModelInfo model, JsonArray messages, IReadOnlyList<IReadTool> tools, CancellationToken cancellationToken)
+        ModelInfo model, JsonArray messages, IReadOnlyList<IReadTool> tools, string toolChoice, CancellationToken cancellationToken)
     {
         var request = new JsonObject
         {
             ["model"] = model.Id,
             ["messages"] = messages.DeepClone(),
             ["response_format"] = new JsonObject { ["type"] = "json_object" },
-            ["max_completion_tokens"] = Math.Min(DefaultMaxOutputTokens, model.MaxOutputTokens ?? DefaultMaxOutputTokens),
+            ["max_completion_tokens"] = MaxOutputTokens(model),
         };
         if (tools.Count > 0)
         {
@@ -205,7 +285,7 @@ public sealed class ModelGateway(ModelSettings settings, HttpClient http, string
             }
 
             request["tools"] = list;
-            request["tool_choice"] = "auto";
+            request["tool_choice"] = toolChoice;
         }
 
         using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(settings.RequireBaseUrl(), "chat/completions"))
@@ -256,35 +336,104 @@ public sealed class ModelGateway(ModelSettings settings, HttpClient http, string
         return new JsonObject { ["role"] = "tool", ["tool_call_id"] = id, ["content"] = text };
     }
 
-    /// <summary>Removes a markdown fence around the JSON and requires a JSON object.</summary>
-    /// <summary>The JSON object of an answer (a code fence around it is removed); throws with the model id when there is none.</summary>
-    public static JsonElement ParseJson(string modelId, string text)
+    /// <summary>The JSON object of an answer; throws with the model id and the reason when there is not exactly one.</summary>
+    public static JsonElement ParseJson(string modelId, string text) => FindObject(text) ?? throw NoObject(modelId, text, null, null);
+
+    /// <summary>The one JSON object of an answer: the whole text, the content of a code fence, or the only object in the text
+    /// around it (change fix-lost-rule-answers, design D3). Null when there is none, more than one, or a broken one: YAAR does
+    /// not guess which one is meant.</summary>
+    public static JsonElement? FindObject(string text)
     {
+        ArgumentNullException.ThrowIfNull(text);
         var trimmed = text.Trim();
-        if (trimmed.StartsWith("```", StringComparison.Ordinal))
+        if (Parse(trimmed) is { } whole)
         {
-            var firstLine = trimmed.IndexOf('\n', StringComparison.Ordinal);
-            var end = trimmed.LastIndexOf("```", StringComparison.Ordinal);
-            if (firstLine >= 0 && end > firstLine)
-            {
-                trimmed = trimmed[(firstLine + 1)..end].Trim();
-            }
+            return whole.ValueKind == JsonValueKind.Object ? whole : null;
         }
 
+        var open = trimmed.IndexOf("```", StringComparison.Ordinal);
+        var close = trimmed.LastIndexOf("```", StringComparison.Ordinal);
+        if (open >= 0 && close > open && trimmed.IndexOf('\n', open) is var line && line >= 0 && line < close
+            && Parse(trimmed[(line + 1)..close].Trim()) is { ValueKind: JsonValueKind.Object } fenced)
+        {
+            return fenced;
+        }
+
+        return OnlyObjectIn(System.Text.Encoding.UTF8.GetBytes(trimmed));
+    }
+
+    private static JsonElement? Parse(string text)
+    {
         try
         {
-            using var document = JsonDocument.Parse(trimmed);
-            if (document.RootElement.ValueKind == JsonValueKind.Object)
-            {
-                return document.RootElement.Clone();
-            }
+            using var document = JsonDocument.Parse(text);
+            return document.RootElement.Clone();
         }
         catch (JsonException)
         {
-            // Reported below with the same message.
+            return null;
+        }
+    }
+
+    private static JsonElement? OnlyObjectIn(ReadOnlySpan<byte> text)
+    {
+        JsonElement? found = null;
+        for (var at = 0; at < text.Length; at++)
+        {
+            if (text[at] is not ((byte)'{' or (byte)'['))
+            {
+                continue;
+            }
+
+            var reader = new Utf8JsonReader(text[at..]);
+            JsonElement value;
+            try
+            {
+                using var document = JsonDocument.ParseValue(ref reader);
+                value = document.RootElement.Clone();
+            }
+            catch (JsonException)
+            {
+                if (text[at] == (byte)'[')
+                {
+                    // "[see the rule]" is text.
+                    continue;
+                }
+
+                // A broken object may hold whole ones; taking one of them would be a guess.
+                return null;
+            }
+
+            if (value.ValueKind == JsonValueKind.Object)
+            {
+                if (found is not null)
+                {
+                    return null;
+                }
+
+                found = value;
+            }
+            else if (value.EnumerateArray().Any(e => e.ValueKind == JsonValueKind.Object))
+            {
+                return null;
+            }
+
+            at += (int)reader.BytesConsumed - 1;
         }
 
-        throw new InvalidOperationException($"model {modelId} did not return a JSON object");
+        return found;
+    }
+
+    /// <summary>The error for an answer without a usable object. It says what came back, never the text itself: that may quote
+    /// code, and errors are shown, exported and shared.</summary>
+    private static InvalidOperationException NoObject(string modelId, string text, string? finish, int? maxOutputTokens)
+    {
+        var length = text.Trim().Length;
+        var what = finish == "length"
+            ? string.Create(CultureInfo.InvariantCulture, $"cut off at {maxOutputTokens} output tokens")
+            : (length == 0 ? "empty answer" : string.Create(CultureInfo.InvariantCulture, $"{length} characters of text"))
+                + (finish is { Length: > 0 and <= 40 } ? ", finish reason " + finish : "");
+        return new InvalidOperationException($"model {modelId} did not return a JSON object ({what})");
     }
 }
 

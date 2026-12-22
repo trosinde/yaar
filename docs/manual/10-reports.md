@@ -23,7 +23,8 @@ the cards says how many pull requests the period has and how many are reviewed �
 request counts once its saved review at the current commit ran every rule in scope. Reviews of a review run are reused,
 so they are never paid twice. Pull requests reviewed only at an older commit are named and left out. **Review n new PRs ·
 ≈ …** asks once and reviews the pull requests not covered yet – completed ones with the rules in scope, open ones with
-observe and released, so their observe findings still reach "Go through findings". A stopped run continues next time.
+observe and released, so their observe findings still reach "Go through findings"; rules that already have a result for the
+commit do not run again. A stopped run continues next time.
 Nothing is posted.
 
 The report shows:

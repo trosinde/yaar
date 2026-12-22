@@ -30,7 +30,12 @@ public sealed record SavedReviewInfo(string Repository, int PullRequest, string 
 public sealed record RulesPublished(string Text, bool Done);
 
 /// <summary>Result of one review run in the workspace.</summary>
-public sealed record WorkspaceReview(ReviewResult Result, ReviewSaved Saved);
+/// <param name="Saved">Null when every rule had a result for the commit and nothing ran (change rerun-missing-rules).</param>
+public sealed record WorkspaceReview(ReviewResult Result, ReviewSaved? Saved)
+{
+    /// <summary>" · 3 rules run, 38 kept", or empty.</summary>
+    public string Note { get; init; } = "";
+}
 
 /// <summary>The workflows of one project of YAAR Web (change add-web-review, decision 43): rule folder, open pull requests,
 /// review, saved reviews, posting, false positives. Builds its own <see cref="YaarEnvironment"/> with the project's
@@ -214,8 +219,11 @@ public sealed class ProjectWorkspace
         return (list.OrderByDescending(p => p.PullRequest.Created).ToList(), problems);
     }
 
-    /// <summary>Reviews one pull request with the active rules (observe and released) and saves the result.</summary>
-    public WorkspaceReview Review(string repository, int pullRequest, string version, IProgress<ReviewProgress>? progress = null, CancellationToken cancel = default)
+    /// <summary>Reviews one pull request with the active rules (observe and released) that have no valid result for its commit
+    /// yet (change rerun-missing-rules) and saves the result. An <paramref name="automatic"/> review gives up on rules that keep
+    /// failing.</summary>
+    public WorkspaceReview Review(string repository, int pullRequest, string version, IProgress<ReviewProgress>? progress = null, bool automatic = false,
+        CancellationToken cancel = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(repository);
         string? conflict = null;
@@ -232,6 +240,14 @@ public sealed class ProjectWorkspace
         WriteModels();
         using var review = new ReviewService(_environment, repository);
         var plan = review.Plan(RulesFolder, pullRequest, new ReviewSelection());
+        var before = review.Saved(pullRequest);
+        var missing = ReviewSchedule.Missing(before, plan.PullRequest, plan.Rules, automatic);
+        if (missing.Rules.Count == 0 && before is not null && ReviewSchedule.IsCurrent(before, plan.PullRequest))
+        {
+            return new WorkspaceReview(before, null) { Note = " · unchanged, result kept" + missing.GivenUpNote };
+        }
+
+        plan = plan with { Rules = missing.Rules };
         var options = new ReviewRunOptions(ModelsFile);
         var result = review.Run(plan, options, progress, cancel);
         if (conflict is not null)
@@ -240,7 +256,7 @@ public sealed class ProjectWorkspace
         }
 
         var saved = review.Save(plan, result, options, version);
-        return new WorkspaceReview(result, saved);
+        return new WorkspaceReview(result, saved) { Note = missing.Note };
     }
 
     /// <summary>The saved review of a pull request, or null when it was never reviewed.</summary>
@@ -343,7 +359,32 @@ public sealed class ProjectWorkspace
             : null;
     }
 
-    /// <summary>True when the pull request has no saved review of its current source commit: the scheduled run reviews it.</summary>
+    /// <summary>True when a rule has no valid result for the current commit of the pull request (change rerun-missing-rules): the
+    /// scheduled run reviews it. Uses the rules the server has; <see cref="RefreshRules"/> brings them up to date.</summary>
+    public bool NeedsScheduledReview(WorkspacePullRequest pullRequest)
+    {
+        ArgumentNullException.ThrowIfNull(pullRequest);
+        return NeedsReview(pullRequest) || (HasRules
+            && ReviewSchedule.Missing(Load(pullRequest.Repository, pullRequest.PullRequest.Id), pullRequest.PullRequest, ActiveRules(), automatic: true).Rules.Count > 0);
+    }
+
+    /// <summary>Fetches the rules before the schedule asks what is missing. A conflict or a rule repository that does not answer
+    /// keeps the rules the server has; the review itself reports it.</summary>
+    public void RefreshRules()
+    {
+        try
+        {
+            SyncRules();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException or TimeoutException)
+        {
+            // The schedule goes on with the rules that are there.
+        }
+    }
+
+    private IReadOnlyList<Rule> ActiveRules() => HasRules ? Reviewer.Select(RuleLoader.Load(RulesFolder).Rules, null, null) : [];
+
+    /// <summary>True when the pull request has no saved review of its current source commit: the webhook queues one.</summary>
     public bool NeedsReview(WorkspacePullRequest pullRequest)
     {
         ArgumentNullException.ThrowIfNull(pullRequest);
@@ -674,8 +715,16 @@ public sealed class ProjectWorkspace
     public CostEstimate EstimateReview(int pullRequests)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(pullRequests);
-        var rules = HasRules ? Reviewer.Select(RuleLoader.Load(RulesFolder).Rules, null, null).Count : 0;
-        return CostEstimate.FromMean(rules * pullRequests, EarlierRuns());
+        return CostEstimate.FromMean(ActiveRules().Count * pullRequests, EarlierRuns());
+    }
+
+    /// <summary>What reviewing exactly these pull requests may cost: only the rules without a valid result run (change
+    /// rerun-missing-rules).</summary>
+    public CostEstimate EstimateReview(IReadOnlyList<WorkspacePullRequest> pullRequests)
+    {
+        ArgumentNullException.ThrowIfNull(pullRequests);
+        var rules = ActiveRules();
+        return CostEstimate.FromMean(pullRequests.Sum(p => ReviewSchedule.Missing(Load(p.Repository, p.PullRequest.Id), p.PullRequest, rules).Rules.Count), EarlierRuns());
     }
 
     /// <summary>What measuring <paramref name="ruleIds"/> in the gym may cost (change add-web-cost-estimate): cases × gym

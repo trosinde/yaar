@@ -137,7 +137,7 @@
                 <TextBlock Text="Budget per run (USD):" VerticalAlignment="Center" Margin="16,0,8,0" />
                 <TextBox Text="{Binding Budget, UpdateSourceTrigger=PropertyChanged}" Width="80" AutomationProperties.Name="Budget per run" />
               </StackPanel>
-              <CheckBox IsChecked="{Binding SkipUnchanged}" Content="Skip pull requests without a new commit" Margin="0,4,0,0" />
+              <CheckBox IsChecked="{Binding SkipUnchanged}" Content="Only rules without a result for the current commit" Margin="0,4,0,0" />
               <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                 <TextBlock Text="Model calls at the same time (1–16):" VerticalAlignment="Center" Margin="0,0,8,0" />
                 <TextBox Text="{Binding Parallel, UpdateSourceTrigger=PropertyChanged}" Width="48" AutomationProperties.Name="Model calls at the same time" />

@@ -140,6 +140,12 @@ internal sealed class ReviewFixture : IDisposable
 
         public string SourceCommit { get; set; } = sourceCommit;
 
+        /// <summary>Another answer of the model for a system prompt (change rerun-missing-rules); null: the usual one.</summary>
+        public Func<string, string?>? ModelAnswer { get; set; }
+
+        /// <summary>The ids of the rules the model was asked for, one per call.</summary>
+        public System.Collections.Concurrent.ConcurrentQueue<string> Asked { get; } = new();
+
         /// <summary>Also list pull request 43 (same commits, author "Other Author").</summary>
         public bool Second { get; set; }
 
@@ -275,7 +281,10 @@ internal sealed class ReviewFixture : IDisposable
 
             var body = JsonNode.Parse(await request.Content!.ReadAsStringAsync(cancellationToken))!;
             var user = body["messages"]![1]!["content"]!.GetValue<string>();
-            var content = user.Contains("// ignored", StringComparison.Ordinal)
+            var system = body["messages"]![0]!["content"]!.GetValue<string>();
+            var fake = azure as FakeAzure;
+            fake?.Asked.Enqueue(System.Text.RegularExpressions.Regex.Match(system, "# Rule ([A-Z]+-[0-9]+)").Groups[1].Value);
+            var content = fake?.ModelAnswer?.Invoke(system) is { } other ? other : user.Contains("// ignored", StringComparison.Ordinal)
                 ? JsonSerializer.Serialize(new { findings = new[] { new { file = "src/Demo/OrderWorker.cs", line = 11, code = "catch (InvalidOperationException)", message = "Exception is swallowed.", fix = "Log the InvalidOperationException." } } })
                 : """{"findings":[]}""";
             var answer = JsonSerializer.Serialize(new
