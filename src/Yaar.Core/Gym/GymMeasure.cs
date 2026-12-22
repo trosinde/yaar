@@ -381,17 +381,20 @@ public sealed class GymMeasure(ModelGateway gateway, RepoCache? cache = null, Gi
         await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            // What failed tries used counts with the run (change fix-lost-rule-answers).
+            var spent = new ModelSpend(0, 0, 0m);
             for (var attempt = 0; ; attempt++)
             {
                 var watch = Stopwatch.StartNew();
                 try
                 {
                     var answer = await RuleCall.AskAsync(gateway, model, system, user, tool, list, cancellationToken).ConfigureAwait(false);
-                    return new RunResult(Findings.IsHit(testCase, answer.Findings), answer.Findings, answer.InputTokens, answer.OutputTokens,
-                        answer.CostUsd, watch.Elapsed, null, Corrected: answer.Corrected);
+                    return new RunResult(Findings.IsHit(testCase, answer.Findings), answer.Findings, answer.InputTokens + spent.InputTokens, answer.OutputTokens + spent.OutputTokens,
+                        answer.CostUsd + spent.CostUsd, watch.Elapsed, null, Corrected: answer.Corrected);
                 }
                 catch (Exception ex) when (IsUnavailable(ex) && !cancellationToken.IsCancellationRequested)
                 {
+                    spent = Add(spent, ex);
                     if (IsTransient(ex) && attempt < RetryDelays.Count)
                     {
                         await Task.Delay(RetryDelays[attempt], cancellationToken).ConfigureAwait(false);
@@ -399,14 +402,15 @@ public sealed class GymMeasure(ModelGateway gateway, RepoCache? cache = null, Gi
                     }
 
                     var tries = attempt + 1;
-                    return new RunResult(false, [], 0, 0, null, watch.Elapsed,
+                    return new RunResult(false, [], spent.InputTokens, spent.OutputTokens, Known(spent), watch.Elapsed,
                         Describe(ex) + (tries > 1 ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $" (after {tries} tries)") : ""),
                         Unavailable: true);
                 }
                 catch (Exception ex) when (ex is InvalidOperationException && !cancellationToken.IsCancellationRequested)
                 {
                     // The model answered, but not with usable findings: a miss of this model.
-                    return new RunResult(false, [], 0, 0, null, watch.Elapsed, Describe(ex));
+                    spent = Add(spent, ex);
+                    return new RunResult(false, [], spent.InputTokens, spent.OutputTokens, Known(spent), watch.Elapsed, Describe(ex));
                 }
             }
         }
@@ -415,6 +419,13 @@ public sealed class GymMeasure(ModelGateway gateway, RepoCache? cache = null, Gi
             gate.Release();
         }
     }
+
+    private static ModelSpend Add(ModelSpend sum, Exception error) => ModelSpend.Of(error) is { } spent
+        ? new ModelSpend(sum.InputTokens + spent.InputTokens, sum.OutputTokens + spent.OutputTokens, sum.CostUsd + spent.CostUsd)
+        : sum;
+
+    /// <summary>No tokens is no known cost, as before: the model was not reached or sent no usage.</summary>
+    private static decimal? Known(ModelSpend spent) => spent.InputTokens + spent.OutputTokens > 0 ? spent.CostUsd : null;
 
     /// <summary>The model could not be asked: transport error, time-out, error status of the endpoint, failure of the
     /// model source. Not the rule's or the model's fault.</summary>

@@ -203,16 +203,19 @@ public sealed class Reviewer(ModelGateway gateway, RepoCache cache, GitRunner gi
                     raw.AddRange(parsed.Select(f => (rule, f)));
                     cost = cost is null || answer.CostUsd is null ? null : cost + answer.CostUsd;
                     runs.Add(new RuleRun(rule.Id, parsed.Count > 0 ? RuleOutcome.Finding : RuleOutcome.Checked, parsed.Count,
-                        models[rule.Id].Id, answer.InputTokens, answer.OutputTokens, answer.CostUsd, Math.Round(watch.Elapsed.TotalSeconds, 2)));
+                        models[rule.Id].Id, answer.InputTokens, answer.OutputTokens, answer.CostUsd, Math.Round(watch.Elapsed.TotalSeconds, 2)) { LimitReached = answer.LimitReached });
                 }
             }
             catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or TaskCanceledException
                 && !cancellationToken.IsCancellationRequested)
             {
+                // A call that failed after the model answered has cost money (change fix-lost-rule-answers).
+                var spent = ModelSpend.Of(ex);
                 lock (raw)
                 {
                     errors.Add($"{rule.Id}: {ex.Message}");
-                    runs.Add(new RuleRun(rule.Id, RuleOutcome.Error, 0, models[rule.Id].Id, 0, 0, null, Math.Round(watch.Elapsed.TotalSeconds, 2)));
+                    cost = spent is null ? cost : cost + spent.CostUsd;
+                    runs.Add(new RuleRun(rule.Id, RuleOutcome.Error, 0, models[rule.Id].Id, spent?.InputTokens ?? 0, spent?.OutputTokens ?? 0, spent?.CostUsd, Math.Round(watch.Elapsed.TotalSeconds, 2)));
                 }
             }
             finally

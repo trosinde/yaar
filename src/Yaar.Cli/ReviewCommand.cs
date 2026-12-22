@@ -254,6 +254,11 @@ internal static class ReviewCommand
             output.WriteLine("error: " + error);
         }
 
+        if ((result.Runs ?? []).Where(r => r.LimitReached).Select(r => r.RuleId).ToList() is { Count: > 0 } limited)
+        {
+            output.WriteLine("Note: " + ReviewWorkflow.AtLimit + ", the rule may not have seen everything: " + string.Join(", ", limited));
+        }
+
         var saved = review.Save(plan, result, run, SetupCommand.FullVersion);
         switch (saved.Usage)
         {
