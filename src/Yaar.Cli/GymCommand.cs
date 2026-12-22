@@ -288,7 +288,8 @@ internal static class GymCommand
         {
             "observe" => RuleStatus.Observe,
             "released" => RuleStatus.Released,
-            var other => throw new ArgumentException($"--status: unknown value '{other}' (expected observe, released)"),
+            "draft" => RuleStatus.Draft,
+            var other => throw new ArgumentException($"--status: unknown value '{other}' (expected draft, observe, released)"),
         };
         Severity? severity = options.GetValueOrDefault("--severity") switch
         {

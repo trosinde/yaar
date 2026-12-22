@@ -26,7 +26,10 @@ protocol and every file in English. Never commit or push.
    add-comment-analysis, decision 118). Do not read `comments.jsonl` yourself.
 4. **Candidates.** `yaar rules discover candidates --project <name>` prints the result: new rules (above the thresholds),
    candidates an existing rule covers, single comments. Keys are `c1`, `c2`, …
-5. **Check.** Look at the covered ones and the new ones together with the user; a candidate an existing rule covers
+5. **Check.** A line that ends with `better: an analyzer` (or an architecture test, a scanner) names a problem another tool
+   finds exactly. Say so for each of these before the user chooses, with the reason, and recommend no draft; look at the
+   others with the same question, the hint can be missing or wrong. The user may still want the rule.
+   Look at the covered ones and the new ones together with the user; a candidate an existing rule covers
    gets no new rule – `yaar rules discover cases --project <name> --candidates <keys>` adds a synthetic case to that rule.
 6. **Show.** One table, most comments first:
 
@@ -38,12 +41,13 @@ protocol and every file in English. Never commit or push.
 7. **The user chooses.** Nothing is written without a choice.
 8. **Write the rule.** `yaar rules discover create --project <name> --candidates <keys>` writes one English draft per
    chosen candidate (next free id of the category, `status: draft`, `sources` "review comments (rule discovery,
-   <date>)", never a name) with one synthetic bad and one synthetic good case. Show each draft as a diff; change it
-   with `yaar-new-rule` when the user wants. `yaar rules discover skip --project <name> --candidates <keys>` notes
+   <date>)", never a name) with one synthetic bad and one synthetic good case. Show each draft as a diff and
+   run the final check with `yaar-rule-check`. A `<path: …>` in the draft is a question to the user: fill it in before measuring. `yaar rules discover skip --project <name> --candidates <keys>` notes
    rejected ones in `evaluation/discovery.md`, so they do not come back.
 9. **Test cases.** Add the one to three clearest comments (prefer "fixed", with file and line) as pull request cases
    when the user wants real cases besides the synthetic ones: check out the commit and use `yaar gym add-case`; never
-   put a name in a case.
+   put a name in a case. A draft that reads a file outside `applies_to` needs at least one of them: a synthetic case does
+   not have that file.
 10. **Measure.** Ask with the number of model calls, then `yaar gym measure --project <name> <rule-id>` (cheapest
     model first). Below 4 of 5: offer `yaar-gym-improve`.
 11. **Protocol.** Append to `evaluation/discovery.md` of the rule repository (English): date, period, and per

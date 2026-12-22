@@ -66,6 +66,47 @@ public sealed class RuleImproveServiceTests : IDisposable
     }
 
     [Fact]
+    public void A_model_that_does_not_see_enough_gets_context_files_and_an_instruction_to_read()
+    {
+        _model.Answer = new
+        {
+            diagnosis = "not-seen",
+            evidence = "bad case missed by every model: the list of names is not in the change",
+            summary = "The rule compares with a list the model never gets.",
+            instructions = new[] { "Read docs/names.md with read_file and compare the new name with it." },
+            context = new[] { "docs/names.md: the agreed names" },
+            appliesTo = new[] { "src/**/*.cs", "bad\\glob" },
+        };
+        var service = Service();
+
+        var proposal = service.Diagnose(_fixture.Rules, "DEMO-004", caseOnly: false, Now, TestContext.Current.CancellationToken);
+        service.Accept(_fixture.Rules, "DEMO-004", Today);
+
+        Assert.Equal("Step 2 · the model does not see what it needs", proposal.Step);
+        Assert.Equal(new[] { "Instructions", "Context", "applies_to" }, proposal.Changed);
+        var rule = Assert.Single(RuleLoader.Load(_fixture.Rules).Rules, r => r.Id == "DEMO-004");
+        Assert.Equal(new[] { "src/**/*.cs" }, rule.AppliesTo);
+        Assert.Contains("docs/names.md: the agreed names", rule.Sections["Context"], StringComparison.Ordinal);
+        Assert.Contains("Read docs/names.md with read_file", rule.Sections["Instructions"], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Context_keeps_what_stands_there_and_applies_to_is_replaced_or_added()
+    {
+        var text = "---\nid: A-001\napplies_to:\n  - \"**/*\"\nstatus: draft\n---\n\n## Context\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n## Finding\n\nEach.\n";
+
+        var added = RuleImproveService.AddToSection(text, "Context", ["new fact"]);
+
+        Assert.Contains("| 1 | 2 |\n\n- new fact\n\n## Finding", added, StringComparison.Ordinal);
+        Assert.Equal(added, RuleImproveService.AddToSection(added, "Context", ["new fact"]));
+        Assert.Contains("- new fact\n- second\n\n## Finding", RuleImproveService.AddToSection(added, "Context", ["second"]), StringComparison.Ordinal);
+        Assert.StartsWith("---\nid: A-001\napplies_to:\n  - \"a/*.cs\"\n  - \"b/*.cs\"\nstatus: draft\n---\n",
+            RuleImproveService.ReplaceAppliesTo(text, ["a/*.cs", "b/*.cs"]), StringComparison.Ordinal);
+        Assert.StartsWith("---\nid: A-001\napplies_to:\n  - \"a/*.cs\"\n---\n",
+            RuleImproveService.ReplaceAppliesTo("---\nid: A-001\n---\n\n# T\n", ["a/*.cs"]), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Accept_writes_the_rule_and_the_case_and_records_the_round()
     {
         var service = Service();
@@ -138,6 +179,9 @@ public sealed class RuleImproveServiceTests : IDisposable
 
         public int Calls => _calls;
 
+        /// <summary>Another answer than "too broad".</summary>
+        public object? Answer { get; set; }
+
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             if (request.Method == HttpMethod.Get)
@@ -150,7 +194,7 @@ public sealed class RuleImproveServiceTests : IDisposable
             var body = JsonNode.Parse(await request.Content!.ReadAsStringAsync(cancellationToken))!;
             var user = body["messages"]![1]!["content"]!.GetValue<string>();
             Assert.Contains("Rule file rules/naming/naming-guideline.md", user, StringComparison.Ordinal);
-            var content = JsonSerializer.Serialize(new
+            var content = JsonSerializer.Serialize(Answer ?? new
             {
                 diagnosis = "too-broad",
                 overlap = (string?)null,

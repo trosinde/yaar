@@ -21,6 +21,8 @@ tool's repository. For one rule with discussion (improving the text, classifying
    much lower, because the cheapest model runs first and the next only when it fails. Ask once: start? After the yes,
    do not ask again until the batch is done.
 4. **Per rule, in order:**
+   0. **Check.** `yaar-rule-check` as final check, without questions. 🔴: neither measure nor release it, note the quoted point and go
+      on – an older measurement that passed does not count for a rule that cannot work. 🟡 and 🟢: go on.
    1. **Measure.** If **Measured** already shows `✓ <model>` (a model passed before), try the release first
       (step 3) and measure only when it is refused as `measurement is older than …`. Otherwise
       `yaar gym measure --project <name> <rule-id>`. Run it in the foreground, never in the background; it prints
@@ -37,8 +39,10 @@ tool's repository. For one rule with discussion (improving the text, classifying
    4. **It did not pass or was stopped** – the rule stays unchanged. Below the table, in two or three lines:
       **why** (quote the line that says it) and **what would help**, read from the table and the result file
       (`evaluation/results/<rule-id>/…json`, the newest):
-      - `Proposal: none (no model passed gate 1)`: name the bad case with too few ■ for the best model. Help: make
-        `Fail when` and `Instructions` more concrete for that case, or try a stronger model (`--models <id>`).
+      - `Proposal: none (no model passed gate 1)`: name the bad case with too few ■ for the best model. Help:
+        first check whether the model got what it needs – does the file of the case match `applies_to`, does the rule name
+        every file it has to read? If not, that is the cause, and neither wording nor a stronger model helps. If
+        yes: make `Fail when` and `Instructions` more concrete for that case, or try a stronger model (`--models <id>`).
       - □ on a good case (a finding where the code is correct; release then says `gate 2 failed: …`): name the case.
         Help: sharpen `Do not flag` for exactly that situation.
       - `incomplete` or × boxes (`some runs could not reach the model`): quote the failed-run line (status, budget,
@@ -49,7 +53,7 @@ tool's repository. For one rule with discussion (improving the text, classifying
       Do not change the rule text in the batch; the user improves it later with `yaar-gym`.
    5. Go straight on to the next rule.
 5. **Summary.** One table: `#`, `Rule`, `Result` (observe with <model> / no model passed / incomplete / refused: … /
-   skipped: add cases), `Why / what would help` (the short reason from step 4.4, empty when released), `Commit`. Then:
+   skipped: add cases / skipped: failed the check), `Why / what would help` (the short reason from step 4.4, empty when released), `Commit`. Then:
    - rules that did not pass: improve them one by one with `yaar-gym`;
    - push the rule repository yourself (`git push`), so the others get the released rules;
    - `yaar rules list --project <name>` shows the new states.

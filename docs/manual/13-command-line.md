@@ -145,6 +145,7 @@ yaar gym classify --project demo DEMO-001      propose level and severity (one m
 yaar gym release --project demo DEMO-001 --severity major
 yaar gym release --project demo DEMO-001 --status released
 yaar gym release --project demo DEMO-001 --status observe     demote
+yaar gym release --project demo DEMO-001 --status draft       back to draft
 ```
 
 The release goes to the rule branch through a pull request that completes by itself, as the gym results do;
@@ -249,6 +250,7 @@ Azure DevOps.
 | `yaar-examples` | "write examples for DEMO-001" |
 | `yaar-wiki` | "publish the wiki of demo" |
 | `yaar-new-rule` | "write a rule that forbids empty catch blocks in demo" |
+| `yaar-rule-check` | "check the rules of demo", "is DEMO-001 a good rule?" |
 | `yaar-rule-discovery` | "find rules in the review comments of demo" |
 | `yaar-review` | "review pull request 42 in demo" |
 | `yaar-review-batch` | "run the open pull requests of demo against the code rules" |

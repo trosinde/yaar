@@ -152,7 +152,7 @@ The result file holds every run with hit, findings, tokens, cost and time. Commi
 
 ```text
 yaar gym classify <root> <rule-id> [--model <id>] [--models-file <file>]
-yaar gym release <root> <rule-id> [--status observe|released] [--model <id>] [--level <id>] [--severity <s>] [--no-commit]
+yaar gym release <root> <rule-id> [--status draft|observe|released] [--model <id>] [--level <id>] [--severity <s>] [--no-commit]
 yaar gym add-case <root> <rule-id> --name <name> --expect finding|clean --file <path> --from <local file> [--line <n>]
 ```
 
@@ -168,6 +168,8 @@ yaar gym add-case <root> <rule-id> --name <name> --expect finding|clean --file <
   `observe` → `released` needs no new measurement.
 - **Back to observe**: `--status observe` on a `released` rule always works, without measurement and gates; it only
   sets the status (and level or severity, if given) and commits `Demote <id> to observe`.
+- **Back to draft**: `--status draft` does the same for an `observe` or `released` rule. The skill `yaar-rule-check` uses it, without a
+  commit, for a rule that cannot work as it is written.
 - **add-case** appends a dry-run case, e.g. a false positive from a review as a new good case.
 
 The skill `skills/yaar-gym/SKILL.md` walks through measure, improve, classify and release in OpenCode or Copilot CLI;

@@ -131,7 +131,8 @@ gates. Then improve it.
 **Improve** on the rule (also from the ending of the gym) does it without OpenCode, with the default model of `yaar.json`
 – one model call, the button shows its cost. It reads the rule, its cases with the feedback from reviews, the last
 measurement and the earlier attempts, and shows the proposal: the step that applies (the same three as below), which run
-shows it, the change of Instructions, Fail when or Do not flag as a diff, and a synthetic case. Nothing changes yet.
+shows it, the change of the rule as a diff (Instructions, Fail when, Do not flag, Context or `applies_to`), and a
+synthetic case. Nothing changes yet. A `<path: …>` in the diff is a file YAAR does not know: fill it in before you measure.
 
 - **Accept and measure again** writes the change and the case, notes the round in
   `evaluation/results/<rule>/improvements.md` and measures again. Nothing is committed; push it with the rule branch.
@@ -143,7 +144,11 @@ shows it, the change of Instructions, Fail when or Do not flag as a diff, and a 
 `yaar-gym-improve`. It checks in this order and stops at the first that applies:
 
 1. **Overlap** – another rule finds the same problem: merge the two or retire one instead of tuning.
-2. **Too specific or too general** – it names the run that shows it and proposes a change to the rule text; the file
+2. **What the model sees** – the model gets the changed files that match `applies_to`, with three lines around each change,
+   and reads other files only when the rule names their path. If something is missing, better wording does not help: it proposes
+   wider files, a fact in Context or a file to read. If only a search through all code would help, it says that an analyzer or an
+   architecture test fits better.
+   **Too specific or too general** – otherwise it names the run that shows it and proposes a change to the rule text; the file
    changes only after you agree.
 3. **The case** – the rule is fine but a case is unclear or alone: it writes synthetic cases with you.
 

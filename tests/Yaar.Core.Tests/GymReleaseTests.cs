@@ -73,6 +73,27 @@ public sealed class GymReleaseTests : IDisposable
         Assert.Empty(_git.Check(_root.Root, "status", "--porcelain"));
     }
 
+    [Theory]
+    [InlineData(RuleStatus.Observe)]
+    [InlineData(RuleStatus.Released)]
+    public void A_running_rule_can_always_go_back_to_draft(RuleStatus from)
+    {
+        GymReport.WriteResult(_root.Root, GymTestData.Result(_root.Root, 5, model: "model-b"));
+        var release = new GymRelease(_git);
+        release.Release(_root.Root, "DEMO-001", from, null, null, null, commit: true);
+        File.AppendAllText(Path.Join(_root.Root, "rules", "code", "no-silent-catch.md"), "\nEdited after the release.\n");
+
+        var outcome = release.Release(_root.Root, "DEMO-001", RuleStatus.Draft, null, null, null, commit: false);
+
+        Assert.Equal("Demote DEMO-001 to draft", outcome.Message);
+        Assert.False(outcome.Committed);
+        Assert.Contains("status: draft\n", RuleFile, StringComparison.Ordinal);
+        Assert.Contains("model: model-b\n", RuleFile, StringComparison.Ordinal);
+        Assert.Contains("Edited after the release.", RuleFile, StringComparison.Ordinal);
+        Assert.Contains("nothing to take back", Assert.Throws<InvalidOperationException>(() =>
+            release.Release(_root.Root, "DEMO-001", RuleStatus.Draft, null, null, null, commit: false)).Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Old_result_without_fingerprint_ignores_release_commits()
     {

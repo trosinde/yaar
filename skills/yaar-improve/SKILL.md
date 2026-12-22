@@ -23,9 +23,13 @@ Posting belongs to the review skill (`yaar-review`) after the rule is released.
    user, then `yaar review missed --project <name> --pr <id> --rule <rule-id> --file <path> --line <n>` (becomes a bad
    case).
 7. **Improve the rule.** Read the `reason` lines in `evaluation/feedback/<rule-id>/`: they say why findings were wrong
-   and are the best source for `Do not flag`. Propose a concrete change to the rule text (Instructions, Fail when, Do not flag) for what was
-   wrong or missed; the user decides. Edit the rule file only after the user agreed. Then go back to step 3.
-8. **Done.** When the user is satisfied, offer the gym (`yaar-gym`): measure with the new cases, classify, release.
+   and are the best source for `Do not flag`. First ask whether the
+   model saw what it needed: it gets the changed files that match `applies_to` as a diff with three lines around each change,
+   and reads other files only when it knows their exact path. If something was missing, better wording does not help: widen `applies_to`,
+   add the fact to `Context`, or name the file to read in `Instructions`. Otherwise propose a concrete change to
+   `Instructions`, `Fail when` or `Do not flag` for what was wrong or missed. If an analyzer, an architecture test or a
+   scanner would decide it exactly, say so. The user decides. Edit the rule file only after the user agreed. Then go back to step 3.
+8. **Done.** When the user is satisfied and the rule text changed, run the final check with `yaar-rule-check`, then offer the gym (`yaar-gym`): measure with the new cases, classify, release.
    Only a released or observe rule is posted, through `yaar-review`.
 
 If a command reports that the rule folder is on another branch, tell the user to switch it; never switch it yourself.

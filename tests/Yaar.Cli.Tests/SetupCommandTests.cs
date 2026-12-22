@@ -51,6 +51,7 @@ public sealed class SetupCommandTests : IDisposable
         Assert.True(File.Exists(Path.Join(_temp, "skills", "yaar-review-batch", "SKILL.md")));
         Assert.True(File.Exists(Path.Join(_temp, "skills", "yaar-gym-batch", "SKILL.md")));
         Assert.True(File.Exists(Path.Join(_temp, "skills", "yaar-gym-improve", "SKILL.md")));
+        Assert.True(File.Exists(Path.Join(_temp, "skills", "yaar-rule-check", "SKILL.md")));
         Assert.True(File.Exists(Path.Join(_temp, "skills", "yaar-rule-discovery", "SKILL.md")));
         Assert.Contains("\"baseUrl\": \"https://llm.example.local/v1\"", File.ReadAllText(Path.Join(_temp, "models.json")), StringComparison.Ordinal);
         Assert.Contains("\"name\": \"demo\"", File.ReadAllText(Path.Join(_temp, "projects.json")), StringComparison.Ordinal);
