@@ -22,7 +22,11 @@ public sealed record WorkspacePullRequest(string Repository, PullRequestInfo Pul
 public sealed record SavedReviewInfo(string Repository, int PullRequest, string Title, string? Author, string SourceCommit,
     DateTimeOffset Saved, int Critical, int Major, int Minor, IReadOnlyList<string> Errors, int Decided = 0)
 {
+    /// <summary>What a person decides: findings with one cause count once (change add-finding-groups).</summary>
     public int Findings => Critical + Major + Minor;
+
+    /// <summary>Its findings are not grouped yet.</summary>
+    public bool CanGroup { get; init; }
 }
 
 /// <summary>What "Commit and push" did (change fix-web-rule-publish).</summary>
@@ -271,13 +275,18 @@ public sealed class ProjectWorkspace
         var tolerance = FindingDecisions.ToleranceOf(RulesFolder);
         foreach (var repository in _settings.CodeRepositories)
         {
-            list.AddRange(ReviewStore.Latest(ReviewsFolder, repository).Select(r => new SavedReviewInfo(repository, r.Review.PullRequest, r.Review.Title,
-                r.Review.Author, r.Review.SourceCommit, r.Saved,
-                r.Review.Findings.Count(f => f.Severity == Severity.Critical),
-                r.Review.Findings.Count(f => f.Severity == Severity.Major),
-                r.Review.Findings.Count(f => f.Severity == Severity.Minor),
-                r.Review.Errors,
-                decisions is null ? 0 : TriageMatch.Assign(r.Review.SourceCommit, r.Review.Findings, decisions(repository, r.Review.PullRequest), tolerance).Count)));
+            foreach (var (review, saved) in ReviewStore.Latest(ReviewsFolder, repository))
+            {
+                var decided = decisions is null ? new Dictionary<int, IReadOnlyList<TriageEntry>>()
+                    : TriageMatch.Assign(review.SourceCommit, review.Findings, decisions(repository, review.PullRequest), tolerance);
+                // What a person decides counts groups, not findings (change add-finding-groups, D11).
+                var entries = FindingGroups.Fold<TriageDecision>(review, n => decided.TryGetValue(n, out var of) ? of.MaxBy(e => e.At)!.Decision : null);
+                list.Add(new SavedReviewInfo(repository, review.PullRequest, review.Title, review.Author, review.SourceCommit, saved,
+                    entries.Count(e => e.Finding.Severity == Severity.Critical),
+                    entries.Count(e => e.Finding.Severity == Severity.Major),
+                    entries.Count(e => e.Finding.Severity == Severity.Minor),
+                    review.Errors, entries.Count(e => decided.ContainsKey(e.Finding.Number))) { CanGroup = ReviewService.CanGroup(review) });
+            }
         }
 
         return [.. list.OrderByDescending(r => r.Saved)];
@@ -725,6 +734,34 @@ public sealed class ProjectWorkspace
         ArgumentNullException.ThrowIfNull(pullRequests);
         var rules = ActiveRules();
         return CostEstimate.FromMean(pullRequests.Sum(p => ReviewSchedule.Missing(Load(p.Repository, p.PullRequest.Id), p.PullRequest, rules).Rules.Count), EarlierRuns());
+    }
+
+    /// <summary>The saved reviews whose findings are not grouped yet and what grouping them costs (change add-finding-groups, D13).</summary>
+    public (int Reviews, CostEstimate Cost) EstimateGrouping()
+    {
+        WriteModels();
+        var parts = _settings.CodeRepositories.Select(repository =>
+        {
+            using var review = new ReviewService(_environment, repository);
+            return review.Ungrouped(RulesFolder, null, ModelsFile);
+        }).ToList();
+        var priced = parts.Select(p => p.Cost.Usd).OfType<decimal>().ToList();
+        return (parts.Sum(p => p.PullRequests.Count),
+            new CostEstimate(parts.Sum(p => p.Cost.Calls), priced.Count == 0 ? null : priced.Sum(), 0, parts.Sum(p => p.Cost.Unpriced)));
+    }
+
+    /// <summary>Groups the findings of the saved reviews that are not grouped yet; no rule runs. Returns what happened, for the user.</summary>
+    public string GroupSaved(string version, Action<string>? step = null, CancellationToken cancel = default)
+    {
+        WriteModels();
+        var done = new List<ReviewResult>();
+        foreach (var repository in _settings.CodeRepositories)
+        {
+            using var review = new ReviewService(_environment, repository);
+            done.AddRange(review.GroupSaved(RulesFolder, review.Ungrouped(RulesFolder, null, ModelsFile).PullRequests, new ReviewRunOptions(ModelsFile), version, step, cancel));
+        }
+
+        return FindingGroupService.Summary(done);
     }
 
     /// <summary>What measuring <paramref name="ruleIds"/> in the gym may cost (change add-web-cost-estimate): cases × gym

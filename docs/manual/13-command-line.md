@@ -30,6 +30,7 @@ installing or updating, so it reads both.
 | Run review (one pull request) | "review pull request 42 in demo" | `yaar review run --project demo --pr 42` |
 | Run review now (all open) | "run the open pull requests of demo against the code rules" | skill `yaar-review-batch` |
 | Last run | "show the overview" | `yaar review overview --project demo --pr 42,43,44` |
+| Last run › Group findings | – | `yaar review group --project demo`, then with `--yes` |
 | Going through findings | "go through #42" | `yaar review show`, `yaar review apply`, `yaar review false-positive` |
 | Report a missed problem | – | `yaar review missed --project demo --pr 42 --rule DEMO-001 --file src/Shop/OrderWorker.cs --line 11 --comment "The exception is swallowed."` |
 | Settings › Models | – | `yaar models list` |

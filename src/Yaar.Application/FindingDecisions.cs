@@ -86,15 +86,19 @@ public sealed class FindingDecisions
         }
 
         var decided = Assigned(review, threads);
-        return [.. ReviewService.WikiLinks(review.Findings, _rules).Select(f => new QueueItem(review, f,
-            decided.TryGetValue(f.Number, out var list) ? TriageMatch.State(list, IsMe) : null))];
+        var linked = ReviewService.WikiLinks(review.Findings, _rules).ToDictionary(f => f.Number);
+        QueueItem Item(ReviewFinding finding) => new(review, linked[finding.Number], decided.TryGetValue(finding.Number, out var list) ? TriageMatch.State(list, IsMe) : null);
+        return [.. FindingGroups.Fold<TriageDecision>(review, n => decided.TryGetValue(n, out var list) ? TriageMatch.State(list, IsMe).Latest.Decision : null)
+            .Select(e => Item(e.Finding) with { Others = [.. e.Others.Select(Item)], Cause = e.Cause })];
     }
 
     /// <summary>Posts, turns into a good case, or skips, and keeps the decision with the person. The finding is looked at again
     /// first: what it says now counts, not what <paramref name="item"/> showed. Posting needs an answer of Azure DevOps about the
     /// comments that are there, so nothing is posted twice. A finding decided before gets the new decision: a posted comment is
     /// answered "Withdrawn: …" and closed, the test case of "wrong" is taken back. Changing the decision of someone else needs a
-    /// <paramref name="reason"/> and that the person saw it (<see cref="QueueItem.State"/>).</summary>
+    /// <paramref name="reason"/> and that the person saw it (<see cref="QueueItem.State"/>). With <see cref="QueueItem.Others"/> the
+    /// decision counts for the whole group with one comment; "wrong" only for the findings of the same rule, with one test case (change
+    /// add-finding-groups, D8).</summary>
     public DecisionOutcome Decide(QueueItem item, TriageDecision decision, string? reason)
     {
         ArgumentNullException.ThrowIfNull(item);
@@ -114,29 +118,37 @@ public sealed class FindingDecisions
                 problem = ex.Message;
             }
 
-            var before = Assigned(review, threads ?? []).TryGetValue(finding.Number, out var known) ? TriageMatch.State(known, IsMe) : null;
-            if (before is not null && before.Latest.Decision == decision)
+            var assigned = Assigned(review, threads ?? []);
+            TriageState? StateOf(int number) => assigned.TryGetValue(number, out var known) ? TriageMatch.State(known, IsMe) : null;
+            List<QueueItem> members = [item, .. item.Others.Where(o => decision != TriageDecision.Wrong || o.Finding.RuleId == finding.RuleId)];
+            var before = StateOf(finding.Number);
+            if (members.All(m => StateOf(m.Finding.Number)?.Latest.Decision == decision))
             {
                 return new DecisionOutcome(decision == TriageDecision.Post
                     ? string.Create(CultureInfo.InvariantCulture, $"Already on pull request {pr}.")
-                    : "Already " + before.Word + By(before) + ".", before, false);
+                    : "Already " + before!.Word + By(before) + ".", before, false);
             }
 
-            if (before is { ByOther: true })
+            foreach (var member in members)
             {
-                if (item.State is null)
+                if (StateOf(member.Finding.Number) is not { ByOther: true } known || known.Latest.Decision == decision)
+                {
+                    continue;
+                }
+
+                if (member.State is null)
                 {
                     throw new InvalidOperationException(string.Create(CultureInfo.InvariantCulture,
-                        $"Finding {finding.Number} was decided meanwhile: {before.Word}{By(before)}. Look at it again before you change it."));
+                        $"Finding {member.Finding.Number} was decided meanwhile: {known.Word}{By(known)}. Look at it again before you change it."));
                 }
 
                 if (string.IsNullOrWhiteSpace(reason))
                 {
-                    throw new ArgumentException("A reason is needed to change a decision of " + (before.Latest.By ?? "someone else") + ".", nameof(reason));
+                    throw new ArgumentException("A reason is needed to change a decision of " + (known.Latest.By ?? "someone else") + ".", nameof(reason));
                 }
             }
 
-            if (threads is null && (decision == TriageDecision.Post || before is { Latest.Decision: TriageDecision.Post }))
+            if (threads is null && (decision == TriageDecision.Post || members.Any(m => StateOf(m.Finding.Number) is { Latest.Decision: TriageDecision.Post })))
             {
                 throw new InvalidOperationException("Azure DevOps did not say which comments are on the pull request, so nothing was changed: " + problem);
             }
@@ -148,8 +160,34 @@ public sealed class FindingDecisions
                     $"finding {finding.Number} names no file; it cannot become a test case"));
             }
 
-            var comments = TriageMatch.CommentThreads(review, finding, threads ?? [], ToleranceOf(_rules));
-            var undone = before is null ? "" : Undo(item, before.Latest, comments, reason);
+            var comments = members.SelectMany(m => TriageMatch.CommentThreads(review, m.Finding, threads ?? [], ToleranceOf(_rules))).Distinct().ToList();
+            var undone = new List<string>();
+            if (decision != TriageDecision.Post && comments.Count > 0 && before is { Latest.Decision: TriageDecision.Post })
+            {
+                // The comment that goes also spoke for findings that stay posted: they get one of their own first, so they are never without.
+                var stay = Staying(review, members, StateOf, threads ?? []);
+                if (stay.Count > 0)
+                {
+                    _service.Post(review, stay[0], stay[1..], _ => { }, _rules, _wiki?.Invoke());
+                    undone.Add(stay.Count == 1 ? "The other finding of the group has a comment of its own now." : "The other findings of the group have a comment of their own now.");
+                }
+            }
+
+            foreach (var member in members)
+            {
+                if (StateOf(member.Finding.Number) is { } known && known.Latest.Decision != decision)
+                {
+                    // One comment speaks for the whole group: it is withdrawn once.
+                    undone.Add(known.Latest.Decision == TriageDecision.Post && comments.Count == 0 && members.Count == 1 && InGroup(review, member.Finding)
+                        ? "The comment of the group still names this place."
+                        : Undo(review, member.Finding, known.Latest, comments, reason));
+                    if (known.Latest.Decision == TriageDecision.Post)
+                    {
+                        comments = [];
+                    }
+                }
+            }
+
             string? added = null;
             var posted = false;
             string text;
@@ -159,7 +197,7 @@ public sealed class FindingDecisions
                     text = string.Create(CultureInfo.InvariantCulture, $"Already on pull request {pr}.");
                     break;
                 case TriageDecision.Post:
-                    _service.Post(review, [finding], _ => posted = true, _rules, _wiki?.Invoke());
+                    _service.Post(review, finding, [.. item.Others.Select(o => o.Finding)], _ => posted = true, _rules, _wiki?.Invoke());
                     text = string.Create(CultureInfo.InvariantCulture, $"Posted on pull request {pr}.");
                     break;
                 case TriageDecision.Wrong:
@@ -174,10 +212,28 @@ public sealed class FindingDecisions
             }
 
             var me = _me();
-            _store.Record(pr, new TriageEntry(review.SourceCommit, finding.RuleId, finding.File, finding.Line, decision, reason, DateTimeOffset.UtcNow,
-                me.Name, me.Id, TriageRecord.NewId(), Case: added, Occurrence: TriageMatch.OccurrenceOf(review.Findings, finding)), before?.Latest);
-            return new DecisionOutcome(undone.Length > 0 ? undone + " " + text : text, before, posted);
+            foreach (var member in members.Select(m => m.Finding))
+            {
+                // The test case belongs to the leading finding: only changing its decision takes it back.
+                _store.Record(pr, new TriageEntry(review.SourceCommit, member.RuleId, member.File, member.Line, decision, reason, DateTimeOffset.UtcNow,
+                    me.Name, me.Id, TriageRecord.NewId(), Case: member.Number == finding.Number ? added : null,
+                    Occurrence: TriageMatch.OccurrenceOf(review.Findings, member)), StateOf(member.Number)?.Latest);
+            }
+
+            return new DecisionOutcome(string.Join(" ", undone.Where(u => u.Length > 0).Distinct(StringComparer.Ordinal).Append(text)), before, posted);
         }
+    }
+
+    /// <summary>The posted findings of the group of <paramref name="members"/> that are not decided now and have no comment of their
+    /// own.</summary>
+    private List<ReviewFinding> Staying(ReviewResult review, List<QueueItem> members, Func<int, TriageState?> stateOf, IReadOnlyList<PullRequestThread> threads)
+    {
+        var deciding = members.Select(m => m.Finding.Number).ToHashSet();
+        var tolerance = ToleranceOf(_rules);
+        return [.. (review.Groups ?? []).Where(g => g.Members.Any(deciding.Contains)).SelectMany(g => g.Members).Distinct()
+            .Where(n => !deciding.Contains(n) && stateOf(n) is { Latest.Decision: TriageDecision.Post })
+            .Select(n => review.Findings.FirstOrDefault(f => f.Number == n)).OfType<ReviewFinding>()
+            .Where(f => TriageMatch.CommentThreads(review, f, threads, tolerance).Count == 0)];
     }
 
     /// <summary>What counts for each finding, by its number. A YAAR comment says "posted" only where nobody's decision does: the
@@ -199,22 +255,43 @@ public sealed class FindingDecisions
             }
         }
 
+        // One comment speaks for its whole group (change add-finding-groups, D10): without the decision of the person who posted it,
+        // the comment still says so for the other places.
+        foreach (var group in review.Groups ?? [])
+        {
+            foreach (var number in group.Members)
+            {
+                if (decided.TryGetValue(number, out var list) && list.FirstOrDefault(e => TriageMatch.ThreadOf(e) is not null) is { } comment
+                    && threads.FirstOrDefault(t => t.Id == TriageMatch.ThreadOf(comment)) is { } thread
+                    && (thread.FirstComment.Contains(Reviewer.AlsoAt, StringComparison.Ordinal) || thread.FirstComment.Contains(Reviewer.AlsoViolates, StringComparison.Ordinal)))
+                {
+                    foreach (var other in group.Members.Where(n => !decided.ContainsKey(n)))
+                    {
+                        decided[other] = [comment];
+                    }
+
+                    break;
+                }
+            }
+        }
+
         return decided;
     }
 
     /// <summary>Takes back what the decision before did: a posted comment is answered "Withdrawn: …" and closed, the test
     /// case of "wrong" is deleted from the rule folder (published with the next feedback). Skip leaves nothing to take back.</summary>
-    private string Undo(QueueItem item, TriageEntry before, IReadOnlyList<int> comments, string? reason)
+    private string Undo(ReviewResult review, ReviewFinding finding, TriageEntry before, List<int> comments, string? reason)
     {
         switch (before.Decision)
         {
             case TriageDecision.Post:
                 foreach (var id in comments)
                 {
-                    _service.Withdraw(item.Review.PullRequest, id, TriageMatch.WithdrawnReply(item.Finding.RuleId, reason));
+                    _service.Withdraw(review.PullRequest, id, TriageMatch.WithdrawnReply(finding.RuleId, reason));
                 }
 
-                return comments.Count > 0 ? "Comment withdrawn." : "No YAAR comment found to withdraw.";
+                return comments.Count > 0 ? "Comment withdrawn."
+                    : InGroup(review, finding) ? "" : "No YAAR comment found to withdraw.";
             case TriageDecision.Wrong when before.Case is { Length: > 0 } relative:
                 return _rules is not null && TriageMatch.TakeBackCase(_rules, relative)
                     ? "Test case " + relative + " taken back."
@@ -223,6 +300,8 @@ public sealed class FindingDecisions
                 return "";
         }
     }
+
+    private static bool InGroup(ReviewResult review, ReviewFinding finding) => (review.Groups ?? []).Any(g => g.Members.Contains(finding.Number));
 
     private bool IsMe(TriageEntry entry)
     {

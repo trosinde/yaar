@@ -35,6 +35,9 @@ public sealed record YaarConfig(IReadOnlyList<RuleLevel> Levels, string? Default
     /// <summary>Decisions on findings shared with the team, key <c>triage</c> (change add-shared-triage).</summary>
     public TriageSettings Triage { get; init; } = TriageSettings.Default;
 
+    /// <summary>Findings with one cause as one, key <c>grouping</c> (change add-finding-groups).</summary>
+    public GroupingSettings Grouping { get; init; } = GroupingSettings.Default;
+
     /// <summary>Wiki pages of the rules, key <c>wiki</c> (change add-rule-wiki, decision 45).</summary>
     public WikiSettings Wiki { get; init; } = WikiSettings.Default;
 
@@ -100,6 +103,7 @@ public sealed record YaarConfig(IReadOnlyList<RuleLevel> Levels, string? Default
                 Stats = ReadStats(json, errors),
                 Release = ReadRelease(json, errors),
                 Triage = ReadTriage(json, errors),
+                Grouping = ReadGrouping(json, errors),
                 Wiki = ReadWiki(json, errors),
                 Discovery = ReadDiscovery(json, errors),
                 Reporting = ReadReporting(json, errors),
@@ -282,6 +286,48 @@ public sealed record YaarConfig(IReadOnlyList<RuleLevel> Levels, string? Default
         }
 
         return new StatsSettings(enabled, minReviews);
+    }
+
+    private static GroupingSettings ReadGrouping(JsonElement json, ICollection<RuleError> errors)
+    {
+        if (!json.TryGetProperty("grouping", out var grouping) || grouping.ValueKind == JsonValueKind.Null)
+        {
+            return GroupingSettings.Default;
+        }
+
+        if (grouping.ValueKind != JsonValueKind.Object)
+        {
+            errors.Add(new RuleError(FileName, null, "grouping: expected an object with enabled and model"));
+            return GroupingSettings.Default;
+        }
+
+        var enabled = GroupingSettings.Default.Enabled;
+        if (grouping.TryGetProperty("enabled", out var value))
+        {
+            if (value.ValueKind is JsonValueKind.True or JsonValueKind.False)
+            {
+                enabled = value.GetBoolean();
+            }
+            else
+            {
+                errors.Add(new RuleError(FileName, null, "grouping.enabled: expected true or false"));
+            }
+        }
+
+        string? model = null;
+        if (grouping.TryGetProperty("model", out var name) && name.ValueKind != JsonValueKind.Null)
+        {
+            if (name.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(name.GetString()))
+            {
+                model = name.GetString()!.Trim();
+            }
+            else
+            {
+                errors.Add(new RuleError(FileName, null, "grouping.model: expected the id of a model, or leave it out for the default model"));
+            }
+        }
+
+        return new GroupingSettings(enabled, model);
     }
 
     private static TriageSettings ReadTriage(JsonElement json, ICollection<RuleError> errors)
@@ -718,6 +764,13 @@ public sealed record StatsSettings(bool Enabled, int MinReviews)
 public sealed record TriageSettings(bool Shared, int LineTolerance)
 {
     public static TriageSettings Default { get; } = new(true, 3);
+}
+
+/// <summary>Findings with one cause as one entry, one decision and one comment (change add-finding-groups): <paramref name="Model"/> is
+/// asked once per pull request, null takes the default model.</summary>
+public sealed record GroupingSettings(bool Enabled, string? Model)
+{
+    public static GroupingSettings Default { get; } = new(true, null);
 }
 
 /// <summary>When an observe rule is "ready for released": checked on at least <paramref name="MinPullRequests"/> pull

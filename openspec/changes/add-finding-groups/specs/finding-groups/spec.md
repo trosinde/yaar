@@ -2,7 +2,7 @@
 
 ### Requirement: Findings with one cause are one group
 After a review YAAR SHALL group the findings of the pull request that one correction would remove, within a rule and between rules. It SHALL first group
-without a model findings of one rule with the same quoted line of code, and SHALL ask a model once per pull request for the rest. In doubt findings SHALL
+without a model findings of one rule with the same quoted import line, and SHALL ask a model once per pull request for the rest. In doubt findings SHALL
 stay single. Findings of `released` and `observe` rules SHALL NOT be in one group.
 
 #### Scenario: One name in five places

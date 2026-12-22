@@ -1,6 +1,7 @@
 using Yaar.Application;
 using Yaar.Core;
 using Yaar.Core.Gym;
+using Yaar.Core.Review;
 using Yaar.Manager.Core;
 
 namespace Yaar.Manager.Tests;
@@ -45,6 +46,101 @@ public sealed class ReviewPagesTests : IDisposable
         var again = (RunReviewViewModel)main.Page;
         Assert.True(Assert.Single(again.Lines).Skipped);
         Assert.Contains("observe + released", main.Session().LastFilter.Status, StringComparison.Ordinal);
+    }
+
+    /// <summary>The saved review of pull request 42 with a group of four places – three of DEMO-001, one of DEMO-003 – and one finding
+    /// alone (change add-finding-groups); synthetic.</summary>
+    private static void SaveGroup(MainViewModel main, bool grouped = true)
+    {
+        var workflow = main.Session().Workflow;
+        var saved = workflow.SavedReview(42)!;
+        ReviewFinding Finding(int number, int line, string rule) =>
+            new(number, rule, "Title of " + rule, "L2", Severity.Major, RuleStatus.Released, "src/Demo/OrderWorker.cs", line, "Message " + number, null);
+        ReviewStore.Save(workflow.Reviews, saved with
+        {
+            Findings = [Finding(1, 1, "DEMO-001"), Finding(2, 6, "DEMO-001"), Finding(3, 11, "DEMO-001"), Finding(4, 14, "DEMO-003"), Finding(5, 16, "DEMO-004")],
+            Groups = grouped ? [new([1, 2, 3, 4], "One cause", true)] : null,
+            Grouping = null,
+        });
+    }
+
+    private static async Task<FindingQueueViewModel> Queue(MainViewModel main)
+    {
+        main.OpenQueue([42]);
+        var queue = Assert.IsType<FindingQueueViewModel>(main.Page);
+        await queue.Loading;
+        await queue.Linking;
+        return queue;
+    }
+
+    [Fact]
+    public async Task Group_is_one_entry_and_wrong_leaves_the_other_rule_open()
+    {
+        var (main, _) = await Reviewed();
+        SaveGroup(main);
+        main.OpenToDo();
+        await ((ToDoPageViewModel)main.Page).Loading;
+        Assert.Equal("Go through 2 findings", ((ToDoPageViewModel)main.Page).GoThroughLabel);
+
+        var queue = await Queue(main);
+        Assert.Equal("1 of 2", queue.Position);
+        Assert.Equal("OrderWorker.cs:1 · 4 places", queue.Items[0].Location);
+        Assert.Equal(("One cause, 4 places – decided and posted as one", "One cause"), (queue.GroupTitle, queue.Cause));
+        Assert.Equal(new[] { "src/Demo/OrderWorker.cs:6", "src/Demo/OrderWorker.cs:11", "src/Demo/OrderWorker.cs:14" }, queue.Places.Select(p => p.Place));
+        Assert.Equal("Also violates DEMO-003 Title of DEMO-003. Wrong counts for DEMO-001 only.", queue.OtherRules);
+
+        queue.DecisionComment = "Generated code";
+        await queue.WrongCommand.ExecuteAsync(null);
+        await queue.Publishing;
+
+        Assert.Equal(new[] { "wrong", "open", "open" }, queue.Items.Select(i => i.Decision));
+        Assert.Equal(("DEMO-003", "OrderWorker.cs:14"), (queue.Items[2].Rule, queue.Items[2].Location));
+        Assert.Equal(2, main.Areas.Single(a => a.Area == Area.Review).Count);
+        Assert.Equal(new[] { 1, 4, 5 }, (await Queue(main)).Items.Select(i => i.Item.Finding.Number).Order());
+    }
+
+    [Fact]
+    public async Task One_place_is_decided_alone_and_the_group_keeps_the_others()
+    {
+        var (main, azure) = await Reviewed();
+        SaveGroup(main);
+        var queue = await Queue(main);
+
+        queue.AloneCommand.Execute(queue.Places[1]);
+
+        Assert.Equal("src/Demo/OrderWorker.cs:11", queue.Location);
+        Assert.Null(queue.GroupTitle);
+        Assert.Equal("OrderWorker.cs:1 · 3 places", queue.Items[0].Location);
+        await queue.SkipCommand.ExecuteAsync(null);
+        queue.Selected = queue.Items[0];
+        await queue.PostCommand.ExecuteAsync(null);
+
+        Assert.Single(azure.Requests, r => r.Method == HttpMethod.Post && r.Path.EndsWith("/threads", StringComparison.Ordinal));
+        var again = await Queue(main);
+        Assert.Equal(new[] { "posted", "open", "skipped" }, again.Items.OrderBy(i => i.Item.Finding.Number == 3 ? 9 : i.Item.Finding.Number).Select(i => i.Decision.Split(' ')[0]));
+    }
+
+    [Fact]
+    public async Task Last_run_groups_reviews_afterwards_once_after_the_question()
+    {
+        var (main, _) = await Reviewed();
+        SaveGroup(main, grouped: false);
+        main.OpenLastRun();
+        var page = Assert.IsType<LastRunPageViewModel>(main.Page);
+        await page.Loading;
+        Assert.True(page.CanGroup);
+
+        _manager.Shell.Answer = false;
+        await page.GroupCommand.ExecuteAsync(null);
+        Assert.True(page.CanGroup);
+        Assert.Null(page.GroupText);
+
+        _manager.Shell.Answer = true;
+        await page.GroupCommand.ExecuteAsync(null);
+
+        Assert.StartsWith("1 review grouped: 5 findings are now 5 to decide", page.GroupText, StringComparison.Ordinal);
+        Assert.NotNull(main.Session().Workflow.SavedReview(42)!.Groups);
+        Assert.Contains(main.Jobs.Jobs, j => j.Name == "Group findings");
     }
 
     [Fact]

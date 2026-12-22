@@ -1,0 +1,75 @@
+{
+  "findings": [
+    {
+      "number": 1,
+      "ruleId": "DEMO-004",
+      "ruleTitle": "Clear names",
+      "level": "L2",
+      "severity": "major",
+      "status": "released",
+      "file": "tests/Scale.Tests/ScaleTests.cs",
+      "line": 20,
+      "code": "public void IsLegacyScale_is_true_for_old_devices()",
+      "message": "`IsLegacyScale` names a project, not a function."
+    },
+    {
+      "number": 2,
+      "ruleId": "DEMO-004",
+      "ruleTitle": "Clear names",
+      "level": "L2",
+      "severity": "major",
+      "status": "released",
+      "file": "tests/Scale.Tests/ScaleTests.cs",
+      "line": 31,
+      "code": "Assert.True(service.IsLegacyScale);",
+      "message": "`IsLegacyScale` names a project, not a function."
+    },
+    {
+      "number": 3,
+      "ruleId": "DEMO-004",
+      "ruleTitle": "Clear names",
+      "level": "L2",
+      "severity": "major",
+      "status": "released",
+      "file": "src/Scale/ScaleService.cs",
+      "line": 12,
+      "code": "public bool IsLegacyScale => _kind == Kind.Legacy;",
+      "message": "`IsLegacyScale` names a project, not a function."
+    },
+    {
+      "number": 4,
+      "ruleId": "DEMO-004",
+      "ruleTitle": "Clear names",
+      "level": "L2",
+      "severity": "major",
+      "status": "released",
+      "file": "src/Scale/ScaleViewModel.cs",
+      "line": 40,
+      "code": "if (_service.IsLegacyScale)",
+      "message": "`IsLegacyScale` names a project, not a function."
+    },
+    {
+      "number": 5,
+      "ruleId": "DEMO-004",
+      "ruleTitle": "Clear names",
+      "level": "L2",
+      "severity": "major",
+      "status": "released",
+      "file": "tests/Scale.Tests/ViewModelTests.cs",
+      "line": 9,
+      "code": "service.IsLegacyScale = true;",
+      "message": "`IsLegacyScale` names a project, not a function."
+    }
+  ],
+  "answer": "{\"groups\":[{\"findings\":[1,2,3,4,5],\"cause\":\"IsLegacyScale names a project\"}]}",
+  "calls": 1,
+  "groups": [
+    [
+      3,
+      4,
+      1,
+      2,
+      5
+    ]
+  ]
+}

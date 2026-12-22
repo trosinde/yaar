@@ -40,6 +40,7 @@
 | `yaar review apply --repo <url> --pr <id> --finding <n>[,<n>] [--reason "<why>"]` | post findings as comments; one that is there already is not posted again |
 | `yaar review false-positive <root> --repo <url> --pr <id> --finding <n> [--reason "<why it is wrong>"]` | wrong finding → good case with the reason |
 | `yaar review missed <root> --repo <url> --pr <id> --rule <id> --file <path> [--line <n>]` | missed problem → bad case |
+| `yaar review group <root> --repo <url> [--pr <id>] [--yes]` | group findings with one cause in the saved reviews that are not grouped yet; shows the cost, calls the model with `--yes` only; no rule runs (chapter 8) |
 | `yaar review pipeline <root> [--repo <url>] [--pr <id>] [--category <name>] [--fail-on major\|critical\|minor\|none] [--no-comments]` | pull request check in the build pipeline: released rules, posts their findings, fails the build (chapter 14) |
 | `yaar stats collect [--project <name>]` | move the usage notes of reviews into branch `yaar-stats` of the rule repository |
 | `yaar stats show <root> [--since <yyyy-MM-dd>] [--json]` | per rule: reviews, applicable, findings, tokens, cost, marks (chapter 13) |
@@ -86,7 +87,7 @@ In the **rule repository**:
 | `evaluation/expected-findings.md` | test cases ([gym.md](../gym.md)) |
 | `evaluation/feedback/<rule>/` | test cases from reviews with the reason why a finding was wrong |
 | `evaluation/results/<rule>/<time>.json` | gym results, committed with the release |
-| `yaar.json` | gym models, default model, levels, severities, `stats`, `triage` (`shared`, `lineTolerance`) |
+| `yaar.json` | gym models, default model, levels, severities, `stats`, `triage` (`shared`, `lineTolerance`), `grouping` (`enabled`, `model`; without a model the default model) |
 | branch `yaar-stats`: `records/<yyyy>/<MM>/<time>-<id>.json` | usage notes of reviews, one file per review |
 | branch `yaar-stats`: `triage/<repository>/pr<N>/<time>-<id>.json` | decisions on findings, one file per decision, with who decided |
 

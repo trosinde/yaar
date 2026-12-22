@@ -58,7 +58,7 @@ public sealed class PullRequestItem(PullRequestRow row) : ObservableObject
     /// <summary>"2 critical · 1 major", "✓ clean", "–".</summary>
     public string Findings => Row.Review is not { } review ? "–"
         : review.Findings.Count == 0 ? (review.Rules.Count == 0 ? "no rule applies" : "✓ clean")
-        : string.Join(" · ", review.Findings.GroupBy(f => f.Severity).OrderBy(g => g.Key)
+        : string.Join(" · ", FindingGroups.Fold<TriageDecision>(review, _ => null).Select(e => e.Finding).GroupBy(f => f.Severity).OrderBy(g => g.Key)
             .Select(g => string.Create(CultureInfo.InvariantCulture, $"{g.Count()} {GymClassify.Name(g.Key)}")));
 
     /// <summary>Where the review is (change add-review-results-sync): "shared", "waiting", "from a colleague", "only here", or "–".</summary>
@@ -779,8 +779,7 @@ public sealed class RunReviewViewModel : BusyViewModel
         }
     }
 
-    private static string AppVersion =>
-        typeof(RunReviewViewModel).Assembly.GetName().Version?.ToString() ?? "0.0.0";
+    private static string AppVersion => ManagerVersion.Text;
 
     /// <summary>"#12 · 3 of 9 rules" while a run is going (requirement "Steps of long jobs").</summary>
     public string? Step
@@ -821,6 +820,9 @@ public sealed class LastRunPageViewModel : BusyViewModel
     private string _legend = "";
     private string? _cellTitle;
     private int? _cellPullRequest;
+    private IReadOnlyList<int> _ungrouped = [];
+    private CostEstimate _groupingCost = new(0, null, 0);
+    private string? _groupText;
 
     public LastRunPageViewModel(ManagerContext context, ReviewSession session, IReviewNavigator navigator)
     {
@@ -835,6 +837,8 @@ public sealed class LastRunPageViewModel : BusyViewModel
         CellCommand = new RelayCommand(c => SelectCell((GridCell)c!), c => c is GridCell);
         GoThroughCellCommand = new RelayCommand(() => _navigator.OpenQueue([_cellPullRequest!.Value]), () => _cellPullRequest is not null);
         CloseCellCommand = new RelayCommand(() => CellTitle = null);
+        GroupCommand = new AsyncCommand(GroupAsync, () => _ungrouped.Count > 0);
+        GroupCommand.Failed += (_, ex) => Problem = ex.Message;
         Reload(all: false);
     }
 
@@ -981,7 +985,35 @@ public sealed class LastRunPageViewModel : BusyViewModel
 
     public RelayCommand AllCommand { get; }
 
-    public void Reload(bool all) => Loading = LoadLatest<(string text, string markdown, OverviewView? view, string? page, string? problem, List<int> withFindings)>("Building the overview …", () =>
+    /// <summary>"Group findings": findings with one cause of the reviews that were not grouped yet, after the estimate; no rule runs
+    /// (change add-finding-groups, D13).</summary>
+    public AsyncCommand GroupCommand { get; }
+
+    /// <summary>Some of the reviews are not grouped yet, and nothing or a model is there to do it.</summary>
+    public bool CanGroup => _ungrouped.Count > 0 && (_groupingCost.Calls == 0 || _context.Access.IsAvailable);
+
+    /// <summary>What "Group findings" did.</summary>
+    public string? GroupText
+    {
+        get => _groupText;
+        private set => Set(ref _groupText, value);
+    }
+
+    private async Task GroupAsync()
+    {
+        var (workflow, pullRequests) = (_session.Workflow, _ungrouped);
+        if (!_context.Shell.Confirm($"Group the findings of {FindingGroupService.ReviewsText(pullRequests.Count)}? {_groupingCost.Text}. No rule runs again, and your decisions stay."))
+        {
+            return;
+        }
+
+        GroupText = await _context.Jobs.Run("Group findings", (step, cancel) => workflow.GroupSaved(pullRequests, ManagerVersion.Text, step.Report, cancel), canStop: true);
+        _context.Log.Info("review", GroupText);
+        Reload(_all);
+        await Loading.ConfigureAwait(true);
+    }
+
+    public void Reload(bool all) => Loading = LoadLatest<(string text, string markdown, OverviewView? view, string? page, string? problem, List<int> withFindings, (IReadOnlyList<int> PullRequests, CostEstimate Cost) grouping)>("Building the overview …", () =>
     {
         try
         {
@@ -989,12 +1021,13 @@ public sealed class LastRunPageViewModel : BusyViewModel
             var reviewed = rows.Where(r => r.Reviewed).Select(r => r.PullRequest.Id).ToList();
             var overview = _session.Workflow.Overview(reviewed, all, wide: true);
             return (text: Render(overview.View), markdown: OverviewMarkdown.Render(overview.View), view: overview.View, page: overview.Page,
-                problem: overview.PageProblem, withFindings: rows.Where(r => r.Undecided > 0 && !r.Changed).Select(r => r.PullRequest.Id).ToList());
+                problem: overview.PageProblem, withFindings: rows.Where(r => r.Undecided > 0 && !r.Changed).Select(r => r.PullRequest.Id).ToList(),
+                grouping: _session.Workflow.EstimateGrouping(reviewed));
         }
         catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or IOException or ArgumentException or TaskCanceledException)
         {
             _context.Log.Warning("review", "overview not built", ex);
-            return (text: "", markdown: "", view: null, page: Loaded.None, problem: Loaded.Problem(ex.Message), withFindings: new List<int>());
+            return (text: "", markdown: "", view: null, page: Loaded.None, problem: Loaded.Problem(ex.Message), withFindings: new List<int>(), grouping: ([], new CostEstimate(0, null, 0)));
         }
     }, loaded =>
     {
@@ -1017,6 +1050,9 @@ public sealed class LastRunPageViewModel : BusyViewModel
         _page = loaded.page;
         Problem = loaded.problem;
         _withFindings = loaded.withFindings;
+        (_ungrouped, _groupingCost) = loaded.grouping;
+        OnPropertyChanged(nameof(CanGroup));
+        GroupCommand.Refresh();
         OpenPageCommand.Refresh();
         GoThroughCommand.Refresh();
     });
@@ -1060,6 +1096,12 @@ public sealed class LastRunPageViewModel : BusyViewModel
     }
 }
 
+/// <summary>The version of the manager in the usage records.</summary>
+internal static class ManagerVersion
+{
+    public static string Text { get; } = typeof(ManagerVersion).Assembly.GetName().Version?.ToString() ?? "0.0.0";
+}
+
 /// <summary>A cell of a table on screen: row and column index as the core gave them.</summary>
 public sealed record GridCell(int Row, int Column);
 
@@ -1091,10 +1133,20 @@ public sealed class OverviewTab(OverviewTable table)
 public sealed class FindingRow(int index, QueueItem item) : ObservableObject
 {
     private string _decision = item.State?.Text ?? "open";
+    private QueueItem _item = item;
 
     public int Index { get; } = index;
 
-    public QueueItem Item { get; } = item;
+    /// <summary>The finding with those of its group; a place that is decided alone leaves it (change add-finding-groups).</summary>
+    public QueueItem Item
+    {
+        get => _item;
+        set
+        {
+            Set(ref _item, value);
+            OnPropertyChanged(nameof(Location));
+        }
+    }
 
     /// <summary>"🔴 critical", "🟠 major", "🟡 minor".</summary>
     public string Severity => Reviewer.Mark(Item.Finding.Severity) + " " + GymClassify.Name(Item.Finding.Severity);
@@ -1107,9 +1159,10 @@ public sealed class FindingRow(int index, QueueItem item) : ObservableObject
 
     public string PullRequest => "#" + Item.Review.PullRequest.ToString(CultureInfo.InvariantCulture);
 
-    /// <summary>"OrderWorker.cs:11" (file name only; the tooltip has the path).</summary>
-    public string Location => Item.Finding.File is not { } file ? "(no file)"
-        : Path.GetFileName(file) + (Item.Finding.Line is { } line ? ":" + line.ToString(CultureInfo.InvariantCulture) : "");
+    /// <summary>"OrderWorker.cs:11" (file name only; the tooltip has the path), "OrderWorker.cs:11 · 5 places" for a group.</summary>
+    public string Location => (Item.Finding.File is not { } file ? "(no file)"
+        : Path.GetFileName(file) + (Item.Finding.Line is { } line ? ":" + line.ToString(CultureInfo.InvariantCulture) : ""))
+        + (Item.Others.Count == 0 ? "" : string.Create(CultureInfo.InvariantCulture, $" · {Item.Others.Count + 1} places"));
 
     public string FilePath => Item.Finding.File ?? "";
 
@@ -1123,6 +1176,18 @@ public sealed class FindingRow(int index, QueueItem item) : ObservableObject
 
     /// <summary>Who decided what and when, on one line for the tooltip; null while open.</summary>
     public string? DecisionDetail => Item.State?.PlainNote;
+}
+
+/// <summary>Another place of a group (change add-finding-groups, D9): where, which rule and what it says there.</summary>
+public sealed record GroupPlace(QueueItem Item)
+{
+    /// <summary>"src/Demo/OrderWorker.cs:11".</summary>
+    public string Place => Reviewer.Place(Item.Finding);
+
+    /// <summary>"DEMO-005 Layer direction".</summary>
+    public string Rule => Item.Finding.RuleId + " " + Item.Finding.RuleTitle;
+
+    public string Message => Item.Finding.Message;
 }
 
 /// <summary>"Going through findings" (requirements "Going through findings" and "Missed problem"): a list of all
@@ -1180,6 +1245,7 @@ public sealed class FindingQueueViewModel : BusyViewModel
         ToDoCommand = new RelayCommand(() => _review.OpenToDo());
         ShowRulesCommand = new RelayCommand(() => IsRulesOpen = !IsRulesOpen, () => RuleGroups.Count > 0);
         CloseRulesCommand = new RelayCommand(() => IsRulesOpen = false);
+        AloneCommand = new RelayCommand(p => DecideAlone(((GroupPlace)p!).Item), p => p is GroupPlace);
         OpenMissedCommand = new RelayCommand(OpenMissed, () => Current is not null);
         CloseMissedCommand = new RelayCommand(() => Missed = null);
         foreach (var command in new[] { PostCommand, WrongCommand, SkipCommand })
@@ -1191,14 +1257,9 @@ public sealed class FindingQueueViewModel : BusyViewModel
         // starts at the first open one and moves over the decided ones.
         Loading = LoadLatest("Reading findings …", () => _session.Workflow.Findings(_pullRequests), findings =>
         {
-            _items.AddRange(findings);
-            foreach (var (item, i) in _items.Select((item, i) => (item, i)))
+            foreach (var item in findings)
             {
-                Items.Add(new FindingRow(i, item));
-                if (item.State is not null)
-                {
-                    _decided.Add(i);
-                }
+                Add(item);
             }
 
             Move(Math.Max(0, _items.FindIndex(i => i.State is null)));
@@ -1226,6 +1287,56 @@ public sealed class FindingQueueViewModel : BusyViewModel
                 Move(value.Index);
             }
         }
+    }
+
+    /// <summary>The other places of the group, each with its rule and message; empty for a finding of its own (change add-finding-groups).</summary>
+    public IReadOnlyList<GroupPlace> Places => [.. (Current?.Others ?? []).Select(o => new GroupPlace(o))];
+
+    /// <summary>"One cause, 5 places – decided and posted as one"; null for a finding of its own.</summary>
+    public string? GroupTitle => Current is { Others.Count: > 0 and var others } ? string.Create(CultureInfo.InvariantCulture, $"One cause, {others + 1} places – decided and posted as one") : null;
+
+    /// <summary>What the places have in common.</summary>
+    public string? Cause => Current?.Cause;
+
+    /// <summary>"Also violates DEMO-005 Layer direction. Wrong counts for DEMO-001 only."; null when one rule found all.</summary>
+    public string? OtherRules => Current is not { } item || item.Others.Select(o => o.Finding).Where(f => f.RuleId != item.Finding.RuleId).DistinctBy(f => f.RuleId, StringComparer.Ordinal).ToList() is not { Count: > 0 } rules ? null
+        : "Also violates " + string.Join(", ", rules.Select(f => f.RuleId + " " + f.RuleTitle)) + ". Wrong counts for " + item.Finding.RuleId + " only.";
+
+    /// <summary>"Decide alone" at a place: it becomes a finding of its own on this page; the decision keeps it apart (D9).</summary>
+    public RelayCommand AloneCommand { get; }
+
+    private void Add(QueueItem item)
+    {
+        if (item.State is not null)
+        {
+            _decided.Add(_items.Count);
+        }
+
+        Items.Add(new FindingRow(_items.Count, item));
+        _items.Add(item);
+    }
+
+    private void DecideAlone(QueueItem place)
+    {
+        var item = Current!;
+        Replace(_index, item with { Others = [.. item.Others.Where(o => o.Finding.Number != place.Finding.Number)] });
+        // At the end of the list: the numbers of the other rows stay.
+        Add(place with { Others = [], Cause = null });
+        Move(_items.Count - 1);
+        if (place.State is null)
+        {
+            _context.Waiting.Split(_session.Project.Name);
+        }
+        else
+        {
+            StartChange();
+        }
+    }
+
+    private void Replace(int index, QueueItem item)
+    {
+        _items[index] = item;
+        Items[index].Item = item;
     }
 
     /// <summary>"Next ›": the next finding, decided or not.</summary>
@@ -1506,11 +1617,23 @@ public sealed class FindingQueueViewModel : BusyViewModel
         }
 
         _changing = false;
-        _items[_index] = item with
+        QueueItem Decided(QueueItem of) => of with
         {
-            State = new TriageState(new TriageEntry(item.Review.SourceCommit, item.Finding.RuleId, item.Finding.File, item.Finding.Line, decision, reason,
+            State = new TriageState(new TriageEntry(of.Review.SourceCommit, of.Finding.RuleId, of.Finding.File, of.Finding.Line, decision, reason,
                 DateTimeOffset.UtcNow), false, false),
         };
+        // Wrong counts for the leading rule only: what other rules found there stays as it was, as an entry of its own.
+        var stays = decision == TriageDecision.Wrong ? item.Others.Where(o => o.Finding.RuleId != item.Finding.RuleId).ToList() : [];
+        Replace(_index, Decided(item) with { Others = [.. item.Others.Except(stays).Select(Decided)] });
+        if (stays.Count > 0)
+        {
+            Add(stays[0] with { Others = stays[1..], Cause = item.Cause });
+            if (stays[0].State is null)
+            {
+                _context.Waiting.Split(_session.Project.Name);
+            }
+        }
+
         if (before == TriageDecision.Wrong && decision != TriageDecision.Wrong)
         {
             PublishFeedback();
@@ -1628,9 +1751,12 @@ public sealed class FindingQueueViewModel : BusyViewModel
         {
             var items = _items.ToList();
             var (linked, address) = await InBackground("Looking for the wiki pages of the rules …", () => (_session.Workflow.Linked(items), _session.Workflow.Wiki())).ConfigureAwait(true);
-            for (var i = 0; i < linked.Count; i++)
+            // A finding decided, or taken out of its group, meanwhile keeps what it is now; only the link is new.
+            var urls = linked.SelectMany(i => i.All).ToLookup(i => (i.Review.PullRequest, i.Finding.Number), i => i.Finding.RuleUrl);
+            QueueItem Link(QueueItem of) => of with { Finding = of.Finding with { RuleUrl = urls[(of.Review.PullRequest, of.Finding.Number)].FirstOrDefault() ?? of.Finding.RuleUrl } };
+            for (var i = 0; i < _items.Count; i++)
             {
-                _items[i] = linked[i];
+                Replace(i, Link(_items[i]) with { Others = [.. _items[i].Others.Select(Link)] });
             }
 
             _wikiProblem = address.Problem ?? "the rule is not in the rule folder.";
@@ -1699,7 +1825,7 @@ public sealed class FindingQueueViewModel : BusyViewModel
             nameof(Location), nameof(RulesInReview), nameof(RuleGroups), nameof(OpenInAzureLabel), nameof(WikiLabel), nameof(WikiNote), nameof(FindingMessage), nameof(Fix), nameof(ObserveNote), nameof(Code),
             nameof(Selected), nameof(FindingMarkdown), nameof(CodeText), nameof(CodeFirstLine), nameof(CodeMarkedLine), nameof(CodeFile),
             nameof(HasCode), nameof(CodeNote), nameof(DecisionNote), nameof(IsChanging), nameof(CommentLabel), nameof(CommentHint), nameof(IsWithdrawing),
-            nameof(DecisionComment), nameof(HasCommentPreview) })
+            nameof(DecisionComment), nameof(HasCommentPreview), nameof(Places), nameof(GroupTitle), nameof(Cause), nameof(OtherRules) })
         {
             OnPropertyChanged(name);
         }
@@ -1710,6 +1836,7 @@ public sealed class FindingQueueViewModel : BusyViewModel
         }
 
         ShowRulesCommand.Refresh();
+        AloneCommand.Refresh();
         OpenMissedCommand.Refresh();
         ChangeCommand.Refresh();
         BackCommand.Refresh();

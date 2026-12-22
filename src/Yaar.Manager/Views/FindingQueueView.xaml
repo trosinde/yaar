@@ -131,6 +131,29 @@
               <views:CodeView Code="{Binding CodeText}" FileName="{Binding CodeFile}" FirstLine="{Binding CodeFirstLine}" MarkedLine="{Binding CodeMarkedLine}"
                               Margin="0,4,0,0" Visibility="{Binding HasCode, Converter={StaticResource Visible}}" />
               <TextBlock Style="{StaticResource Subtle}" Text="{Binding CodeNote}" Visibility="{Binding CodeNote, Converter={StaticResource Visible}}" />
+              <!-- The group (change add-finding-groups): one cause, every place with its own rule and message. -->
+              <StackPanel Margin="0,14,0,0" AutomationProperties.Name="Group" Visibility="{Binding GroupTitle, Converter={StaticResource Visible}}">
+                <TextBlock Style="{StaticResource Label}" Text="{Binding GroupTitle}" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding Cause}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                <TextBlock Style="{StaticResource Subtle}" Text="{Binding OtherRules}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding OtherRules, Converter={StaticResource Visible}}" />
+                <ItemsControl ItemsSource="{Binding Places}" Focusable="False" Margin="0,6,0,0">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type vm:GroupPlace}">
+                      <Border BorderBrush="{DynamicResource RowBorderBrush}" BorderThickness="0,1,0,0" Padding="0,6">
+                        <DockPanel>
+                          <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Decide alone" VerticalAlignment="Top"
+                                  Command="{Binding DataContext.AloneCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                  ToolTip="Takes this place out of the group and shows its code; your decision keeps it apart" />
+                          <StackPanel Margin="0,0,12,0">
+                            <TextBlock Style="{StaticResource MonoText}" Text="{Binding Place}" TextWrapping="Wrap" />
+                            <TextBlock Style="{StaticResource Subtle}" TextWrapping="Wrap"><Run Text="{Binding Rule, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Message, Mode=OneWay}" /></TextBlock>
+                          </StackPanel>
+                        </DockPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
               <TextBlock Text="{Binding ObserveNote}" Style="{StaticResource Subtle}" Margin="0,6,0,0" Visibility="{Binding ObserveNote, Converter={StaticResource Visible}}" />
 
               <!-- One field for every decision (D2). -->

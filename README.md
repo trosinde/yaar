@@ -198,6 +198,8 @@ Done:
   time and cost per rule, rules without findings marked as removal candidates
 - **Pipeline** – pull request check with the released rules in Azure Pipelines
 - **Examples and wiki** – examples in every released rule, a wiki page per rule linked from every comment
+- **One cause, one comment** – findings that one correction removes are one entry, one decision and one comment, also between
+  rules; every single finding stays stored for the statistics
 - **New rules from review comments** – Train › New rules in the manager and in YAAR Web: choose reviewers, collect their
   comments of a period, let YAAR group them into candidates with its own model access (no OpenCode needed), write the
   chosen ones as draft rules with synthetic test cases and measure them in the gym

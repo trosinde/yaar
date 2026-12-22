@@ -81,6 +81,9 @@ requests checked. **Full matrix** shows every pull request and every rule in one
 goes back. The command line also writes the overview as
 a page for the browser (`yaar review overview --open`).
 
+**Group findings** appears while reviews from before are not grouped yet ([below](#findings-with-one-cause)). It says what the
+model calls cost and asks first; no rule runs again and your decisions stay.
+
 ## Diagrams in PNG files
 
 A review also reads architecture diagrams, when the picture brings its diagram along. In draw.io choose **File › Export as ›
@@ -142,6 +145,25 @@ stays with it while you look at another one, until you leave the page.
 
 Decisions are stored with the saved review; after a new commit and a new review the findings are undecided again.
 **Run again** reviews the pull request again.
+
+### Findings with one cause
+
+One name used in five places, or one dependency that two rules report, is one problem and one correction. After a review YAAR
+puts such findings together: one entry in the list ("OrderWorker.cs:11 · 5 places"), one decision, one comment.
+
+- The finding shows the **cause** and every other place with its rule and message. The most severe one leads, production code
+  before tests.
+- **Post** writes one comment at the leading place. It names the others: "Also at: …", at most ten and then a number, and
+  "Also violates: …" with the other rules.
+- **Skip** counts for all places. **Wrong** counts for the leading rule only, with one test case: what another rule found there
+  comes back as an entry of its own at the end of the list, because that rule may be right.
+- One place is different? **Decide alone** takes it out of the group and shows its code.
+
+First the same import line in several files is put together. For the rest a model is asked once per pull request, with the
+findings only, not with the code of the pull request; when in doubt it leaves them apart. Findings of rules in **observe** are never
+grouped with those of released rules. Every single finding stays stored: Last run and the reports count what each rule
+found, To do and the numbers in the navigation count what you decide. Switch it off or choose another model under
+**Settings › Project › Rule repository settings**. A rule needs no sentence such as "one finding per cause".
 
 ### Writing the comment
 

@@ -39,6 +39,9 @@ public sealed record ReviewSaved(string File, UsageRecording Usage, string? Usag
 {
     /// <summary>The saved review: this run and the kept results of the same commit (change rerun-missing-rules).</summary>
     public required ReviewResult Review { get; init; }
+
+    /// <summary>The model calls that grouped the findings this time; null when no model was asked (change add-finding-groups).</summary>
+    public GroupingRun? Grouping { get; init; }
 }
 
 /// <summary>A test case made from a review: its rule, its name and its file below the rule folder.</summary>
@@ -179,7 +182,8 @@ public sealed class ReviewService : IDisposable
     {
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(options);
-        var merged = ReviewMerge.Merge(Saved(result.PullRequest), result, plan.Loaded.Rules);
+        var before = Saved(result.PullRequest);
+        var (merged, grouping) = Grouped(before, ReviewMerge.Merge(before, result, plan.Loaded.Rules), plan.Loaded.Config, options.ModelsFile);
         var file = ReviewStore.Save(Reviews, merged);
         // Single-rule runs (rule development and improvement) would distort the usage statistics, but they cost money.
         var (kind, usage) = plan.Selection.RuleId is not null ? (UsageRecord.RuleTestKind, UsageRecording.NotCounted)
@@ -198,14 +202,92 @@ public sealed class ReviewService : IDisposable
         {
             var statuses = plan.Rules.DistinctBy(r => r.Id, StringComparer.Ordinal).ToDictionary(r => r.Id, r => r.Status.ToString().ToLowerInvariant(), StringComparer.Ordinal);
             var record = UsageRecord.From(result, repository, pipeline: !string.IsNullOrEmpty(_environment.Variables("TF_BUILD")),
-                version, DateTimeOffset.UtcNow, kind, id => statuses.GetValueOrDefault(id));
+                version, DateTimeOffset.UtcNow, kind, id => statuses.GetValueOrDefault(id), grouping);
             new UsageOutbox(folder).Write(record);
-            return new ReviewSaved(file, usage, null) { Review = merged };
+            return new ReviewSaved(file, usage, null) { Review = merged, Grouping = grouping };
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {
-            return new ReviewSaved(file, UsageRecording.Failed, $"({folder}): {ex.Message}") { Review = merged };
+            return new ReviewSaved(file, UsageRecording.Failed, $"({folder}): {ex.Message}") { Review = merged, Grouping = grouping };
         }
+    }
+
+    /// <summary>The merged review with its groups (change add-finding-groups, D7): with the same findings as before the groups stay and
+    /// nothing is asked; the cost of earlier grouping calls stays in the review either way.</summary>
+    private (ReviewResult Review, GroupingRun? Run) Grouped(ReviewResult? before, ReviewResult merged, YaarConfig config, string? modelsFile)
+    {
+        var same = before is not null && before.SourceCommit.Equals(merged.SourceCommit, StringComparison.OrdinalIgnoreCase) ? before : null;
+        if (same?.Grouping is { } earlier && same.Runs is not null)
+        {
+            // ReviewMerge adds up the calls of the rules only.
+            merged = merged with { Grouping = earlier, CostUsd = merged.CostUsd + earlier.CostUsd };
+        }
+
+        return same?.Groups is { } groups && same.Grouping?.Problem is null && config.Grouping.Enabled && FindingGroups.SameFindings(same, merged)
+            ? (merged with { Groups = groups }, null)
+            : new FindingGroupService(_environment).Group(merged, config, modelsFile);
+    }
+
+    /// <summary>The saved reviews (of <paramref name="pullRequests"/>, or all) whose findings are not grouped yet, and what grouping them
+    /// costs (change add-finding-groups, D13); none when grouping is switched off.</summary>
+    public (IReadOnlyList<int> PullRequests, CostEstimate Cost) Ungrouped(string root, IReadOnlyList<int>? pullRequests, string? modelsFile = null)
+    {
+        var config = RuleConfigFile.Load(root);
+        IEnumerable<ReviewResult> saved = !config.Grouping.Enabled ? []
+            : pullRequests is null ? ReviewStore.Latest(Reviews, _repository).Select(r => r.Review).OrderBy(r => r.PullRequest)
+            : pullRequests.Distinct().Select(Saved).OfType<ReviewResult>();
+        var reviews = saved.Where(CanGroup).ToList();
+        return ([.. reviews.Select(r => r.PullRequest)], new FindingGroupService(_environment).Estimate(reviews, config, modelsFile));
+    }
+
+    /// <summary>Groups the findings of several saved reviews one after the other; a review without anything to group is left out.</summary>
+    public IReadOnlyList<ReviewResult> GroupSaved(string root, IReadOnlyList<int> pullRequests, ReviewRunOptions options, string version, Action<string>? step = null,
+        CancellationToken cancel = default)
+    {
+        ArgumentNullException.ThrowIfNull(pullRequests);
+        var done = new List<ReviewResult>();
+        foreach (var (id, index) in pullRequests.Select((p, i) => (p, i)))
+        {
+            cancel.ThrowIfCancellationRequested();
+            step?.Invoke(string.Create(CultureInfo.InvariantCulture, $"#{id} · {index + 1} of {pullRequests.Count}"));
+            if (GroupSaved(root, id, options, version, cancel) is { } review)
+            {
+                done.Add(review);
+            }
+        }
+
+        return done;
+    }
+
+    /// <summary>Groups the findings of a saved review without running a rule (change add-finding-groups, D13) and records the cost.
+    /// Null when there is nothing to do: no review, grouped already, or grouping switched off.</summary>
+    public ReviewResult? GroupSaved(string root, int pullRequest, ReviewRunOptions options, string version, CancellationToken cancel = default)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        var config = RuleConfigFile.Load(root);
+        if (Saved(pullRequest) is not { } saved || !CanGroup(saved) || !config.Grouping.Enabled)
+        {
+            return null;
+        }
+
+        var (review, run) = new FindingGroupService(_environment).Group(saved, config, options.ModelsFile, cancel);
+        ReviewStore.Save(Reviews, review);
+        if (run is { Calls: > 0 })
+        {
+            var remote = _environment.Git.Run(root, "remote", "get-url", "origin");
+            var repository = remote.Succeeded && remote.Output.Length > 0 ? remote.Output : UsageRecord.LocalPrefix + Path.GetFullPath(root);
+            new UsageOutbox(UsageOutbox.ResolveFolder(options.StatsFolder, _environment.Variables)).Write(UsageRecord.From(review with { Runs = [], Seconds = null }, repository,
+                pipeline: !string.IsNullOrEmpty(_environment.Variables("TF_BUILD")), version, DateTimeOffset.UtcNow, UsageRecord.CostOnlyKind, grouping: run));
+        }
+
+        return review;
+    }
+
+    /// <summary>Whether grouping a saved review can change anything: it was not grouped, or the model failed, and it has several findings.</summary>
+    public static bool CanGroup(ReviewResult review)
+    {
+        ArgumentNullException.ThrowIfNull(review);
+        return review.Findings.Count > 1 && (review.Groups is null || review.Grouping?.Problem is not null);
     }
 
     /// <summary>Matrix of the saved reviews of the pull requests, one table per rule category, no model call (changes
@@ -380,23 +462,20 @@ public sealed class ReviewService : IDisposable
             : f)];
     }
 
-    /// <summary>Posts findings of <paramref name="review"/> as comments on the pull request under the user's account, after
+    /// <summary>Posts a finding of <paramref name="review"/>, with the places of <paramref name="others"/>, as one comment on the pull request under the user's account, after
     /// checking that the pull request did not change since the review. Only <see cref="FindingDecisions"/> calls it, after it
-    /// looked at the comments that are there. <paramref name="posted"/> is told after each comment.</summary>
-    internal void Post(ReviewResult review, IReadOnlyList<ReviewFinding> findings, Action<ReviewFinding> posted, string? rulesRoot, WikiSettings? address)
+    /// looked at the comments that are there. <paramref name="posted"/> is told after the comment.</summary>
+    internal void Post(ReviewResult review, ReviewFinding finding, IReadOnlyList<ReviewFinding> others, Action<ReviewFinding> posted, string? rulesRoot, WikiSettings? address)
     {
-        var linked = WikiLinks(findings, rulesRoot, address);
+        var linked = WikiLinks([finding, .. others], rulesRoot, address);
         var pr = _host.GetAsync(review.PullRequest).GetAwaiter().GetResult();
         if (!ReviewSchedule.IsCurrent(review, pr))
         {
             throw new InvalidOperationException($"pull request changed since the review (now {pr.SourceCommit[..12]}); run yaar review run again");
         }
 
-        foreach (var finding in linked)
-        {
-            _host.PostCommentAsync(review.PullRequest, finding.File, finding.Line, Reviewer.Comment(finding, review.RulesCommit)).GetAwaiter().GetResult();
-            posted(finding);
-        }
+        _host.PostCommentAsync(review.PullRequest, finding.File, finding.Line, Reviewer.Comment(linked[0], review.RulesCommit, [.. linked.Skip(1)])).GetAwaiter().GetResult();
+        posted(finding);
     }
 
     /// <summary>The pull request check of the pipeline (change add-pipeline, concept: only released, comments directly, build
@@ -409,7 +488,10 @@ public sealed class ReviewService : IDisposable
         ArgumentNullException.ThrowIfNull(options);
         var plan = Plan(root, pullRequest, new ReviewSelection(Category: category, Status: RuleStatus.Released));
         var result = Run(plan, options, cancel: cancel);
-        Save(plan, result, options, version);
+        var review = Save(plan, result, options, version).Review;
+        // Of the saved review, joined with other results of the commit, only what this check ran.
+        var ran = plan.Rules.Select(r => r.Id).ToHashSet(StringComparer.Ordinal);
+        var entries = FindingGroups.Fold<TriageDecision>(review, _ => null).Where(e => e.Finding.Status == RuleStatus.Released && ran.Contains(e.Finding.RuleId)).ToList();
         var posted = new List<ReviewFinding>();
         var already = new List<ReviewFinding>();
         if (comment && result.Findings.Count > 0)
@@ -417,9 +499,9 @@ public sealed class ReviewService : IDisposable
             var existing = Threads(pullRequest)
                 .Select(t => (First: FirstLine(t.FirstComment), t.File, t.Line))
                 .ToHashSet();
-            foreach (var finding in result.Findings)
+            foreach (var (finding, others, _) in entries)
             {
-                var text = Reviewer.Comment(finding, result.RulesCommit);
+                var text = Reviewer.Comment(finding, result.RulesCommit, others);
                 if (existing.Contains((FirstLine(text), finding.File?.Replace('\\', '/').TrimStart('/'), finding.Line)))
                 {
                     already.Add(finding);

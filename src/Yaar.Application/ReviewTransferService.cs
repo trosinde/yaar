@@ -551,6 +551,12 @@ public sealed class ReviewTransferService
             }
         }
 
+        if (review.Groups is { } groups && (groups.Count > review.Findings.Count
+            || groups.Any(g => g is null || g.Members is null || g.Members.Count > review.Findings.Count || (g.Cause?.Length ?? 0) > MaxText)))
+        {
+            return "the groups of the findings are not valid";
+        }
+
         return null;
     }
 

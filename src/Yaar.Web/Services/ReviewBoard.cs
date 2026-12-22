@@ -10,7 +10,14 @@ public sealed record BoardRow(int Index, string Repository, PullRequestInfo Pull
 
 /// <summary>A finding with what counts for it, null while it is open. <paramref name="Key"/> says which finding it is, whatever
 /// its number: the page sends it back with the decision.</summary>
-public sealed record BoardFinding(ReviewFinding Finding, TriageState? State, string Key);
+public sealed record BoardFinding(ReviewFinding Finding, TriageState? State, string Key)
+{
+    /// <summary>The other places of its group, each with the key that decides it alone (change add-finding-groups).</summary>
+    public IReadOnlyList<BoardFinding> Others { get; init; } = [];
+
+    /// <summary>What the places have in common; null for a finding of its own.</summary>
+    public string? Cause { get; init; }
+}
 
 /// <summary>The review pages of one project (change add-web-review): open pull requests with their saved reviews,
 /// findings with their decisions. Reads the saved reviews from the project folder and the decisions from the
@@ -77,7 +84,11 @@ public sealed class ReviewBoard(DbContextOptions<WebDb> options, WorkspaceFactor
         var workspace = _workspaces.Open(project);
         var items = await ItemsAsync(workspace, project, repository, pullRequest, by).ConfigureAwait(false);
         return items is { } found
-            ? (found.Review, [.. found.Items.Select(i => new BoardFinding(i.Finding, i.State, TriageMatch.KeyOf(i.Review, i.Finding)))])
+            ? (found.Review, [.. found.Items.Select(i => new BoardFinding(i.Finding, i.State, TriageMatch.KeyOf(i))
+            {
+                Others = [.. i.Others.Select(o => new BoardFinding(o.Finding, o.State, TriageMatch.KeyOf(o)))],
+                Cause = i.Cause,
+            })])
             : null;
     }
 
@@ -90,7 +101,10 @@ public sealed class ReviewBoard(DbContextOptions<WebDb> options, WorkspaceFactor
         ArgumentNullException.ThrowIfNull(project);
         var workspace = _workspaces.Open(project);
         var found = await ItemsAsync(workspace, project, repository, pullRequest, by).ConfigureAwait(false);
-        if (found?.Items.FirstOrDefault(i => TriageMatch.KeyOf(i.Review, i.Finding) == key) is not { } item)
+        // The key of an item is its whole group; the key of a place decides this place alone (change add-finding-groups).
+        var item = found?.Items.FirstOrDefault(i => TriageMatch.KeyOf(i) == key)
+            ?? found?.Items.SelectMany(i => i.Others).FirstOrDefault(o => TriageMatch.KeyOf(o) == key);
+        if (item is null)
         {
             return ("The pull request was reviewed again meanwhile and this finding is not in the last review any more. Look at the findings again.", null);
         }
@@ -111,7 +125,7 @@ public sealed class ReviewBoard(DbContextOptions<WebDb> options, WorkspaceFactor
             var outcome = await Task.Run(() =>
             {
                 using var own = new WebDb(_options);
-                return workspace.Decide(repository, change ? item : item with { State = null }, decision, why,
+                return workspace.Decide(repository, change ? item : item with { State = null, Others = [.. item.Others.Select(o => o with { State = null })] }, decision, why,
                     new DbTriageStore(own, project, repository, item.Finding.Number, pr => workspace.TeamDecisions(repository, pr)), by);
             }).ConfigureAwait(false);
             _sharing.Look(project.Id, now: true);

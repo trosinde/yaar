@@ -40,6 +40,13 @@ public sealed record ReviewResult(
     /// <summary>Set when the review came from a review results file of another computer (change add-review-transfer): it
     /// counts like an own review, but its cost was paid there. Null for own reviews and in files saved before.</summary>
     public ReviewImport? Imported { get; init; }
+
+    /// <summary>Findings with one cause (change add-finding-groups); <see cref="Findings"/> stays complete. Null for a review that was
+    /// not grouped: saved before, or grouping switched off.</summary>
+    public IReadOnlyList<FindingGroup>? Groups { get; init; }
+
+    /// <summary>The model calls that grouped the findings; null when no model was asked.</summary>
+    public GroupingRun? Grouping { get; init; }
 }
 
 /// <summary>When an imported review was exported on the other computer and imported here.</summary>
@@ -239,8 +246,18 @@ public sealed class Reviewer(ModelGateway gateway, RepoCache cache, GitRunner gi
         }
     }
 
-    /// <summary>Text of the pull request comment for a finding.</summary>
-    public static string Comment(ReviewFinding finding, string? rulesCommit)
+    /// <summary>Start of the line of a comment that names the other places of a group.</summary>
+    public const string AlsoAt = "**Also at:** ";
+
+    /// <summary>Start of the line of a comment that names the other rules of a group.</summary>
+    public const string AlsoViolates = "**Also violates:** ";
+
+    /// <summary>Other places a comment names; the rest is a number.</summary>
+    public const int MaxPlaces = 10;
+
+    /// <summary>Text of the pull request comment for a finding. <paramref name="others"/> are the findings of its group (change
+    /// add-finding-groups, D10): their places and rules stand below the fix.</summary>
+    public static string Comment(ReviewFinding finding, string? rulesCommit, IReadOnlyList<ReviewFinding>? others = null)
     {
         ArgumentNullException.ThrowIfNull(finding);
         var text = new StringBuilder()
@@ -259,6 +276,8 @@ public sealed class Reviewer(ModelGateway gateway, RepoCache cache, GitRunner gi
             text.Append("\n**Fix:** ").Append(finding.Fix).Append('\n');
         }
 
+        Also(text, finding, others ?? []);
+
         var commit = rulesCommit is null ? "" : " at " + (rulesCommit.Length > 12 ? rulesCommit[..12] : rulesCommit);
         if (finding.RuleUrl is { } url)
         {
@@ -267,6 +286,35 @@ public sealed class Reviewer(ModelGateway gateway, RepoCache cache, GitRunner gi
         }
 
         return text.Append("\n_YAAR · rule ").Append(finding.RuleId).Append(commit).Append('_').ToString();
+    }
+
+    private static void Also(StringBuilder text, ReviewFinding finding, IReadOnlyList<ReviewFinding> others)
+    {
+        var places = others.Where(o => o.File is not null).Select(Place).Where(p => p != Place(finding)).Distinct(StringComparer.Ordinal).ToList();
+        if (places.Count > 0)
+        {
+            text.Append('\n').Append(AlsoAt).AppendJoin(", ", places.Take(MaxPlaces).Select(p => "`" + p + "`"));
+            if (places.Count > MaxPlaces)
+            {
+                text.Append(CultureInfo.InvariantCulture, $" and {places.Count - MaxPlaces} more");
+            }
+
+            text.Append('\n');
+        }
+
+        var rules = others.Where(o => o.RuleId != finding.RuleId).DistinctBy(o => o.RuleId, StringComparer.Ordinal).ToList();
+        if (rules.Count > 0)
+        {
+            text.Append('\n').Append(AlsoViolates)
+                .AppendJoin(", ", rules.Select(r => r.RuleUrl is { } url ? $"[{r.RuleId} {r.RuleTitle}]({url})" : r.RuleId + " " + r.RuleTitle)).Append('\n');
+        }
+    }
+
+    /// <summary>"src/A.cs:12", "src/A.cs" without a line, "(no file)".</summary>
+    public static string Place(ReviewFinding finding)
+    {
+        ArgumentNullException.ThrowIfNull(finding);
+        return finding.File is null ? "(no file)" : finding.Line is { } line ? string.Create(CultureInfo.InvariantCulture, $"{finding.File}:{line}") : finding.File;
     }
 
     /// <summary>Coloured mark of a severity at the start of a comment: 🔴 critical, 🟠 major, 🟡 minor (Azure DevOps
@@ -282,11 +330,8 @@ public sealed class Reviewer(ModelGateway gateway, RepoCache cache, GitRunner gi
     public static string Line(ReviewFinding finding)
     {
         ArgumentNullException.ThrowIfNull(finding);
-        var location = finding.File is null
-            ? "(no file)"
-            : finding.Line is { } line ? string.Create(CultureInfo.InvariantCulture, $"{finding.File}:{line}") : finding.File;
         return string.Create(CultureInfo.InvariantCulture,
-            $"[{finding.Number}] [{GymClassify.Name(finding.Severity)} | {finding.Level}] {finding.RuleId} {location} {finding.Message}");
+            $"[{finding.Number}] [{GymClassify.Name(finding.Severity)} | {finding.Level}] {finding.RuleId} {Place(finding)} {finding.Message}");
     }
 }
 

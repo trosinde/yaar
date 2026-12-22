@@ -129,6 +129,15 @@ public sealed partial class ReviewJobs(IServiceScopeFactory scopes, WorkspaceFac
         return Add(j => j.Repository == repository, project, "quality", options.ToString(), repository, 0, title, ReviewTrigger.Hand, by);
     }
 
+    /// <summary>Queues the grouping of findings with one cause in the saved reviews that are not grouped yet (change add-finding-groups).
+    /// No rule runs.</summary>
+    public WebJob EnqueueGrouping(WebProject project, string by)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        RequireModelAccess(project);
+        return Add(_ => true, project, "group", null, "", 0, "Group findings", ReviewTrigger.Hand, by);
+    }
+
     /// <summary>Queues a look at the rule repository: the first clone, or what is new on the branch. Asks no model.</summary>
     public WebJob EnqueueRules(WebProject project, string by)
     {
@@ -369,7 +378,7 @@ public sealed partial class ReviewJobs(IServiceScopeFactory scopes, WorkspaceFac
                 job.Step = job.Kind switch
                 {
                     "rules" => "fetching the rules",
-                    "discovery" => "starting",
+                    "discovery" or "group" => "starting",
                     _ => "fetching the pull request",
                 };
             }
@@ -408,6 +417,13 @@ public sealed partial class ReviewJobs(IServiceScopeFactory scopes, WorkspaceFac
                 var measured = await Task.Run(() => workspace.Measure(job.RuleId!, gymProgress, cancel), cancel).ConfigureAwait(false);
                 job.State = "done";
                 job.Step = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"done · {measured.Models.Count} model(s)");
+                return;
+            }
+
+            if (job.Kind == "group")
+            {
+                job.Step = await Task.Run(() => workspace.GroupSaved(Version, step => job.Step = step, cancel), cancel).ConfigureAwait(false);
+                job.State = "done";
                 return;
             }
 
@@ -541,6 +557,8 @@ public sealed partial class ReviewJobs(IServiceScopeFactory scopes, WorkspaceFac
                 ? $"measured {job.RuleId} in {job.Project}: {job.State}"
                 : job.Kind == "quality"
                 ? $"reviews for the quality report in {job.Project}: {job.State}"
+                : job.Kind == "group"
+                ? $"grouping of findings in {job.Project}: {job.State}"
                 : job.Kind == "discovery"
                 ? $"rule discovery ({job.RuleId?.Split(':')[0]}) in {job.Project}: {job.State}"
                 : $"review of pull request {job.PullRequest} in {job.Project} ({job.Trigger.ToString().ToLowerInvariant()}): {job.State}",

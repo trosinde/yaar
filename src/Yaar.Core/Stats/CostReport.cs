@@ -126,7 +126,8 @@ public sealed record CostReport(
         {
             var month = (review.Time.Year, review.Time.Month);
             // A single-rule run is a rule test, not a reviewed pull request; its cost still counts below.
-            if (review.Kind != UsageRecord.RuleTestKind)
+            // Neither is a record without rules: findings grouped afterwards (change add-finding-groups).
+            if (review.Kind != UsageRecord.RuleTestKind && review.Rules.Count > 0)
             {
                 reviewCount[month] = reviewCount.GetValueOrDefault(month) + 1;
                 foreach (var id in review.Rules.Where(e => e.Outcome != RuleOutcome.NotApplicable).Select(e => e.Id).Distinct(StringComparer.Ordinal))
@@ -135,7 +136,7 @@ public sealed record CostReport(
                 }
             }
 
-            foreach (var entry in review.Rules.Where(e => e.Outcome != RuleOutcome.NotApplicable))
+            foreach (var entry in review.Rules.Where(e => e.Outcome != RuleOutcome.NotApplicable).Concat(review.Grouping is { } grouping ? [grouping] : []))
             {
                 var cost = entry.CostUsd ?? PriceOf(entry.Model, entry.InputTokens, entry.OutputTokens, price);
                 // An error without tokens never reached the model: nothing to pay, nothing to price.

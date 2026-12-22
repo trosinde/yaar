@@ -72,5 +72,7 @@ A new rule follows the rule repository's own template and category instructions 
 ## Rules
 
 - One rule per file; one concern per rule. Split a request that mixes concerns and say so.
+- No sentence such as "one finding per cause" or "list further places": YAAR groups findings with one cause after the review, also
+  between rules.
 - `sources` names the guideline, document or review comment the rule comes from; never invent one – ask.
 - Status, model, level and severity change later only through a release; a new rule is always a draft.

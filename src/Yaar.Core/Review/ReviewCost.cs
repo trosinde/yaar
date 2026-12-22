@@ -12,7 +12,7 @@ public static class ReviewCost
         ArgumentNullException.ThrowIfNull(review);
         // A review whose every call had a price carries the whole sum.
         return rules is null && review.CostUsd is { } total ? total
-            : review.Runs is { } runs ? Called(runs, rules).Sum(r => r.CostUsd ?? 0m)
+            : review.Runs is { } runs ? Called(runs, rules).Sum(r => r.CostUsd ?? 0m) + (rules is null ? review.Grouping?.CostUsd ?? 0m : 0m)
             : review.CostUsd ?? 0m;
     }
 
@@ -22,7 +22,7 @@ public static class ReviewCost
     {
         ArgumentNullException.ThrowIfNull(review);
         return rules is null && review.CostUsd is not null ? 0
-            : review.Runs is { } runs ? Called(runs, rules).Count(IsUnpriced)
+            : review.Runs is { } runs ? Called(runs, rules).Count(IsUnpriced) + (rules is null && review.Grouping is { Calls: > 0, CostUsd: null } grouping ? grouping.Calls : 0)
             : review.CostUsd is null ? 1 : 0;
     }
 

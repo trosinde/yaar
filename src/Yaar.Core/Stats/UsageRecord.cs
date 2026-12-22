@@ -26,6 +26,13 @@ public sealed record UsageRecord(
     /// <summary>Time of the whole review (change add-performance-reporting); null in records written before.</summary>
     public double? Seconds { get; init; }
 
+    /// <summary>The model calls that grouped the findings (change add-finding-groups); null without one. It costs money, but it is no
+    /// rule: the statistics of the rules leave it out.</summary>
+    public UsageEntry? Grouping { get; init; }
+
+    /// <summary>Name of <see cref="Grouping"/> in the costs.</summary>
+    public const string GroupingId = "Grouping";
+
     public const string ReviewKind = "review";
 
     public const string RuleTestKind = "rule-test";
@@ -50,7 +57,7 @@ public sealed record UsageRecord(
     /// <see cref="LocalPrefix"/> and the rule folder). <paramref name="status"/> gives the status of a rule at run time;
     /// a <see cref="CostOnlyKind"/> record keeps models, tokens and cost but no outcome or findings.</summary>
     public static UsageRecord From(ReviewResult review, string rulesRepository, bool pipeline, string version, DateTimeOffset time,
-        string kind = ReviewKind, Func<string, string?>? status = null)
+        string kind = ReviewKind, Func<string, string?>? status = null, GroupingRun? grouping = null)
     {
         ArgumentNullException.ThrowIfNull(review);
         ArgumentException.ThrowIfNullOrWhiteSpace(rulesRepository);
@@ -62,7 +69,14 @@ public sealed record UsageRecord(
             .ToList();
         return new UsageRecord(Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture), time.ToUniversalTime(),
             pipeline ? "pipeline" : "local", version, rulesRepository, review.RulesCommit, review.RepositoryUrl, review.PullRequest,
-            review.SourceCommit, entries, kind) { Seconds = review.Seconds };
+            review.SourceCommit, entries, kind)
+        {
+            Seconds = review.Seconds,
+            // Status released: the cost belongs to every review, not to the rules in observe.
+            Grouping = grouping is { Calls: > 0 }
+                ? new UsageEntry(GroupingId, RuleOutcome.Checked, 0, grouping.Model, grouping.InputTokens, grouping.OutputTokens, grouping.CostUsd, "released")
+                : null,
+        };
     }
 
     /// <summary>Path of the record on the branch <c>yaar-stats</c>: <c>records/yyyy/MM/&lt;time&gt;-&lt;id&gt;.json</c>
