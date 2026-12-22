@@ -46,11 +46,15 @@ its window is activated.
    Only rules without a valid result for the commit run (`ReviewSchedule.Missing`, change `rerun-missing-rules`): each run keeps the
    fingerprint of the rule text and the model. `ReviewMerge` joins the new results with the saved review; usage records and
    budgets see only what ran.
+   `FindingGroupService` then groups findings with one cause (change `add-finding-groups`): `FindingGroups.Certain` without a
+   model, the rest with one call per pull request that gets the findings as JSON, no diff. The groups stand beside the findings
+   (`ReviewResult.Groups`), which stay complete; `FindingGroups.Fold` gives what a person decides, with the decisions made so
+   far. The same findings are not asked twice.
 5. The findings are saved per pull request under `reviews\` (the latest review) and once per source commit under
    `reviews\history\<repository>-pr<id>\` (at most 20, oldest removed), so the quality report can tell which findings were
    gone before the merge (change add-report-fixed-before-merge). Decisions (post, wrong, skip) are stored
    next to them, without code or finding text; a new commit makes the findings undecided again.
-6. Posting writes one comment thread per finding through the REST API; it is refused when the pull request changed
+6. Posting writes one comment thread per finding, or per group, through the REST API; it is refused when the pull request changed
    since the review.
 
 The overview (page "Last run", `yaar review overview`) is computed from the saved reviews without a model call, and

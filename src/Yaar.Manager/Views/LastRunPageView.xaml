@@ -13,9 +13,12 @@
         <Button Content="Run again" Command="{Binding RunAgainCommand}" Margin="8,0,0,0" Visibility="{Binding Access.IsAvailable, Converter={StaticResource Visible}}" />
         <Button Content="{Binding AllLabel}" Command="{Binding AllCommand}" Margin="8,0,0,0"
                 ToolTip="Full matrix: every rule and every pull request. Only hits: pull requests and rules with findings." />
+        <Button Content="Group findings" Command="{Binding GroupCommand}" Margin="8,0,0,0" Visibility="{Binding CanGroup, Converter={StaticResource Visible}}"
+                ToolTip="Makes findings with one cause one entry in the reviews that were not grouped yet; no rule runs again. Shows the cost first." />
       </StackPanel>
       <views:BusyBar />
       <TextBlock Text="{Binding Problem}" Foreground="{DynamicResource RedFgBrush}" Margin="0,0,0,10" Visibility="{Binding Problem, Converter={StaticResource Visible}}" />
+      <TextBlock Text="{Binding GroupText}" Style="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="{Binding GroupText, Converter={StaticResource Visible}}" />
       <TextBlock Text="{Binding Header}" FontWeight="SemiBold" />
       <TextBlock Text="{Binding Status}" Style="{StaticResource Subtle}" Margin="0,2,0,8" Visibility="{Binding Status, Converter={StaticResource Visible}}" />
     </StackPanel>

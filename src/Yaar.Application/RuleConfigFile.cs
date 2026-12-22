@@ -19,7 +19,8 @@ public sealed record RepositorySettings(
     int MinPullRequests, double MinPrecision, double NoisyPrecision,
     bool StatsEnabled, int MinReviews,
     IReadOnlyList<LevelSetting> Levels, IReadOnlyList<SeveritySetting> Severities,
-    bool ShareDecisions = true, int LineTolerance = 3, string Teams = "");
+    bool ShareDecisions = true, int LineTolerance = 3, string Teams = "",
+    bool GroupFindings = true, string? GroupingModel = null);
 
 /// <summary>Changes single keys of <c>yaar.json</c> in a rule folder and keeps everything else.</summary>
 public static class RuleConfigFile
@@ -42,7 +43,8 @@ public static class RuleConfigFile
             [.. SeverityIds.Select(id => config.Definitions.Severities.TryGetValue(id, out var d)
                 ? new SeveritySetting(id, d.Text, Lines(d.Examples))
                 : new SeveritySetting(id, "", ""))],
-            config.Triage.Shared, config.Triage.LineTolerance, TeamsText(config.Reporting.Teams));
+            config.Triage.Shared, config.Triage.LineTolerance, TeamsText(config.Reporting.Teams),
+            config.Grouping.Enabled, config.Grouping.Model);
     }
 
     /// <summary>Teams as the settings form shows them, one per line: "Weighing: src/Weighing/, src/Tare/".</summary>
@@ -125,6 +127,17 @@ public static class RuleConfigFile
         var triage = Child(json, "triage");
         triage["shared"] = settings.ShareDecisions;
         triage["lineTolerance"] = settings.LineTolerance;
+
+        var grouping = Child(json, "grouping");
+        grouping["enabled"] = settings.GroupFindings;
+        if (string.IsNullOrWhiteSpace(settings.GroupingModel))
+        {
+            grouping.Remove("model");
+        }
+        else
+        {
+            grouping["model"] = settings.GroupingModel.Trim();
+        }
 
         var teams = ParseTeams(settings.Teams);
         if (teams.Count == 0)

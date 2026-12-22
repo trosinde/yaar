@@ -4,8 +4,8 @@
 
 - **D1 After the review, not in the rules or the rule prompt.** The rule call sees one rule and its files, so it cannot know what another rule found.
   And a changed prompt would make every measurement old. `PromptVersion` stays.
-- **D2 Step 1, without a model: only what is certain.** Same rule and the same quoted line of code (`Code`, blanks ignored), in one or several files. Example:
-  the same `using` line in five files. Lines that are only near each other are **not** joined: two swallowed exceptions four lines apart are two problems.
+- **D2 Step 1, without a model: only what is certain.** Same rule and the same quoted import line (`using`, `import`, `#include` …; blanks ignored) in several
+  files. Changed while building: any equal line is not certain – `catch (InvalidOperationException)` twice is the same line and two problems.
 - **D3 Step 2, one model call per pull request.** It gets number, rule id and title, place, quoted line and message of what step 1 left – no diff, no
   files – and answers with groups of numbers and one short cause each. It covers both cases that need understanding: one rule, one name in different
   lines of code; two rules, one cause.
@@ -17,7 +17,7 @@
   ignored and the findings stay single. A failed call never fails the review; the review says "findings not grouped: <reason>".
 - **D5 Same status only.** `released` and `observe` are never in one group. Otherwise a finding of an observe rule could be posted by the automation, or
   hide a released one.
-- **D6 Leading finding.** The highest severity, then the highest level, then production code before test code (path with a `test` part), then the lowest
+- **D6 Leading finding.** The highest severity, then the highest level, then production code before test code ("test" as a word in the path), then the lowest
   number. It gives title, severity and place. No finding shows a lower severity than a member has.
 - **D7 Stored beside the findings.** `ReviewResult.Groups` (null in reviews saved before): numbers of the members, leading number, cause, step 1 or 2. `Findings`
   stays complete and unchanged. A repeated review (`ReviewMerge`) numbers anew, so it groups anew – only when the findings changed. Export, import
@@ -29,7 +29,8 @@
     finding: that rule may be right.
   - *Change decision*: takes back the one comment and changes all members.
   Precision counts a group once per rule, else five places of one false alarm would weigh five times.
-- **D9 A place can leave the group.** Each place in the list can be opened and decided on its own. A member with its own, different decision is no longer
+  When a posted group is marked wrong, a posted finding of another rule gets a comment of its own first, then the common one is withdrawn.
+- **D9 A place can leave the group.** "Decide alone" at a place makes it an entry of its own and shows its code. A member with its own, different decision is no longer
   shown in the group. No extra store: the decisions say it.
 - **D10 Comment.** First line as today, so YAAR recognises it. After the fix: "**Also at:**" with file and line, at most 10, then "and 7 more"; "**Also violates:**"
   with id, title and wiki link of the other rules.

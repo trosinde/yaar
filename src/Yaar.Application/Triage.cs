@@ -314,6 +314,33 @@ public static partial class TriageMatch
         return result.ToDictionary(r => r.Key, r => (IReadOnlyList<TriageEntry>)r.Value);
     }
 
+    /// <summary>The decisions on a review without those that only repeat one on the same group (change add-finding-groups, D8): five places
+    /// of one rule marked wrong together are one false alarm, not five.</summary>
+    public static IReadOnlyList<TriageEntry> OncePerGroup(ReviewResult review, IReadOnlyList<TriageEntry> entries, int tolerance)
+    {
+        ArgumentNullException.ThrowIfNull(review);
+        ArgumentNullException.ThrowIfNull(entries);
+        if (review.Groups is not { Count: > 0 } groups)
+        {
+            return entries;
+        }
+
+        var assigned = Assign(review.SourceCommit, review.Findings, entries, tolerance);
+        var rules = review.Findings.DistinctBy(f => f.Number).ToDictionary(f => f.Number, f => f.RuleId);
+        var repeated = new HashSet<TriageEntry>(ReferenceEqualityComparer.Instance);
+        foreach (var group in groups)
+        {
+            var seen = new HashSet<(string Rule, TriageDecision Decision, string Person)>();
+            foreach (var number in group.Members.Where(rules.ContainsKey))
+            {
+                repeated.UnionWith(assigned.GetValueOrDefault(number, [])
+                    .Where(entry => !seen.Add((rules[number], entry.Decision, (entry.ById ?? entry.By ?? "").ToUpperInvariant()))));
+            }
+        }
+
+        return [.. entries.Where(e => !repeated.Contains(e))];
+    }
+
     /// <summary>Which of the findings of the same rule at the very same place this one is: 0 for the first.</summary>
     public static int OccurrenceOf(IReadOnlyList<ReviewFinding> findings, ReviewFinding finding)
     {
@@ -331,6 +358,15 @@ public static partial class TriageMatch
         var place = string.Join('\n', review.SourceCommit.ToUpperInvariant(), finding.RuleId, Normal(finding.File) ?? "",
             finding.Line?.ToString(CultureInfo.InvariantCulture) ?? "", OccurrenceOf(review.Findings, finding).ToString(CultureInfo.InvariantCulture));
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(place)))[..16];
+    }
+
+    /// <summary>The same for an item with its group (change add-finding-groups): other places give another key, so a decision never counts for
+    /// places the person did not see.</summary>
+    public static string KeyOf(QueueItem item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        var keys = item.All.Select(i => KeyOf(i.Review, i.Finding)).ToList();
+        return keys.Count == 1 ? keys[0] : Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', keys))))[..16];
     }
 
     private static IEnumerable<ReviewFinding> SamePlace(IReadOnlyList<ReviewFinding> findings, ReviewFinding finding) =>

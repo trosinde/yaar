@@ -88,6 +88,16 @@ public sealed class WaitingCounts
         WaitingRules = _ruleRows.Count(r => r.Waits && (_canTrain || !r.NeedsModel));
     }
 
+    /// <summary>A place left its group and is decided alone (change add-finding-groups): one more.</summary>
+    public void Split(string project)
+    {
+        if (project == _project)
+        {
+            Findings++;
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
     /// <summary>A finding was decided: one less until the pull requests are read again.</summary>
     public void Decided(string project)
     {

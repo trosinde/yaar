@@ -75,6 +75,8 @@ public sealed class RepositorySettingsViewModel : BusyViewModel
     private bool _shareDecisions = true;
     private string _lineTolerance = "3";
     private string _teams = "";
+    private bool _groupFindings = true;
+    private string _groupingModel = "";
     private string? _message;
     private string? _stored;
 
@@ -160,6 +162,20 @@ public sealed class RepositorySettingsViewModel : BusyViewModel
         set => Set(ref _lineTolerance, value ?? "");
     }
 
+    /// <summary>Findings with one cause are one entry, one decision and one comment (change add-finding-groups).</summary>
+    public bool GroupFindings
+    {
+        get => _groupFindings;
+        set => Set(ref _groupFindings, value);
+    }
+
+    /// <summary>The model asked once per pull request; empty takes the default model.</summary>
+    public string GroupingModel
+    {
+        get => _groupingModel;
+        set => Set(ref _groupingModel, value ?? "");
+    }
+
     public string? Message
     {
         get => _message;
@@ -197,7 +213,8 @@ public sealed class RepositorySettingsViewModel : BusyViewModel
             StatsEnabled, Whole(MinReviews, "Reviews before statistics marks"),
             [.. Levels.Select(l => new LevelSetting(l.Id, l.Label, l.Definition, l.Examples))],
             [.. Severities.Select(s => new SeveritySetting(s.Id, s.Definition, s.Examples))],
-            ShareDecisions, Tolerance(LineTolerance), TeamsChecked(Teams));
+            ShareDecisions, Tolerance(LineTolerance), TeamsChecked(Teams),
+            GroupFindings, GroupingModel.Trim().Length == 0 ? null : GroupingModel.Trim());
     }
 
     /// <summary>The teams text, checked so the form says what is wrong before anything is written.</summary>
@@ -216,7 +233,7 @@ public sealed class RepositorySettingsViewModel : BusyViewModel
     private string Snapshot()
     {
         List<string> parts = [WikiFolder, WikiPageUrl, MinPullRequests, MinPrecision, NoisyPrecision, StatsEnabled ? "1" : "0", MinReviews,
-            ShareDecisions ? "1" : "0", LineTolerance, Teams];
+            ShareDecisions ? "1" : "0", LineTolerance, Teams, GroupFindings ? "1" : "0", GroupingModel];
         parts.AddRange(Levels.SelectMany(l => new[] { l.Id, l.Label, l.Definition, l.Examples }));
         parts.AddRange(Severities.SelectMany(s => new[] { s.Id, s.Definition, s.Examples }));
         return string.Join('\u001f', parts);
@@ -236,6 +253,8 @@ public sealed class RepositorySettingsViewModel : BusyViewModel
         ShareDecisions = settings.ShareDecisions;
         LineTolerance = Text(settings.LineTolerance);
         Teams = settings.Teams;
+        GroupFindings = settings.GroupFindings;
+        GroupingModel = settings.GroupingModel ?? "";
         Levels.Clear();
         foreach (var level in settings.Levels)
         {

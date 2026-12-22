@@ -234,7 +234,9 @@ their last review by severity, how many are decided, and "new commit since" when
   server; a job the server was stopped in is shown as failed, start it again. **Jobs** shows who or what started each one, its
   state and its step. Admins of the project end one with **Stop**; it can be started again at once.
 - **Findings.** **Last run** lists every reviewed pull request; **Findings** shows each finding with its place, the code
-  and the fix. Below each finding is one text area, **Comment on your decision – Post, Wrong or Skip**, with the buttons
+  and the fix. Findings with one cause are one entry with all its places ([chapter 8](08-review.md#findings-with-one-cause)); a place
+  can be decided alone. While reviews from before are not grouped yet, admins of the project have **Group findings** on
+  **Last run**, with the estimate first. Below each finding is one text area, **Comment on your decision – Post, Wrong or Skip**, with the buttons
   of the manager's editor – **Link** (Ctrl+K), **Bold** (Ctrl+B), **List**, **Code**, Enter in a list, an address pasted over a
   word – and a preview below it while the text has formatting; the text is not coloured while typing. Ctrl+Enter in the
   field stores the finding as wrong. **Post** writes the finding as a comment into the pull request (under the project's

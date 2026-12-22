@@ -128,7 +128,7 @@ to this list in the same pull request; the test fails for a screen that is not l
 | `Views/ToDoPageView.xaml` | To do (board "To do" of "YAAR Navigation") |
 | `Views/PlannedPageView.xaml` | To do · no project, pages that come later |
 | `Views/PullRequestsPageView.xaml` | Review · open pull requests; with a YAAR server "Sync" with the last sync, column "Shared" with "Share now" (change add-review-results-sync) |
-| `Views/FindingQueueView.xaml` | Review · triage (board "PRDetail"): bar of the pull request below the title with "Rules in this review" and "Report a missed problem …" as side panels; the finding once with one comment field for Post, Wrong and Skip, no drop-down and no fold-out (change change-finding-decision-area) |
+| `Views/FindingQueueView.xaml` | Review · triage (board "PRDetail"): bar of the pull request below the title with "Rules in this review" and "Report a missed problem …" as side panels; the finding once with one comment field for Post, Wrong and Skip, no drop-down and no fold-out; a group shows its cause and every place with "Decide alone" (change add-finding-groups) (change change-finding-decision-area) |
 | `Views/RunReviewView.xaml` | Review · run review |
 | `Views/LastRunPageView.xaml` | Review · last run |
 | `Views/RulesPageView.xaml` | Train · rules |
@@ -183,7 +183,7 @@ Benutzerverwaltung".
 | `Components/Pages/Login.razor` | Zugang · Anmelden |
 | `Components/Pages/Todo.razor` | To do (board "To do" of "YAAR Navigation"), blocks Review and Train with the rules ready for released; card "Today" for admins of the project |
 | `Components/Pages/Review.razor` | Arbeiten · Review im Web: open pull requests, "Review selected" only for admins of the project, estimate card with "Start" before the jobs |
-| `Components/Pages/LastRun.razor` | Review · last run (as in the manager) |
+| `Components/Pages/LastRun.razor` | Review · last run (as in the manager); card "Group findings" with the estimate for admins |
 | `Components/Pages/Findings.razor` | Review · going through findings: bar of the pull request with the rules of the review and "Report a missed problem …"; one comment text area per finding with the buttons of `comment-editor.js` and a preview; Post, Wrong (needs the comment), Skip |
 | `Components/Pages/Jobs.razor` | jobs list: reviews running in the container |
 | `Components/Pages/Train.razor` | Train · rules (as in the manager): next step, "ready for released", measure and "Measure untested" with estimate card, write examples and wiki pages, update, commit and push |

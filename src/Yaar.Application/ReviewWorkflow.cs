@@ -16,7 +16,17 @@ public sealed record PullRequestRow(PullRequestInfo PullRequest, ReviewResult? R
 
 /// <summary>A finding with its review; <paramref name="State"/> is what was decided on it, null while it waits for a
 /// decision (change add-shared-triage).</summary>
-public sealed record QueueItem(ReviewResult Review, ReviewFinding Finding, TriageState? State = null);
+public sealed record QueueItem(ReviewResult Review, ReviewFinding Finding, TriageState? State = null)
+{
+    /// <summary>The other findings of its group, each with its own state (change add-finding-groups); empty for a finding of its own.</summary>
+    public IReadOnlyList<QueueItem> Others { get; init; } = [];
+
+    /// <summary>What all of them have in common; null for a finding of its own.</summary>
+    public string? Cause { get; init; }
+
+    /// <summary>The finding and those of its group.</summary>
+    public IEnumerable<QueueItem> All => Others.Prepend(this);
+}
 
 /// <summary>Result of reviewing one pull request in a run.</summary>
 public sealed record ReviewRunLine(int PullRequest, string Title, string Result, bool Skipped, bool Failed)
@@ -125,9 +135,9 @@ public sealed class ReviewWorkflow : IDisposable
         }
 
         var decided = TriageMatch.Assign(review.SourceCommit, review.Findings, Decisions(pr.Id), tolerance);
-        var undecided = review.Findings.Count(f => !decided.ContainsKey(f.Number));
-        return new PullRequestRow(pr, review, !ReviewSchedule.IsCurrent(review, pr),
-            review.Findings.Count, undecided);
+        // What a person decides counts groups, not findings (change add-finding-groups, D11).
+        var entries = FindingGroups.Fold<TriageDecision>(review, n => decided.TryGetValue(n, out var list) ? list.MaxBy(e => e.At)!.Decision : null);
+        return new PullRequestRow(pr, review, !ReviewSchedule.IsCurrent(review, pr), entries.Count, entries.Count(e => !decided.ContainsKey(e.Finding.Number)));
     }
 
     /// <summary>The saved review of a pull request, or null.</summary>
@@ -240,10 +250,10 @@ public sealed class ReviewWorkflow : IDisposable
                     var id = pr.Id;
                     var result = _service.Run(plan, options, steps is null ? null : new StepReporter(p => steps.Report(new ReviewStep(id, index, count, p))), cancel);
                     cancel.ThrowIfCancellationRequested();
-                    _service.Save(plan, result, options, version);
-                    line = new ReviewRunLine(pr.Id, pr.Title, Describe(result) + missing.Note, false, result.Errors.Count > 0)
+                    var saved = _service.Save(plan, result, options, version);
+                    line = new ReviewRunLine(pr.Id, pr.Title, Describe(result) + FindingGroupService.Note(saved.Review) + missing.Note, false, result.Errors.Count > 0)
                     {
-                        CostUsd = ReviewCost.Priced(result),
+                        CostUsd = ReviewCost.Priced(result) + (saved.Grouping?.CostUsd ?? 0m),
                         Rules = result.Rules,
                     };
                 }
@@ -259,6 +269,18 @@ public sealed class ReviewWorkflow : IDisposable
 
         return lines;
     }
+
+    /// <summary>The saved reviews of <paramref name="pullRequests"/> whose findings are not grouped yet, and what grouping them costs
+    /// (change add-finding-groups, D13); none when grouping is switched off.</summary>
+    public (IReadOnlyList<int> PullRequests, CostEstimate Cost) EstimateGrouping(IEnumerable<int> pullRequests)
+    {
+        ArgumentNullException.ThrowIfNull(pullRequests);
+        return _service.Ungrouped(_project.Rules, [.. pullRequests]);
+    }
+
+    /// <summary>Groups the findings of saved reviews without running a rule; returns what happened, for the user.</summary>
+    public string GroupSaved(IReadOnlyList<int> pullRequests, string version, Action<string>? step = null, CancellationToken cancel = default) =>
+        FindingGroupService.Summary(_service.GroupSaved(_project.Rules, pullRequests, new ReviewRunOptions(), version, step, cancel));
 
     /// <summary>What stays when no rule has to run on the pull request, else null.</summary>
     private MissingRules? Unchanged(PullRequestInfo pr, ReviewSelection selection, bool automatic)
@@ -349,8 +371,9 @@ public sealed class ReviewWorkflow : IDisposable
     public IReadOnlyList<QueueItem> Linked(IReadOnlyList<QueueItem> items)
     {
         ArgumentNullException.ThrowIfNull(items);
-        var findings = ReviewService.WikiLinks([.. items.Select(i => i.Finding)], _project.Rules, Wiki().Settings);
-        return [.. items.Select((item, i) => item with { Finding = findings[i] })];
+        var all = items.SelectMany(i => i.All).ToList();
+        var links = new Queue<ReviewFinding>(ReviewService.WikiLinks([.. all.Select(i => i.Finding)], _project.Rules, Wiki().Settings));
+        return [.. items.Select(item => item with { Finding = links.Dequeue(), Others = [.. item.Others.Select(o => o with { Finding = links.Dequeue() })] })];
     }
 
     /// <summary>Decides on a finding through <see cref="FindingDecisions"/>, the workflow of every client, and shares the
@@ -522,7 +545,7 @@ public sealed class ReviewWorkflow : IDisposable
     public static string Comment(QueueItem item)
     {
         ArgumentNullException.ThrowIfNull(item);
-        return Reviewer.Comment(item.Finding, item.Review.RulesCommit);
+        return Reviewer.Comment(item.Finding, item.Review.RulesCommit, [.. item.Others.Select(o => o.Finding)]);
     }
 
     /// <summary>The overview of the saved reviews of the pull requests; also writes its HTML page.</summary>

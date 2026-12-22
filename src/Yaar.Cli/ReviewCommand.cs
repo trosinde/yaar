@@ -6,7 +6,7 @@ using Yaar.Core.Review;
 
 namespace Yaar.Cli;
 
-/// <summary><c>yaar review prs|run|pipeline|overview|show|apply|false-positive|missed</c> (changes add-local-review, add-rule-improvement,
+/// <summary><c>yaar review prs|run|pipeline|overview|show|apply|false-positive|missed|group</c> (changes add-local-review, add-rule-improvement,
 /// add-review-batch-skill).</summary>
 internal static class ReviewCommand
 {
@@ -15,7 +15,7 @@ internal static class ReviewCommand
          "--api-version", "--target-branch", "--context", "--file", "--line", "--stats", "--fail-on", "--reason", "--comment"];
 
     /// <summary>Options without a value.</summary>
-    private static readonly string[] Flags = ["--all", "--open", "--no-comments"];
+    private static readonly string[] Flags = ["--all", "--open", "--no-comments", "--yes"];
 
     /// <summary>Variables of Azure Pipelines that fill <c>--repo</c> and <c>--pr</c> of <c>review pipeline</c>.</summary>
     internal const string PipelineRepository = "BUILD_REPOSITORY_URI";
@@ -67,7 +67,7 @@ internal static class ReviewCommand
             }
         }
 
-        if (positional is not (["prs"] or ["run", _] or ["pipeline", _] or ["overview", _] or ["show"] or ["apply"] or ["false-positive", _] or ["missed", _])
+        if (positional is not (["prs"] or ["run", _] or ["pipeline", _] or ["overview", _] or ["show"] or ["apply"] or ["false-positive", _] or ["missed", _] or ["group", _])
             || !options.TryGetValue("--repo", out var repo))
         {
             return null;
@@ -85,6 +85,7 @@ internal static class ReviewCommand
                 "overview" => Overview(review, positional[1], options, output, aligned),
                 "show" => Show(review, options, output),
                 "apply" => Apply(review, options, output),
+                "group" => Group(review, positional[1], options, output),
                 "missed" => Missed(review, positional[1], options, output),
                 _ => FalsePositive(review, positional[1], options, output),
             };
@@ -271,6 +272,7 @@ internal static class ReviewCommand
             }
         }
 
+        WriteGroups(saved.Review, output);
         foreach (var error in result.Errors)
         {
             output.WriteLine("error: " + error);
@@ -444,6 +446,48 @@ internal static class ReviewCommand
         return 0;
     }
 
+    /// <summary>The findings with one cause (change add-finding-groups): "Group: 1, 3, 4 · cause".</summary>
+    private static void WriteGroups(ReviewResult review, TextWriter output)
+    {
+        foreach (var group in review.Groups ?? [])
+        {
+            output.WriteLine("Group: " + string.Join(", ", group.Members.Select(m => m.ToString(CultureInfo.InvariantCulture))) + " · " + group.Cause);
+        }
+
+        if (review.Groups is { Count: > 0 })
+        {
+            output.WriteLine("The findings of a group are decided and posted as one.");
+        }
+
+        if (review.Grouping?.Problem is { } problem)
+        {
+            output.WriteLine("Note: " + problem);
+        }
+    }
+
+    /// <summary><c>yaar review group &lt;rules&gt; --repo &lt;url&gt; [--pr &lt;id&gt;] [--yes]</c>: groups the findings of saved reviews
+    /// without running a rule (change add-finding-groups, D13). Says what it costs; the calls are made with <c>--yes</c> only.</summary>
+    private static int Group(ReviewService review, string root, Dictionary<string, string> options, TextWriter output)
+    {
+        var (pullRequests, cost) = review.Ungrouped(root, options.ContainsKey("--pr") ? [PullRequest(options)] : null, options.GetValueOrDefault("--models-file"));
+        if (pullRequests.Count == 0)
+        {
+            output.WriteLine("Nothing to group: the saved reviews are grouped, have fewer than two findings, or grouping is switched off in yaar.json.");
+            return 0;
+        }
+
+        output.WriteLine(FindingGroupService.ReviewsText(pullRequests.Count) + " to group · " + cost.Text + " · no rule runs again");
+        if (cost.Calls > 0 && !options.ContainsKey("--yes"))
+        {
+            output.WriteLine("Run it with --yes.");
+            return 0;
+        }
+
+        var run = new ReviewRunOptions(options.GetValueOrDefault("--models-file"), StatsFolder: options.GetValueOrDefault("--stats"));
+        output.WriteLine(FindingGroupService.Summary(review.GroupSaved(root, pullRequests, run, SetupCommand.FullVersion)));
+        return 0;
+    }
+
     /// <summary>A problem the rule did not find becomes a bad case of the pull request.</summary>
     private static int Missed(ReviewService review, string root, Dictionary<string, string> options, TextWriter output)
     {
@@ -464,8 +508,9 @@ internal static class ReviewCommand
         var saved = review.Load(PullRequest(options));
         var chosen = Selected(saved, options).Select(f => f.Number).ToList();
         var decisions = review.Decisions();
-        var items = decisions.Items(saved).ToDictionary(i => i.Finding.Number);
-        foreach (var item in chosen.Select(number => items[number]))
+        // The number of any place stands for its whole group (change add-finding-groups).
+        var items = decisions.Items(saved).SelectMany(i => i.All.Select(place => (place.Finding.Number, Item: i))).ToDictionary(i => i.Number, i => i.Item);
+        foreach (var item in chosen.Select(number => items[number]).Distinct(ReferenceEqualityComparer.Instance).Cast<QueueItem>())
         {
             var outcome = decisions.Decide(item, TriageDecision.Post, options.GetValueOrDefault("--reason"));
             output.WriteLine((outcome.Posted ? "Posted " : string.Create(CultureInfo.InvariantCulture, $"Already on pull request {saved.PullRequest}: ")) + Reviewer.Line(item.Finding));

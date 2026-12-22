@@ -67,7 +67,7 @@ most **weak**.
    list_folder could give is weak: it goes out of date.
 5. **`applies_to`.** Only the files that matter; both sides when two files must fit together. Missing or `**/*` needs a reason.
 6. **`Fail when`.** Each point leads to one line, and two reviewers would agree. "Clean", "good" or "appropriate" without a
-   criterion is weak.
+   criterion is weak. Several findings with one cause are no weakness of the rule: YAAR groups them after the review.
 7. **`Do not flag`.** Names the look-alikes that are fine; a reading rule also says not to guess about code it did not read.
 8. **`Context`.** Short and true; no links the model would have to open, no `<path: …>` left open. Paths are to be confirmed.
 9. **Cases.** At least one bad and one good case, the good one close to the bad one. A rule that reads files outside `applies_to` has a

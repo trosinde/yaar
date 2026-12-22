@@ -37,6 +37,7 @@ public sealed record PerformanceReport(DateTimeOffset At, IReadOnlyList<Performa
         ArgumentNullException.ThrowIfNull(records);
         var reviews = records
             .Where(r => r.CountsForUsage || r.Kind == UsageRecord.CostOnlyKind)
+            .Where(r => r.Rules.Count > 0)
             .DistinctBy(r => r.Id, StringComparer.Ordinal)
             .Where(r => r.Time <= now && r.Time > now.AddDays(-365))
             .OrderBy(r => r.Time)
@@ -46,7 +47,7 @@ public sealed record PerformanceReport(DateTimeOffset At, IReadOnlyList<Performa
         {
             var inside = reviews.Where(r => r.Time > now.AddDays(-w.Days)).ToList();
             var timed = inside.Where(r => r.Seconds is not null).Select(r => r.Seconds!.Value).ToList();
-            var priced = inside.SelectMany(r => r.Rules).Where(e => e.CostUsd is not null).ToList();
+            var priced = inside.SelectMany(r => r.Grouping is { } grouping ? r.Rules.Append(grouping) : r.Rules).Where(e => e.CostUsd is not null).ToList();
             return new PerformancePeriod(w.Name, w.Days, inside.Count, inside.Select(r => (r.Repository, r.PullRequest)).Distinct().Count(), timed.Count,
                 timed.Count == 0 ? null : Math.Round(timed.Average(), 1), timed.Count == 0 ? null : timed.Max(),
                 priced.Count == 0 ? null : priced.Sum(e => e.CostUsd!.Value));

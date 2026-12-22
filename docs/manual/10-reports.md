@@ -126,6 +126,8 @@ meanwhile. For five minutes the page then opens at once; **Refresh** reads again
 
 - **Cards**: cost of the running year so far – execution split into released and observe/draft rules –, its expected
   total, the projection of the next year, and the execution cost per reviewed pull request of the last full month.
+- **Grouping** among the rules of a month is no rule: it is the call per pull request that puts findings with one cause together
+  ([chapter 8](08-review.md#findings-with-one-cause)). It counts as execution of released rules.
 - **Cost per month**: one bar per month of the selected year, execution and training stacked; the running month (`*`)
   shows its expected total as an outline, the next month its forecast. A month with calls without price is marked. Click
   a bar to select the month in the tables.

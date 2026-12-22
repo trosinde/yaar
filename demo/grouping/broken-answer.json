@@ -1,0 +1,48 @@
+{
+  "findings": [
+    {
+      "number": 1,
+      "ruleId": "DEMO-004",
+      "ruleTitle": "Clear names",
+      "level": "L2",
+      "severity": "major",
+      "status": "released",
+      "file": "src/A.cs",
+      "line": 1,
+      "code": "var tmp = 1;",
+      "message": "`tmp` says nothing."
+    },
+    {
+      "number": 2,
+      "ruleId": "DEMO-004",
+      "ruleTitle": "Clear names",
+      "level": "L2",
+      "severity": "major",
+      "status": "released",
+      "file": "src/A.cs",
+      "line": 9,
+      "code": "var tmp = 2;",
+      "message": "`tmp` says nothing."
+    },
+    {
+      "number": 3,
+      "ruleId": "DEMO-004",
+      "ruleTitle": "Clear names",
+      "level": "L2",
+      "severity": "major",
+      "status": "released",
+      "file": "src/A.cs",
+      "line": 19,
+      "code": "var x = 2;",
+      "message": "`x` says nothing."
+    }
+  ],
+  "answer": "{\"groups\":[{\"findings\":[1,99],\"cause\":\"unknown\"},{\"findings\":[2],\"cause\":\"alone\"},{\"findings\":[2,3],\"cause\":\"names\"},{\"findings\":[3,1],\"cause\":\"twice\"}]}",
+  "calls": 1,
+  "groups": [
+    [
+      2,
+      3
+    ]
+  ]
+}

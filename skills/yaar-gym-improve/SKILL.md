@@ -72,6 +72,8 @@ already measures several models (`yaar-gym`).
 
 ## Rules
 
+- Do not add "one finding per cause" to a rule: YAAR groups such findings after the review, and the sentence would only make a new
+  measurement necessary.
 - Keep the output short: tables and the unchanged `yaar` views, no long text.
 - Never change `status`, `model`, `level` or `severity` yourself. Release only when the user says so, through
   `yaar-gym`; retiring a rule is the user's own edit.

@@ -1,0 +1,31 @@
+{
+  "findings": [
+    {
+      "number": 1,
+      "ruleId": "DEMO-006",
+      "ruleTitle": "Constructor dependencies",
+      "level": "L2",
+      "severity": "major",
+      "status": "released",
+      "file": "src/Order/OrderView.cs",
+      "line": 14,
+      "code": "public OrderView(SqlOrderStore store)",
+      "message": "The constructor takes the concrete `SqlOrderStore`."
+    },
+    {
+      "number": 2,
+      "ruleId": "DEMO-005",
+      "ruleTitle": "Layer direction",
+      "level": "L2",
+      "severity": "major",
+      "status": "observe",
+      "file": "src/Order/OrderView.cs",
+      "line": 5,
+      "code": "using Demo.Storage.Sql;",
+      "message": "The view depends on the storage."
+    }
+  ],
+  "answer": "{\"groups\":[{\"findings\":[1,2],\"cause\":\"same\"}]}",
+  "calls": 0,
+  "groups": []
+}

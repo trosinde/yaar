@@ -88,8 +88,9 @@
             }
             <EditForm Model="Input" method="post" FormName="findings" OnSubmit="DecideAsync">
                 <div style="display:flex;flex-direction:column;gap:20px">
-                    @foreach (var (finding, state, key) in _findings)
+                    @foreach (var row in _findings)
                     {
+                        var (finding, state, key) = row;
                         <section class="card finding" aria-label="@($"Finding {finding.Number}")">
                             <div class="finding-head">
                                 <span class="sev @finding.Severity.ToString().ToLowerInvariant()"><i></i>@finding.Severity.ToString().ToLowerInvariant()</span>
@@ -113,6 +114,37 @@
                             @if (finding.CodeWarning is { } warning)
                             {
                                 <div class="notice info">@warning</div>
+                            }
+                            @if (row.Others.Count > 0)
+                            {
+                                var others = row.Others.Select(o => o.Finding).Where(f => f.RuleId != finding.RuleId).DistinctBy(f => f.RuleId).ToList();
+                                @* The group (change add-finding-groups): one cause, one decision, every place with its own rule and message. *@
+                                <div data-testid="group">
+                                    <strong>One cause, @(row.Others.Count + 1) places – decided and posted as one</strong>
+                                    <p style="margin:0">@row.Cause</p>
+                                    @if (others.Count > 0)
+                                    {
+                                        <p class="hint">Also violates @string.Join(", ", others.Select(f => f.RuleId + " " + f.RuleTitle)). Wrong counts for @finding.RuleId only.</p>
+                                    }
+                                    @foreach (var place in row.Others)
+                                    {
+                                        var alone = state is null ? "" : "change-";
+                                        <details>
+                                            <summary><span class="mono">@Yaar.Core.Review.Reviewer.Place(place.Finding)</span> <span class="subtle">@place.Finding.RuleId</span></summary>
+                                            <p style="margin:0">@place.Finding.Message</p>
+                                            @if (!string.IsNullOrEmpty(place.Finding.Code))
+                                            {
+                                                <pre class="code">@place.Finding.Code</pre>
+                                            }
+                                            <p class="hint">Decide this place alone; it leaves the group. The comment below goes with it.</p>
+                                            <div class="decision">
+                                                @if (state?.Word != "posted") { <button type="submit" name="Input.Action" value="@($"{alone}posted:{finding.Number}:{place.Key}")" class="btn small">Post alone</button> }
+                                                @if (state?.Word != "wrong") { <button type="submit" name="Input.Action" value="@($"{alone}wrong:{finding.Number}:{place.Key}")" class="btn small">Wrong alone</button> }
+                                                @if (state?.Word != "skipped") { <button type="submit" name="Input.Action" value="@($"{alone}skipped:{finding.Number}:{place.Key}")" class="btn small">Skip alone</button> }
+                                            </div>
+                                        </details>
+                                    }
+                                </div>
                             }
                             @if (state is not null)
                             {

@@ -642,11 +642,12 @@ public sealed class ReportingService(YaarEnvironment environment)
             .ToList();
         var teams = RuleLoader.Load(project.Rules).Config.Reporting;
         IReadOnlyList<CountRow> byTeam = teams.Teams.Count == 0 ? [] : ByTeam(all.Select(x => (x.f.File, PullRequest: x.Pr.PullRequest.Id)), teams);
+        var tolerance = FindingDecisions.ToleranceOf(project.Rules);
         var byRule = released.Order(StringComparer.Ordinal).Select(id =>
         {
             var rule = rules[id];
             var runs = reviewed.Select(r => r.Review.Runs?.FirstOrDefault(x => x.RuleId == id)).OfType<RuleRun>().ToList();
-            var decisions = reviewed.SelectMany(r => workflow.Decisions(r.Pr.PullRequest.Id)).Where(d => d.RuleId == id).ToList();
+            var decisions = reviewed.SelectMany(r => TriageMatch.OncePerGroup(r.Review, workflow.Decisions(r.Pr.PullRequest.Id), tolerance)).Where(d => d.RuleId == id).ToList();
             var posted = decisions.Count(d => d.Decision == TriageDecision.Post);
             var wrong = decisions.Count(d => d.Decision == TriageDecision.Wrong);
             return new QualityRuleRow(id, rule.Title, rule.Level, rule.Severity,
@@ -870,7 +871,7 @@ public sealed class ReportingService(YaarEnvironment environment)
         var loaded = RuleLoader.Load(project.Rules);
         var config = loaded.Config;
         var reviews = workflow.SavedReviews().Where(s => since is null || s.Saved >= since).Select(s => s.Review).ToList();
-        var decisions = reviews.ToDictionary(r => r.PullRequest, r => workflow.Decisions(r.PullRequest).Where(d => d.SourceCommit == r.SourceCommit).ToList());
+        var decisions = reviews.ToDictionary(r => r.PullRequest, r => TriageMatch.OncePerGroup(r, [.. workflow.Decisions(r.PullRequest).Where(d => d.SourceCommit == r.SourceCommit)], config.Triage.LineTolerance).ToList());
         var states = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         if (threads)
         {

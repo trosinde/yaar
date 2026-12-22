@@ -1,0 +1,31 @@
+{
+  "findings": [
+    {
+      "number": 1,
+      "ruleId": "DEMO-001",
+      "ruleTitle": "Swallowed exception",
+      "level": "L2",
+      "severity": "major",
+      "status": "released",
+      "file": "src/Order/OrderWorker.cs",
+      "line": 11,
+      "code": "catch (InvalidOperationException)",
+      "message": "Exception is swallowed."
+    },
+    {
+      "number": 2,
+      "ruleId": "DEMO-001",
+      "ruleTitle": "Swallowed exception",
+      "level": "L2",
+      "severity": "major",
+      "status": "released",
+      "file": "src/Order/OrderWorker.cs",
+      "line": 15,
+      "code": "catch (InvalidOperationException)",
+      "message": "Exception is swallowed."
+    }
+  ],
+  "answer": "{\"groups\":[]}",
+  "calls": 1,
+  "groups": []
+}

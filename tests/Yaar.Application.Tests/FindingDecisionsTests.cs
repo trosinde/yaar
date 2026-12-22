@@ -158,6 +158,115 @@ public sealed class FindingDecisionsTests : IDisposable
         Assert.Equal(1, Posts);
     }
 
+    /// <summary>One group (change add-finding-groups): three places of DEMO-001, led by number 2, and one of DEMO-003; number 5 is alone.</summary>
+    private static ReviewResult Grouped() =>
+        Review(Finding(1, 20), Finding(2, 40), Finding(3, 60), Finding(4, 80, "DEMO-003"), Finding(5, 100)) with { Groups = [new([2, 1, 3, 4], "One cause", true)] };
+
+    private string[] Words(string person) => [.. As(person).Items(Grouped()).SelectMany(i => i.All).OrderBy(i => i.Finding.Number).Select(i => i.State?.Word ?? "open")];
+
+    private string[] OpenComments => [.. _fixture.Azure.Comments!.Where(c => c["status"]!.GetValue<string>() == "active").Select(c => c["comments"]![0]!["content"]!.GetValue<string>())];
+
+    [Fact]
+    public void A_group_is_one_item_and_posts_one_comment_for_all_its_places()
+    {
+        _fixture.Azure.Comments = [];
+        var items = As("Ada").Items(Grouped());
+        Assert.Equal(new[] { "2:1,3,4", "5:" }, items.Select(i => i.Finding.Number + ":" + string.Join(",", i.Others.Select(o => o.Finding.Number))));
+        Assert.Equal("One cause", items[0].Cause);
+
+        var outcome = As("Ada").Decide(items[0], TriageDecision.Post, null);
+
+        Assert.True(outcome.Posted);
+        var comment = Assert.Single(OpenComments);
+        Assert.Contains("**Also at:** `src/A.cs:20`, `src/A.cs:60`, `src/A.cs:80`", comment, StringComparison.Ordinal);
+        Assert.Contains("**Also violates:** DEMO-003 t", comment, StringComparison.Ordinal);
+        Assert.Equal(new[] { "posted", "posted", "posted", "posted", "open" }, Words("Ada"));
+        Assert.Equal("Already on pull request 42.", As("Ada").Decide(As("Ada").Items(Grouped())[0], TriageDecision.Post, null).Text);
+        Assert.Single(OpenComments);
+    }
+
+    [Fact]
+    public void Wrong_counts_for_the_leading_rule_with_one_case_and_the_other_rule_stays_open()
+    {
+        var outcome = As("Ada").Decide(As("Ada").Items(Grouped())[0], TriageDecision.Wrong, "Generated code");
+
+        Assert.StartsWith("DEMO-001: test case", outcome.Text, StringComparison.Ordinal);
+        Assert.Equal(new[] { "wrong", "wrong", "wrong", "open", "open" }, Words("Ada"));
+        Assert.Single(_store.Recorded, r => r.Entry.Case is not null);
+        var items = As("Ada").Items(Grouped());
+        Assert.Equal(new[] { 2, 4, 5 }, items.Select(i => i.Finding.Number));
+
+        // Taken back: the case goes, the three places are skipped together.
+        As("Ada").Decide(items[0], TriageDecision.Skip, null);
+        Assert.Equal(new[] { "skipped", "skipped", "skipped", "open", "open" }, Words("Ada"));
+        Assert.DoesNotContain(Directory.EnumerateFiles(_fixture.Rules, "*", SearchOption.AllDirectories), f => File.ReadAllText(f).Contains("Generated code", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Changing_a_posted_group_withdraws_its_comment_and_the_rest_gets_its_own()
+    {
+        _fixture.Azure.Comments = [];
+        As("Ada").Decide(As("Ada").Items(Grouped())[0], TriageDecision.Post, null);
+
+        var outcome = As("Ada").Decide(As("Ada").Items(Grouped())[0], TriageDecision.Wrong, "Generated code");
+
+        Assert.StartsWith("The other finding of the group has a comment of its own now. Comment withdrawn. DEMO-001: test case", outcome.Text, StringComparison.Ordinal);
+        Assert.Contains("DEMO-003", Assert.Single(OpenComments).Split('\n')[0], StringComparison.Ordinal);
+        Assert.Equal(new[] { "wrong", "wrong", "wrong", "posted", "open" }, Words("Ada"));
+    }
+
+    [Fact]
+    public void One_place_can_be_decided_alone_and_leaves_the_group()
+    {
+        _fixture.Azure.Comments = [];
+        As("Ada").Decide(As("Ada").Items(Grouped())[0].Others[1], TriageDecision.Skip, null);
+        var items = As("Ada").Items(Grouped());
+        Assert.Equal(new[] { "2:1,4", "3:", "5:" }, items.Select(i => i.Finding.Number + ":" + string.Join(",", i.Others.Select(o => o.Finding.Number))));
+
+        As("Ada").Decide(items[0], TriageDecision.Post, null);
+        var outcome = As("Ada").Decide(As("Ada").Items(Grouped())[0].Others[0], TriageDecision.Skip, null);
+
+        Assert.Equal("The comment of the group still names this place. Skipped.", outcome.Text);
+        Assert.Single(OpenComments);
+        Assert.Equal(new[] { "skipped", "posted", "skipped", "posted", "open" }, Words("Ada"));
+    }
+
+    [Fact]
+    public void The_comment_of_a_colleague_speaks_for_the_whole_group_without_a_shared_decision()
+    {
+        _fixture.Azure.Comments = [];
+        As("Ada").Decide(As("Ada").Items(Grouped())[0], TriageDecision.Post, null);
+        _store.Recorded.Clear();
+
+        Assert.Equal(new[] { "posted", "posted", "posted", "posted", "open" }, Words("Ben"));
+        Assert.Equal("Already on pull request 42.", As("Ben").Decide(As("Ben").Items(Grouped())[0], TriageDecision.Post, null).Text);
+    }
+
+    [Fact]
+    public void A_place_a_colleague_decided_meanwhile_stops_the_decision_on_the_group()
+    {
+        var seen = As("Ben").Items(Grouped())[0];
+        As("Ada").Decide(As("Ada").Items(Grouped())[0].Others[0], TriageDecision.Skip, null);
+
+        var refused = Assert.Throws<InvalidOperationException>(() => As("Ben").Decide(seen, TriageDecision.Post, null));
+
+        Assert.StartsWith("Finding 1 was decided meanwhile: skipped by Ada.", refused.Message, StringComparison.Ordinal);
+        Assert.Equal(0, Posts);
+        Assert.Single(_store.Recorded);
+    }
+
+    [Fact]
+    public void Places_of_a_group_decided_together_count_once_per_rule()
+    {
+        As("Ada").Decide(As("Ada").Items(Grouped())[0], TriageDecision.Skip, null);
+        As("Ada").Decide(As("Ada").Items(Grouped()).Single(i => i.Finding.Number == 5), TriageDecision.Skip, null);
+
+        var once = TriageMatch.OncePerGroup(Grouped(), _store.Load(42), 3);
+
+        Assert.Equal(5, _store.Load(42).Count);
+        Assert.Equal(new[] { "DEMO-001:100", "DEMO-001:40", "DEMO-003:80" }, once.Select(e => e.RuleId + ":" + e.Line).Order(StringComparer.Ordinal));
+    }
+
     [Fact]
     public void The_web_workspace_counts_and_finds_decisions_by_place()
     {

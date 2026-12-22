@@ -88,6 +88,8 @@ ausschliesslich Bedienung und Anzeige. Ein neuer Client baut keine Ablauflogik n
   kommen vor), sonst genau eine Nachfrage (Entscheidung 80).
 - Lokal: Befund für Befund bestätigen oder als False Positive markieren (wird Testfall fürs Gym), dann auf
   Anweisung als PR-Kommentar unter dem eigenen Benutzer.
+- Befunde mit gleicher Ursache werden nach dem Review zusammengefasst (Entscheidung 135, Change `add-finding-groups`): ein Eintrag,
+  ein Entscheid, ein Kommentar, auch über Regeln hinweg. Jeder Befund bleibt gespeichert; Regeln und Messungen bleiben gültig.
 - Pipeline: nur `released`, Kommentare direkt, Build rot bei `critical` und `major`.
 - Geplanter Lauf (Windows-Aufgabenplanung): alle offenen PRs, PRs ohne neuen Commit überspringen, Übersicht der
   Befunde, nichts schreiben. `apply <befund-id>` trägt einzelne Befunde ein.

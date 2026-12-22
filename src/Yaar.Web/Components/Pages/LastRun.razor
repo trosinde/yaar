@@ -1,13 +1,40 @@
 @page "/review/last"
 @attribute [Authorize]
 @inherits WebPage
+@using Yaar.Application
 @inject ReviewBoard Board
+@inject WorkspaceFactory Workspaces
+@inject ReviewJobs Jobs
+@inject Confirmations Confirm
 @* Review · last run: every saved review of the project, newest first. *@
 
 <Shell Area="review" Title="Last run">
     <Side><ReviewSide Active="last" /></Side>
     <ChildContent>
         <div class="title-row"><div><h1>Last run</h1><span class="subtle">@(Project?.Name ?? "No project yet") · @_saved.Count reviewed pull request(s)</span></div></div>
+        @if (_error is not null)
+        {
+            <div class="notice error" role="alert">@_error</div>
+        }
+        @if (_canGroup)
+        {
+            <EditForm Model="Input" method="post" FormName="group-findings" OnSubmit="GroupFindings">
+                <section class="card" aria-label="Group findings" data-testid="group-findings">
+                    <h2>@(_ungrouped == 1 ? "The findings of 1 review are not grouped yet" : $"The findings of {_ungrouped} reviews are not grouped yet")</h2>
+                    @if (_estimate is null)
+                    {
+                        <p class="hint">Findings with one cause become one entry, one decision and one comment. No rule runs again, and decisions stay. YAAR shows the estimate first.</p>
+                        <div><button type="submit" name="Input.Action" value="estimate" class="btn">Group findings</button></div>
+                    }
+                    else
+                    {
+                        <p data-testid="estimate">@_estimate.Text</p>
+                        <input type="hidden" name="Input.Token" value="@_token" />
+                        <div class="actions"><button type="submit" name="Input.Action" value="start" class="btn primary">Start</button><a class="btn" href="/review/last">Cancel</a></div>
+                    }
+                </section>
+            </EditForm>
+        }
         <section class="card flush" aria-label="Reviews">
             <div class="scroll">
                 <table class="list">
@@ -36,12 +63,66 @@
 
 @code {
     private IReadOnlyList<(int Index, Yaar.Application.SavedReviewInfo Review, int Decided)> _saved = [];
+    private bool _canGroup;
+    private int _ungrouped;
+    private CostEstimate? _estimate;
+    private string _token = "";
+    private string? _error;
+
+    [SupplyParameterFromForm]
+    private GroupInput Input { get; set; } = default!;
 
     protected override async Task OnPageAsync()
     {
+        Input ??= new GroupInput();
         if (Project is not null)
         {
             _saved = await Board.SavedAsync(Project);
+            _ungrouped = _saved.Count(s => s.Review.CanGroup);
+            _canGroup = _ungrouped > 0 && Rights.CanStartReview(Project.Id) && Project.HasModelAccess;
         }
+    }
+
+    /// <summary>First the estimate, then "Start" queues one job (change add-finding-groups, D13).</summary>
+    private async Task GroupFindings()
+    {
+        if (Project is null || !Rights.CanStartReview(Project.Id))
+        {
+            // It costs money: only admins of the project, also when the button is bypassed.
+            Refuse();
+            return;
+        }
+
+        if (!_canGroup)
+        {
+            _error = Project.HasModelAccess ? "Every review is grouped already." : ModelAccessRule.Hint;
+            return;
+        }
+
+        string[] selection = [_ungrouped.ToString(System.Globalization.CultureInfo.InvariantCulture)];
+        if (Input.Action == "start" && Confirm.Verify(Input.Token, Project.Id, "group", selection, Rights.UserId))
+        {
+            Jobs.EnqueueGrouping(Project, Rights.UserName);
+            Navigation.NavigateTo("/jobs", forceLoad: true);
+            return;
+        }
+
+        var workspace = Workspaces.Open(Project);
+        var (reviews, cost) = await Task.Run(workspace.EstimateGrouping);
+        if (reviews == 0)
+        {
+            _error = "Grouping is switched off in yaar.json of the rule repository.";
+            return;
+        }
+
+        _estimate = cost;
+        _token = Confirm.Sign(Project.Id, "group", selection, Rights.UserId);
+    }
+
+    private sealed class GroupInput
+    {
+        public string Action { get; set; } = "";
+
+        public string Token { get; set; } = "";
     }
 }

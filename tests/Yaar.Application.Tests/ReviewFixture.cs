@@ -122,7 +122,7 @@ internal sealed class ReviewFixture : IDisposable
         }
     }
 
-    private static string RepositoryRoot()
+    public static string RepositoryRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null && !File.Exists(Path.Join(dir.FullName, "Yaar.slnx")))
@@ -143,6 +143,10 @@ internal sealed class ReviewFixture : IDisposable
         /// <summary>Another answer of the model for a system prompt (change rerun-missing-rules); null: the usual one.</summary>
         public Func<string, string?>? ModelAnswer { get; set; }
 
+        /// <summary>The answer of the model to the question which findings have one cause, given the findings (change add-finding-groups);
+        /// null: none belong together.</summary>
+        public Func<string, string?>? GroupAnswer { get; set; }
+
         /// <summary>The ids of the rules the model was asked for, one per call.</summary>
         public System.Collections.Concurrent.ConcurrentQueue<string> Asked { get; } = new();
 
@@ -160,6 +164,9 @@ internal sealed class ReviewFixture : IDisposable
 
         /// <summary>Azure DevOps does not answer about the comment threads (change unify-finding-decisions).</summary>
         public bool ThreadsFail { get; set; }
+
+        /// <summary>With a list, comments that are posted stay on the pull request and can be closed (change add-finding-groups).</summary>
+        public List<JsonObject>? Comments { get; set; }
 
         /// <summary>The YAAR comment was withdrawn: its thread was closed with a PATCH.</summary>
         public bool YaarCommentClosed { get; private set; }
@@ -238,6 +245,11 @@ internal sealed class ReviewFixture : IDisposable
                 return Task.FromResult(Json("busy", HttpStatusCode.ServiceUnavailable));
             }
 
+            if (Comments is { } comments && path.Contains("/threads", StringComparison.Ordinal))
+            {
+                return Task.FromResult(Json(Live(comments, request, path)));
+            }
+
             var id = int.TryParse(path.Split('/').Reverse().FirstOrDefault(p => p.All(char.IsDigit) && p.Length > 0), out var n) ? n : 42;
             var json = path.EndsWith("/_apis/connectionData", StringComparison.Ordinal)
                     ? (User is null ? "{}" : new JsonObject { ["authenticatedUser"] = new JsonObject { ["id"] = "id-" + User.Replace(' ', '-'), ["providerDisplayName"] = User } }.ToJsonString())
@@ -254,6 +266,31 @@ internal sealed class ReviewFixture : IDisposable
                 : path.Contains("/pullrequests/", StringComparison.OrdinalIgnoreCase) ? PullRequest(id)
                 : """{"defaultBranch":"refs/heads/main"}""";
             return Task.FromResult(Json(json));
+        }
+
+        private static string Live(List<JsonObject> comments, HttpRequestMessage request, string path)
+        {
+            if (request.Method == HttpMethod.Get)
+            {
+                return new JsonObject { ["value"] = new JsonArray([.. comments.Select(c => c.DeepClone())]) }.ToJsonString();
+            }
+
+            if (path.EndsWith("/threads", StringComparison.Ordinal))
+            {
+                var thread = JsonNode.Parse(request.Content!.ReadAsStringAsync().GetAwaiter().GetResult())!.AsObject();
+                thread["id"] = 100 + comments.Count;
+                thread["status"] = "active";
+                thread["comments"]![0]!["author"] = new JsonObject { ["displayName"] = "Poster" };
+                comments.Add(thread);
+                return thread.ToJsonString();
+            }
+
+            if (request.Method == HttpMethod.Patch)
+            {
+                comments.Single(c => path.EndsWith("/" + c["id"]!.ToJsonString(), StringComparison.Ordinal))["status"] = "closed";
+            }
+
+            return "{}";
         }
 
         /// <summary>The response goes to the caller, which disposes it.</summary>
@@ -283,8 +320,13 @@ internal sealed class ReviewFixture : IDisposable
             var user = body["messages"]![1]!["content"]!.GetValue<string>();
             var system = body["messages"]![0]!["content"]!.GetValue<string>();
             var fake = azure as FakeAzure;
-            fake?.Asked.Enqueue(System.Text.RegularExpressions.Regex.Match(system, "# Rule ([A-Z]+-[0-9]+)").Groups[1].Value);
-            var content = fake?.ModelAnswer?.Invoke(system) is { } other ? other : user.Contains("// ignored", StringComparison.Ordinal)
+            var grouping = system.StartsWith(Yaar.Core.Review.FindingGroups.PromptStart, StringComparison.Ordinal);
+            if (!grouping)
+            {
+                fake?.Asked.Enqueue(System.Text.RegularExpressions.Regex.Match(system, "# Rule ([A-Z]+-[0-9]+)").Groups[1].Value);
+            }
+
+            var content = grouping ? fake?.GroupAnswer?.Invoke(user) ?? """{"groups":[]}""" : fake?.ModelAnswer?.Invoke(system) is { } other ? other : user.Contains("// ignored", StringComparison.Ordinal)
                 ? JsonSerializer.Serialize(new { findings = new[] { new { file = "src/Demo/OrderWorker.cs", line = 11, code = "catch (InvalidOperationException)", message = "Exception is swallowed.", fix = "Log the InvalidOperationException." } } })
                 : """{"findings":[]}""";
             var answer = JsonSerializer.Serialize(new
