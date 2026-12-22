@@ -70,7 +70,8 @@ public static partial class RuleTemplates
 
             - <What the model checks, step by step. It gets the changed lines with three lines around each change, nothing else.>
             - <Only when that is not enough: Read the whole file with read_file, not only the changed lines. Or: Read <path> with
-              read_file. The model reads files whose path it knows; it cannot search or list folders.>
+              read_file. The model reads files whose path it knows. Only when the name differs per folder: Call list_folder on `docs` in the
+              folder of the changed file and read the files whose names start with `design`. It cannot search.>
 
             ## Pass when
 

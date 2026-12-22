@@ -227,5 +227,6 @@ See [CONTRIBUTING.md](../CONTRIBUTING.md).
 ## Context of a rule
 
 `ReferenceContextTests` reviews the small pull requests in `demo/reference/cases/` with a stand-in for the model and checks what a rule gets to
-see: texts that must stand in the diff, texts that must not, and files `read_file` must return. When a test turns red, either the change took
+see: texts that must stand in the diff, texts that must not, files `read_file` must return, and names `list_folder` must
+return. When a test turns red, either the change took
 something away from the rules, or the new view is meant: then change `case.json` in the same pull request and say why.

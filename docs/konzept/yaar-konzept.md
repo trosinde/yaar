@@ -59,7 +59,7 @@ Textaufbau: `# <title>`, `## Objective`, `## Instructions`, `## Pass when`, `## 
 | Rule Loader | Regeldateien lesen, Felder und Abschnitte prüfen |
 | Model Catalog | Modellliste der Schnittstelle (`/v1/models`), Modell-IDs exakt wie geliefert, Preis aus der Konfiguration |
 | Model Gateway | ein Aufruf pro Regel, erzwungenes JSON (Codeblock entfernen, gegen Schema prüfen), Token und Kosten je Aufruf |
-| Read Tools | Datei lesen, draw.io-Diagramm aus PNG lesen (umgesetzt: `add-drawio-review`, Entscheidung 126); im Repo suchen (offen); sonst keine Tools |
+| Read Tools | Datei lesen, draw.io-Diagramm aus PNG lesen (umgesetzt: `add-drawio-review`, Entscheidung 126), Ordner auflisten, wenn die Regel es verlangt (umgesetzt: `add-list-folder`, Entscheidung 130); Inhalte im Repo suchen (offen); sonst keine Tools |
 | Repo Cache | ein Klon pro Repo und Rechner, `git fetch` inkrementell, Worktree pro Commit, Aufräumen |
 
 ## 2a. Beispiele, Wiki, Kommentar

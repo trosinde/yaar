@@ -12,12 +12,13 @@ code. So `list_folder` is a second `IReadTool`; `ReadFileTool` does not change.
 
 Offering it to every rule was rejected: models would look around, every listing is another round with everything sent again, and all
 existing measurements would describe another prompt. A front matter field was rejected: it could contradict the instructions. Naming the tool
-changes the rule text and with it the fingerprint, so the gym already treats the old measurement as outdated.
+changes the rule text and with it the fingerprint, so the gym already treats the old measurement as outdated. `PromptVersion` stays: raising it would
+offer every rule for measuring again.
 
 `RuleCall.AskAsync` gets the read tool for quotes and the list of tools to offer. Both questions (answer and correction) offer the same tools.
 
 ## D3 Source: the tree of the commit
-`CommitFiles.List(folder)` runs `git ls-tree -z <commit> -- <folder>/` in the clone (without a path for the root). The clone is made with
+`CommitFiles.List(folder)` runs `git --literal-pathspecs ls-tree -z --full-tree <commit> -- <folder>/` in the clone (without a path for the root). The clone is made with
 `--filter=blob:none`: trees are there, only file contents are missing. A listing therefore needs no network and no working copy. The answer is
 kept per folder like the files.
 

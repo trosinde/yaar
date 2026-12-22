@@ -7,18 +7,22 @@ using Yaar.Core.Models;
 
 namespace Yaar.Core.Gym;
 
-/// <summary>What the model gets for one case: the change as a unified diff and a read tool (design D2).</summary>
+/// <summary>What the model gets for one case: the change as a unified diff and the read tools (design D2).</summary>
 public sealed class CaseInput : IDisposable
 {
-    private CaseInput(string diff, ReadFileTool readTool)
+    private CaseInput(string diff, ReadFileTool readTool, ListFolderTool listTool)
     {
         Diff = diff;
         ReadTool = readTool;
+        ListTool = listTool;
     }
 
     public string Diff { get; }
 
     public ReadFileTool ReadTool { get; }
+
+    /// <summary>Offered only to a rule that names it, see <see cref="GymMeasure.UsesListFolder"/>.</summary>
+    public ListFolderTool ListTool { get; }
 
     /// <summary>Dry run: every file as a new file. Files outside <paramref name="appliesTo"/> are left out.</summary>
     public static CaseInput DryRun(TestCase testCase, IReadOnlyList<string> appliesTo)
@@ -38,7 +42,8 @@ public sealed class CaseInput : IDisposable
         }
 
         var contents = files.ToDictionary(f => Normalize(f.Path), f => f.Content, StringComparer.Ordinal);
-        return new CaseInput(diff.ToString(), new ReadFileTool(path => contents.GetValueOrDefault(Normalize(path))));
+        return new CaseInput(diff.ToString(), new ReadFileTool(path => contents.GetValueOrDefault(Normalize(path))),
+            new ListFolderTool(folder => ListFolderTool.Of(contents.Keys, folder)));
     }
 
     /// <summary>Pull request: <c>git diff base head</c> of the files in <paramref name="appliesTo"/>, run in the blobless
@@ -57,7 +62,7 @@ public sealed class CaseInput : IDisposable
             .ToList();
         var diff = changed.Count == 0 ? "" : new ChangeDiff(git, repository, pr.Base, pr.Head).Of(changed) + "\n";
         var files = new CommitFiles(git, repository, pr.Head);
-        return new CaseInput(diff, new ReadFileTool(files.Read));
+        return new CaseInput(diff, new ReadFileTool(files.Read), new ListFolderTool(files.List));
     }
 
     /// <summary>Nothing to release since inputs no longer hold a working copy; kept so callers can stay with

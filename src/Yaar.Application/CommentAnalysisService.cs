@@ -465,7 +465,8 @@ public sealed partial class CommentAnalysisService(YaarEnvironment environment)
     private static string DraftPrompt(YaarConfig config) =>
         "You write a code review rule in English from review comments. The model that checks the rule gets the changed files that match "
         + "appliesTo as a diff with three lines around each change and nothing else. It can read a file with read_file when it is part of the "
-        + "change or the rule names its path; it cannot search. So: one concern per rule. appliesTo as narrow as possible, both sides when "
+        + "change or the rule names its path; it cannot search. When the name of a document differs per folder, an instruction "
+        + "says which folder to list with list_folder and at most how many folders. So: one concern per rule. appliesTo as narrow as possible, both sides when "
         + "two files must fit together. When the changed lines are not enough, one instruction says: Read the whole file with read_file. "
         + "fail points to one line and can be decided from what the model sees. doNotFlag names what looks similar and is fine. context "
         + "holds only what the model needs and cannot see, else null; for a file outside the change write <path: what it holds>, the person "

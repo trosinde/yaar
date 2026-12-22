@@ -70,6 +70,12 @@ the PNG and describes shapes and connections, sorted and without positions. `Com
 quotes (`CodeReference`) and to the excerpt of a finding. The files are untrusted: size limits before and after unpacking, no DTD and
 no external parts in the XML, a damaged diagram never stops a review.
 
+## Listing a folder
+
+Change `add-list-folder`, decision 130. `ListFolderTool` gives the names directly in one folder. `CommitFiles.List` takes them from the tree of
+the commit; the blobless clone has all trees, so nothing is fetched. `GymMeasure.UsesListFolder` decides from the text of the rule who gets the
+tool, for review and gym alike. File names come from the author of the change, so the prompt marks them as data.
+
 ## Models
 
 The model gateway speaks the OpenAI chat format to one endpoint for models of all vendors, or goes through the GitHub

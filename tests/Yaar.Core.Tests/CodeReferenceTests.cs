@@ -100,7 +100,7 @@ public sealed class CodeReferenceTests
         using var http = new HttpClient(endpoint);
         var settings = new ModelSettings(new Uri("https://llm.example.local/v1/"), "YAAR_API_KEY", new Dictionary<string, ModelPrice>());
         var answer = await RuleCall.AskAsync(new ModelGateway(settings, http, "test-key"), new ModelInfo("model-a", null, null, new ModelPrice(1m, 1m)),
-            "system", "Change: …\n", new ReadFileTool(Read), TestContext.Current.CancellationToken);
+            "system", "Change: …\n", new ReadFileTool(Read), cancellationToken: TestContext.Current.CancellationToken);
         return (answer, questions);
     }
 

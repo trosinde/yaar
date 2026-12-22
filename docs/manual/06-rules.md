@@ -87,13 +87,17 @@ full format: [rules.md](../rules.md).
   an architecture test, known vulnerabilities to a scanner: they find every case and cost nothing per pull request. "More than five
   interfaces" is an analyzer's job; "these interfaces do not belong together" is a rule.
 - **The model sees little.** It gets the changed files that match `applies_to`, with three lines around each change. It can read
-  more files when it knows their path, but it cannot search, list folders or find callers.
+  more files when it knows their path, but it cannot search or find callers. The names in a folder it sees only when the rule asks for it.
 - **Need more? In this order:** widen `applies_to`; put a short fact into Context; name the file to read in
   Instructions; keep an overview file in the code repository and let the rule read it.
 - **Documentation next to the code** works with a fixed file name: "For each changed file read `docs/README.md` in the same
   folder; if it is missing, try one folder up, at most three times." Every miss is another round, and after 8 rounds the
   rule ends with an error.
-- **A rule that reads files** needs a test case from a pull request: a synthetic case does not have those files.
+- **When the file names differ per folder**, let the rule list the folder: "Call `list_folder` on `docs` in the same folder and read the
+  files whose names start with `design`; if there is no such folder, try one folder up, at most three times." It sees the names in this one
+  folder, at most 200, not those in subfolders. Each listing is one of the 8 rounds. Only a rule that contains the word `list_folder`
+  can do this, and everyone who runs it needs a YAAR version that knows it.
+- **A rule that reads files or lists folders** needs a test case from a pull request: a synthetic case does not have those files.
 
 The skills `yaar-new-rule`, `yaar-rule-discovery` and `yaar-gym-improve` ask these questions for you and say when another tool
 fits better. A table of do's and don'ts and a checklist are in the

@@ -37,10 +37,11 @@ already measures several models (`yaar-gym`).
    to retire one (`status: deprecated`, set by the user); the user decides. Do not tune a rule that duplicates another. Stop here when the user agrees.
 2. **Does the model see what it needs?** Ask this before you touch the wording; better wording does not help a model that
    lacks the file. It gets the changed files that match `applies_to` as a diff with three lines around each change, and
-   can read files whose exact path it knows (400 lines per call, 8 rounds); it cannot search or list folders.
+   can read files whose exact path it knows (400 lines per call, 8 rounds), and see the names in a folder only when the rule
+   names `list_folder`; it cannot search.
    Signs: the bad case is missed by every model, findings say "cannot tell" or guess, the file of the case does not match
    `applies_to`, `Fail when` speaks of callers, other classes or a document that no instruction reads. Fix, the cheapest first:
-   widen `applies_to` · put a short fact into `Context` · name the file to read in `Instructions` · an overview file in the
+   widen `applies_to` · put a short fact into `Context` · name the file to read in `Instructions`, or the folder to list with `list_folder` when the file name differs · an overview file in the
    code repository. Propose it as a diff. In a synthetic case, files outside `applies_to` cannot be read: then the case is what is
    missing, add one from a pull request. When only a search through the whole code would help, say that an analyzer
    or an architecture test fits better and propose to retire the rule.

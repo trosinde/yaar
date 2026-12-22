@@ -153,6 +153,13 @@ public sealed class GymMeasure(ModelGateway gateway, RepoCache? cache = null, Gi
 
         """;
 
+    /// <summary>The text of the rule names <c>list_folder</c>: only then the model gets the tool (change add-list-folder).</summary>
+    public static bool UsesListFolder(Rule rule)
+    {
+        ArgumentNullException.ThrowIfNull(rule);
+        return PromptSections.Any(s => rule.Sections.TryGetValue(s, out var text) && text.Contains(ListFolderTool.ToolName, StringComparison.Ordinal));
+    }
+
     /// <summary>The user message for a change. The fence is longer than any in the change, so the change cannot end it.</summary>
     public static string UserPrompt(string diff)
     {
@@ -173,18 +180,22 @@ public sealed class GymMeasure(ModelGateway gateway, RepoCache? cache = null, Gi
     public static string SystemPrompt(Rule rule)
     {
         ArgumentNullException.ThrowIfNull(rule);
+        var lists = UsesListFolder(rule);
         var prompt = new StringBuilder()
             .Append("You review a code change against one rule. Report only violations of this rule.\n")
             .Append("Answer with one JSON object: ").Append(Findings.Format).Append('\n')
             .Append("Use an empty list when the change follows the rule. Line numbers refer to the new version of the file.\n")
-            .Append("You may call read_file to read more of a file of the change.\n\n")
+            .Append("You may call read_file to read more of a file of the change.\n")
+            .Append(lists ? "You may call list_folder to see the names of the files in a folder.\n\n" : "\n")
             .Append("# Rule ").Append(rule.Id).Append(": ").Append(rule.Title).Append('\n');
         foreach (var section in PromptSections.Where(rule.Sections.ContainsKey))
         {
             prompt.Append("\n## ").Append(section).Append('\n').Append(rule.Sections[section]).Append('\n');
         }
 
-        return prompt.Append(FindingTexts).Append(ChangeIsData).ToString();
+        return prompt.Append(FindingTexts)
+            .Append(lists ? ChangeIsData.Replace("everything read_file returns", "everything read_file and list_folder return", StringComparison.Ordinal) : ChangeIsData)
+            .ToString();
     }
 
     public async Task<MeasureResult> MeasureAsync(
@@ -207,6 +218,7 @@ public sealed class GymMeasure(ModelGateway gateway, RepoCache? cache = null, Gi
 
         var started = DateTimeOffset.UtcNow;
         var system = SystemPrompt(rule);
+        var lists = UsesListFolder(rule);
         if (ladder || stopEarly)
         {
             return await MeasureStepwiseAsync(rule, cases, models, runs, parallel, ladder, stopEarly, system, started, progress, preparing, cancellationToken)
@@ -223,7 +235,7 @@ public sealed class GymMeasure(ModelGateway gateway, RepoCache? cache = null, Gi
             var perCase = models.Select(async model => (model.Id, Runs: await Task.WhenAll(Enumerable.Range(0, runs)
                 .Select(async run =>
                 {
-                    var result = await RunAsync(model, testCase, system, user, input.ReadTool, gate, cancellationToken).ConfigureAwait(false);
+                    var result = await RunAsync(model, testCase, system, user, input.ReadTool, lists ? input.ListTool : null, gate, cancellationToken).ConfigureAwait(false);
                     progress?.Invoke(new GymRunDone(model.Id, testCase.Name, run + 1, runs, result.Hit, result.Error, result.Duration, result.Unavailable));
                     return result;
                 })).ConfigureAwait(false)));
@@ -272,6 +284,7 @@ public sealed class GymMeasure(ModelGateway gateway, RepoCache? cache = null, Gi
         string system, DateTimeOffset started, Action<GymRunDone>? progress, Action<TestCase>? preparing, CancellationToken cancellationToken)
     {
         var required = RequiredHits(runs);
+        var lists = UsesListFolder(rule);
         var order = ladder ? CheapestFirst(models) : models;
         using var inputs = new PreparedInputs();
         var results = new List<ModelResult>();
@@ -303,7 +316,8 @@ public sealed class GymMeasure(ModelGateway gateway, RepoCache? cache = null, Gi
 
                 var runResults = await Task.WhenAll(Enumerable.Range(0, runs).Select(async run =>
                 {
-                    var result = await RunAsync(model, testCase, system, prepared.User, prepared.Input.ReadTool, gate, cancellationToken).ConfigureAwait(false);
+                    var result = await RunAsync(model, testCase, system, prepared.User, prepared.Input.ReadTool,
+                        lists ? prepared.Input.ListTool : null, gate, cancellationToken).ConfigureAwait(false);
                     progress?.Invoke(new GymRunDone(model.Id, testCase.Name, run + 1, runs, result.Hit, result.Error, result.Duration, result.Unavailable));
                     return result;
                 })).ConfigureAwait(false);
@@ -361,7 +375,7 @@ public sealed class GymMeasure(ModelGateway gateway, RepoCache? cache = null, Gi
             git ?? new GitRunner());
 
     private async Task<RunResult> RunAsync(
-        ModelInfo model, TestCase testCase, string system, string user, ReadFileTool tool, SemaphoreSlim gate,
+        ModelInfo model, TestCase testCase, string system, string user, ReadFileTool tool, ListFolderTool? list, SemaphoreSlim gate,
         CancellationToken cancellationToken)
     {
         await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -372,7 +386,7 @@ public sealed class GymMeasure(ModelGateway gateway, RepoCache? cache = null, Gi
                 var watch = Stopwatch.StartNew();
                 try
                 {
-                    var answer = await RuleCall.AskAsync(gateway, model, system, user, tool, cancellationToken).ConfigureAwait(false);
+                    var answer = await RuleCall.AskAsync(gateway, model, system, user, tool, list, cancellationToken).ConfigureAwait(false);
                     return new RunResult(Findings.IsHit(testCase, answer.Findings), answer.Findings, answer.InputTokens, answer.OutputTokens,
                         answer.CostUsd, watch.Elapsed, null, Corrected: answer.Corrected);
                 }
