@@ -7,7 +7,7 @@
     <!-- Tests; same versions as the owner's MCP servers. -->
     <PackageVersion Include="xunit.v3" Version="4.0.3" />
     <!-- Rule front matter: parser approved by the owner (design D1), schema validation in tests only. -->
-    <PackageVersion Include="YamlDotNet" Version="18.1.1" />
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
     <!-- API key file protected with DPAPI (first-party Microsoft package, no unmanaged code of our own). -->
     <PackageVersion Include="System.Security.Cryptography.ProtectedData" Version="10.0.16" />
     <PackageVersion Include="JsonSchema.Net" Version="9.7.3" />
