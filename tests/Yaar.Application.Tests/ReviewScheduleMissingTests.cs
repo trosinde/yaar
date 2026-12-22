@@ -105,7 +105,7 @@ public sealed class ReviewScheduleMissingTests
 
         var merged = ReviewMerge.Merge(saved, run, [Rule("DEMO-001", severity: Severity.Minor), Rule("DEMO-002"), Rule("DEMO-003")]);
 
-        Assert.Equal(new[] { (1, "DEMO-002"), (2, "DEMO-003"), (3, "DEMO-001") }, [.. merged.Findings.OrderBy(f => f.Number).Select(f => (f.Number, f.RuleId))]);
+        Assert.Equal(new[] { (1, "DEMO-002"), (2, "DEMO-003"), (3, "DEMO-001") }, merged.Findings.OrderBy(f => f.Number).Select(f => (f.Number, f.RuleId)));
         Assert.Equal(Severity.Minor, merged.Findings.Single(f => f.RuleId == "DEMO-001").Severity);
         Assert.Equal(new[] { "DEMO-001", "DEMO-002", "DEMO-003" }, merged.Rules);
         Assert.Empty(merged.Errors);
