@@ -96,7 +96,8 @@ full format: [rules.md](../rules.md).
 - **A rule that reads files** needs a test case from a pull request: a synthetic case does not have those files.
 
 The skills `yaar-new-rule`, `yaar-rule-discovery` and `yaar-gym-improve` ask these questions for you and say when another tool
-fits better.
+fits better. A table of do's and don'ts and a checklist are in the
+[README](https://github.com/trosinde/yaar#rules-dos-and-donts).
 
 **Check rules you have:** ask your assistant "check the rules of demo" or "is DEMO-001 a good rule?". The skill `yaar-rule-check` reads
 the rules, compares them with the list above and shows one line per rule, worst first: 🟢 well built, 🟡 could be better, 🔴 cannot

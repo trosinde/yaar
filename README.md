@@ -79,6 +79,76 @@ the comments are in the pull requests, and the reviewer looks at the design.
 To write and improve rules with an AI assistant, install [OpenCode Desktop](https://opencode.ai/download) too; the
 manager finds it. Step by step: [Installation and first start](docs/manual/03-installation.md).
 
+## Rules: do's and don'ts
+
+A rule can only judge what the model has in front of it. That is the changed files that match `applies_to`, as a diff with
+three lines around each change. It can read a file when it knows the exact path; it cannot search, list folders or find
+callers.
+
+### First: is it a rule at all?
+
+| What decides it | Then | Example |
+|---|---|---|
+| Counting or looking up, always with one right answer | **No rule** – analyzer, architecture test or scanner | "A class implements more than five interfaces" |
+| Judgement, and the change shows enough | **Rule** | "The new method does not fit the purpose of this interface" |
+| Judgement, and one more known file is needed | **Rule that names the file** | "This is a second implementation of a workflow that exists" |
+| A search through the whole code | **No rule** – code analysis, or keep an overview file and let the rule read it | "Nobody calls this method any more" |
+
+### Do and don't
+
+| Do | Don't |
+|---|---|
+| One problem per rule | Several topics joined by "and" – nobody knows what the gym measured |
+| `applies_to` as narrow as possible; both sides when two files must fit together | Leave it empty – the rule then runs, and costs, on every pull request |
+| Say what to look for, what to read and what to compare: "compare steps, checks and order" | "Check the architecture", "is it similar?" |
+| `Fail when` that points to one line | "Code is messy" |
+| List the look-alikes that are fine under `Do not flag` | Trust the model to know your exceptions |
+| Put paths, a short table or terms the change does not show into `Context` | Links, wiki pages or half the architecture handbook – links are not opened, and too much context distracts |
+| Ask for the reading: "Read the whole file with read_file" | Expect the model to look around by itself |
+| Report a missing piece on the line that causes it, for example the new property without a migration | Report something that has no line |
+| Test rules that read files with a real pull request | Rely on synthetic cases only – there the file is missing or already in the diff |
+| Keep a new rule on observe until the team agrees with its findings | Enforce a personal preference |
+
+### The same idea, wrong and right
+
+```markdown
+<!-- Don't: a tool answers these exactly, every time, for free -->
+## Fail when
+- Domain references Infrastructure.
+- A class has more than 3 interfaces.
+
+<!-- Do: this needs judgement -->
+## Fail when
+- The added member does not fit the purpose of the interface.
+```
+
+### When the change does not show enough
+
+Take the first way that works:
+
+1. **Widen `applies_to`** – shows more files, but only those the pull request changes.
+2. **Put the fact into `Context`** – good for a few stable sentences; it goes into every call.
+3. **Name the file to read** – needs the exact path from the root of the repository.
+4. **Keep an overview file** in the code repository, for example `docs/building-blocks.md` – one short read instead of many. It
+   has to stay up to date: an outdated one makes the rule judge wrongly.
+
+Every read sends everything so far again, so it costs tokens and time. The limits: 400 lines per read, 8 rounds with an API key – after that
+the rule ends with an error – and 5 minutes per call with GitHub Copilot.
+
+### Before a rule goes to the gym
+
+- [ ] No test, analyzer or scanner can decide it.
+- [ ] The diff is enough, or the path to the rest is named.
+- [ ] The rule asks for the reading and names what to compare.
+- [ ] `applies_to` covers both sides when two places have to fit together.
+- [ ] `Fail when` points to a line.
+- [ ] `Do not flag` lists what looks similar and is allowed.
+- [ ] A real pull request is among the test cases if the rule reads files.
+
+Your AI assistant checks this for you: ask "is DEMO-001 a good rule?" and the skill `yaar-rule-check` answers with 🟢, 🟡 or 🔴 and the next
+step. A 🔴 rule goes back to draft, locally until you push. Whether a well-built rule also hits shows only the gym. More:
+[what makes a good rule](docs/manual/06-rules.md#what-makes-a-good-rule).
+
 ## Learn more
 
 - **Manual** – as PDF `Yaar-Manual-<version>.pdf` in the [newest release](https://github.com/trosinde/yaar/releases/latest);
@@ -91,7 +161,7 @@ manager finds it. Step by step: [Installation and first start](docs/manual/03-in
   names exactly this image, and the image as a file for servers without access to `ghcr.io`. Server admins see when a
   newer release exists, with the backup and update commands to copy: [chapter 16](docs/manual/16-web-client.md)
 - **Something does not work** – [Updates, log and troubleshooting](docs/manual/12-troubleshooting.md)
-- **Write rules** – [rule format](docs/rules.md) · **test cases and gates** – [gym](docs/gym.md)
+- **Write rules** – [do's and don'ts](#rules-dos-and-donts) · [rule format](docs/rules.md) · **test cases and gates** – [gym](docs/gym.md)
 - **How it works inside** – [Architecture](docs/architecture.md) · all documents: [docs/README.md](docs/README.md)
 - **Development** – build, tests, screenshots and release: [docs/development.md](docs/development.md)
 
