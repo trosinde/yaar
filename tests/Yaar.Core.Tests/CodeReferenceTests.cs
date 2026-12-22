@@ -130,6 +130,16 @@ public sealed class CodeReferenceTests
     }
 
     [Fact]
+    public async Task Failed_correction_keeps_the_finding_and_counts_its_cost()
+    {
+        var (answer, questions) = await Ask(Answer(Vague), (200, "Sorry."));
+
+        Assert.Equal(3, questions.Count);
+        Assert.Single(answer.Findings);
+        Assert.Equal((3000L, 300L), (answer.InputTokens, answer.OutputTokens));
+    }
+
+    [Fact]
     public async Task Real_line_counts_more_than_the_texts()
     {
         const string General = """{"file":"src/Demo/OrderWorker.cs","line":11,"code":"catch (InvalidOperationException)","message":"Exceptions must be logged.","fix":"Add logging."}""";

@@ -25,7 +25,7 @@ Causes found in the code:
 
 ## Impact
 - Capabilities `model-access`, `local-review`.
-- Code: `Yaar.Core` (`ModelGateway`, `RuleCall`, `Reviewer`, `RuleRun`, `GymMeasure`), `Yaar.Copilot` (`CopilotBackend`), the display of the
+- Code: `Yaar.Core` (`ModelGateway`, `RuleCall`, `Reviewer`, `RuleRun`, `GymMeasure`, new `ModelSpend`), `Yaar.Copilot` (`CopilotBackend`), the display of the
   rules of a review in manager, web client and command line.
 - Prompt and `PromptVersion` stay; existing measurements are not offered again.
 - At most one more request per model call, only where today the whole call is lost.

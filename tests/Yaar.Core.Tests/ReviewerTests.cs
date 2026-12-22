@@ -165,6 +165,24 @@ public sealed class ReviewerTests : IDisposable
         Assert.Equal(2, endpoint.ChatModels.Count(m => m is "model-a" or "model-b"));
     }
 
+    /// <summary>Change fix-lost-rule-answers: the model was asked and paid for, although the rule failed.</summary>
+    [Fact]
+    public async Task Failed_rule_keeps_its_tokens_and_cost()
+    {
+        var demo = RuleLoader.Load(Repo.Demo()).Rules.Single(r => r.Id == "DEMO-001");
+        using var http = new HttpClient(new GymFakeEndpoint(["model-a"], (_, _, _) => (200, "I found nothing.")));
+        var settings = new ModelSettings(new Uri("https://llm.example.local/v1/"), "YAAR_API_KEY", new Dictionary<string, ModelPrice>());
+        var reviewer = new Reviewer(new ModelGateway(settings, http, "test-key"), new RepoCache(new CacheLayout(Path.Join(_temp.Root, "cache")), _git), _git);
+
+        var result = await reviewer.ReviewAsync("https://devops.example.local/tfs/C/Demo/_git/app", Pr, [demo], AnyModel, null,
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        var run = Assert.Single(result.Runs!);
+        Assert.Equal((RuleOutcome.Error, 2000L, 200L, 0.0022m), (run.Outcome, run.InputTokens, run.OutputTokens, run.CostUsd!.Value));
+        Assert.Equal(0.0022m, result.CostUsd);
+        Assert.Equal("DEMO-001: model model-a did not return a JSON object (16 characters of text)", Assert.Single(result.Errors));
+    }
+
     [Fact]
     public async Task Progress_reports_fetching_then_each_applicable_rule()
     {

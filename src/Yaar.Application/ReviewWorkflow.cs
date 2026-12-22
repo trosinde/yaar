@@ -160,8 +160,16 @@ public sealed class ReviewWorkflow : IDisposable
             _ => "No matching file",
         };
         return [.. runs.GroupBy(r => Order(r.Outcome)).OrderBy(g => g.Key)
-            .Select(g => new RuleGroup(Name(g.Key), [.. g.OrderBy(r => r.RuleId, StringComparer.Ordinal).Select(r => new RuleInReview(r.RuleId,
-                r.Outcome != RuleOutcome.Finding ? "" : r.Findings == 1 ? "1 finding" : string.Create(CultureInfo.InvariantCulture, $"{r.Findings} findings")))]))];
+            .Select(g => new RuleGroup(Name(g.Key), [.. g.OrderBy(r => r.RuleId, StringComparer.Ordinal).Select(r => new RuleInReview(r.RuleId, Detail(r)))]))];
+    }
+
+    /// <summary>Shown behind a rule whose model had to answer before it had read all it wanted (change fix-lost-rule-answers).</summary>
+    public const string AtLimit = "reading limit reached";
+
+    private static string Detail(RuleRun run)
+    {
+        var findings = run.Outcome != RuleOutcome.Finding ? "" : run.Findings == 1 ? "1 finding" : string.Create(CultureInfo.InvariantCulture, $"{run.Findings} findings");
+        return !run.LimitReached ? findings : findings.Length == 0 ? AtLimit : findings + " · " + AtLimit;
     }
 
     /// <summary>Every saved review of a pull request, one per source commit, oldest first (change add-report-fixed-before-merge).</summary>
@@ -523,5 +531,6 @@ public sealed class ReviewWorkflow : IDisposable
 /// <summary>The rules of a review with one outcome: "With findings", "Failed", "Nothing found" or "No matching file".</summary>
 public sealed record RuleGroup(string Name, IReadOnlyList<RuleInReview> Rules);
 
-/// <summary>A rule of a review; <paramref name="Detail"/> is "2 findings" for a rule with findings, else empty.</summary>
+/// <summary>A rule of a review; <paramref name="Detail"/> is "2 findings" for a rule with findings, and says
+/// when the reading limit was reached; else empty.</summary>
 public sealed record RuleInReview(string RuleId, string Detail);

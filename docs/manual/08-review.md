@@ -114,7 +114,9 @@ request of the chosen finding:
 
 - **Rules in this review** counts what the rules of the review did – "1 with findings · 1 nothing found · 1 no matching
   file" –, so a rule that stayed silent is not mistaken for one that never ran. **Show** lists the rules in a panel at the
-  side, in the groups with findings, failed, nothing found and no matching file.
+  side, in the groups with findings, failed, nothing found and no matching file. **reading limit reached** behind a rule:
+  the model may read files in 8 rounds, then it has to answer with what it has read. Its findings are valid, but "nothing
+  found" may be incomplete.
 - **Report a missed problem …** opens a panel at the side ([below](#a-missed-problem)).
 
 | Key | Button | What happens |

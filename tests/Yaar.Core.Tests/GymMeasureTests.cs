@@ -165,11 +165,12 @@ public sealed class GymMeasureTests : IDisposable
     [Fact]
     public async Task Invalid_answer_is_a_miss_of_the_model()
     {
-        var measure = Measure((_, user, call) => call == 1 && user.Contains("// ignored", StringComparison.Ordinal)
-            ? (200, "not json at all")
-            : BadOnlySometimes(user, call, 5));
+        var measure = Measure((_, user, call) => user.Contains("// ignored", StringComparison.Ordinal)
+            // The runs share the numbering of the calls, so the question to correct is asked with an unusable answer as well.
+            ? (200, call <= 2 ? "not json at all" : GymFakeEndpoint.Finding("src/Demo/OrderWorker.cs", 11))
+            : (200, GymFakeEndpoint.NoFindings));
 
-        var result = await measure.MeasureAsync(DemoRule(), DemoCases(), [ModelA], cancellationToken: TestContext.Current.CancellationToken);
+        var result = await measure.MeasureAsync(DemoRule(), DemoCases(), [ModelA], parallel: 1, cancellationToken: TestContext.Current.CancellationToken);
 
         var bad = Assert.Single(result.Models).Cases.Single(c => c.Case.Expect == Expectation.Finding);
         Assert.Equal(4, bad.Hits);
@@ -200,6 +201,16 @@ public sealed class GymMeasureTests : IDisposable
         Assert.Equal("An error occurred while sending the request. (The response ended prematurely.)", GymMeasure.Describe(error));
         Assert.True(GymMeasure.IsUnavailable(error));
         Assert.False(GymMeasure.IsUnavailable(new InvalidOperationException("model model-a did not return a JSON object")));
+    }
+
+    [Fact]
+    public async Task Unusable_answer_is_a_miss_with_its_cost()
+    {
+        var measure = Measure((_, _, _) => (200, "I found nothing."));
+
+        var result = await measure.MeasureAsync(DemoRule(), DemoCases(), [ModelA], runs: 1, cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.All(result.Models[0].Cases.SelectMany(c => c.Runs), r => Assert.Equal((false, false, 2000L, 200L), (r.Hit, r.Unavailable, r.InputTokens, r.OutputTokens)));
     }
 
     [Fact]

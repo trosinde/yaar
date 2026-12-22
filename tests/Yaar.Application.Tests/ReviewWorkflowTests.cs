@@ -224,6 +224,9 @@ public sealed class ReviewWorkflowTests : IDisposable
         Assert.Equal(["With findings", "Failed", "Nothing found", "No matching file"], groups.Select(g => g.Name));
         Assert.Equal(new RuleInReview("DEMO-001", "2 findings"), Assert.Single(groups[0].Rules));
         Assert.Equal(new RuleInReview("DEMO-005", ""), Assert.Single(groups[1].Rules));
+        var limited = ReviewWorkflow.RuleGroups(review with { Runs = [.. review.Runs!.Select(r => r with { LimitReached = r.Outcome != RuleOutcome.NotApplicable })] });
+        Assert.Equal("2 findings · reading limit reached", Assert.Single(limited[0].Rules).Detail);
+        Assert.Equal("reading limit reached", Assert.Single(limited[2].Rules).Detail);
         Assert.Null(ReviewWorkflow.RulesInReview(review with { Runs = null }));
         Assert.Empty(ReviewWorkflow.RuleGroups(review with { Runs = [] }));
     }
