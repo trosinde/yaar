@@ -43,3 +43,15 @@ Back SHALL show the page with the filter, ticked rows, tab, chosen entry and typ
 #### Scenario: Comment not finished
 - **WHEN** the user types a comment at the third finding, opens the rule and goes back
 - **THEN** the third finding is shown with the comment
+
+### Requirement: Back is checked in every pull request
+The pipeline SHALL fail when a view of the manager has a fixed way back that is not an exception in the UI guideline, when a page is shown without a step in the
+history, or when Back from any page does not lead to the page it was opened from.
+
+#### Scenario: Fixed link comes back
+- **WHEN** a pull request adds a link "← Rules" to a view
+- **THEN** the build fails and names the file and the line
+
+#### Scenario: New page
+- **WHEN** a pull request adds a page to the navigation or below a page
+- **THEN** Back from it and to it is tested without a change of the test, or the build fails because the test cannot open it

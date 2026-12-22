@@ -15,6 +15,7 @@ there is no way back at all.
 - The page comes back as it was left: filter, ticked pull requests, chosen tab, chosen finding, typed comment. Its numbers are read again.
 - The fixed links "← To do" and "← Rules" are gone.
 - Findings opened from "Open pull requests" keep that entry marked in the side bar; today "Last run" is marked.
+- A design rule in the UI guideline with a check in every pull request, so no page gets a fixed way back again.
 
 ## Impact
 

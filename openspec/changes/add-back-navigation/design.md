@@ -34,6 +34,15 @@ anew each time, so filter and selection would be lost on the way back.
   session of the old project is closed. A page that is no longer available ("New rules" without model access) is skipped.
 - **D8 Mark in the side bar.** Findings opened from "Open pull requests" keep that entry marked, from everywhere else "Last run" as today.
   Back restores area, side bar and mark of the page it returns to.
+- **D9 Design rule with a check in every pull request.** `docs/design/ui-guideline.md` gets the rule "Back leads to the page before; no page names a fixed way
+  back". Three tests in `Build and test (Windows)` keep it:
+  1. *No fixed way back* (`DesignGuidelineTests`): no view has a button, link or text that starts with "←" or says "Back" or "Back to …". Allowed is the
+     link in `MainWindow.xaml` and what stands in the guideline with its reason: "Back" between the steps of the setup assistant, "Back to gym" (starts a
+     measurement, does not go back). An exception that no view uses any more fails.
+  2. *One door* (`ArchitectureTests`): `MainViewModel.Page` is set in one method only, the one that writes the history. So nobody can show a page past it.
+  3. *It works from everywhere* (`BackNavigationTests`): for every entry of `NavigationMap` as origin and every page below a page (findings, rule, run review,
+     measurement) the test opens it and goes back, and expects the same page object, entry and label. The origins come from `NavigationMap`, the pages
+     from the page templates of `MainWindow.xaml`: a new page is tested without anyone thinking of it, and one the test cannot open fails.
 
 ## Not done
 
