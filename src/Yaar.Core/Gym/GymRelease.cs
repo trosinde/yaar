@@ -52,8 +52,9 @@ public sealed record ReleaseOutcome(string RuleFile, string ResultFile, string M
 public sealed class GymRelease(GitRunner git)
 {
     /// <summary>Releases <paramref name="ruleId"/> as <paramref name="status"/> (observe or released), or takes it back to
-    /// observe or draft.</summary>
-    public ReleaseOutcome Release(string root, string ruleId, RuleStatus status, string? model, string? level, Severity? severity, bool commit)
+    /// observe or draft. <paramref name="reason"/> says why a rule goes back; it ends up in the commit message.</summary>
+    public ReleaseOutcome Release(string root, string ruleId, RuleStatus status, string? model, string? level, Severity? severity, bool commit,
+        string? reason = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(root);
         if (status is not (RuleStatus.Draft or RuleStatus.Observe or RuleStatus.Released))
@@ -77,7 +78,12 @@ public sealed class GymRelease(GitRunner git)
 
         if (status == RuleStatus.Draft || (rule.Status == RuleStatus.Released && status == RuleStatus.Observe))
         {
-            return Demote(root, rule, status, level, severity, commit);
+            return Demote(root, rule, status, level, severity, commit, reason);
+        }
+
+        if (!string.IsNullOrWhiteSpace(reason))
+        {
+            throw new ArgumentException("a reason is only for a rule that goes back to observe or draft", nameof(reason));
         }
 
         var result = GymResults.Latest(root, ruleId);
@@ -131,7 +137,7 @@ public sealed class GymRelease(GitRunner git)
 
     /// <summary>Back from released to observe, or from either to draft: always allowed, without measurement and gates, because
     /// it takes the rule out of the pipeline and out of automatic comments. Only status (and level or severity, if given) change.</summary>
-    private ReleaseOutcome Demote(string root, Rule rule, RuleStatus status, string? level, Severity? severity, bool commit)
+    private ReleaseOutcome Demote(string root, Rule rule, RuleStatus status, string? level, Severity? severity, bool commit, string? reason)
     {
         var inGit = commit && git.Run(root, "rev-parse", "--is-inside-work-tree").Output == "true";
         if (commit && !inGit)
@@ -157,7 +163,9 @@ public sealed class GymRelease(GitRunner git)
         }
 
         File.WriteAllText(file, RuleFileWriter.SetFields(File.ReadAllText(file), fields));
-        var message = $"Demote {rule.Id} to {Name(status)}";
+        // One line: the history is read as a list of subjects.
+        var why = string.Join(' ', (reason ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        var message = $"Demote {rule.Id} to {Name(status)}" + (why.Length == 0 ? "" : ": " + why);
         if (inGit)
         {
             git.Check(root, "add", "--", rule.RelativePath);

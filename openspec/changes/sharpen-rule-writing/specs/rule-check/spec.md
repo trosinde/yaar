@@ -15,12 +15,12 @@ the user's yes.
 
 ### Requirement: A failed check takes the rule back to draft
 A rule with status `observe` or `released` that fails the check SHALL go back to `draft` without a question, as a local change that is
-neither committed nor pushed, and the skill SHALL name each such rule with its old status, the quote and the reason. A failed check
+not pushed, and the skill SHALL name each such rule with its old status, the quote and the reason. A failed check
 SHALL also stop the release of a rule.
 
 #### Scenario: Red
 - **WHEN** a released rule fails because it needs all callers of a method
-- **THEN** its status is `draft` in the rule folder, nothing is committed, and the skill says that it counts after the push
+- **THEN** its status is `draft` in the rule folder, nothing is pushed, and the skill says that it counts after the push
 
 #### Scenario: Yellow
 - **WHEN** the points of a released rule are weak but not wrong

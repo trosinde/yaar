@@ -95,6 +95,21 @@ public sealed class GymReleaseTests : IDisposable
     }
 
     [Fact]
+    public void The_reason_for_going_back_stands_in_the_commit_message()
+    {
+        GymReport.WriteResult(_root.Root, GymTestData.Result(_root.Root, 5, model: "model-b"));
+        var release = new GymRelease(_git);
+        Assert.Throws<ArgumentException>(() =>
+            release.Release(_root.Root, "DEMO-001", RuleStatus.Released, null, null, null, commit: true, reason: "because"));
+        release.Release(_root.Root, "DEMO-001", RuleStatus.Released, null, null, null, commit: true);
+
+        release.Release(_root.Root, "DEMO-001", RuleStatus.Draft, null, null, null, commit: true, reason: "the model\n cannot see the callers ");
+
+        Assert.Equal("Demote DEMO-001 to draft: the model cannot see the callers", _git.Check(_root.Root, "log", "-1", "--format=%s"));
+        Assert.Empty(_git.Check(_root.Root, "status", "--porcelain"));
+    }
+
+    [Fact]
     public void Old_result_without_fingerprint_ignores_release_commits()
     {
         var relative = GymReport.WriteResult(_root.Root, GymTestData.Result(_root.Root, 5, model: "model-b", started: DateTimeOffset.UtcNow.AddSeconds(2)));

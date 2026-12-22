@@ -10,7 +10,7 @@ namespace Yaar.Cli;
 internal static class GymCommand
 {
     private static readonly string[] Options =
-        ["--models", "--runs", "--parallel", "--models-file", "--cache", "--status", "--model", "--level", "--severity",
+        ["--models", "--runs", "--parallel", "--models-file", "--cache", "--status", "--model", "--level", "--reason", "--severity",
          "--name", "--expect", "--file", "--from", "--line", "--runs-dir", "--max-measurements"];
 
     private static readonly string[] Flags = ["--no-commit", "--no-push", "--list", "--all"];
@@ -304,7 +304,8 @@ internal static class GymCommand
         if (commit && !options.ContainsKey("--no-push") && publish.HasRemote(root))
         {
             // Through a pull request into the rule branch instead of a local commit (change add-direct-push).
-            var changed = gym.Release(root, ruleId, status, options.GetValueOrDefault("--model"), options.GetValueOrDefault("--level"), severity, commit: false);
+            var changed = gym.Release(root, ruleId, status, options.GetValueOrDefault("--model"), options.GetValueOrDefault("--level"), severity, commit: false,
+                options.GetValueOrDefault("--reason"));
             output.WriteLine(changed.Message);
             var files = changed.ResultFile.Length == 0 ? new[] { changed.RuleFile } : new[] { changed.RuleFile, changed.ResultFile };
             var published = publish.Publish(CliProject(root), files, changed.Message, "Release by YAAR; completes by itself.");
@@ -313,7 +314,7 @@ internal static class GymCommand
         }
 
         var outcome = gym.Release(root, ruleId, status, options.GetValueOrDefault("--model"),
-            options.GetValueOrDefault("--level"), severity, commit);
+            options.GetValueOrDefault("--level"), severity, commit, options.GetValueOrDefault("--reason"));
         output.WriteLine(outcome.Message);
         output.WriteLine(outcome.Committed
             ? outcome.ResultFile.Length == 0 ? $"Committed {outcome.RuleFile} (not pushed)." : $"Committed {outcome.RuleFile} and {outcome.ResultFile} (not pushed)."
