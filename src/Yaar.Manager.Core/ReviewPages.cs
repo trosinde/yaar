@@ -65,8 +65,22 @@ public sealed class PullRequestItem(PullRequestRow row) : ObservableObject
     public string Shared
     {
         get => _shared;
-        set => Set(ref _shared, value);
+        set
+        {
+            Set(ref _shared, value);
+            OnPropertyChanged(nameof(SharedHint));
+        }
     }
+
+    /// <summary>What the icon in the column "Shared" means, for its tooltip (change tidy-pull-request-list).</summary>
+    public string SharedHint => _shared switch
+    {
+        "shared" => "Shared: the YAAR server has this review",
+        "waiting" => "Waiting: your review, not on the YAAR server yet",
+        "from a colleague" => "From a colleague: fetched, it cost nothing here",
+        "only here" => "Only here: on this computer, no YAAR server is set",
+        _ => "Not reviewed",
+    };
 
     /// <summary>The review can be sent now with "Share now".</summary>
     public bool CanShare
@@ -255,7 +269,6 @@ public sealed class PullRequestsPageViewModel : BusyViewModel
     private string? _lastSync;
     private string? _shareMessage;
     private bool _synced;
-    private MissedProblemViewModel? _missed;
 
     public PullRequestsPageViewModel(ManagerContext context, ReviewSession session, IReviewNavigator navigator)
     {
@@ -272,30 +285,8 @@ public sealed class PullRequestsPageViewModel : BusyViewModel
         SyncCommand.Failed += (_, ex) => LastSync = ex.Message;
         ShareCommand = new AsyncCommand(p => ShareAsync((PullRequestItem)p!), p => p is PullRequestItem { CanShare: true });
         ShareCommand.Failed += (_, ex) => ShareMessage = ex.Message;
-        ReportMissedCommand = new RelayCommand(p => Missed = new MissedProblemViewModel(_context, _session, ((PullRequestItem)p!).Row.Review!),
-            p => p is PullRequestItem { Row.Review: not null });
-        CloseMissedCommand = new RelayCommand(() => Missed = null);
         Reload();
     }
-
-    /// <summary>"Report a missed problem …" of a reviewed pull request, also one without findings (change
-    /// change-finding-decision-area, D4); null while closed. Not offered for a pull request without a review.</summary>
-    public MissedProblemViewModel? Missed
-    {
-        get => _missed;
-        private set
-        {
-            Set(ref _missed, value);
-            OnPropertyChanged(nameof(IsMissedOpen));
-        }
-    }
-
-    public bool IsMissedOpen => _missed is not null;
-
-    /// <summary>"Report a missed problem …" on the row of a reviewed pull request.</summary>
-    public RelayCommand ReportMissedCommand { get; }
-
-    public RelayCommand CloseMissedCommand { get; }
 
     /// <summary>A YAAR server is set for the project (change add-review-results-sync).</summary>
     public bool HasServer => _context.ResultsSync.Server(_session.Project.Name) is not null;
@@ -1210,6 +1201,7 @@ public sealed class FindingQueueViewModel : BusyViewModel
     private readonly IReadOnlyList<int> _pullRequests;
     private readonly List<QueueItem> _items = [];
     private readonly HashSet<int> _decided = [];
+    private ReviewResult? _clean;
     private int _index;
     private FindingExcerpt? _excerpt;
     private readonly Dictionary<int, string> _drafts = [];
@@ -1241,12 +1233,12 @@ public sealed class FindingQueueViewModel : BusyViewModel
         MeasureAgainCommand = new RelayCommand(() => _train.Measure([_wrongRule!]), () => _wrongRule is not null);
         OpenInAzureCommand = new RelayCommand(() => _context.Shell.OpenUrl(_session.Workflow.Url(Current!.Review.PullRequest, Current.Finding.File)), () => Current is not null);
         OpenWikiCommand = new RelayCommand(OpenWiki, () => Current is not null);
-        RunAgainCommand = new RelayCommand(() => _review.OpenRunReview([Current!.Review.PullRequest], start: false), () => Current is not null);
+        RunAgainCommand = new RelayCommand(() => _review.OpenRunReview([Shown!.PullRequest], start: false), () => Shown is not null);
         ToDoCommand = new RelayCommand(() => _review.OpenToDo());
         ShowRulesCommand = new RelayCommand(() => IsRulesOpen = !IsRulesOpen, () => RuleGroups.Count > 0);
         CloseRulesCommand = new RelayCommand(() => IsRulesOpen = false);
         AloneCommand = new RelayCommand(p => DecideAlone(((GroupPlace)p!).Item), p => p is GroupPlace);
-        OpenMissedCommand = new RelayCommand(OpenMissed, () => Current is not null);
+        OpenMissedCommand = new RelayCommand(OpenMissed, () => Shown is not null);
         CloseMissedCommand = new RelayCommand(() => Missed = null);
         foreach (var command in new[] { PostCommand, WrongCommand, SkipCommand })
         {
@@ -1255,8 +1247,10 @@ public sealed class FindingQueueViewModel : BusyViewModel
 
         // Every finding of the pull requests, those the team decided already marked (change add-shared-triage): the queue
         // starts at the first open one and moves over the decided ones.
-        Loading = LoadLatest("Reading findings …", () => _session.Workflow.Findings(_pullRequests), findings =>
+        Loading = LoadLatest("Reading findings …", () => (Findings: _session.Workflow.Findings(_pullRequests), Review: _pullRequests.Count == 1 ? _session.Workflow.SavedReview(_pullRequests[0]) : null), read =>
         {
+            var findings = read.Findings;
+            _clean = findings.Count == 0 ? read.Review : null;
             foreach (var item in findings)
             {
                 Add(item);
@@ -1272,6 +1266,10 @@ public sealed class FindingQueueViewModel : BusyViewModel
     public ModelAccessViewModel Access => _context.Access;
 
     public QueueItem? Current => _index < _items.Count ? _items[_index] : null;
+
+    /// <summary>The review the bar of the pull request belongs to: that of the chosen finding, or the one opened when it found
+    /// nothing (change tidy-pull-request-list) – there a missed problem is most likely.</summary>
+    private ReviewResult? Shown => Current?.Review ?? _clean;
 
     /// <summary>All findings of the pull requests, most severe first; the list on the left.</summary>
     public ObservableCollection<FindingRow> Items { get; } = [];
@@ -1372,12 +1370,12 @@ public sealed class FindingQueueViewModel : BusyViewModel
     public bool IsDone => _items.Count > 0 && _decided.Count == _items.Count;
 
     /// <summary>"1 of 4".</summary>
-    public string Position => _items.Count == 0 ? "no findings wait for a decision"
+    public string Position => _items.Count == 0 ? _clean is null ? "no findings wait for a decision" : "the review found nothing"
         : string.Create(CultureInfo.InvariantCulture, $"{Math.Min(_index + 1, _items.Count)} of {_items.Count}");
 
     /// <summary>"#42 Add order worker · Demo Author · feature → main".</summary>
-    public string PullRequest => Current is not { } item ? ""
-        : string.Create(CultureInfo.InvariantCulture, $"#{item.Review.PullRequest} {item.Review.Title} · {item.Review.Author ?? "unknown author"} · {item.Review.SourceRef.Replace("refs/heads/", "", StringComparison.Ordinal)}");
+    public string PullRequest => Shown is not { } review ? ""
+        : string.Create(CultureInfo.InvariantCulture, $"#{review.PullRequest} {review.Title} · {review.Author ?? "unknown author"} · {review.SourceRef.Replace("refs/heads/", "", StringComparison.Ordinal)}");
 
     /// <summary>"critical · L3 · DEMO-003 Dispose disposable fields · observe".</summary>
     public string Rule => Current is not { Finding: var f } ? ""
@@ -1394,10 +1392,10 @@ public sealed class FindingQueueViewModel : BusyViewModel
     /// <summary>"Rules in this review: 1 with findings · 1 nothing found" for the pull request of the current finding, in the
     /// bar of the pull request (change change-finding-decision-area, D3); null for a review saved before the rules were
     /// recorded.</summary>
-    public string? RulesInReview => Current is { } item ? ReviewWorkflow.RulesInReview(item.Review) : null;
+    public string? RulesInReview => Shown is { } review ? ReviewWorkflow.RulesInReview(review) : null;
 
     /// <summary>The rules of the review in groups, for the side panel "Show".</summary>
-    public IReadOnlyList<RuleGroup> RuleGroups => Current is { } item ? ReviewWorkflow.RuleGroups(item.Review) : [];
+    public IReadOnlyList<RuleGroup> RuleGroups => Shown is { } review ? ReviewWorkflow.RuleGroups(review) : [];
 
     /// <summary>The side panel with the rules of the review is open.</summary>
     public bool IsRulesOpen
@@ -1716,7 +1714,7 @@ public sealed class FindingQueueViewModel : BusyViewModel
     private void OpenMissed()
     {
         IsRulesOpen = false;
-        Missed = new MissedProblemViewModel(_context, _session, Current!.Review);
+        Missed = new MissedProblemViewModel(_context, _session, Shown!);
     }
 
     private void OnMissedAdded(object? sender, EventArgs e)

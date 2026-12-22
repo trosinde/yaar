@@ -6,7 +6,7 @@ namespace Yaar.Manager.Core;
 
 /// <summary>"Report a missed problem …" of a pull request (requirement "Missed problem", change change-finding-decision-area,
 /// D4): a rule of the review, a file, an optional line and what the rule missed become a bad case. Opened from the bar of
-/// "Going through findings" and from a reviewed pull request in "Open pull requests", also one without findings.</summary>
+/// "Going through findings", also of a review without findings (change tidy-pull-request-list).</summary>
 public sealed class MissedProblemViewModel : ObservableObject
 {
     private readonly ManagerContext _context;

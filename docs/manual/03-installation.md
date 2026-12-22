@@ -151,9 +151,9 @@ for you – and decisions are shared through the rule repository as before.
 - **Sync** sends your waiting reviews and fetches new ones of your colleagues; it runs as a job you can stop. Next to it
   stands when the last sync was and what it did ("Last sync 14:02 · 1 sent · 3 fetched · 0 waiting"), or why it failed.
   Opening the page runs the same job once, and the scheduled run syncs before and after it reviews – never invisibly.
-- The column **Shared** says per pull request: **shared** (the server has this review), **waiting** (yours, not sent yet –
-  **Share now** sends it at once and says what the server did), **from a colleague** (fetched; costs nothing here), or
-  **only here** (no server set).
+- The column **Shared** shows an icon per pull request; point at it to read what it means: a **cloud** (shared, the server
+  has this review), a **cloud with an arrow** (waiting: yours, not sent yet – **Share now** sends it at once and says what
+  the server did), a **person** (from a colleague: fetched, costs nothing here), or a **laptop** (only here, no server set).
 - Two reviews of the same pull request: the newer commit wins; for the same commit the review sent last counts on the
   server, and a computer that has that commit already keeps its own. Decisions still find their findings – they are matched
   by rule, file and line, not by number.

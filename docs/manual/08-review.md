@@ -255,8 +255,9 @@ rules should update: an older version may report such a file as an error.
 
 ## A missed problem
 
-**Report a missed problem …** – in the bar of the pull request, or on the row of a reviewed pull request in **Open pull
-requests**, also when its review found nothing – opens a panel: choose the **Rule** from the rules of the review, type or
+**Report a missed problem …** stands in the bar of the pull request, also when its review found nothing: click the number
+of the pull request in **Open pull requests** or **Last run**. If the pull request changed since the review, its number
+leads to a new review first. The button opens a panel: choose the **Rule** from the rules of the review, type or
 paste the **File**, optionally the **Line**, and say **What did the rule miss?**. The comment is needed, for the same
 reason as for Wrong. **Add bad case** adds a bad test case of this pull request – the rule should have found something
 there – and goes the same way to the rule branch, without your name. Then **Measure … again now** shows whether the rule

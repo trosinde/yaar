@@ -532,20 +532,57 @@ public sealed class ReviewPagesTests : IDisposable
     }
 
     [Fact]
-    public async Task Missed_problem_is_offered_for_a_reviewed_pull_request_only()
+    public async Task Missed_problem_is_offered_for_a_review_that_found_nothing()
+    {
+        var (main, _) = await Reviewed();
+        var workflow = main.Session().Workflow;
+        ReviewStore.Save(workflow.Reviews, workflow.SavedReview(42)! with { Findings = [] });
+        main.OpenPullRequests();
+        var prs = Assert.IsType<PullRequestsPageViewModel>(main.Page);
+        await prs.Loading;
+        prs.OpenCommand.Execute(Assert.Single(prs.Rows));
+        var queue = Assert.IsType<FindingQueueViewModel>(main.Page);
+        await queue.Loading;
+
+        Assert.Null(queue.Current);
+        Assert.StartsWith("#42 ", queue.PullRequest, StringComparison.Ordinal);
+        Assert.Equal("the review found nothing", queue.Position);
+        Assert.False(queue.PostCommand.CanExecute(null));
+        Assert.True(queue.OpenMissedCommand.CanExecute(null));
+        queue.OpenMissedCommand.Execute(null);
+        Assert.Equal("Report a missed problem in #42", queue.Missed!.Title);
+    }
+
+    [Fact]
+    public async Task Missed_problem_needs_a_review()
+    {
+        var (main, _) = await Reviewed();
+        main.OpenQueue([4711]);
+        var queue = Assert.IsType<FindingQueueViewModel>(main.Page);
+        await queue.Loading;
+
+        Assert.Equal("no findings wait for a decision", queue.Position);
+        Assert.False(queue.OpenMissedCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task Shared_icon_says_in_words_what_it_means()
     {
         var (main, _) = await Reviewed();
         main.OpenPullRequests();
         var prs = Assert.IsType<PullRequestsPageViewModel>(main.Page);
         await prs.Loading;
         var row = Assert.Single(prs.Rows);
+        Assert.Equal("only here", row.Shared);
+        Assert.Equal("Only here: on this computer, no YAAR server is set", row.SharedHint);
 
-        Assert.True(prs.ReportMissedCommand.CanExecute(row));
-        Assert.False(prs.ReportMissedCommand.CanExecute(new PullRequestItem(row.Row with { Review = null })));
-        prs.ReportMissedCommand.Execute(row);
-
-        Assert.Equal(42, prs.Missed!.PullRequest);
-        Assert.Equal("Report a missed problem in #42", prs.Missed.Title);
+        // Every state has its own words; an unknown one would read "Not reviewed".
+        var hints = new[] { "shared", "waiting", "from a colleague", "only here", "–" }.Select(state =>
+        {
+            row.Shared = state;
+            return row.SharedHint;
+        }).ToList();
+        Assert.Equal(5, hints.Distinct(StringComparer.Ordinal).Count());
     }
 
     [Fact]

@@ -3,6 +3,48 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Yaar.Manager.Core;assembly=Yaar.Manager.Core"
              xmlns:views="clr-namespace:Yaar.Manager.Views" x:Name="Root">
+  <UserControl.Resources>
+    <!-- Line drawings on a 24 px grid like the area icons (ui-guideline section 4). -->
+    <Style x:Key="SharedIcon" TargetType="Label">
+      <Setter Property="Focusable" Value="False" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Label">
+            <Border Background="Transparent">
+              <Viewbox Width="20" Height="20">
+                <Canvas Width="24" Height="24">
+                  <Path x:Name="Icon" Stroke="{DynamicResource TextBrush}" StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                </Canvas>
+              </Viewbox>
+            </Border>
+            <ControlTemplate.Triggers>
+              <!-- Cloud. -->
+              <DataTrigger Binding="{Binding Shared}" Value="shared">
+                <Setter TargetName="Icon" Property="Data" Value="M7,18.5 A4.5,4.5 0 0 1 6.6,9.5 A5.8,5.8 0 0 1 17.7,8.7 A4.9,4.9 0 0 1 17.5,18.5 Z" />
+              </DataTrigger>
+              <!-- Cloud with an arrow up. -->
+              <DataTrigger Binding="{Binding Shared}" Value="waiting">
+                <Setter TargetName="Icon" Property="Data" Value="M8,18.5 H7 A4.5,4.5 0 0 1 6.6,9.5 A5.8,5.8 0 0 1 17.7,8.7 A4.9,4.9 0 0 1 17.5,18.5 H16 M12,20.5 V12.5 M9,15.3 L12,12.3 15,15.3" />
+              </DataTrigger>
+              <!-- Person. -->
+              <DataTrigger Binding="{Binding Shared}" Value="from a colleague">
+                <Setter TargetName="Icon" Property="Data" Value="M8.5,8 A3.5,3.5 0 1 0 15.5,8 A3.5,3.5 0 1 0 8.5,8 M5,20 A7,7 0 0 1 19,20" />
+              </DataTrigger>
+              <!-- Laptop. -->
+              <DataTrigger Binding="{Binding Shared}" Value="only here">
+                <Setter TargetName="Icon" Property="Data" Value="M5,5.5 H19 V15.5 H5 Z M2.5,19 H21.5" />
+              </DataTrigger>
+              <!-- Not reviewed: a dash, as in the other columns. -->
+              <DataTrigger Binding="{Binding Shared}" Value="–">
+                <Setter TargetName="Icon" Property="Data" Value="M9,12 H15" />
+              </DataTrigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  </UserControl.Resources>
   <DockPanel>
     <StackPanel DockPanel.Dock="Top">
       <TextBlock Style="{StaticResource PageTitle}" Text="Open pull requests" />
@@ -28,13 +70,6 @@
     </StackPanel>
     <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Subtle}" FontSize="12" Margin="0,8,0,0"
                Text="Changed since review: posting is refused until the pull request is reviewed again." />
-    <!-- "Report a missed problem …" of a reviewed pull request, also one without findings (change change-finding-decision-area, D4). -->
-    <Border DockPanel.Dock="Right" Style="{StaticResource Card}" Width="380" Margin="12,0,0,0" AutomationProperties.Name="Report a missed problem"
-            Visibility="{Binding IsMissedOpen, Converter={StaticResource Visible}}">
-      <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <views:MissedProblemPanel DataContext="{Binding Missed}" Close="{Binding DataContext.CloseMissedCommand, ElementName=Root}" />
-      </ScrollViewer>
-    </Border>
     <DataGrid ItemsSource="{Binding Rows}" AutomationProperties.Name="Pull requests">
       <DataGrid.Columns>
         <!-- A template column with its own check box: the grid is read-only by the shared style, which also locked a
@@ -71,20 +106,12 @@
         <DataGridTextColumn Header="State" Binding="{Binding State}" Width="105" ElementStyle="{StaticResource CellText}" />
         <DataGridTextColumn Header="Findings" Binding="{Binding Findings}" Width="135" ElementStyle="{StaticResource CellText}" />
         <DataGridTextColumn Header="Decided" Binding="{Binding Decided}" Width="78" MinWidth="78" />
-        <DataGridTemplateColumn Header="Missed" Width="80" MinWidth="80" CanUserSort="False">
-          <DataGridTemplateColumn.CellTemplate>
-            <DataTemplate>
-              <Button Style="{StaticResource CellLink}" Content="Report …" Command="{Binding DataContext.ReportMissedCommand, ElementName=Root}" CommandParameter="{Binding}"
-                      Visibility="{Binding Row.Reviewed, Converter={StaticResource Visible}}" AutomationProperties.Name="Report a missed problem …"
-                      ToolTip="Report a missed problem …: a problem the rules of the review did not find becomes a bad test case" />
-            </DataTemplate>
-          </DataGridTemplateColumn.CellTemplate>
-        </DataGridTemplateColumn>
-        <DataGridTemplateColumn Header="Shared" Width="150" MinWidth="120" SortMemberPath="Shared">
+        <!-- Where the review is, as an icon (change tidy-pull-request-list); the words stand in the tooltip and for screen readers. -->
+        <DataGridTemplateColumn Header="Shared" Width="Auto" MinWidth="76" SortMemberPath="Shared">
           <DataGridTemplateColumn.CellTemplate>
             <DataTemplate>
               <StackPanel Orientation="Horizontal">
-                <TextBlock Text="{Binding Shared}" VerticalAlignment="Center" TextWrapping="NoWrap" />
+                <Label Style="{StaticResource SharedIcon}" ToolTip="{Binding SharedHint}" AutomationProperties.Name="{Binding Shared}" />
                 <Button Style="{StaticResource CellLink}" Content="Share now" Margin="8,0,0,0" Command="{Binding DataContext.ShareCommand, ElementName=Root}" CommandParameter="{Binding}"
                         Visibility="{Binding CanShare, Converter={StaticResource Visible}}" ToolTip="Send this review to the YAAR server now" />
               </StackPanel>
