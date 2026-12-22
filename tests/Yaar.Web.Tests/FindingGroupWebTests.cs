@@ -60,8 +60,8 @@ public sealed class FindingGroupWebTests : IDisposable
     [Fact]
     public async Task Group_is_one_entry_and_one_decision_and_a_place_can_be_decided_alone()
     {
-        var (scope, project, board) = await Demo(grouped: true);
-        using var _ = scope;
+        var (services, project, board) = await Demo(grouped: true);
+        using var scope = services;
         Assert.Equal(2, await board.UndecidedAsync(project));
         var seen = (await board.FindingsAsync(project, Repository, 42, "vera"))!.Value.Findings;
         Assert.Equal(new[] { 1, 4 }, seen.Select(f => f.Finding.Number));
@@ -83,8 +83,8 @@ public sealed class FindingGroupWebTests : IDisposable
     [Fact]
     public async Task Review_from_before_can_be_grouped_and_its_findings_stay_single_until_then()
     {
-        var (scope, project, board) = await Demo(grouped: false);
-        using var _ = scope;
+        var (services, project, board) = await Demo(grouped: false);
+        using var scope = services;
 
         var saved = Assert.Single(await board.SavedAsync(project));
 

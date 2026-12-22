@@ -133,7 +133,7 @@ public sealed class FindingGroupTests : IDisposable
 
         Assert.Null(grouped.Groups);
         Assert.Null(run);
-        Assert.False(FindingGroups.Fold<TriageDecision>(grouped, _ => null).Any(f => f.Others.Count > 0));
+        Assert.All(FindingGroups.Fold<TriageDecision>(grouped, _ => null), f => Assert.Empty(f.Others));
     }
 
     [Fact]
@@ -179,7 +179,7 @@ public sealed class FindingGroupTests : IDisposable
 
         var (pullRequests, cost) = service.Ungrouped(_fixture.Rules, null);
         Assert.Equal((42, 1), (Assert.Single(pullRequests), cost.Calls));
-        var grouped = Assert.Single(service.GroupSaved(_fixture.Rules, pullRequests, new ReviewRunOptions(), "test"));
+        var grouped = Assert.Single(service.GroupSaved(_fixture.Rules, pullRequests, new ReviewRunOptions(), "test", cancel: TestContext.Current.CancellationToken));
 
         Assert.Equal("1 review grouped: 5 findings are now 1 to decide.", FindingGroupService.Summary([grouped]));
         Assert.Empty(_fixture.Azure.Asked);
