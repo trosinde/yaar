@@ -5,8 +5,8 @@ description: Check existing YAAR rules against the best practices without measur
 
 # YAAR rule check
 
-Reads rules and judges them against one list. Asks no model through YAAR, never commits or pushes. The only thing it
-changes by itself: a rule that fails the check goes back to `draft` (step 6). Talk in the user's language; proposed rule text is English.
+Reads rules and judges them against one list. Asks no model through YAAR, never pushes. The only thing it
+changes and commits by itself: a rule that fails the check goes back to `draft`, with the reason in the commit message (step 6). Talk in the user's language; proposed rule text is English.
 
 Two uses, same list:
 
@@ -34,11 +34,15 @@ Two uses, same list:
    with the quote, the reason in one sentence and the change as a diff.
    Next step is one of: nothing · change the text · add a case · replace by <tool> · merge with <rule>.
 6. **Red goes back to draft.** For every 🔴 rule with status `observe` or `released`, without asking:
-   `yaar gym release --project <name> <rule-id> --status draft --no-commit`. Only for a point that is wrong and quoted from the
+   `yaar gym release --project <name> <rule-id> --status draft --reason "<one English sentence: what is wrong>" --no-push`. It makes
+   one local commit per rule, `Demote <id> to draft: <reason>`, so the team later sees why. When the rule file has uncommitted
+   changes (`git status --porcelain <file>` in the rule folder), use `--no-commit` instead of `--no-push`, so that these changes do
+   not end up in the commit, and say that the reason is not recorded yet. No names of people and no code in the reason. Only for a point that is wrong and quoted from the
    rule; never for 🟡, never for an open question. A draft stays a draft, a `deprecated` rule is not touched. A rule with a format error
    cannot be set, and YAAR does not run it anyway: say so. Then list the rules taken back, each with its old status, the
-   quote and the reason, and say: this is a local change, it counts for the team only after the user's push, and
-   `git diff` shows it. If the user disagrees with a verdict, restore that rule's old status line in the file and nothing else.
+   quote and the reason, and say: this is a local commit, it counts for the team only after the user's push. If the
+   user disagrees with a verdict, restore that rule's old status line in the file and nothing else, and commit that only when the user
+   agrees.
 7. **Change the text** only where the user agreed to, only the sections it concerns. Changing the text makes the last measurement outdated: say
    so, and for a `released` or `observe` rule recommend to measure it again (`yaar-gym`) before the change is pushed.
 

@@ -92,6 +92,7 @@ Status 2026-12-17: changes 0–4 are merged. Changes 1, 3 and 4 wait for the own
 | 16j | `add-drawio-review` | Reviews and gym read the draw.io diagram stored in a PNG: shapes and connections as text in the diff and in `read_file` (decision 126) | – | `DrawioPngTests`, `ChangeDiffTests`, `ReviewerTests`; owner tries a pull request with a real diagram | in progress |
 | 16k | `add-reference-rules` | Reference set of best practice rules whose cases check in every build that the right files reach the model: diff, `applies_to`, `read_file`, prompt; no real model (decision 127) | – | `ReferenceContextTests` | done (#175) |
 | 16l | `sharpen-rule-writing` | Skills, rule template, "Find candidates" and "Improve" follow the same best practices: right tool first, what the model sees, `Context` and `applies_to`, pull request case for rules that read files; new skill `yaar-rule-check` as entry and final check (decision 128) | 16k | tests with a fake model | done |
+| 16m | `add-demote-reason` | `--reason` for a rule that goes back to observe or draft: in the commit message; used by `yaar-rule-check` (decision 129) | 16l | `GymReleaseTests` | done |
 | 16n | `add-list-folder` | Read tool `list_folder`: a rule that names it lets the model see the names in a folder, for design documents whose names differ per folder; all other rules unchanged (decision 130) | 16l | `ListFolderToolTests`, `ReferenceContextTests`; owner measures a rule with it on a real pull request | in progress |
 
 ## Order from 2026-12-21 (owner)

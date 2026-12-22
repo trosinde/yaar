@@ -106,7 +106,8 @@ fits better. A table of do's and don'ts and a checklist are in the
 **Check rules you have:** ask your assistant "check the rules of demo" or "is DEMO-001 a good rule?". The skill `yaar-rule-check` reads
 the rules, compares them with the list above and shows one line per rule, worst first: 🟢 well built, 🟡 could be better, 🔴 cannot
 work like this or belongs to another tool – with the biggest point and the next step. A 🔴 rule that is on observe or released goes back to
-**draft**; this change is local until you push it, and the skill names the reason and quotes the rule. Any other change needs your yes. The
+**draft**; the skill names the reason and quotes the rule, and the reason stands in the commit message, so
+your team sees later why. The commit is local until you push it. Any other change needs your yes. The
 check measures nothing: whether a rule hits shows only the gym. The other skills run the same check at the end, after they wrote or
 changed a rule.
 
