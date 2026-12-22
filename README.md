@@ -4,6 +4,9 @@
 
 **Your team's review rules, checked on every pull request – so reviewers keep up with AI-sized change.**
 
+[Get started](#get-started) · **[Rules: do's and don'ts](#rules-dos-and-donts)** · [Manual](docs/manual/index.md) ·
+[Releases](https://github.com/trosinde/yaar/releases/latest)
+
 <img src="docs/assets/hero.png" width="860" alt="The YAAR Manager, page To do: three findings in two pull requests waiting for a decision, Run review now, and a rule waiting in training">
 
 </div>
@@ -75,6 +78,9 @@ the comments are in the pull requests, and the reviewer looks at the design.
    your first project: the code repository in Azure DevOps and your rule repository.
 3. **Train a rule** – on the page **Rules**, press the next step of a rule: **Measure**, then **Release as observe**.
 4. **Review** – **To do** › **Run review now** › **Start**, then **Go through findings**.
+
+**Writing your own rules?** Read [Rules: do's and don'ts](#rules-dos-and-donts) first: what a rule can judge, what belongs to
+another tool, and a checklist before the gym.
 
 To write and improve rules with an AI assistant, install [OpenCode Desktop](https://opencode.ai/download) too; the
 manager finds it. Step by step: [Installation and first start](docs/manual/03-installation.md).
