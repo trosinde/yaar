@@ -159,7 +159,7 @@ public sealed class ReviewerTests : IDisposable
         Assert.Equal((RuleOutcome.Finding, 1, "model-a", 1000L, 100L), (runs["DEMO-001"].Outcome, runs["DEMO-001"].Findings, runs["DEMO-001"].Model, runs["DEMO-001"].InputTokens, runs["DEMO-001"].OutputTokens));
         Assert.Equal((RuleOutcome.Checked, 0, "model-b"), (runs["DEMO-007"].Outcome, runs["DEMO-007"].Findings, runs["DEMO-007"].Model));
         Assert.Equal((RuleOutcome.Error, "model-c"), (runs["DEMO-008"].Outcome, runs["DEMO-008"].Model));
-        Assert.Equal(new RuleRun("DEMO-009", RuleOutcome.NotApplicable, 0, null, 0, 0, 0m), runs["DEMO-009"]);
+        Assert.Equal(new RuleRun("DEMO-009", RuleOutcome.NotApplicable, 0, null, 0, 0, 0m) { RuleVersion = demo.Version }, runs["DEMO-009"]);
         Assert.NotNull(runs["DEMO-001"].Seconds);
         Assert.NotNull(result.Seconds);
         Assert.Equal(2, endpoint.ChatModels.Count(m => m is "model-a" or "model-b"));

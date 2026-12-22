@@ -183,7 +183,7 @@
 
         try
         {
-            _estimate = Workspaces.Open(Project).EstimateReview(chosen.Count);
+            _estimate = Workspaces.Open(Project).EstimateReview([.. chosen.Select(r => new Yaar.Application.WorkspacePullRequest(r.Repository, r.PullRequest))]);
             _token = Confirm.Sign(Project.Id, "review", _picked, Rights.UserId);
         }
         catch (Exception ex) when (ex is InvalidOperationException or IOException or ArgumentException)

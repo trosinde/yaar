@@ -43,6 +43,9 @@ its window is activated.
    only the changed files are read.
 4. For each rule in review whose `applies_to` matches a changed file: one model call with the rule as system prompt and
    the diff as user prompt, plus a tool to read more of a file. A rule without a matching file costs nothing.
+   Only rules without a valid result for the commit run (`ReviewSchedule.Missing`, change `rerun-missing-rules`): each run keeps the
+   fingerprint of the rule text and the model. `ReviewMerge` joins the new results with the saved review; usage records and
+   budgets see only what ran.
 5. The findings are saved per pull request under `reviews\` (the latest review) and once per source commit under
    `reviews\history\<repository>-pr<id>\` (at most 20, oldest removed), so the quality report can tell which findings were
    gone before the merge (change add-report-fixed-before-merge). Decisions (post, wrong, skip) are stored

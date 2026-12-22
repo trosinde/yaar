@@ -20,7 +20,7 @@
     <TextBlock Style="{StaticResource Label}" Text="3 · Pull requests" Margin="0,0,0,4" />
     <TextBlock Text="{Binding Scope}" />
     <CheckBox Content="Only the selected pull requests" IsChecked="{Binding OnlySelected}" Visibility="{Binding HasSelection, Converter={StaticResource Visible}}" />
-    <CheckBox Content="Skip pull requests without a new commit since their last review" IsChecked="{Binding SkipUnchanged}" />
+    <CheckBox Content="Only rules without a result for the current commit" IsChecked="{Binding SkipUnchanged}" />
     <TextBlock Style="{StaticResource Subtle}" Text="{Binding EstimateText}" Margin="0,8,0,10" />
     <StackPanel Orientation="Horizontal">
       <Button Style="{StaticResource Primary}" Content="Start review" Command="{Binding StartCommand}" />

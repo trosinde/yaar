@@ -96,6 +96,37 @@ public sealed class ProjectWorkspaceTests : IDisposable
         Assert.Throws<ArgumentException>(() => workspace.Missed(ReviewFixture.Repo, 42, rule, "src/A.cs", 0));
     }
 
+    /// <summary>Change rerun-missing-rules: the schedule sees a rule that was pushed after the review.</summary>
+    [Fact]
+    public void A_changed_rule_needs_a_scheduled_review_of_this_rule_only()
+    {
+        var bare = _fixture.RulesWithRemote();
+        using var routing = new ReviewFixture.Routing(_fixture.Azure);
+        var workspace = Workspace(routing, new Uri(bare).AbsoluteUri);
+        workspace.Review(ReviewFixture.Repo, 42, "test", cancel: TestContext.Current.CancellationToken);
+        var open = Assert.Single(workspace.OpenPullRequests().PullRequests);
+        Assert.False(workspace.NeedsScheduledReview(open));
+        Assert.Equal("No model call needed", workspace.EstimateReview([open]).Text);
+
+        var file = Path.Join(_fixture.Rules, "rules", "naming", "naming-guideline.md");
+        File.WriteAllText(file, File.ReadAllText(file).Replace("## Instructions", "## Instructions\n\nLook at public names only.", StringComparison.Ordinal));
+        var git = new Yaar.Core.Cache.GitRunner();
+        git.Check(_fixture.Rules, "commit", "--quiet", "-am", "sharper");
+        git.Check(_fixture.Rules, "push", "--quiet", "origin", "HEAD:refs/heads/main");
+        workspace.RefreshRules();
+
+        Assert.False(workspace.NeedsReview(open));
+        Assert.True(workspace.NeedsScheduledReview(open));
+        Assert.Equal(1, workspace.EstimateReview([open]).Calls);
+        var review = workspace.Review(ReviewFixture.Repo, 42, "test", automatic: true, cancel: TestContext.Current.CancellationToken);
+        Assert.Equal((" · 1 rule run, 1 kept", 1), (review.Note, review.Result.Runs!.Count));
+        Assert.Equal(2, workspace.Load(ReviewFixture.Repo, 42)!.Runs!.Count);
+
+        var nothing = workspace.Review(ReviewFixture.Repo, 42, "test", cancel: TestContext.Current.CancellationToken);
+        Assert.Null(nothing.Saved);
+        Assert.Equal(" · unchanged, result kept", nothing.Note);
+    }
+
     [Fact]
     public void A_new_commit_needs_a_new_review()
     {

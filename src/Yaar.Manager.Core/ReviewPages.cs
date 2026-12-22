@@ -679,9 +679,6 @@ public sealed class RunReviewViewModel : BusyViewModel
     private List<PullRequestInfo> Targets() =>
         [.. _open.Where(p => !_onlySelected || _selected!.Contains(p.Id))];
 
-    private int Unchanged(IEnumerable<PullRequestInfo> targets) =>
-        targets.Count(p => ReviewSchedule.IsCurrent(_session.Workflow.SavedReview(p.Id), p));
-
     private void Estimate()
     {
         var targets = Targets();
@@ -693,13 +690,14 @@ public sealed class RunReviewViewModel : BusyViewModel
     {
         try
         {
-            var (estimate, unchanged) = await InBackground("Counting rules …", () =>
-            {
-                var skipped = _skipUnchanged ? Unchanged(targets) : 0;
-                return (_session.Workflow.Estimate(ReviewSession.Selection(filter), targets.Count - skipped), skipped);
-            }).ConfigureAwait(true);
+            var onlyMissing = _skipUnchanged;
+            var estimate = await InBackground("Counting rules …", () => onlyMissing
+                ? _session.Workflow.EstimateMissing(ReviewSession.Selection(filter), targets)
+                : _session.Workflow.Estimate(ReviewSession.Selection(filter), targets.Count)).ConfigureAwait(true);
+            // With results kept, the calls are no longer pull requests × rules.
+            var rules = estimate.Calls == estimate.PullRequests * estimate.Rules ? $"× {estimate.Rules} rules" : $"· only rules without a result, of {estimate.Rules}";
             EstimateText = string.Create(CultureInfo.InvariantCulture,
-                $"At most {estimate.Calls} model calls · {estimate.PullRequests} pull requests × {estimate.Rules} rules{(unchanged > 0 ? $" · {unchanged} unchanged skipped" : "")} · rules without a matching file cost nothing · an incomplete finding costs one more");
+                $"At most {estimate.Calls} model calls · {estimate.PullRequests} pull requests {rules}{(estimate.Unchanged > 0 ? $" · {estimate.Unchanged} unchanged skipped" : "")} · rules without a matching file cost nothing · an incomplete finding costs one more");
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or IOException or HttpRequestException)
         {
@@ -720,7 +718,7 @@ public sealed class RunReviewViewModel : BusyViewModel
         CancelCommand.Refresh();
         OnPropertyChanged(nameof(IsRunning));
         var dispatcher = _context.Dispatcher;
-        _context.Log.Info("review", $"run: {targets.Count} pull requests · {filter.Category ?? "all categories"} · {filter.Status} · skip unchanged {skip}");
+        _context.Log.Info("review", $"run: {targets.Count} pull requests · {filter.Category ?? "all categories"} · {filter.Status} · only missing rules {skip}");
         IReadOnlyList<ReviewRunLine> lines;
         UsagePush? usage = null;
         try
@@ -742,7 +740,7 @@ public sealed class RunReviewViewModel : BusyViewModel
                     {
                         _context.Log.Info("review", $"#{line.PullRequest}: {line.Result}");
                         dispatcher.Post(() => Lines.Add(line));
-                    }, steps, linked.Token);
+                    }, steps, cancel: linked.Token);
                 if (done.Any(l => !l.Skipped))
                 {
                     // One push per run (change add-direct-push, design D1); a problem never fails the run. The job keeps its

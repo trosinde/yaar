@@ -35,7 +35,11 @@ public enum UsageRecording
 }
 
 /// <summary>A saved review: its file and the usage record's fate; <paramref name="UsageProblem"/> when it failed.</summary>
-public sealed record ReviewSaved(string File, UsageRecording Usage, string? UsageProblem);
+public sealed record ReviewSaved(string File, UsageRecording Usage, string? UsageProblem)
+{
+    /// <summary>The saved review: this run and the kept results of the same commit (change rerun-missing-rules).</summary>
+    public required ReviewResult Review { get; init; }
+}
 
 /// <summary>A test case made from a review: its rule, its name and its file below the rule folder.</summary>
 public sealed record AddedCase(string RuleId, string Name, string File);
@@ -166,7 +170,8 @@ public sealed class ReviewService : IDisposable
         return result with { Findings = findings, Selection = plan.Selection.Describe() };
     }
 
-    /// <summary>Saves the review and records the cost of its calls in the local outbox (change fix-costs-count-every-call):
+    /// <summary>Saves the review, joined with the results of the same commit that are there (change rerun-missing-rules), and
+    /// records the cost of the calls of this run in the local outbox (change fix-costs-count-every-call):
     /// a review over several rules for the usage statistics too, a single-rule run and a review with statistics switched
     /// off for the cost only; without a remote the record stays on this computer. <paramref name="version"/> is the
     /// client's version for the usage record.</summary>
@@ -174,7 +179,8 @@ public sealed class ReviewService : IDisposable
     {
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(options);
-        var file = ReviewStore.Save(Reviews, result);
+        var merged = ReviewMerge.Merge(Saved(result.PullRequest), result, plan.Loaded.Rules);
+        var file = ReviewStore.Save(Reviews, merged);
         // Single-rule runs (rule development and improvement) would distort the usage statistics, but they cost money.
         var (kind, usage) = plan.Selection.RuleId is not null ? (UsageRecord.RuleTestKind, UsageRecording.NotCounted)
             : !plan.Loaded.Config.Stats.Enabled ? (UsageRecord.CostOnlyKind, UsageRecording.SwitchedOff)
@@ -194,11 +200,11 @@ public sealed class ReviewService : IDisposable
             var record = UsageRecord.From(result, repository, pipeline: !string.IsNullOrEmpty(_environment.Variables("TF_BUILD")),
                 version, DateTimeOffset.UtcNow, kind, id => statuses.GetValueOrDefault(id));
             new UsageOutbox(folder).Write(record);
-            return new ReviewSaved(file, usage, null);
+            return new ReviewSaved(file, usage, null) { Review = merged };
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {
-            return new ReviewSaved(file, UsageRecording.Failed, $"({folder}): {ex.Message}");
+            return new ReviewSaved(file, UsageRecording.Failed, $"({folder}): {ex.Message}") { Review = merged };
         }
     }
 
@@ -258,6 +264,19 @@ public sealed class ReviewService : IDisposable
 
     /// <summary>The saved review of the pull request; throws when there is none.</summary>
     public ReviewResult Load(int pullRequest) => ReviewStore.Load(Reviews, _repository, pullRequest);
+
+    /// <summary>The saved review of the pull request, or null; a damaged file counts as none, the next review writes it again.</summary>
+    public ReviewResult? Saved(int pullRequest)
+    {
+        try
+        {
+            return File.Exists(ReviewStore.PathOf(Reviews, _repository, pullRequest)) ? Load(pullRequest) : null;
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
+    }
 
     /// <summary>The findings with the given numbers; an unknown number throws <see cref="ArgumentException"/>.</summary>
     public static IReadOnlyList<ReviewFinding> SelectFindings(ReviewResult review, IReadOnlyList<string> numbers)
