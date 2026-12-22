@@ -249,6 +249,17 @@ public sealed partial class DesignGuidelineTests
         Assert.True(problems.Count == 0, "Use StatusPill or SeverityMark (Views/Marks.cs) instead of plain text: " + string.Join(", ", problems));
     }
 
+    /// <summary>An icon without a drawing would be an empty cell: every state of "Shared" has one (change tidy-pull-request-list).</summary>
+    [Fact]
+    public void Every_state_of_the_column_shared_has_an_icon()
+    {
+        var states = Load("Views/PullRequestsPageView.xaml").Descendants()
+            .Where(e => e.Name.LocalName == "DataTrigger" && (string?)e.Attribute("Binding") == "{Binding Shared}")
+            .Select(e => (string?)e.Attribute("Value"));
+
+        Assert.Equal(new[] { "shared", "waiting", "from a colleague", "only here", "–" }, states);
+    }
+
     [Fact]
     public void Column_headers_can_hold_controls()
     {

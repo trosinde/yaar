@@ -71,7 +71,7 @@ No colour literal in a view: every colour is a `{DynamicResource …}` of a toke
 | `UiFont` | Segoe UI Variable Text | all text |
 | `HeadingFont` | Segoe UI Variable Display | page titles and big numbers |
 | `MonoFont` | Cascadia Mono, Consolas | ids, paths, commits, numbers in tables, code, key hints |
-| `IconFont` | Segoe Fluent Icons | icons; no image icons in the UI. The area icons of the activity bar are line drawings (`Path`) on a 24 px grid, stroke 1.7, in the text colour of the button |
+| `IconFont` | Segoe Fluent Icons | icons; no image icons in the UI. The area icons of the activity bar and the icons of the column "Shared" are line drawings (`Path`) on a 24 px grid, stroke 1.7, in the text colour; Settings is a gear with teeth, not rays. An icon that stands for a word has the word as tooltip and as automation name |
 
 Sizes only from the scale 11 · 12 · 13 · 14 · 16 · 20 · 24 · 28 (page title 28, big numbers 24, section 16, body 14,
 tables 13, captions 12, labels 11). The design canvas uses Space Grotesk, Inter and JetBrains Mono for the web; the
@@ -127,7 +127,7 @@ to this list in the same pull request; the test fails for a screen that is not l
 | `Tray/TrayMenuWindow.xaml` | Tray menu |
 | `Views/ToDoPageView.xaml` | To do (board "To do" of "YAAR Navigation") |
 | `Views/PlannedPageView.xaml` | To do · no project, pages that come later |
-| `Views/PullRequestsPageView.xaml` | Review · open pull requests; with a YAAR server "Sync" with the last sync, column "Shared" with "Share now" (change add-review-results-sync) |
+| `Views/PullRequestsPageView.xaml` | Review · open pull requests; with a YAAR server "Sync" with the last sync, column "Shared" as an icon – cloud, cloud with arrow, person, laptop, the words in the tooltip – with "Share now" (changes add-review-results-sync, tidy-pull-request-list) |
 | `Views/FindingQueueView.xaml` | Review · triage (board "PRDetail"): bar of the pull request below the title with "Rules in this review" and "Report a missed problem …" as side panels; the finding once with one comment field for Post, Wrong and Skip, no drop-down and no fold-out; a group shows its cause and every place with "Decide alone" (change add-finding-groups) (change change-finding-decision-area) |
 | `Views/RunReviewView.xaml` | Review · run review |
 | `Views/LastRunPageView.xaml` | Review · last run |
@@ -156,7 +156,7 @@ to this list in the same pull request; the test fails for a screen that is not l
 | `Views/ReviewTransferView.xaml` | part: Settings › Export and import › Review results, below the settings and apart by a line: export (project, reviewed since, warning about code quotes) and import with the preview new / newer / same / older / not possible (change add-review-transfer, decision 124) |
 | `Views/BusyBar.xaml` | component: wait indicator of a page |
 | `Views/MarkdownEditor.xaml` | component: Markdown editor for a comment on AvalonEdit – buttons Link, Bold, List, Code above, input colours and focus border, preview below while the text has formatting (change change-finding-decision-area) |
-| `Views/MissedProblemPanel.xaml` | part: side panel "Report a missed problem …" on Review · triage and Open pull requests (change change-finding-decision-area) |
+| `Views/MissedProblemPanel.xaml` | part: side panel "Report a missed problem …" on Review · triage, also of a review without findings (changes change-finding-decision-area, tidy-pull-request-list) |
 | `Views/ModelAccessHint.xaml` | component: line "No model access …" with "Set up model access" on To do, Rules, Gym and Open pull requests (decision 87) |
 | `Views/JobRing.xaml` | component: jobs ring |
 
