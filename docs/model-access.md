@@ -44,9 +44,14 @@ One line per model: `id  max input  max output  price`, e.g. `model-a  1000000  
 ## Gateway behavior
 
 - One request per rule: `POST <baseUrl>/chat/completions`, forced JSON, `max_completion_tokens`.
-- A markdown fence around the JSON is removed; anything that is not a JSON object fails the call.
-- Read tools (`IReadTool`) are offered to the model; their results are sent back, at most 8 rounds.
-- Tokens and cost are summed over all rounds. Cost is an estimate from the three standard usage counters.
+- The answer counts when it holds exactly one JSON object: alone, in a markdown fence or with text around it. Otherwise the
+  model is asked once more for the object alone, unless the answer was cut off or filtered. The error names what came back
+  (empty, cut off, characters of text, finish reason), never the text.
+- Read tools (`IReadTool`) are offered to the model; their results are sent back, at most 8 rounds. For the last two the
+  model is told how many are left. After them it gets one request with `tool_choice: none` and answers with what it has
+  read; the result is marked (`LimitReached`). An endpoint that answers 400 to `none` gets the request with `auto`.
+- Tokens and cost are summed over all rounds. A failed call carries them with its exception (`ModelSpend`), so review, gym
+  and cost report count it. Cost is an estimate from the three standard usage counters.
 - Model ids are used exactly as `/v1/models` lists them. An unknown id is an error that lists the known ones.
 
 ## GitHub Copilot as a second source

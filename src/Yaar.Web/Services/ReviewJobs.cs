@@ -437,10 +437,11 @@ public sealed partial class ReviewJobs(IServiceScopeFactory scopes, WorkspaceFac
             var progress = new Progress<ReviewProgress>(p => job.Step = p.Phase == ReviewPhase.Fetching
                 ? "fetching the pull request"
                 : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"rule {p.Done} of {p.Total}{(p.RuleId is null ? "" : " · " + p.RuleId)}"));
-            var review = await Task.Run(() => workspace.Review(job.Repository, job.PullRequest, Version, progress, cancel), cancel).ConfigureAwait(false);
+            var review = await Task.Run(() => workspace.Review(job.Repository, job.PullRequest, Version, progress,
+                automatic: job.Trigger != ReviewTrigger.Hand, cancel), cancel).ConfigureAwait(false);
             job.Findings = review.Result.Findings.Count;
             job.State = "done";
-            job.Step = review.Result.Errors.Count == 0 ? "done" : $"done with {review.Result.Errors.Count} error(s)";
+            job.Step = (review.Result.Errors.Count == 0 ? "done" : $"done with {review.Result.Errors.Count} error(s)") + review.Note;
         }
         catch (Exception) when (job.StoppedBy is not null)
         {
@@ -651,8 +652,10 @@ public sealed class ReviewScheduler(IServiceScopeFactory scopes, WorkspaceFactor
             }
 
             var workspace = workspaces.Open(project, cancel);
+            // New and changed rules count too (change rerun-missing-rules), so the rules are fetched before the question.
+            await Task.Run(workspace.RefreshRules, cancel).ConfigureAwait(false);
             var open = await Task.Run(() => workspace.OpenPullRequests(), cancel).ConfigureAwait(false);
-            foreach (var pullRequest in open.PullRequests.Where(p => !jobs.IsActive(project.Id, p.Repository, p.PullRequest.Id) && workspace.NeedsReview(p)))
+            foreach (var pullRequest in open.PullRequests.Where(p => !jobs.IsActive(project.Id, p.Repository, p.PullRequest.Id) && workspace.NeedsScheduledReview(p)))
             {
                 queued.Add(jobs.Enqueue(project, pullRequest.Repository, pullRequest.PullRequest.Id, pullRequest.PullRequest.Title, ReviewTrigger.Schedule, "schedule"));
             }

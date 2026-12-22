@@ -33,7 +33,7 @@
 | `yaar gym release <root> <rule> [--status draft\|observe\|released] [--model <id>] [--level <id>] [--severity critical\|major\|minor] [--reason <text>] [--no-commit] [--no-push]` | release or demote (`--reason`: why, for the commit message); through a pull request into the rule branch unless `--no-push` (then a local commit) |
 | `yaar gym add-case <root> <rule> --name <n> --expect finding\|clean --file <path> --from <file> [--line <n>]` | add a test case from a local file |
 | `yaar review prs --repo <url>` | open pull requests into the target branch |
-| `yaar review run <root> --repo <url> --pr <id> [--rule <id> \| [--category <name>] [--status observe\|released] [--set <name>]]` | run the rules (chapter 8) |
+| `yaar review run <root> --repo <url> --pr <id> [--rule <id> \| [--category <name>] [--status observe\|released] [--set <name>] [--all]]` | run the rules without a result for the current commit, with `--all` every rule (chapter 8) |
 | `yaar review overview <root> --repo <url> --pr <id>[,<id>…] [--all] [--open]` | matrix of the saved reviews: pull requests × rules, one table per category, and the same as an HTML page; no model call (chapter 8) |
 | `yaar review overview <root> --repo <url> --open` | open the page of the last overview in the browser |
 | `yaar review show --repo <url> --pr <id> [--finding <n>] [--context <lines>]` | findings with code |

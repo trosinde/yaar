@@ -30,7 +30,12 @@ public sealed record Rule(
     IReadOnlyList<string> Sources,
     IReadOnlyList<string> AppliesTo,
     IReadOnlyList<string> Sets,
-    IReadOnlyDictionary<string, string> Sections);
+    IReadOnlyDictionary<string, string> Sections)
+{
+    /// <summary>Fingerprint of the rule text without status, model, level, severity and examples (change rerun-missing-rules):
+    /// another one means the model would be asked something else. Null for a rule not read from a file.</summary>
+    public string? Version { get; init; }
+}
 
 /// <summary>A problem in a rule file or in <c>yaar.json</c>.</summary>
 /// <param name="File">Path below the rule root with forward slashes.</param>

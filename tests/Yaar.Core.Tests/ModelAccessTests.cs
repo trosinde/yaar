@@ -34,10 +34,10 @@ public sealed class ModelAccessTests : IDisposable
 
     private static readonly ModelInfo ModelA = new("model-a", 1_000_000, 128_000, new ModelPrice(2.0m, 8.0m));
 
-    private static string Answer(string content, long input = 1000, long output = 500) =>
+    private static string Answer(string content, long input = 1000, long output = 500, string finish = "stop") =>
         JsonSerializer.Serialize(new
         {
-            choices = new[] { new { message = new { role = "assistant", content } } },
+            choices = new[] { new { message = new { role = "assistant", content }, finish_reason = finish } },
             usage = new { prompt_tokens = input, completion_tokens = output },
         });
 
@@ -128,15 +128,75 @@ public sealed class ModelAccessTests : IDisposable
     }
 
     [Fact]
-    public async Task Text_without_json_object_fails()
+    public async Task Text_without_json_object_is_asked_for_once_more_and_fails_with_the_reason_and_the_cost()
     {
-        var gateway = Gateway(new FakeEndpoint((200, Answer("Looks fine to me."))));
+        var endpoint = new FakeEndpoint((200, Answer("Let me look first.")), (200, Answer("Looks fine to me.", 2000, 50)));
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => gateway.RunAsync(ModelA, "s", "u", cancellationToken: TestContext.Current.CancellationToken));
+            () => Gateway(endpoint).RunAsync(ModelA, "s", "u", cancellationToken: TestContext.Current.CancellationToken));
 
-        Assert.Equal("model model-a did not return a JSON object", error.Message);
+        Assert.Equal("model model-a did not return a JSON object (17 characters of text, finish reason stop)", error.Message);
+        Assert.Equal(2, endpoint.Requests.Count);
+        Assert.Contains("Let me look first.", endpoint.Requests[1], StringComparison.Ordinal);
+        Assert.Contains(ModelGateway.OnlyTheObject, endpoint.Requests[1], StringComparison.Ordinal);
+        Assert.Equal(new ModelSpend(3000, 550, 0.0104m), ModelSpend.Of(error));
     }
+
+    [Fact]
+    public async Task Corrected_answer_counts_with_the_tokens_of_both_requests()
+    {
+        var endpoint = new FakeEndpoint((200, ToolAnswer("{\"path\":\"a\"}")), (200, Answer("The change follows the rule.")), (200, Answer("{\"findings\":[]}")));
+
+        var result = await Gateway(endpoint).RunAsync(ModelA, "s", "u", [new ReadFile()], cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Equal(0, result.Json.GetProperty("findings").GetArrayLength());
+        Assert.Equal((2100L, 1010L, false), (result.InputTokens, result.OutputTokens, result.LimitReached));
+        Assert.Contains("\"tool_choice\":\"auto\"", endpoint.Requests[1], StringComparison.Ordinal);
+        Assert.Contains("\"tool_choice\":\"none\"", endpoint.Requests[2], StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("length", "cut off at 16000 output tokens")]
+    [InlineData("content_filter", "empty answer, finish reason content_filter")]
+    public async Task Cut_off_or_filtered_answer_is_not_asked_again(string finish, string reason)
+    {
+        var endpoint = new FakeEndpoint((200, Answer(finish == "length" ? "{\"findings\":[{\"file\":" : "", finish: finish)));
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => Gateway(endpoint).RunAsync(ModelA, "s", "u", cancellationToken: TestContext.Current.CancellationToken));
+
+        Assert.Equal($"model model-a did not return a JSON object ({reason})", error.Message);
+        Assert.Single(endpoint.Requests);
+    }
+
+    [Fact]
+    public async Task Empty_answer_is_asked_again_without_an_empty_message()
+    {
+        var endpoint = new FakeEndpoint((200, Answer("")), (200, Answer("")));
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => Gateway(endpoint).RunAsync(ModelA, "s", "u", cancellationToken: TestContext.Current.CancellationToken));
+
+        Assert.EndsWith("(empty answer, finish reason stop)", error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"role\":\"assistant\"", endpoint.Requests[1], StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("I checked the files. {\"findings\":[]}")]
+    [InlineData("{\"findings\":[]}\nNothing else to report [see the rule].")]
+    [InlineData("Result:\n```json\n{\"findings\":[]}\n```\nDone.")]
+    [InlineData("Found: {\"findings\":[],\"note\":\"if (x) { return; } // } {\"}")]
+    public void One_object_in_text_is_found(string text) =>
+        Assert.Equal(0, ModelGateway.FindObject(text)!.Value.GetProperty("findings").GetArrayLength());
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("no object")]
+    [InlineData("[{\"findings\":[]}]")]
+    [InlineData("Here: [{\"findings\":[]}]")]
+    [InlineData("{\"findings\":[]} or {\"findings\":[1]}")]
+    [InlineData("{\"findings\":[{\"file\":\"a.cs\",\"line\":1}")]
+    public void No_several_or_broken_objects_are_not_guessed(string text) => Assert.Null(ModelGateway.FindObject(text));
 
     [Fact]
     public async Task Model_without_price_has_unknown_cost_and_missing_usage_is_flagged()
@@ -166,7 +226,35 @@ public sealed class ModelAccessTests : IDisposable
     }
 
     [Fact]
-    public async Task Tool_round_limit_stops_the_call()
+    public async Task At_the_limit_the_model_answers_with_what_it_has_read()
+    {
+        var endpoint = new FakeEndpoint((200, ToolAnswer("{\"path\":\"a\"}")), (200, ToolAnswer("{\"path\":\"b\"}")), (200, Answer("{\"findings\":[]}")));
+        var tool = new ReadFile();
+
+        var result = await Gateway(endpoint).RunAsync(ModelA, "s", "u", [tool], maxToolRounds: 2, cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.True(result.LimitReached);
+        Assert.Equal("b", tool.LastPath);
+        Assert.Equal(3, endpoint.Requests.Count);
+        Assert.Contains("[YAAR: 1 round left.", endpoint.Requests[1], StringComparison.Ordinal);
+        Assert.Contains("\"tool_choice\":\"none\"", endpoint.Requests[2], StringComparison.Ordinal);
+        Assert.Contains("No more files can be read.", endpoint.Requests[2], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Rounds_left_are_named_only_near_the_limit()
+    {
+        var endpoint = new FakeEndpoint([.. Enumerable.Repeat((200, ToolAnswer("{\"path\":\"a\"}")), 6), (200, Answer("{}"))]);
+
+        var result = await Gateway(endpoint).RunAsync(ModelA, "s", "u", [new ReadFile()], cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.False(result.LimitReached);
+        Assert.DoesNotContain("rounds left", endpoint.Requests[5], StringComparison.Ordinal);
+        Assert.Contains("[YAAR: 2 rounds left.", endpoint.Requests[6], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Tool_call_after_the_limit_fails_and_keeps_the_cost()
     {
         var endpoint = new FakeEndpoint((200, ToolAnswer("{\"path\":\"a\"}")), (200, ToolAnswer("{\"path\":\"b\"}")), (200, ToolAnswer("{\"path\":\"c\"}")));
 
@@ -174,6 +262,30 @@ public sealed class ModelAccessTests : IDisposable
             () => Gateway(endpoint).RunAsync(ModelA, "s", "u", [new ReadFile()], maxToolRounds: 2, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal("tool round limit reached", error.Message);
+        Assert.Equal((300L, 30L), (ModelSpend.Of(error)!.InputTokens, ModelSpend.Of(error)!.OutputTokens));
+    }
+
+    [Fact]
+    public async Task Endpoint_without_tool_choice_none_is_asked_the_usual_way()
+    {
+        var endpoint = new FakeEndpoint((200, ToolAnswer("{\"path\":\"a\"}")), (400, "tool_choice none is not supported"), (200, Answer("{}")));
+
+        var result = await Gateway(endpoint).RunAsync(ModelA, "s", "u", [new ReadFile()], maxToolRounds: 1, cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.True(result.LimitReached);
+        Assert.Contains("\"tool_choice\":\"auto\"", endpoint.Requests[2], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Endpoint_that_fails_after_some_rounds_keeps_their_cost_and_an_unreachable_one_has_none()
+    {
+        var late = await Assert.ThrowsAsync<ModelUnavailableException>(() => Gateway(new FakeEndpoint((200, ToolAnswer("{\"path\":\"a\"}")), (503, "down")))
+            .RunAsync(ModelA, "s", "u", [new ReadFile()], cancellationToken: TestContext.Current.CancellationToken));
+        var early = await Assert.ThrowsAsync<ModelUnavailableException>(() => Gateway(new FakeEndpoint((503, "down")))
+            .RunAsync(ModelA, "s", "u", cancellationToken: TestContext.Current.CancellationToken));
+
+        Assert.Equal(100, ModelSpend.Of(late)!.InputTokens);
+        Assert.Null(ModelSpend.Of(early));
     }
 
     [Fact]
@@ -310,7 +422,7 @@ public sealed class ModelAccessTests : IDisposable
     public async Task Failing_endpoint_falls_back_to_the_same_copilot_model()
     {
         var backend = new FakeBackend();
-        var endpoint = new FakeEndpoint((422, "budget exceeded"), (200, Answer("no json")));
+        var endpoint = new FakeEndpoint((422, "budget exceeded"), (200, Answer("no json")), (200, Answer("no json")));
         var gateway = new ModelGateway(Settings, Client(endpoint), Key)
         {
             Backend = backend,

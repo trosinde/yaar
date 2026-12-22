@@ -184,6 +184,10 @@ Rules: DEMO-001, DEMO-003, DEMO-004
 1 finding · 0.003 USD · saved …\reviews\…-pr42.json
 ```
 
+A second run at the same commit runs only rules without a result – new, changed or failed ones – and says how many it kept;
+`--all` runs every rule again. With `--rule <id>` the rule always runs. The numbers of the findings are those of the saved
+review, as `apply` and `show` use them.
+
 Which rules run: by default all rules in observe and released; `--rule DEMO-001` exactly this rule, whatever its
 status; `--category <name>`, `--status released|observe` and `--set <name>` narrow it and combine.
 

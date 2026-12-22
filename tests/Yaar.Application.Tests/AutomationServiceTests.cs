@@ -99,6 +99,28 @@ public sealed class AutomationServiceTests : IDisposable
         Assert.Single(files.Split('\n', StringSplitOptions.RemoveEmptyEntries));
     }
 
+    /// <summary>Change rerun-missing-rules: a rule that keeps failing does not cost money at every poll.</summary>
+    [Fact]
+    public void Automatic_runs_give_up_on_a_failing_rule_a_person_does_not()
+    {
+        _fixture.Azure.ModelAnswer = system => system.Contains("# Rule DEMO-003", StringComparison.Ordinal) ? "no object" : null;
+        AutomationResult Automatic() => Service().Run(_fixture.Project, Posting, new AutomationOptions(), cancel: TestContext.Current.CancellationToken);
+
+        for (var i = 0; i < 3; i++)
+        {
+            Assert.Equal(1, Automatic().Failed);
+        }
+
+        _fixture.Azure.Asked.Clear();
+        var fourth = Automatic();
+
+        Assert.Empty(_fixture.Azure.Asked);
+        Assert.Equal("unchanged, result kept · 1 rule failed 3 times, left out", Assert.Single(fourth.Lines).Result);
+        using var workflow = new ReviewWorkflow(_fixture.Environment(), _fixture.Project);
+        workflow.Run([Assert.Single(workflow.PullRequests()).PullRequest], new ReviewSelection(), onlyMissing: true, "0.0.0-test", cancel: TestContext.Current.CancellationToken);
+        Assert.NotEmpty(_fixture.Azure.Asked);
+    }
+
     [Fact]
     public void Released_only_runs_no_observe_rule()
     {

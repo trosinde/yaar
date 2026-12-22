@@ -21,9 +21,9 @@ public sealed class ReviewWorkflowTests : IDisposable
         Assert.False(pr.Reviewed);
         Assert.Equal(1, workflow.Estimate(ReviewFixture.DemoRule, 1).Rules);
 
-        var lines = workflow.Run([pr.PullRequest], ReviewFixture.DemoRule, skipUnchanged: true, "0.0.0-test", cancel: TestContext.Current.CancellationToken);
+        var lines = workflow.Run([pr.PullRequest], ReviewFixture.DemoRule, onlyMissing: true, "0.0.0-test", cancel: TestContext.Current.CancellationToken);
         Assert.Equal("1 findings", Assert.Single(lines).Result.Split(" · ")[0]);
-        var again = workflow.Run([pr.PullRequest], ReviewFixture.DemoRule, skipUnchanged: true, "0.0.0-test", cancel: TestContext.Current.CancellationToken);
+        var again = workflow.Run([pr.PullRequest], ReviewFixture.DemoRule, onlyMissing: true, "0.0.0-test", cancel: TestContext.Current.CancellationToken);
         Assert.True(Assert.Single(again).Skipped);
 
         var item = Assert.Single(workflow.Queue([42]));
@@ -42,6 +42,62 @@ public sealed class ReviewWorkflowTests : IDisposable
         Assert.DoesNotContain("swallowed", stored, StringComparison.Ordinal);
     }
 
+    /// <summary>Change rerun-missing-rules: a failed rule runs again, the other results and the decisions on them stay.</summary>
+    [Fact]
+    public void Rerun_takes_only_the_failed_rule_and_keeps_findings_and_decisions()
+    {
+        using var workflow = Workflow();
+        var pr = Assert.Single(workflow.PullRequests()).PullRequest;
+        _fixture.Azure.ModelAnswer = system => system.Contains("# Rule DEMO-003", StringComparison.Ordinal) ? "no object" : null;
+        var first = Assert.Single(workflow.Run([pr], new ReviewSelection(), onlyMissing: true, "0.0.0-test", cancel: TestContext.Current.CancellationToken));
+        Assert.True(first.Failed);
+        var item = Assert.Single(workflow.Queue([42]));
+        workflow.Decide(item, TriageDecision.Skip, "known");
+        Assert.Equal((2, 1, 1), Counts(workflow.EstimateMissing(new ReviewSelection(), [pr])));
+
+        _fixture.Azure.ModelAnswer = null;
+        _fixture.Azure.Asked.Clear();
+        var second = Assert.Single(workflow.Run([pr], new ReviewSelection(), onlyMissing: true, "0.0.0-test", cancel: TestContext.Current.CancellationToken));
+
+        Assert.All(_fixture.Azure.Asked, id => Assert.Equal("DEMO-003", id));
+        Assert.NotEmpty(_fixture.Azure.Asked);
+        Assert.Contains(" · 1 rule run, 1 kept", second.Result, StringComparison.Ordinal);
+        Assert.Equal(new[] { "DEMO-003" }, second.Rules);
+        Assert.Equal("DEMO-003", Assert.Single(workflow.Queue([42])).Finding.RuleId);
+        var saved = workflow.SavedReview(42)!;
+        Assert.Equal((2, 2, 0), (saved.Findings.Count, saved.Runs!.Count, saved.Errors.Count));
+        Assert.Equal((2, 0, 0), Counts(workflow.EstimateMissing(new ReviewSelection(), [pr])));
+        Assert.True(Assert.Single(workflow.Run([pr], new ReviewSelection(), onlyMissing: true, "0.0.0-test", cancel: TestContext.Current.CancellationToken)).Skipped);
+
+        // Records hold only what ran: two rules, then one.
+        var records = Directory.EnumerateFiles(Path.Join(_fixture.Root, "stats", "outbox"), "*.json", SearchOption.AllDirectories)
+            .Select(f => Yaar.Core.Stats.UsageRecord.Parse(File.ReadAllText(f), f).Rules.Count).Order();
+        Assert.Equal(new[] { 1, 2 }, records);
+
+        static (int, int, int) Counts(ReviewEstimate e) => (e.Rules, e.PullRequests, e.Calls);
+    }
+
+    [Fact]
+    public void Changed_rule_runs_again_a_changed_severity_does_not()
+    {
+        using var workflow = Workflow();
+        var pr = Assert.Single(workflow.PullRequests()).PullRequest;
+        workflow.Run([pr], new ReviewSelection(), onlyMissing: true, "0.0.0-test", cancel: TestContext.Current.CancellationToken);
+        _fixture.Azure.Asked.Clear();
+        var file = Path.Join(_fixture.Rules, "rules", "naming", "naming-guideline.md");
+        var text = File.ReadAllText(file);
+
+        File.WriteAllText(file, System.Text.RegularExpressions.Regex.Replace(text, "(?m)^severity: .*$", "severity: critical"));
+        Assert.True(Assert.Single(workflow.Run([pr], new ReviewSelection(), onlyMissing: true, "0.0.0-test", cancel: TestContext.Current.CancellationToken)).Skipped);
+        Assert.Empty(_fixture.Azure.Asked);
+
+        File.WriteAllText(file, text.Replace("## Instructions", "## Instructions\n\nLook at public names only.", StringComparison.Ordinal));
+        var line = Assert.Single(workflow.Run([pr], new ReviewSelection(), onlyMissing: true, "0.0.0-test", cancel: TestContext.Current.CancellationToken));
+
+        Assert.Equal(new[] { "DEMO-004" }, line.Rules);
+        Assert.All(_fixture.Azure.Asked, id => Assert.Equal("DEMO-004", id));
+    }
+
     [Fact]
     public void Run_end_collects_into_yaar_stats()
     {
@@ -50,7 +106,7 @@ public sealed class ReviewWorkflowTests : IDisposable
         var pr = Assert.Single(workflow.PullRequests()).PullRequest;
         Assert.Equal(new UsagePush(0, null), workflow.CollectUsage());
 
-        workflow.Run([pr], new ReviewSelection(), skipUnchanged: false, "0.0.0-test", cancel: TestContext.Current.CancellationToken);
+        workflow.Run([pr], new ReviewSelection(), onlyMissing: false, "0.0.0-test", cancel: TestContext.Current.CancellationToken);
         var usage = workflow.CollectUsage();
 
         Assert.Equal(new UsagePush(1, null), usage);
@@ -70,7 +126,7 @@ public sealed class ReviewWorkflowTests : IDisposable
         using var workflow = Workflow();
         var pr = Assert.Single(workflow.PullRequests()).PullRequest;
 
-        var line = Assert.Single(workflow.Run([pr], new ReviewSelection(), skipUnchanged: false, "0.0.0-test", cancel: TestContext.Current.CancellationToken));
+        var line = Assert.Single(workflow.Run([pr], new ReviewSelection(), onlyMissing: false, "0.0.0-test", cancel: TestContext.Current.CancellationToken));
         var usage = workflow.CollectUsage();
 
         Assert.False(line.Failed);
@@ -88,7 +144,7 @@ public sealed class ReviewWorkflowTests : IDisposable
         var pr = Assert.Single(workflow.PullRequests()).PullRequest;
         var steps = new Steps(null);
 
-        workflow.Run([pr], ReviewFixture.DemoRule, skipUnchanged: false, "0.0.0-test", cancel: TestContext.Current.CancellationToken, steps: steps);
+        workflow.Run([pr], ReviewFixture.DemoRule, onlyMissing: false, "0.0.0-test", cancel: TestContext.Current.CancellationToken, steps: steps);
 
         Assert.Equal(new[] { "#42 · reading the pull request …", "#42 · fetching the repository …", "#42 · 1 of 1 rules" }, steps.All.Select(s => s.Text));
         Assert.Equal(new[] { 0d, 0d, 1d }, steps.All.Select(s => s.Fraction));
@@ -120,7 +176,7 @@ public sealed class ReviewWorkflowTests : IDisposable
         });
 
         Assert.ThrowsAny<OperationCanceledException>(() =>
-            workflow.Run([pr], ReviewFixture.DemoRule, skipUnchanged: false, "0.0.0-test", cancel: cancel.Token, steps: steps));
+            workflow.Run([pr], ReviewFixture.DemoRule, onlyMissing: false, "0.0.0-test", cancel: cancel.Token, steps: steps));
 
         Assert.Null(workflow.SavedReview(42));
     }
@@ -141,7 +197,7 @@ public sealed class ReviewWorkflowTests : IDisposable
     {
         using var workflow = Workflow();
         var pr = Assert.Single(workflow.PullRequests()).PullRequest;
-        workflow.Run([pr], ReviewFixture.DemoRule, skipUnchanged: false, "0.0.0-test", cancel: TestContext.Current.CancellationToken);
+        workflow.Run([pr], ReviewFixture.DemoRule, onlyMissing: false, "0.0.0-test", cancel: TestContext.Current.CancellationToken);
         var item = Assert.Single(workflow.Queue([42]));
 
         Assert.StartsWith("DEMO-001: test case 'good: false positive in pull request 42", workflow.Decide(item, TriageDecision.Wrong, "Logged by the caller."), StringComparison.Ordinal);
@@ -160,7 +216,7 @@ public sealed class ReviewWorkflowTests : IDisposable
     {
         using var workflow = Workflow();
         var pr = Assert.Single(workflow.PullRequests()).PullRequest;
-        workflow.Run([pr], ReviewFixture.DemoRule, skipUnchanged: false, "0.0.0-test", cancel: TestContext.Current.CancellationToken);
+        workflow.Run([pr], ReviewFixture.DemoRule, onlyMissing: false, "0.0.0-test", cancel: TestContext.Current.CancellationToken);
 
         workflow.Missed(42, "DEMO-001", "src/Demo/OrderWorker.cs", 11, "The exception is swallowed:\n- no log\n- no rethrow");
 
@@ -179,7 +235,7 @@ public sealed class ReviewWorkflowTests : IDisposable
     {
         using var workflow = Workflow();
         var pr = Assert.Single(workflow.PullRequests()).PullRequest;
-        workflow.Run([pr], ReviewFixture.DemoRule, skipUnchanged: false, "0.0.0-test", cancel: TestContext.Current.CancellationToken);
+        workflow.Run([pr], ReviewFixture.DemoRule, onlyMissing: false, "0.0.0-test", cancel: TestContext.Current.CancellationToken);
         var item = Assert.Single(workflow.Queue([42]));
         workflow.Decide(item, TriageDecision.Skip, null);
         Assert.Empty(workflow.Queue([42]));
@@ -224,6 +280,9 @@ public sealed class ReviewWorkflowTests : IDisposable
         Assert.Equal(["With findings", "Failed", "Nothing found", "No matching file"], groups.Select(g => g.Name));
         Assert.Equal(new RuleInReview("DEMO-001", "2 findings"), Assert.Single(groups[0].Rules));
         Assert.Equal(new RuleInReview("DEMO-005", ""), Assert.Single(groups[1].Rules));
+        var limited = ReviewWorkflow.RuleGroups(review with { Runs = [.. review.Runs!.Select(r => r with { LimitReached = r.Outcome != RuleOutcome.NotApplicable })] });
+        Assert.Equal("2 findings · reading limit reached", Assert.Single(limited[0].Rules).Detail);
+        Assert.Equal("reading limit reached", Assert.Single(limited[2].Rules).Detail);
         Assert.Null(ReviewWorkflow.RulesInReview(review with { Runs = null }));
         Assert.Empty(ReviewWorkflow.RuleGroups(review with { Runs = [] }));
     }

@@ -82,6 +82,10 @@ with `error:`. The most common ones:
 | Message | Cause | Fix |
 |---|---|---|
 | `pull request … has no merge commits from Azure DevOps yet …` | Azure DevOps has not computed the merge yet, or there is a conflict | open the pull request in the browser, resolve a conflict, run again |
+| `… did not return a JSON object (… characters of text …)` | the model answered with text, also when asked once more; the rule checked nothing, its cost counts | run again; when it happens often with one rule, measure it with another model |
+| `… did not return a JSON object (cut off at … output tokens)` | the answer was too long | make the rule or its **Finding** section narrower |
+| `… did not return a JSON object (empty answer …)` | the model sent nothing; the finish reason says why, for example a content filter of the endpoint | run again, or use another model |
+| `tool round limit reached` | the model asked for more files although it was told to answer | name the files to read in the **Instructions** of the rule, or use another model |
 | `pull request changed since the review …` | new commits since the review; posting is refused | **Run again** |
 | `Usage statistics: not recorded, the rule folder has no remote 'origin' …` | the rule folder is not a clone of a shared rule repository | statistics need a shared rule repository; the review itself is fine |
 | `… push to yaar-stats failed …; … records stay in the outbox` | no write access to the rule repository, or no network | get write access, the next daily collection tries again |

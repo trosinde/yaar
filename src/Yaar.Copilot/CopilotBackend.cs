@@ -141,10 +141,26 @@ public sealed class CopilotBackend : IModelBackend, IAsyncDisposable
             Interlocked.Add(ref input, e.Data.InputTokens ?? 0);
             Interlocked.Add(ref output, e.Data.OutputTokens ?? 0);
         });
-        var reply = await session.SendAndWaitAsync(user + "\n\nAnswer with the JSON object only.", CallTimeout, cancellationToken)
-            .ConfigureAwait(false);
-        var raw = reply?.Data.Content ?? throw new InvalidOperationException($"model {model.Id} returned no message");
-        return new GatewayResult(ModelGateway.ParseJson(model.Id, raw), raw, input, output, model.Price?.Cost(input, output), !usageSeen, 1);
+        try
+        {
+            var reply = await session.SendAndWaitAsync(user + "\n\nAnswer with the JSON object only.", CallTimeout, cancellationToken)
+                .ConfigureAwait(false);
+            var raw = reply?.Data.Content ?? throw new InvalidOperationException($"model {model.Id} returned no message");
+            var rounds = 1;
+            if (ModelGateway.FindObject(raw) is null)
+            {
+                // Asked once more in the same session, as on the endpoint (change fix-lost-rule-answers, design D4).
+                reply = await session.SendAndWaitAsync(ModelGateway.OnlyTheObject, CallTimeout, cancellationToken).ConfigureAwait(false);
+                raw = reply?.Data.Content ?? "";
+                rounds++;
+            }
+
+            return new GatewayResult(ModelGateway.ParseJson(model.Id, raw), raw, input, output, model.Price?.Cost(input, output), !usageSeen, rounds);
+        }
+        catch (Exception ex) when (ModelSpend.Note(ex, input, output, model.Price?.Cost(input, output)))
+        {
+            throw;
+        }
     }
 
     public async Task<string?> ProbeAsync(ModelInfo model, CancellationToken cancellationToken = default)

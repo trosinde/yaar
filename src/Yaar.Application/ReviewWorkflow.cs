@@ -19,7 +19,14 @@ public sealed record PullRequestRow(PullRequestInfo PullRequest, ReviewResult? R
 public sealed record QueueItem(ReviewResult Review, ReviewFinding Finding, TriageState? State = null);
 
 /// <summary>Result of reviewing one pull request in a run.</summary>
-public sealed record ReviewRunLine(int PullRequest, string Title, string Result, bool Skipped, bool Failed);
+public sealed record ReviewRunLine(int PullRequest, string Title, string Result, bool Skipped, bool Failed)
+{
+    /// <summary>What this run cost, without the results it kept (change rerun-missing-rules).</summary>
+    public decimal CostUsd { get; init; }
+
+    /// <summary>The rules that ran.</summary>
+    public IReadOnlyList<string> Rules { get; init; } = [];
+}
 
 /// <summary>Step of a review run (change add-manager-progress-ring, design D2): <paramref name="Index"/> pull requests
 /// of <paramref name="Count"/> are done; <paramref name="Progress"/> is the progress of the current one (null while
@@ -47,7 +54,11 @@ public sealed record UsagePush(int Pushed, string? Problem)
 }
 
 /// <summary>The rules of a run and the most model calls.</summary>
-public sealed record ReviewEstimate(int Rules, int PullRequests, int Calls);
+public sealed record ReviewEstimate(int Rules, int PullRequests, int Calls)
+{
+    /// <summary>Pull requests left out, because every rule has a result (change rerun-missing-rules).</summary>
+    public int Unchanged { get; init; }
+}
 
 /// <summary>The review of the manager for one project (change add-manager-review, design D2): pull request rows, runs over
 /// several pull requests, the queue of undecided findings, decisions, excerpts, overview, missed problems.</summary>
@@ -121,7 +132,7 @@ public sealed class ReviewWorkflow : IDisposable
 
     /// <summary>The saved review of a pull request, or null.</summary>
     public ReviewResult? SavedReview(int pullRequest) =>
-        File.Exists(ReviewStore.PathOf(Reviews, _project.Repository, pullRequest)) ? _service.Load(pullRequest) : null;
+        _service.Saved(pullRequest);
 
     /// <summary>"Rules in this review: 1 with findings · 1 nothing found · 1 no matching file": the number of rules per
     /// outcome, in the order of <see cref="RuleGroups"/> (change change-finding-decision-area, D3); null for a review saved
@@ -160,8 +171,16 @@ public sealed class ReviewWorkflow : IDisposable
             _ => "No matching file",
         };
         return [.. runs.GroupBy(r => Order(r.Outcome)).OrderBy(g => g.Key)
-            .Select(g => new RuleGroup(Name(g.Key), [.. g.OrderBy(r => r.RuleId, StringComparer.Ordinal).Select(r => new RuleInReview(r.RuleId,
-                r.Outcome != RuleOutcome.Finding ? "" : r.Findings == 1 ? "1 finding" : string.Create(CultureInfo.InvariantCulture, $"{r.Findings} findings")))]))];
+            .Select(g => new RuleGroup(Name(g.Key), [.. g.OrderBy(r => r.RuleId, StringComparer.Ordinal).Select(r => new RuleInReview(r.RuleId, Detail(r)))]))];
+    }
+
+    /// <summary>Shown behind a rule whose model had to answer before it had read all it wanted (change fix-lost-rule-answers).</summary>
+    public const string AtLimit = "reading limit reached";
+
+    private static string Detail(RuleRun run)
+    {
+        var findings = run.Outcome != RuleOutcome.Finding ? "" : run.Findings == 1 ? "1 finding" : string.Create(CultureInfo.InvariantCulture, $"{run.Findings} findings");
+        return !run.LimitReached ? findings : findings.Length == 0 ? AtLimit : findings + " · " + AtLimit;
     }
 
     /// <summary>Every saved review of a pull request, one per source commit, oldest first (change add-report-fixed-before-merge).</summary>
@@ -170,16 +189,33 @@ public sealed class ReviewWorkflow : IDisposable
     /// <summary>Rules the selection takes and the most calls for <paramref name="pullRequests"/>.</summary>
     public ReviewEstimate Estimate(ReviewSelection selection, int pullRequests)
     {
-        ArgumentNullException.ThrowIfNull(selection);
-        var rules = Reviewer.Select(RuleLoader.Load(_project.Rules).Rules, selection.RuleId, selection.Set, selection.Category, selection.Status).Count;
+        var rules = Selected(selection).Count;
         return new ReviewEstimate(rules, pullRequests, rules * pullRequests);
     }
 
+    /// <summary>The most calls for <paramref name="pullRequests"/> when only the rules without a result run (change
+    /// rerun-missing-rules).</summary>
+    public ReviewEstimate EstimateMissing(ReviewSelection selection, IReadOnlyList<PullRequestInfo> pullRequests)
+    {
+        ArgumentNullException.ThrowIfNull(pullRequests);
+        var rules = Selected(selection);
+        var missing = pullRequests.Select(p => ReviewSchedule.Missing(SavedReview(p.Id), p, rules).Rules.Count).ToList();
+        return new ReviewEstimate(rules.Count, missing.Count(m => m > 0), missing.Sum()) { Unchanged = missing.Count(m => m == 0) };
+    }
+
+    private IReadOnlyList<Rule> Selected(ReviewSelection selection)
+    {
+        ArgumentNullException.ThrowIfNull(selection);
+        return Reviewer.Select(RuleLoader.Load(_project.Rules).Rules, selection.RuleId, selection.Set, selection.Category, selection.Status);
+    }
+
     /// <summary>Reviews the pull requests one after the other and saves each review; posts nothing. With
-    /// <paramref name="skipUnchanged"/> a pull request whose source commit is the one of its saved review is skipped.</summary>
+    /// <paramref name="onlyMissing"/> only the rules without a valid result for the commit run, and a pull request without such a
+    /// rule is skipped (change rerun-missing-rules). An <paramref name="automatic"/> run gives up on rules that keep failing.</summary>
     public IReadOnlyList<ReviewRunLine> Run(
-        IReadOnlyList<PullRequestInfo> pullRequests, ReviewSelection selection, bool skipUnchanged, string version,
-        Action<ReviewRunLine>? done = null, IProgress<ReviewStep>? steps = null, CancellationToken cancel = default)
+        IReadOnlyList<PullRequestInfo> pullRequests, ReviewSelection selection, bool onlyMissing, string version,
+        Action<ReviewRunLine>? done = null, IProgress<ReviewStep>? steps = null, bool automatic = false,
+        CancellationToken cancel = default)
     {
         ArgumentNullException.ThrowIfNull(pullRequests);
         var lines = new List<ReviewRunLine>();
@@ -188,27 +224,33 @@ public sealed class ReviewWorkflow : IDisposable
         {
             cancel.ThrowIfCancellationRequested();
             ReviewRunLine line;
-            if (skipUnchanged && ReviewSchedule.IsCurrent(SavedReview(pr.Id), pr))
+            try
             {
-                line = new ReviewRunLine(pr.Id, pr.Title, "unchanged, result kept", true, false);
-            }
-            else
-            {
-                try
+                if (onlyMissing && Unchanged(pr, selection, automatic) is { } kept)
+                {
+                    line = new ReviewRunLine(pr.Id, pr.Title, "unchanged, result kept" + kept.GivenUpNote, true, false);
+                }
+                else
                 {
                     steps?.Report(new ReviewStep(pr.Id, index, count, null));
                     var plan = _service.Plan(_project.Rules, pr.Id, selection);
+                    var missing = onlyMissing ? ReviewSchedule.Missing(SavedReview(pr.Id), plan.PullRequest, plan.Rules, automatic) : new MissingRules(plan.Rules, 0, 0);
+                    plan = plan with { Rules = missing.Rules };
                     var options = new ReviewRunOptions(Parallel: Math.Max(1, Parallel));
                     var id = pr.Id;
                     var result = _service.Run(plan, options, steps is null ? null : new StepReporter(p => steps.Report(new ReviewStep(id, index, count, p))), cancel);
                     cancel.ThrowIfCancellationRequested();
                     _service.Save(plan, result, options, version);
-                    line = new ReviewRunLine(pr.Id, pr.Title, Describe(result), false, result.Errors.Count > 0);
+                    line = new ReviewRunLine(pr.Id, pr.Title, Describe(result) + missing.Note, false, result.Errors.Count > 0)
+                    {
+                        CostUsd = ReviewCost.Priced(result),
+                        Rules = result.Rules,
+                    };
                 }
-                catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or IOException or ArgumentException)
-                {
-                    line = new ReviewRunLine(pr.Id, pr.Title, "error: " + ex.Message, false, true);
-                }
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or IOException or ArgumentException)
+            {
+                line = new ReviewRunLine(pr.Id, pr.Title, "error: " + ex.Message, false, true);
             }
 
             lines.Add(line);
@@ -216,6 +258,13 @@ public sealed class ReviewWorkflow : IDisposable
         }
 
         return lines;
+    }
+
+    /// <summary>What stays when no rule has to run on the pull request, else null.</summary>
+    private MissingRules? Unchanged(PullRequestInfo pr, ReviewSelection selection, bool automatic)
+    {
+        var saved = SavedReview(pr.Id);
+        return ReviewSchedule.IsCurrent(saved, pr) && ReviewSchedule.Missing(saved, pr, Selected(selection), automatic) is { Rules.Count: 0 } none ? none : null;
     }
 
     /// <summary>Pushes the usage records of this project's rule repository into its branch <c>yaar-stats</c>, as
@@ -523,5 +572,6 @@ public sealed class ReviewWorkflow : IDisposable
 /// <summary>The rules of a review with one outcome: "With findings", "Failed", "Nothing found" or "No matching file".</summary>
 public sealed record RuleGroup(string Name, IReadOnlyList<RuleInReview> Rules);
 
-/// <summary>A rule of a review; <paramref name="Detail"/> is "2 findings" for a rule with findings, else empty.</summary>
+/// <summary>A rule of a review; <paramref name="Detail"/> is "2 findings" for a rule with findings, and says
+/// when the reading limit was reached; else empty.</summary>
 public sealed record RuleInReview(string RuleId, string Detail);
