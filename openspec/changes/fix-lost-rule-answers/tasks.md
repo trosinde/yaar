@@ -13,7 +13,7 @@
       `CodeReferenceTests`: a failed rule has its tokens and cost; the message holds no text of the answer.
 - [x] 1.6 `LimitReached` up to the review, shown in manager, web client and command line (D6). Verify: `ReviewWorkflowTests` (both
       clients show the same list); a saved review without the field loads; `DesignGuidelineTests` green.
-- [x] 1.7 Docs: manual (what the two errors and the mark mean), `docs/architecture.md`, `docs/decisions.md` (next free number: at the limit the model
+- [x] 1.7 Docs: manual (what the two errors and the mark mean), `docs/model-access.md`, `docs/gym.md`, `docs/decisions.md` (next free number: at the limit the model
       answers with what it has read; one correction; a failed call counts its cost), roadmap row. Verify: `build/check-docs.py`, `ManualTests`.
 - [ ] 1.8 Owner repeats the review of a few pull requests with both errors. Verify: the rules have a result, or the message names the reason;
       compare the number of failed rules before and after.
