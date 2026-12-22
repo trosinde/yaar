@@ -99,6 +99,7 @@ Status 2026-12-17: changes 0–4 are merged. Changes 1, 3 and 4 wait for the own
 | 16q | `fix-lost-rule-answers` | A rule keeps its answer: at the reading limit the model answers with what it has read, an answer without a clean JSON object is asked for once more, the error names the reason, a failed call counts its cost | 16n | `ModelAccessTests`; owner repeats the review of pull requests that failed | in progress |
 | 16r | `rerun-missing-rules` | A review of the same commit runs only the rules without a valid result: new, changed or failed ones; the results are merged, kept ones cost nothing (decision 132) | 16q | `ReviewScheduleMissingTests`, `ReviewWorkflowTests`; owner repeats a review with failed rules | in progress |
 | 16s | `add-back-navigation` | Manager: one Back to the page shown before, with its name, instead of the fixed links "← To do" and "← Rules"; the page comes back as it was left; Alt+← and mouse button (decision 133) | – | `BackNavigationTests`, `ShellTests`, `DesignGuidelineTests`; owner checks it on Windows | planned |
+| 16t | `add-reference-links` | Every rule id and pull request number in the manager and in YAAR Web is a link; fixed check in the pipeline on source and rendered pages (decision 134) | 16s | `ReferenceLinkTests`, `DesignGuidelineTests`, `WebDesignTests`, `tools/Screenshots --check-links`, end-to-end tests; owner checks it on Windows | planned |
 
 ## Order from 2026-12-21 (owner)
 
