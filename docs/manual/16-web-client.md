@@ -226,8 +226,9 @@ their last review by severity, how many are decided, and "new commit since" when
 - **Today.** To do shows the admins of the project what its reviews cost today and how many model calls they made.
   Reviewers see no money.
 - **Scheduled reviews.** Under **Admin** › **Settings** › **New pull requests**, a project admin switches on "Review new
-  pull requests and new commits automatically" and sets how often YAAR looks. A pull request whose current commit was
-  reviewed already is skipped.
+  pull requests and new commits automatically" and sets how often YAAR looks. Only rules without a result
+  for the current commit run: all after a new commit, otherwise new, changed and failed ones. A rule that failed three times is
+  left out until it or the pull request changes; an admin can start the review by hand.
 - **Jobs.** Reviews run in the container, also when you close the browser: one after the other in each project, up to three
   projects at once, so a project whose server does not answer holds up no other. What waits goes on after a restart of the
   server; a job the server was stopped in is shown as failed, start it again. **Jobs** shows who or what started each one, its

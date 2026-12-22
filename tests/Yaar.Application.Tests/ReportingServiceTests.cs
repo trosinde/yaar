@@ -142,7 +142,7 @@ public sealed class ReportingServiceTests : IDisposable
         using (var workflow = new ReviewWorkflow(_fixture.Environment(), _fixture.Project))
         {
             var completed = workflow.Completed(December.Start).Select(p => p.PullRequest).ToList();
-            workflow.Run(completed, new ReviewSelection(), skipUnchanged: false, "0.0.0-test", cancel: TestContext.Current.CancellationToken);
+            workflow.Run(completed, new ReviewSelection(), onlyMissing: false, "0.0.0-test", cancel: TestContext.Current.CancellationToken);
         }
 
         var report = Service().Coverage(_fixture.Project, December, "[Demo]\\Architecture", Today);
@@ -193,7 +193,7 @@ public sealed class ReportingServiceTests : IDisposable
         using (var workflow = new ReviewWorkflow(_fixture.Environment(), _fixture.Project))
         {
             var pr = Assert.Single(workflow.PullRequests()).PullRequest;
-            workflow.Run([pr], new ReviewSelection(), skipUnchanged: false, "0.0.0-test", cancel: TestContext.Current.CancellationToken);
+            workflow.Run([pr], new ReviewSelection(), onlyMissing: false, "0.0.0-test", cancel: TestContext.Current.CancellationToken);
             foreach (var item in workflow.Queue([42]))
             {
                 workflow.Decide(item, TriageDecision.Post, null);

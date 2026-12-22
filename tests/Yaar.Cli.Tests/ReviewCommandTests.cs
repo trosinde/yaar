@@ -91,6 +91,30 @@ public sealed class ReviewCommandTests : IDisposable
         ["SYSTEM_PULLREQUEST_PULLREQUESTID"] = "42",
     };
 
+    /// <summary>Change rerun-missing-rules: at the same commit nothing runs twice, unless asked for; a single rule always runs.</summary>
+    [Fact]
+    public void Run_again_keeps_the_results_all_runs_everything_and_one_rule_always_runs()
+    {
+        UseKnownModelForDemo003();
+        Run("run", _rules, "--pr", "42");
+        var calls = _models.ChatModels.Count;
+
+        var (code, lines) = Run("run", _rules, "--pr", "42");
+        Assert.Equal(0, code);
+        Assert.Contains(lines, l => l.StartsWith("Unchanged: all ", StringComparison.Ordinal) && l.Contains("--all", StringComparison.Ordinal));
+        Assert.Equal(calls, _models.ChatModels.Count);
+
+        Run("run", _rules, "--pr", "42", "--all");
+        Assert.Equal(2 * calls, _models.ChatModels.Count);
+
+        var before = _models.ChatModels.Count;
+        Run("run", _rules, "--pr", "42", "--rule", "DEMO-001");
+        var (_, single) = Run("run", _rules, "--pr", "42", "--rule", "DEMO-001");
+        Assert.Equal(before + 2, _models.ChatModels.Count);
+        Assert.Contains(single, l => l.Contains("] DEMO-001 ", StringComparison.Ordinal));
+        Assert.DoesNotContain(single, l => l.Contains("] DEMO-004 ", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void Pipeline_check_runs_released_rules_posts_once_and_passes_below_major()
     {

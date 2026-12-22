@@ -125,6 +125,7 @@ answer YAAR checks without a model (`CodeReference`):
 If something is missing, the same model gets the change again with the list of gaps and sends only these findings once more
 (`RuleCall`, exactly one second call). Their number never changes: a correction with another number of findings, about another
 file or without improvement is ignored, and a failed second call costs no finding. Tokens, cost and time hold both calls.
+A failed run holds the tokens it used too.
 Gate 1 and gate 2 count as before, by file and line. The result file says `corrected` per run and `codeFound` per finding,
 never the code itself.
 

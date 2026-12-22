@@ -20,6 +20,8 @@ finding. Never posts on its own.
 3. **Pull requests.** `yaar review prs --project <name>`. Show the list; ask which pull request.
 4. **Run.** Ask: one rule (`--rule <id>`), a set (`--set <name>`) or the active rules (default). Say that it makes one
    model call per rule, a second one when a finding lacks its code line. Then `yaar review run --project <name> --pr <id> [--rule <id> | --set <name>]`.
+   Rules with a result for the current commit do not run again ("Kept: …"); add `--all` only when the user wants that. On
+   `Unchanged: …` go on with `yaar review show --project <name> --pr <id>`.
 5. **Go through the findings one by one.** For each: show it with file, line, quoted code, message and fix (say so when a note tells that no real line was quoted), look at the code if
    the user asks (`read` the file in the cache folder or the repository), and ask: post, false positive or skip.
 6. **Apply.** `yaar review apply --project <name> --pr <id> --finding <n>[,<n>]` for the approved ones.

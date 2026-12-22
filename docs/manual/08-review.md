@@ -44,18 +44,23 @@ DevOps.
 
 **Run review** chooses what to check:
 
-![The page Run review: category all categories, status observe + released, all 4 open pull requests into main, skip unchanged ones, at most 12 model calls; one line per pull request with its result](images/run-review.png)
+![The page Run review: category all categories, status observe + released, all 4 open pull requests into main, only rules without a result, at most 12 model calls; one line per pull request with its result](images/run-review.png)
 
 1. **Category** – all, or the rules of one category (folder of the rule repository).
 2. **Status** – observe + released, released only, or observe only.
-3. **Pull requests** – all open into the target branch, or the ones you selected. **Skip pull requests without a new
-   commit since their last review** keeps their saved results and costs nothing.
+3. **Pull requests** – all open into the target branch, or the ones you selected. **Only rules without a result for
+   the current commit** (on by default) runs what is missing: new rules, changed rules and rules that failed last time. The
+   other results stay, with your decisions, and cost nothing. After a new commit every rule runs again. Untick it to run all
+   rules again.
 
 Before you start, the page shows the most model calls it can take, without the second question for an
 [incomplete finding](#the-comment); a rule without a changed file it applies to costs
 nothing. **Start review** runs as a job: you can leave the page. Each pull request gets one line with its result –
-clean, the number of findings, or the error; the number of the pull request opens its findings. **Stop** ends the run;
+clean, the number of findings, or the error, and "3 rules run, 38 kept" when only some rules were missing; the number of the pull request opens its findings. **Stop** ends the run;
 reviews finished before stay saved. While the run goes on you can open other pages: a bar above them leads back.
+
+A rule counts as changed when its text, the files it applies to or its model changed. Another severity, level or status is
+taken over without a new run. A rule that is switched off, deleted or back in draft leaves the review with the next run.
 
 **Usage statistics** go to the rule repository right after the run: one push to the branch `yaar-stats` per run, so
 the costs in Reporting › Costs include it for the whole team. Without network or rights they stay on this computer and
@@ -114,7 +119,9 @@ request of the chosen finding:
 
 - **Rules in this review** counts what the rules of the review did – "1 with findings · 1 nothing found · 1 no matching
   file" –, so a rule that stayed silent is not mistaken for one that never ran. **Show** lists the rules in a panel at the
-  side, in the groups with findings, failed, nothing found and no matching file.
+  side, in the groups with findings, failed, nothing found and no matching file. **reading limit reached** behind a rule:
+  the model may read files in 8 rounds, then it has to answer with what it has read. Its findings are valid, but "nothing
+  found" may be incomplete.
 - **Report a missed problem …** opens a panel at the side ([below](#a-missed-problem)).
 
 | Key | Button | What happens |
