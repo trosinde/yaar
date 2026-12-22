@@ -271,13 +271,14 @@ public sealed class GymService(YaarEnvironment environment)
     /// Before, the rule gets its examples from the synthetic cases (decision 44): <c>released</c> needs a bad and a good
     /// one, <c>observe</c> takes them when they exist. Demoting needs none. When the release fails, the rule file is
     /// restored.</summary>
-    public ReleaseOutcome Release(string root, string ruleId, RuleStatus status, string? model, string? level, Severity? severity, bool commit)
+    public ReleaseOutcome Release(string root, string ruleId, RuleStatus status, string? model, string? level, Severity? severity, bool commit,
+        string? reason = null)
     {
         var rule = RuleLoader.Load(root).Rules.FirstOrDefault(r => r.Id == ruleId);
         var demote = status == RuleStatus.Draft || (rule?.Status == RuleStatus.Released && status == RuleStatus.Observe);
         if (rule is null || demote)
         {
-            return new GymRelease(_environment.Git).Release(root, ruleId, status, model, level, severity, commit);
+            return new GymRelease(_environment.Git).Release(root, ruleId, status, model, level, severity, commit, reason);
         }
 
         var file = Path.Join(root, rule.RelativePath);
@@ -291,7 +292,7 @@ public sealed class GymService(YaarEnvironment environment)
 
         try
         {
-            return new GymRelease(_environment.Git).Release(root, ruleId, status, model, level, severity, commit);
+            return new GymRelease(_environment.Git).Release(root, ruleId, status, model, level, severity, commit, reason);
         }
         catch
         {
