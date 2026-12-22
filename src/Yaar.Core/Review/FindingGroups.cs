@@ -156,9 +156,9 @@ public static partial class FindingGroups
         // A review of another computer may hold anything: unknown numbers and a finding in two groups are left out.
         foreach (var group in review.Groups ?? [])
         {
-            foreach (var part in group.Members.Where(n => byNumber.ContainsKey(n) && !followers.Contains(n) && !folded.ContainsKey(n)).Distinct().ToList().GroupBy(decision))
+            var free = group.Members.Where(n => byNumber.ContainsKey(n) && !followers.Contains(n) && !folded.ContainsKey(n)).Distinct().ToList();
+            foreach (var members in free.GroupBy(decision).Select(part => part.Select(n => byNumber[n]).ToList()))
             {
-                var members = part.Select(n => byNumber[n]).ToList();
                 folded[members[0].Number] = new FoldedFinding(members[0], members[1..], members.Count > 1 ? group.Cause : null);
                 followers.UnionWith(members.Skip(1).Select(m => m.Number));
             }
