@@ -98,6 +98,7 @@ Status 2026-12-17: changes 0–4 are merged. Changes 1, 3 and 4 wait for the own
 | 16p | `add-web-invitation` | YAAR Web: new users by invitation link (once, 48 hours, no e-mail) and choose their own password | 16o | `InvitationTests`, end-to-end test; owner invites a second person | planned |
 | 16q | `fix-lost-rule-answers` | A rule keeps its answer: at the reading limit the model answers with what it has read, an answer without a clean JSON object is asked for once more, the error names the reason, a failed call counts its cost | 16n | `ModelAccessTests`; owner repeats the review of pull requests that failed | in progress |
 | 16r | `rerun-missing-rules` | A review of the same commit runs only the rules without a valid result: new, changed or failed ones; the results are merged, kept ones cost nothing (decision 132) | 16q | `ReviewScheduleMissingTests`, `ReviewWorkflowTests`; owner repeats a review with failed rules | in progress |
+| 16s | `add-back-navigation` | Manager: one Back to the page shown before, with its name, instead of the fixed links "← To do" and "← Rules"; the page comes back as it was left; Alt+← and mouse button (decision 133) | – | `BackNavigationTests`, `ShellTests`, `DesignGuidelineTests`; owner checks it on Windows | planned |
 
 ## Order from 2026-12-21 (owner)
 
