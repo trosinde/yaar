@@ -94,6 +94,8 @@ Status 2026-12-17: changes 0–4 are merged. Changes 1, 3 and 4 wait for the own
 | 16l | `sharpen-rule-writing` | Skills, rule template, "Find candidates" and "Improve" follow the same best practices: right tool first, what the model sees, `Context` and `applies_to`, pull request case for rules that read files; new skill `yaar-rule-check` as entry and final check (decision 128) | 16k | tests with a fake model | done |
 | 16m | `add-demote-reason` | `--reason` for a rule that goes back to observe or draft: in the commit message; used by `yaar-rule-check` (decision 129) | 16l | `GymReleaseTests` | done |
 | 16n | `add-list-folder` | Read tool `list_folder`: a rule that names it lets the model see the names in a folder, for design documents whose names differ per folder; all other rules unchanged (decision 130) | 16l | `ListFolderToolTests`, `ReferenceContextTests`; owner measures a rule with it on a real pull request | in progress |
+| 16o | `add-web-public-address` | YAAR Web: one public address, asked at the first start and changeable later; certificate, signing request and webhook addresses use it | 13d | `PublicAddressTests`, `CertificateStoreTests`, end-to-end first start and certificate; owner changes the address of his server once | planned |
+| 16p | `add-web-invitation` | YAAR Web: new users by invitation link (once, 48 hours, no e-mail) and choose their own password | 16o | `InvitationTests`, end-to-end test; owner invites a second person | planned |
 
 ## Order from 2026-12-21 (owner)
 
