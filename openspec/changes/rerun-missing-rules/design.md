@@ -24,8 +24,10 @@ update would pay for every open pull request again. Their failed and absent rule
 - the others stay. Level, severity and status of their findings come from the rule as it is now;
 - results of rules that are gone, disabled or back in draft are removed, except of a rule this run named itself;
 - findings are numbered again. Decisions match by commit, rule, file, line and occurrence, not by number, and keep fitting;
-- when a rule that ran before fails now, its old findings go: they belong to an older version. The rule is listed as failed;
-- `CostUsd` is the sum over the runs. `Imported` is removed, because the review now holds own results and has to be shared again.
+- when a rule fails now but has a valid result of the same version (`--all`, a time-out), that result stays; a failure never costs a result. When its
+  result belongs to an older version, the old findings go and the rule is listed as failed;
+- `CostUsd` is the sum over the runs. `Imported` is removed, because the review now holds own results and has to be shared again;
+- `RuleRun.At` says when a rule ran here, so "Reviews today" does not count kept results of another day or another computer.
 
 A single-rule run (`--rule`) is merged the same way. Until now it replaced the whole saved review.
 
@@ -50,6 +52,8 @@ and do not count.
 | Pipeline check | all, as today |
 
 The webhook keeps answering by commit: it reports pull requests, not rules. Missing rules follow with the schedule.
+
+`yaar review run` prints the findings of the rules that ran with the numbers of the saved review, because `apply` uses these.
 
 The check box reads "Only rules without a result for the current commit"; the stored setting keeps its name. The estimate counts the missing
 rules per pull request. The line per pull request says `3 rules run, 38 kept · 0.120 USD`, or `unchanged, result kept` when nothing is missing.

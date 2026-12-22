@@ -226,11 +226,33 @@ internal static class ReviewCommand
 
         var run = new ReviewRunOptions(options.GetValueOrDefault("--models-file"), options.GetValueOrDefault("--cache"), parallel,
             options.GetValueOrDefault("--stats"));
+        // A single rule is run to see what it does now; otherwise only the rules without a result (change rerun-missing-rules).
+        var before = review.Saved(pr.Id);
+        var missing = selection.RuleId is not null || options.ContainsKey("--all")
+            ? new MissingRules(rules, 0, 0)
+            : ReviewSchedule.Missing(before, pr, rules);
+        if (missing.Rules.Count == 0)
+        {
+            output.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                $"Unchanged: all {missing.Kept} rules have a result for commit {pr.SourceCommit[..Math.Min(12, pr.SourceCommit.Length)]}. Run them again with --all; the findings: yaar review show --repo {repo} --pr {pr.Id}"));
+            return 0;
+        }
+
+        plan = plan with { Rules = missing.Rules };
         var result = review.Run(plan, run);
+        // Saved first: the numbers of the findings are those of the saved review, which "apply" uses.
+        var saved = review.Save(plan, result, run, SetupCommand.FullVersion);
+        var findings = saved.Review.Findings.Where(f => result.Rules.Contains(f.RuleId, StringComparer.Ordinal)).ToList();
 
         output.WriteLine("Rules: " + string.Join(", ", result.Rules)
             + (result.Skipped.Count > 0 ? " · skipped: " + string.Join(", ", result.Skipped) : ""));
-        foreach (var finding in result.Findings)
+        if (missing.Kept > 0)
+        {
+            output.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                $"Kept: {missing.Kept} rules with a result for this commit, {saved.Review.Findings.Count - findings.Count} findings. --all runs them again."));
+        }
+
+        foreach (var finding in findings)
         {
             output.WriteLine(Reviewer.Line(finding));
             if (finding.Code is { Length: > 0 } code)
@@ -259,7 +281,6 @@ internal static class ReviewCommand
             output.WriteLine("Note: " + ReviewWorkflow.AtLimit + ", the rule may not have seen everything: " + string.Join(", ", limited));
         }
 
-        var saved = review.Save(plan, result, run, SetupCommand.FullVersion);
         switch (saved.Usage)
         {
             case UsageRecording.SwitchedOff:
@@ -277,13 +298,13 @@ internal static class ReviewCommand
         }
 
         var cost = ReviewCost.Text(result);
-        output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{result.Findings.Count} findings · {cost} · saved {saved.File}"));
+        output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{findings.Count} findings · {cost} · saved {saved.File}"));
         if (rules.All(r => r.Status == RuleStatus.Draft))
         {
             output.WriteLine(string.Create(CultureInfo.InvariantCulture,
                 $"Rule improvement: nothing is posted. Next: yaar review show --repo {repo} --pr {pr.Id}  ·  false-positive --finding <n>  ·  missed --rule <id> --file <path> --line <n>"));
         }
-        else if (result.Findings.Count > 0)
+        else if (findings.Count > 0)
         {
             output.WriteLine(string.Create(CultureInfo.InvariantCulture,
                 $"Next: yaar review apply --repo {repo} --pr {pr.Id} --finding <n>[,<n>]  or  yaar review false-positive <rules> --repo {repo} --pr {pr.Id} --finding <n>"));

@@ -27,4 +27,14 @@ public sealed record RuleRun(
     /// <summary>The model had to answer before it had read all it wanted (change fix-lost-rule-answers): its findings are
     /// valid, but "nothing found" may be incomplete. False in reviews saved before.</summary>
     public bool LimitReached { get; init; }
+
+    /// <summary><see cref="Rule.Version"/> of the rule that ran (change rerun-missing-rules); null in reviews saved before.</summary>
+    public string? RuleVersion { get; init; }
+
+    /// <summary>Failed calls in a row that used tokens, with the same commit, rule text and model; automatic runs give up after
+    /// some.</summary>
+    public int Attempts { get; init; }
+
+    /// <summary>When the model was asked here; null when it was not, or not on this computer, and in reviews saved before.</summary>
+    public DateTimeOffset? At { get; init; }
 }

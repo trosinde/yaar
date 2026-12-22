@@ -3,7 +3,7 @@
 Once you trust your rules, reviews can run without a click. Everything here is in Settings › **Automation and
 posting** and Settings › **Notifications**, and is stored on your computer only.
 
-![Settings › Automation and posting: scheduled run on weekdays at 07:10 and 13:10, rules observe + released, budget per run 0.50 USD, skip pull requests without a new commit, model calls at the same time 4, look for new pull requests every 15 minutes, collect usage statistics daily at 18:00; posting per author with Allow, Ask and Block](images/settings-automation.png)
+![Settings › Automation and posting: scheduled run on weekdays at 07:10 and 13:10, rules observe + released, budget per run 0.50 USD, only rules without a result for the current commit, model calls at the same time 4, look for new pull requests every 15 minutes, collect usage statistics daily at 18:00; posting per author with Allow, Ask and Block](images/settings-automation.png)
 
 ## Scheduled run
 
@@ -12,9 +12,9 @@ posting** and Settings › **Notifications**, and is stored on your computer onl
 | **Review all open pull requests on weekdays at** | times such as `07:10, 13:10`. The manager puts one task per time into the Windows task scheduler, for your user, without admin rights; it runs also when the manager is closed. A running manager takes the run over |
 | **Rules** | observe + released, or released only |
 | **Budget per run (USD)** | once it is used, no further pull request starts; the rest waits for the next run (one pull request can go over it). Empty means no limit |
-| **Skip pull requests without a new commit** | their saved results stay; only new and changed pull requests cost model calls |
+| **Only rules without a result for the current commit** | saved results stay; only new commits and new, changed or failed rules cost model calls ([chapter 8](08-review.md#run-review)). A rule that failed three times at the same commit is left out until it or the pull request changes; a review you start yourself tries it again |
 | **Model calls at the same time (1–16)** | how many rules of one pull request, or calls of a measurement, run at once; for reviews by hand, automatic runs and the gym. Pull requests run one after the other. Lower it when the endpoint limits requests |
-| **Look for new pull requests every n minutes** | while the manager runs; the same run, so only new and changed pull requests cost |
+| **Look for new pull requests every n minutes** | while the manager runs; the same run, so only what is missing costs |
 | **Collect usage statistics into the rule repository daily at** | every review run already pushes its notes at its end; this daily collection only catches up what could not be pushed then, for example without network ([chapter 13](13-command-line.md#usage-statistics)) |
 
 **Save** applies the settings. **Pause automation** (also in the tray menu) stops all of it; the tray icon turns grey.

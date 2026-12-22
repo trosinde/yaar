@@ -49,7 +49,7 @@ internal static class CommandLine
                                  --from <local file> [--line <n>]
                 yaar review prs --repo <url> [--target-branch <b>]
                 yaar review run <root> --repo <url> --pr <id> [--rule <id> | [--category <name>] [--status observe|released]
-                                 [--set <name>]] [--models-file <file>]
+                                 [--set <name>] [--all]] [--models-file <file>]   (at the same commit only new, changed and failed rules; --all: every rule)
                 yaar review pipeline <root> [--repo <url>] [--pr <id>] [--category <name>] [--fail-on major|critical|minor|none] [--no-comments]
                 yaar review overview <root> --repo <url> --pr <id>[,<id>…] [--all] [--open]   (matrix of the saved reviews per category, no model call; also as HTML page)
                 yaar review overview <root> --repo <url> --open   (page of the last overview in the browser)
