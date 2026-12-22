@@ -1,0 +1,20 @@
+{
+  "rule": "ARCH-002",
+  "why": "The design document is not part of the change and its name differs per folder. The rule cannot name it, so the model has to list the folder.",
+  "inDiff": [
+    "ZERO"
+  ],
+  "notInDiff": [
+    "never writes to the scale"
+  ],
+  "listable": {
+    "src/Demo/Scales/docs": [
+      "design-ScaleReader.md"
+    ]
+  },
+  "readable": {
+    "src/Demo/Scales/docs/design-ScaleReader.md": [
+      "never writes to the scale"
+    ]
+  }
+}

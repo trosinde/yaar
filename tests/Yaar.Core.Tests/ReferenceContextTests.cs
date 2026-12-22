@@ -9,8 +9,8 @@ using Yaar.Core.Review;
 namespace Yaar.Core.Tests;
 
 /// <summary>Does the model get what a rule needs? (change add-reference-rules, decision 127) Every case in <c>demo/reference/cases</c> is a small
-/// pull request that runs through the real review: git, diff, <c>applies_to</c>, prompt and <c>read_file</c>. Only the model is a stand-in: it
-/// asks for the files the case names and finds nothing. How a real model judges is not tested here.</summary>
+/// pull request that runs through the real review: git, diff, <c>applies_to</c>, prompt and the read tools. Only the model is a stand-in: it
+/// asks for the folders and files the case names and finds nothing. How a real model judges is not tested here.</summary>
 public sealed class ReferenceContextTests : IDisposable
 {
     private static readonly JsonSerializerOptions _json = new(JsonSerializerDefaults.Web);
@@ -66,6 +66,25 @@ public sealed class ReferenceContextTests : IDisposable
     }
 
     [Fact]
+    public async Task Wrong_listing_is_reported()
+    {
+        const string folder = "src/Demo/Scales/docs";
+        var expected = Load("design-document-by-listing") with { Listable = new Dictionary<string, string[]> { [folder] = ["design-Other.md"] } };
+
+        Assert.Equal(new[] { $"list_folder {folder} does not return: design-Other.md" }, Problems(expected, await ReviewAsync("design-document-by-listing", expected)));
+    }
+
+    [Fact]
+    public async Task Rule_that_does_not_ask_for_it_cannot_list()
+    {
+        var expected = Load("extended-interface") with { Listable = new Dictionary<string, string[]> { ["src/Demo/Devices"] = ["IDeviceService.cs"] } };
+
+        var seen = await ReviewAsync("extended-interface", expected);
+
+        Assert.Equal("error: unknown tool 'list_folder'", seen.Listed["src/Demo/Devices"]);
+    }
+
+    [Fact]
     public void Every_reference_rule_loads_and_has_a_case()
     {
         var set = RuleLoader.Load(Repo.Demo("reference"));
@@ -96,6 +115,12 @@ public sealed class ReferenceContextTests : IDisposable
             problems.AddRange(texts.Where(t => !Has(content, t)).Select(t => $"read_file {path} does not return: {t}"));
         }
 
+        foreach (var (path, names) in expected.Listable ?? [])
+        {
+            var lines = seen.Listed.GetValueOrDefault(path, "").Split('\n');
+            problems.AddRange(names.Where(n => !lines.Contains(n, StringComparer.Ordinal)).Select(n => $"list_folder {path} does not return: {n}"));
+        }
+
         problems.AddRange(seen.Rule.Sections
             .Where(s => s.Key is not "Examples" && !Has(seen.Prompt, s.Value))
             .Select(s => $"section '{s.Key}' of the rule is missing in the prompt"));
@@ -124,7 +149,7 @@ public sealed class ReferenceContextTests : IDisposable
         var head = Commit(source, name, "after");
 
         var rule = RuleLoader.Load(Repo.Demo("reference")).Rules.Single(r => r.Id == expected.Rule);
-        using var endpoint = new ReadingEndpoint([.. (expected.Readable ?? []).Keys]);
+        using var endpoint = new ReadingEndpoint([.. (expected.Readable ?? []).Keys], [.. (expected.Listable ?? []).Keys]);
         using var http = new HttpClient(endpoint);
         var settings = new ModelSettings(new Uri("https://llm.example.local/v1/"), "YAAR_API_KEY", new Dictionary<string, ModelPrice>());
         var reviewer = new Reviewer(new ModelGateway(settings, http, "test-key"),
@@ -137,7 +162,7 @@ public sealed class ReferenceContextTests : IDisposable
 
         Assert.Empty(result.Errors);
         Assert.Empty(result.Skipped);
-        return new Seen(rule, endpoint.Prompt, endpoint.Diff, endpoint.Read);
+        return new Seen(rule, endpoint.Prompt, endpoint.Diff, endpoint.Read, endpoint.Listed);
     }
 
     private string Commit(string source, string name, string state)
@@ -156,20 +181,26 @@ public sealed class ReferenceContextTests : IDisposable
         return _git.Check(source, "rev-parse", "HEAD");
     }
 
-    /// <summary>File <c>case.json</c>: texts the diff must hold, must not hold, and that <c>read_file</c> must return per path.</summary>
-    private sealed record ContextCase(string Rule, string Why, string[]? InDiff, string[]? NotInDiff, Dictionary<string, string[]>? Readable);
+    /// <summary>File <c>case.json</c>: texts the diff must hold, must not hold, that <c>read_file</c> must return per path, and names
+    /// <c>list_folder</c> must return per folder.</summary>
+    private sealed record ContextCase(string Rule, string Why, string[]? InDiff, string[]? NotInDiff, Dictionary<string, string[]>? Readable,
+        Dictionary<string, string[]>? Listable = null);
 
     /// <summary>What reached the model.</summary>
-    private sealed record Seen(Rule Rule, string Prompt, string Diff, Dictionary<string, string> Read);
+    private sealed record Seen(Rule Rule, string Prompt, string Diff, Dictionary<string, string> Read, Dictionary<string, string> Listed);
 
-    /// <summary>Stand-in for the model: keeps the prompt, reads the given files in one round, then answers without findings.</summary>
-    private sealed class ReadingEndpoint(string[] paths) : HttpMessageHandler
+    /// <summary>Stand-in for the model: keeps the prompt, reads the given files and lists the given folders in one round, then answers without findings.</summary>
+    private sealed class ReadingEndpoint(string[] files, string[] folders) : HttpMessageHandler
     {
+        private readonly string[] _paths = [.. files, .. folders];
+
         public string Prompt { get; private set; } = "";
 
         public string Diff { get; private set; } = "";
 
         public Dictionary<string, string> Read { get; } = new(StringComparer.Ordinal);
+
+        public Dictionary<string, string> Listed { get; } = new(StringComparer.Ordinal);
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -179,19 +210,19 @@ public sealed class ReferenceContextTests : IDisposable
             var answers = messages.Where(m => m!["role"]!.GetValue<string>() == "tool").ToList();
             foreach (var answer in answers)
             {
-                Read[paths[int.Parse(answer!["tool_call_id"]!.GetValue<string>(), CultureInfo.InvariantCulture)]] =
-                    answer["content"]!.GetValue<string>();
+                var index = int.Parse(answer!["tool_call_id"]!.GetValue<string>(), CultureInfo.InvariantCulture);
+                (index < files.Length ? Read : Listed)[_paths[index]] = answer["content"]!.GetValue<string>();
             }
 
-            object message = paths.Length > 0 && answers.Count == 0
+            object message = _paths.Length > 0 && answers.Count == 0
                 ? new
                 {
                     role = "assistant",
-                    tool_calls = paths.Select((path, i) => new
+                    tool_calls = _paths.Select((path, i) => new
                     {
                         id = i.ToString(CultureInfo.InvariantCulture),
                         type = "function",
-                        function = new { name = "read_file", arguments = JsonSerializer.Serialize(new { path }) },
+                        function = new { name = i < files.Length ? "read_file" : "list_folder", arguments = JsonSerializer.Serialize(new { path }) },
                     }),
                 }
                 : new { role = "assistant", content = GymFakeEndpoint.NoFindings };

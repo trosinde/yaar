@@ -88,8 +88,8 @@ manager finds it. Step by step: [Installation and first start](docs/manual/03-in
 ## Rules: do's and don'ts
 
 A rule can only judge what the model has in front of it. That is the changed files that match `applies_to`, as a diff with
-three lines around each change. It can read a file when it knows the exact path; it cannot search, list folders or find
-callers.
+three lines around each change. It can read a file when it knows the exact path, and see the names in a folder
+when the rule asks for it with `list_folder`; it cannot search or find callers.
 
 ### First: is it a rule at all?
 
@@ -111,6 +111,7 @@ callers.
 | List the look-alikes that are fine under `Do not flag` | Trust the model to know your exceptions |
 | Put paths, a short table or terms the change does not show into `Context` | Links, wiki pages or half the architecture handbook – links are not opened, and too much context distracts |
 | Ask for the reading: "Read the whole file with read_file" | Expect the model to look around by itself |
+| File names that differ per folder: "Call list_folder on `docs` and read the files that start with `design`" | A list of file names in `Context` – it goes out of date |
 | Report a missing piece on the line that causes it, for example the new property without a migration | Report something that has no line |
 | Test rules that read files with a real pull request | Rely on synthetic cases only – there the file is missing or already in the diff |
 | Keep a new rule on observe until the team agrees with its findings | Enforce a personal preference |

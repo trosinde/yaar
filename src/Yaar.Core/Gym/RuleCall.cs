@@ -15,12 +15,15 @@ public static class RuleCall
 {
     /// <summary>Asks the model, checks the code reference of every finding and lets the model correct it once. The number
     /// of findings never changes by the correction: it makes findings clearer, it does not find or drop any.</summary>
+    /// <param name="list">Only for a rule that names the tool; null offers <paramref name="tool"/> alone.</param>
     public static async Task<RuleAnswer> AskAsync(
-        ModelGateway gateway, ModelInfo model, string system, string user, ReadFileTool tool, CancellationToken cancellationToken = default)
+        ModelGateway gateway, ModelInfo model, string system, string user, ReadFileTool tool, ListFolderTool? list = null,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(gateway);
         ArgumentNullException.ThrowIfNull(tool);
-        var first = await gateway.RunAsync(model, system, user, [tool], cancellationToken: cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<IReadTool> tools = list is null ? [tool] : [tool, list];
+        var first = await gateway.RunAsync(model, system, user, tools, cancellationToken: cancellationToken).ConfigureAwait(false);
         var findings = Findings.Parse(first.Json).Select(f => CodeReference.Check(f, tool.Content)).ToList();
         var open = Enumerable.Range(0, findings.Count).Where(i => findings[i].Missing.Count > 0).ToList();
         if (open.Count == 0)
@@ -31,7 +34,7 @@ public static class RuleCall
         GatewayResult second;
         try
         {
-            second = await gateway.RunAsync(model, system, user + "\n" + Request([.. open.Select(i => findings[i])]), [tool],
+            second = await gateway.RunAsync(model, system, user + "\n" + Request([.. open.Select(i => findings[i])]), tools,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when ((GymMeasure.IsUnavailable(ex) || ex is InvalidOperationException) && !cancellationToken.IsCancellationRequested)

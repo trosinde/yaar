@@ -140,7 +140,9 @@ public sealed class Reviewer(ModelGateway gateway, RepoCache cache, GitRunner gi
         var baseCommit = git.Check(repository, "merge-base", pr.TargetCommit, pr.SourceCommit);
         var changed = git.Check(repository, "diff", "--name-only", "--no-renames", baseCommit, pr.SourceCommit)
             .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        var tool = new ReadFileTool(new CommitFiles(git, repository, pr.SourceCommit).Read);
+        var commitFiles = new CommitFiles(git, repository, pr.SourceCommit);
+        var tool = new ReadFileTool(commitFiles.Read);
+        var list = new ListFolderTool(commitFiles.List);
 
         var change = new ChangeDiff(git, repository, baseCommit, pr.SourceCommit);
         var skipped = new List<string>();
@@ -194,7 +196,7 @@ public sealed class Reviewer(ModelGateway gateway, RepoCache cache, GitRunner gi
             try
             {
                 var answer = await RuleCall.AskAsync(gateway, models[rule.Id], GymMeasure.SystemPrompt(rule), GymMeasure.UserPrompt(diff),
-                    tool, cancellationToken).ConfigureAwait(false);
+                    tool, GymMeasure.UsesListFolder(rule) ? list : null, cancellationToken).ConfigureAwait(false);
                 var parsed = answer.Findings;
                 lock (raw)
                 {

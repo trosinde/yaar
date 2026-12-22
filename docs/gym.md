@@ -107,7 +107,9 @@ Unknown fields and text between the fields are ignored. Example: `demo/evaluatio
 ## What the model gets
 
 The rule (all sections) and the findings format as system prompt, the change as a unified diff (dry run: every file as
-a new file; pull request: `git diff base head`, limited to `applies_to`), and the read tool `read_file`. The answer
+a new file; pull request: `git diff base head`, limited to `applies_to`), and the read tool `read_file`.
+A rule whose text names `list_folder` also gets this tool: the names directly in one folder of the commit, at most 200 (a synthetic case lists
+only its own files). For all other rules prompt and tools are the same with and without it. The answer
 must be `{"findings":[{"file":…,"line":…,"code":…,"message":…,"fix":…}]}`.
 
 ### Reference to the code

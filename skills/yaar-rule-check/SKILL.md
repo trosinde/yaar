@@ -57,11 +57,14 @@ most **weak**.
    says itself that it bridges the time until that tool exists – then it is weak.
 2. **One concern.** `Fail when` describes one problem, not several joined by "and". No other rule finds the same.
 3. **The model sees it.** It gets the changed files that match `applies_to` as a diff with three lines around each change. It reads
-   other files only with their exact path, 400 lines per call, at most 8 rounds; it cannot search, list folders or find callers. Go through
+   other files only with their exact path, 400 lines per call, at most 8 rounds; the names in a folder only when the rule names
+   list_folder; it cannot search or find callers. Go through
    `Fail when` point by point: can it be decided from that? "Not used anywhere", "all callers", "consistent with the rest of the code"
    cannot.
 4. **Reading is said out loud.** A rule that needs more than the changed lines says which file to read with read_file and
-   what to compare with what. A search upwards for a file has a fixed file name and a limit of steps.
+   what to compare with what. A search upwards for a file has a fixed file name, or
+   lists the folder with list_folder and says which names count, and has a limit of steps. A list of file names under `Context` that
+   list_folder could give is weak: it goes out of date.
 5. **`applies_to`.** Only the files that matter; both sides when two files must fit together. Missing or `**/*` needs a reason.
 6. **`Fail when`.** Each point leads to one line, and two reviewers would agree. "Clean", "good" or "appropriate" without a
    criterion is weak.

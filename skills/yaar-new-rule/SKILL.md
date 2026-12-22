@@ -30,15 +30,18 @@ A new rule follows the rule repository's own template and category instructions 
      there is one, propose to improve it (`yaar-gym-improve`) or to add a case, and stop for the user's choice.
 3. **What does the model have to see?** It gets the changed files that match `applies_to` as a diff with three lines
    around each change. It can read further files with `read_file` when it knows the exact path – at most 400 lines per call and
-   8 rounds of calls. It cannot search, list folders or find callers. Say which case applies:
+   8 rounds of calls. When the rule names `list_folder`, it can also see the names in one folder (not recursive, at most 200 entries). It
+   cannot search file contents or find callers. Say which case applies:
    - **in the diff** – nothing more to do;
    - **in a file with a known path** – choose the cheapest way that works, in this order: (1) widen `applies_to` when both
      sides are changed together; (2) put a short, stable fact into `## Context`; (3) name the file to read in
      `## Instructions`; (4) have the team keep an overview file in the code repository (for example `docs/building-blocks.md`,
      or a draw.io diagram as PNG with its copy included) and let the rule read that;
    - **only by searching the whole code** – no rule can do that; go back to step 2 and propose the better tool.
-   For documentation next to the code the rule needs a fixed file name: "For each changed file read `docs/README.md` in
-   the same folder; if it is missing, try one folder up, at most three times." Say the risk: every miss is
+   For documentation next to the code: with a fixed file name, "For each changed file read `docs/README.md` in
+   the same folder; if it is missing, try one folder up, at most three times." When the name differs per folder, "Call `list_folder` on
+   `docs` in the same folder and read the files whose names start with `design`; if there is no such folder, try one folder up, at most
+   three times." – never a list of file names in `## Context`, it goes out of date. Say the risk: every listing and every miss is
    another round, and after 8 rounds the rule ends with an error.
 4. **Read the templates.** Read `templates/rule.md` (or the one template file in `templates/`) and
    `templates/categories.md`. If either is missing or `yaar rules template --project <name>` says the template would be
