@@ -173,18 +173,15 @@ public sealed class FindingDecisions
                 }
             }
 
-            foreach (var member in members)
+            foreach (var (member, earlier) in members.Select(m => (m.Finding, StateOf(m.Finding.Number)?.Latest)).Where(m => m.Latest is not null && m.Latest.Decision != decision))
             {
-                if (StateOf(member.Finding.Number) is { } known && known.Latest.Decision != decision)
+                // One comment speaks for the whole group: it is withdrawn once.
+                undone.Add(earlier!.Decision == TriageDecision.Post && comments.Count == 0 && members.Count == 1 && InGroup(review, member)
+                    ? "The comment of the group still names this place."
+                    : Undo(review, member, earlier, comments, reason));
+                if (earlier.Decision == TriageDecision.Post)
                 {
-                    // One comment speaks for the whole group: it is withdrawn once.
-                    undone.Add(known.Latest.Decision == TriageDecision.Post && comments.Count == 0 && members.Count == 1 && InGroup(review, member.Finding)
-                        ? "The comment of the group still names this place."
-                        : Undo(review, member.Finding, known.Latest, comments, reason));
-                    if (known.Latest.Decision == TriageDecision.Post)
-                    {
-                        comments = [];
-                    }
+                    comments = [];
                 }
             }
 

@@ -754,14 +754,11 @@ public sealed class ProjectWorkspace
     public string GroupSaved(string version, Action<string>? step = null, CancellationToken cancel = default)
     {
         WriteModels();
-        var done = new List<ReviewResult>();
-        foreach (var repository in _settings.CodeRepositories)
+        return FindingGroupService.Summary([.. _settings.CodeRepositories.SelectMany(repository =>
         {
             using var review = new ReviewService(_environment, repository);
-            done.AddRange(review.GroupSaved(RulesFolder, review.Ungrouped(RulesFolder, null, ModelsFile).PullRequests, new ReviewRunOptions(ModelsFile), version, step, cancel));
-        }
-
-        return FindingGroupService.Summary(done);
+            return review.GroupSaved(RulesFolder, review.Ungrouped(RulesFolder, null, ModelsFile).PullRequests, new ReviewRunOptions(ModelsFile), version, step, cancel);
+        })]);
     }
 
     /// <summary>What measuring <paramref name="ruleIds"/> in the gym may cost (change add-web-cost-estimate): cases × gym

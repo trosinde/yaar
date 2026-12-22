@@ -272,7 +272,7 @@ internal sealed class ReviewFixture : IDisposable
         {
             if (request.Method == HttpMethod.Get)
             {
-                return new JsonObject { ["value"] = new JsonArray([.. comments.Select(c => (JsonNode)c.DeepClone())]) }.ToJsonString();
+                return new JsonObject { ["value"] = new JsonArray([.. comments.Select(c => c.DeepClone())]) }.ToJsonString();
             }
 
             if (path.EndsWith("/threads", StringComparison.Ordinal))

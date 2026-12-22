@@ -333,13 +333,8 @@ public static partial class TriageMatch
             var seen = new HashSet<(string Rule, TriageDecision Decision, string Person)>();
             foreach (var number in group.Members.Where(rules.ContainsKey))
             {
-                foreach (var entry in assigned.GetValueOrDefault(number, []))
-                {
-                    if (!seen.Add((rules[number], entry.Decision, (entry.ById ?? entry.By ?? "").ToUpperInvariant())))
-                    {
-                        repeated.Add(entry);
-                    }
-                }
+                repeated.UnionWith(assigned.GetValueOrDefault(number, [])
+                    .Where(entry => !seen.Add((rules[number], entry.Decision, (entry.ById ?? entry.By ?? "").ToUpperInvariant()))));
             }
         }
 
