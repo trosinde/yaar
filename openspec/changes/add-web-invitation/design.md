@@ -41,6 +41,8 @@ passwords (the one-time password stays for that); single sign-on.
 - **D10 No public address set**: the link uses the browser's address with the hint "Public address is not set. The link uses the
   address you have open." and, for server admins, the way to Admin › Server. For `localhost` the hint "This address works only
   on this computer."
+- **D11 Preselected.** "Invitation link" is preselected, "One-time password" takes an extra click: with the link nobody but the
+  person ever knows the password, and no passwords are sent around. Owner, 2026-12-22.
 
 ## Risks / Trade-offs
 - [Whoever has the link first gets the account] → once, 48 hours, state in the list, withdraw; a second click by the right

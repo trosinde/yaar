@@ -1,7 +1,8 @@
 ## ADDED Requirements
 
 ### Requirement: Invitation link
-An admin who adds a user SHALL be able to choose "Invitation link" instead of "One-time password". YAAR Web SHALL then create
+An admin who adds a user SHALL be able to choose "Invitation link" or "One-time password"; "Invitation link"
+SHALL be preselected. With it, YAAR Web SHALL create
 the account with its rights and without a password and show a link of the form `<public address>/invite/<token>` to copy. The
 link SHALL work once and for 48 hours. YAAR Web SHALL NOT send it.
 
