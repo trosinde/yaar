@@ -36,7 +36,31 @@ pull requests of another period.
 
 #### Scenario: Remark where nobody commented
 - **WHEN** the review reports something at a place without a comment of a trusted reviewer
-- **THEN** it is counted as "other remarks", not as an error and not as a hit
+- **THEN** it is counted as "unchecked", not as an error and not as a hit
+
+#### Scenario: Sample of unchecked findings
+- **WHEN** the run is scored
+- **THEN** 20 unchecked findings are written for a trusted person to mark as justified, wrong or does not matter, and the report gives the shares
+
+#### Scenario: One evidence or several
+- **WHEN** the report gives hits and the marked sample
+- **THEN** it gives them also for findings that rest on an entry with one evidence and with several, in the component of the evidence and outside it
+
+#### Scenario: Two entries contradict each other
+- **WHEN** two entries marked as contradicting both fit a place
+- **THEN** the finding offers both ways as alternatives with their evidence and asks for nothing
+
+### Requirement: Only what a trusted person wrote is evidence
+The spike SHALL take knowledge only from threads opened by the chosen reviewers whose comment led to the rework asked for. A thread of YAAR and a
+rework that followed a comment of YAAR SHALL NOT become or confirm an entry.
+
+#### Scenario: Comment of YAAR
+- **WHEN** a completed pull request holds a thread posted by YAAR and the code was changed after it
+- **THEN** no entry is written or confirmed from it
+
+#### Scenario: Entered as reviewer only
+- **WHEN** a chosen person is a reviewer of a pull request but opened no thread
+- **THEN** the pull request gives no knowledge
 
 ### Requirement: The spike reports the cost of both steps
 The spike SHALL record input tokens, output tokens and cost of every model call and SHALL report them for capture and for replay per pull request,

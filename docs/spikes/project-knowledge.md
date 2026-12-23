@@ -20,16 +20,10 @@ Stop after every task that says "owner" and wait for my answer. Before a step th
 Commit and push to this branch only the program under spikes/project-knowledge and, at the end, the numbers in this file.
 ```
 
-## Thresholds, written before replay runs
+## No threshold beforehand
 
-Proposal of the plan: hits of "before" at least twice the hits of "none" in the second half, and fewer additional other remarks than
-additional hits. The owner's own numbers:
-
-| Threshold | Value |
-|---|---|
-| Hits "before" against hits "none" | open |
-| Additional other remarks against additional hits | open |
-| Highest acceptable cost per extra hit, USD | open |
+Owner, 23.12.2026: the spike shows the numbers, each next to the run without knowledge; what a sensible threshold is, the owner decides when he
+has seen them (design D11).
 
 ## Questions
 
@@ -43,12 +37,14 @@ additional hits. The owner's own numbers:
 | 6 | How often did capture confirm, replace or contradict an entry instead of writing a new one? | open |
 | 7 | Hits without knowledge, with all knowledge, with the knowledge from before – all pull requests and second half? | open |
 | 8 | Hits without and with knowledge on pull requests of another period? | open |
-| 9 | Other remarks per run, and the share the owner called wrong in the sample? | open |
+| 9 | Unchecked findings per run, and the shares a trusted person called justified, wrong, does not matter in the sample of 20? | open |
 | 10 | Did the judge model agree with the owner on what a hit is (sample of 20)? | open |
 | 11 | What does capture cost per pull request, on average and in sum, and per new entry? | open |
 | 12 | What does a review cost without and with knowledge, per pull request, on average and in sum? | open |
 | 13 | What does an extra hit cost? | open |
 | 14 | After how many pull requests did new entries become rare? | open |
+| 15 | Do wrong findings come mostly from entries with one evidence, and from outside the component of that evidence? | open |
+| 16 | How often did two contradicting entries fit one place, so that alternatives were offered? | open |
 
 ## Numbers
 
@@ -63,7 +59,7 @@ Filled from `report-public.md`. Model ids as the price list names them.
 
 ### Replay
 
-| Run | Pull requests | Target places | Hits | Partly | Other remarks | Input tokens | Output tokens | USD | Per pull request, USD |
+| Run | Pull requests | Target places | Hits | Partly | Unchecked | Input tokens | Output tokens | USD | Per pull request, USD |
 |---|---|---|---|---|---|---|---|---|---|
 | none | open | open | open | open | open | open | open | open | open |
 | all | open | open | open | open | open | open | open | open | open |
@@ -71,6 +67,15 @@ Filled from `report-public.md`. Model ids as the price list names them.
 | before, second half | open | open | open | open | open | open | open | open | open |
 | other period, none | open | open | open | open | open | open | open | open | open |
 | other period, all | open | open | open | open | open | open | open | open | open |
+
+### One evidence or several (run "before")
+
+| Entry the finding rests on | Findings | Hits | In the sample: justified | wrong | does not matter |
+|---|---|---|---|---|---|
+| one evidence, same component | open | open | open | open | open |
+| one evidence, other component | open | open | open | open | open |
+| several evidence | open | open | open | open | open |
+| no entry | open | open | open | open | open |
 
 ### Cost of measuring (would not exist in operation)
 
@@ -81,6 +86,6 @@ Filled from `report-public.md`. Model ids as the price list names them.
 
 ## Result
 
-Go or no-go by design D11: open.
+Go or no-go, decided by the owner from the numbers (design D11): open.
 
 Decision text for `docs/decisions.md`: open.

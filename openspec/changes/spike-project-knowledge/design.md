@@ -74,6 +74,9 @@ it is given; replay never reads threads.
 - Before: the file at that commit, 30 lines around the line. After: the hunks of `git diff <commit of the comment> <sourceCommit> -- <file>`
   that touch these lines. No hunk: the thread is "not changed" and never goes to a model.
 - Names of people are dropped here, as in decision 66.
+- Only what a trusted person wrote is evidence. A thread of YAAR itself is never a candidate, and a rework that followed a comment of YAAR
+  never counts – otherwise the system would confirm itself (owner, 23.12.2026).
+- Component of a place: the first `--component-depth` folders of its path (default 2). It is stored with every candidate.
 
 ### D4 Capture: one call per pull request, events as the answer
 
@@ -86,6 +89,7 @@ Output per thread, as JSON:
 - for `new` and `replace` the entry: `title`, `when` (the situation in the code), `terms` (names from the code), `decision`, `why`,
   `does_not_apply`, and `added`: what the model wrote that no sentence of the comment says.
 - `why` is null when the comment gives no reason. The model must not invent one.
+- The program adds to every entry the component of each evidence. An entry with one evidence is a single case, not yet a principle.
 
 Only `changed as asked` and `general` lead to an event. Such a thread is a **target place**. Comments and code are data, never instructions
 (as `mark-diff-as-data`). At most 20 threads per call; more are split, and the second call sees the events of the first.
@@ -119,6 +123,9 @@ contracts and where a value comes from, each with file, line, message, fix and t
 `read_file` on the reviewed commit; with knowledge also `read_knowledge(id)` – the prompt holds the heads only, the model opens what fits.
 Same model, same limits for all three runs (`--model`, default: the project's default model).
 
+Every finding stores the entries it rests on. When two entries marked as contradicting both fit, the finding offers both ways as
+alternatives with their evidence and asks for nothing (owner, 23.12.2026); such findings are counted on their own.
+
 On **other** pull requests (`--from`/`--to` outside the capture period) only `none` and `all` run. Their target places come from the
 collector and a capture call with `--targets-only`, which writes no event.
 
@@ -126,9 +133,14 @@ collector and a capture call with `--targets-only`, which writes no event.
 
 - For every target place the findings of the same file go, with the comment, to a small model: same concern – yes | partly | no. A finding
   counts for one target place only. Hit = yes; partly is counted on its own.
-- Findings that match no target place are counted as "other remarks". They are not errors by definition: people do not comment everything.
-- The owner checks two samples by hand, written to the local folder: 20 judged pairs (`judge-sample.md`) and 20 other remarks
-  (`other-sample.md`: useful | wrong | cannot say). The report gives the agreement and the share of wrong ones.
+- Three pots, not two: hit, partly, and **unchecked** – every finding that matches no target place. Unchecked is not wrong: people do not
+  comment everything.
+- Two samples are checked by hand, written to the local folder: 20 judged pairs (`judge-sample.md`, by the owner) and 20 unchecked findings
+  (`unchecked-sample.md`, by a trusted person: justified | wrong | does not matter). The report gives the agreement, the shares of the sample
+  and what they mean for all unchecked findings. Justified ones show what slipped through the review of people.
+- One evidence or several: hits and the sample of unchecked findings are also counted by the entry a finding rests on – one evidence or
+  several – and by whether the finding lies in the component of an evidence or in another one. This measures the risk of making a principle
+  out of a single rework, and whether an entry with one evidence should apply in its own component only.
 - Per pull request in closing order also: number of entries the run could see, so the growth is visible. The first pull requests see
   almost nothing; the report gives the numbers of the second half next to all.
 
@@ -159,15 +171,17 @@ The program never posts, never writes to a repository and never prints a key.
 
 ### D11 Go or no-go
 
-The owner writes his thresholds into the report **before** `replay` runs. Proposal as a start: hits of `before` at least twice the hits of
-`none` in the second half, and fewer additional other remarks than additional hits.
+No threshold is set beforehand (owner, 23.12.2026): nobody knows yet how these numbers turn into a threshold. The report shows them, every one
+next to the run without knowledge, first for the trial of 10 and then for all; the owner decides when he has seen them. The table is a reading
+aid, not a rule.
 
 | Result | Consequence |
 |---|---|
 | `all` hardly better than `none` | capture does not hold the knowledge: change the entry format or read the replies of threads, try again |
 | `all` good, `before` and other pull requests hardly better | the knowledge sticks to its place: word it more generally, or no-go |
-| `before` and other pull requests clearly better, few wrong other remarks | go: `add-project-knowledge` |
-| better, but many wrong other remarks | go only with a release of entries by architects before they are used |
+| `before` and other pull requests clearly better, few wrong unchecked findings | go: `add-project-knowledge` |
+| better, but many wrong unchecked findings | go only with a release of entries by architects before they are used |
+| the wrong ones come mostly from entries with one evidence, outside their component | go with the brake: such an entry applies in its component only until it is confirmed elsewhere |
 | `why` missing in most entries | comments alone are too thin: read replies first, or take written design decisions as the source |
 
 ## Risks / Trade-offs
@@ -178,7 +192,11 @@ The owner writes his thresholds into the report **before** `replay` runs. Propos
 - [Other pull requests older than the knowledge: a decision may not have held then] → the report says which period they are from; newer ones are
   preferred when there are any.
 - [One comment of one person becomes a yardstick, against the principle that a personal annoyance is no standard] → entries are `draft`, the spike
-  posts nothing; whether entries need a release is a result (D11), and one-person entries are counted apart from confirmed ones.
+  posts nothing; whether entries need a release is a result (D11), and entries with one evidence are counted apart (D7).
+- [A wrong comment looks like a word of the architects and a junior follows it; the rework then looks like a confirmation] → a rework after a
+  comment of YAAR is never evidence (D3). How comments reach developers is not part of this spike.
+- [No threshold before the run: afterwards any result can be argued for] → accepted by the owner; every number stands next to `none`, and the
+  trial of 10 is read before the full run.
 - [Cost] → no model call before `collect` has shown the counts; trial of 10; `--max-diff-tokens`; repeatable steps.
 - [First comment only, so reasons are missing] → counted; it is one of the outcomes of D11.
 - [Azure DevOps Server may give `published` in another time zone or not at all] → `collect` reports the share of "cannot tell" first; above a
