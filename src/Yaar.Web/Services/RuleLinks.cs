@@ -1,11 +1,10 @@
-using Yaar.Application;
 using Yaar.Web.Data;
 
 namespace Yaar.Web.Services;
 
 /// <summary>Where a rule id leads on a page (change add-reference-links, D5 and D6): to the rule in Train for who may see Train, else to its
 /// wiki page when the project has one. Read once per request, however many ids a page shows.</summary>
-public sealed class RuleLinks(WorkspaceFactory workspaces, ILogger<RuleLinks> logger)
+public sealed partial class RuleLinks(WorkspaceFactory workspaces, ILogger<RuleLinks> logger)
 {
     private readonly WorkspaceFactory _workspaces = workspaces ?? throw new ArgumentNullException(nameof(workspaces));
     private readonly Dictionary<int, IReadOnlyDictionary<string, string?>?> _rules = [];
@@ -43,7 +42,7 @@ public sealed class RuleLinks(WorkspaceFactory workspaces, ILogger<RuleLinks> lo
             }
             catch (Exception ex) when (ex is InvalidOperationException or IOException or ArgumentException or UnauthorizedAccessException)
             {
-                logger.LogWarning(ex, "The rules of {Project} are not readable; their ids stay links.", project.Name);
+                LogNotReadable(logger, ex, project.Name);
             }
 
             _rules[project.Id] = rules;
@@ -51,4 +50,7 @@ public sealed class RuleLinks(WorkspaceFactory workspaces, ILogger<RuleLinks> lo
 
         return rules;
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The rules of {Project} are not readable; their ids stay links.")]
+    private static partial void LogNotReadable(ILogger logger, Exception ex, string project);
 }
