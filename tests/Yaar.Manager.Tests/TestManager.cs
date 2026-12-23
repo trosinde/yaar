@@ -262,7 +262,7 @@ internal sealed class TestManager : IDisposable
         Assert.True(process.ExitCode == 0, error);
     }
 
-    private static string RepositoryRoot()
+    public static string RepositoryRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null && !File.Exists(Path.Join(dir.FullName, "Yaar.slnx")))

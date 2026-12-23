@@ -249,6 +249,44 @@ public sealed partial class DesignGuidelineTests
         Assert.True(problems.Count == 0, "Use StatusPill or SeverityMark (Views/Marks.cs) instead of plain text: " + string.Join(", ", problems));
     }
 
+    /// <summary>Back stands once, in the window, and names the page before (change add-back-navigation, D9). An exception needs a line in
+    /// section 6 of the guideline: file, text and reason; one that no view uses any more fails.</summary>
+    [Fact]
+    public void No_view_has_a_fixed_way_back()
+    {
+        var allowed = BackException().Matches(_guideline).Select(m => (File: m.Groups[1].Value, Text: m.Groups[2].Value)).ToList();
+        var used = new HashSet<(string, string)>();
+        var problems = new List<string>();
+        foreach (var file in XamlFiles())
+        {
+            foreach (var element in XDocument.Load(Path.Join(_manager, file), LoadOptions.SetLineInfo).Descendants())
+            {
+                var texts = element.Attributes().Where(a => a.Name.LocalName is "Content" or "Text" or "Header").Select(a => a.Value)
+                    .Concat(element.Nodes().OfType<XText>().Select(t => t.Value.Trim()));
+                foreach (var text in texts.Where(t => FixedBack().IsMatch(t)))
+                {
+                    if (allowed.Contains((file, text)))
+                    {
+                        used.Add((file, text));
+                    }
+                    else
+                    {
+                        problems.Add($"{file}:{((IXmlLineInfo)element).LineNumber}: \"{text}\" leads back to a fixed page; the window has one Back for all pages");
+                    }
+                }
+            }
+        }
+
+        problems.AddRange(allowed.Where(a => !used.Contains(a)).Select(a => $"ui-guideline.md: the exception \"{a.Text}\" in {a.File} is not used any more"));
+        Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems));
+    }
+
+    [GeneratedRegex("^(←|‹ Back|Back$|Back to )")]
+    private static partial Regex FixedBack();
+
+    [GeneratedRegex("^- Back exception: `([^`]+)` \"([^\"]+)\" – .+$", RegexOptions.Multiline)]
+    private static partial Regex BackException();
+
     /// <summary>An icon without a drawing would be an empty cell: every state of "Shared" has one (change tidy-pull-request-list).</summary>
     [Fact]
     public void Every_state_of_the_column_shared_has_an_icon()

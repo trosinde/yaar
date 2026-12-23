@@ -109,6 +109,20 @@ public sealed partial class ArchitectureTests
     public void Clients_write_only_their_own_files(string project) =>
         Assert.DoesNotContain(LinesIn(project, FileWrite()), l => !OwnFiles.ContainsKey(l[..l.IndexOf(':', StringComparison.Ordinal)]));
 
+    /// <summary>One door to a page (change add-back-navigation, D9): only <c>Show</c> of the window sets it, and it writes the history.</summary>
+    [Fact]
+    public void Manager_shows_a_page_only_through_its_history()
+    {
+        var lines = File.ReadAllLines(Path.Join(Root, "src", "Yaar.Manager.Core", "MainViewModel.cs"));
+        var setters = lines.Select((text, index) => (Text: text, Index: index)).Where(l => PageSetter().IsMatch(l.Text)).ToList();
+        Assert.True(setters.Count == 1, "Page is set outside of Show: " + string.Join(", ", setters.Select(l => $"line {l.Index + 1}")));
+        var method = lines.Take(setters[0].Index).Last(l => l.StartsWith("    private ", StringComparison.Ordinal) || l.StartsWith("    public ", StringComparison.Ordinal));
+        Assert.Contains(" void Show(PageStep ", method, StringComparison.Ordinal);
+    }
+
+    [GeneratedRegex(@"^\s+(Page|_page) = ")]
+    private static partial Regex PageSetter();
+
     [Fact]
     public void The_list_of_files_that_write_has_no_dead_entry()
     {

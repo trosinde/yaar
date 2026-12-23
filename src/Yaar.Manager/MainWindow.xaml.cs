@@ -106,6 +106,18 @@ public partial class MainWindow : Window
         base.OnClosing(e);
     }
 
+    /// <summary>The back button of the mouse, as Alt+← (change add-back-navigation, D6).</summary>
+    protected override void OnPreviewMouseUp(MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton == MouseButton.XButton1 && ViewModel.BackCommand.CanExecute(null))
+        {
+            ViewModel.BackCommand.Execute(null);
+            e.Handled = true;
+        }
+
+        base.OnPreviewMouseUp(e);
+    }
+
     private void OnSearchVisible(object sender, DependencyPropertyChangedEventArgs e)
     {
         if (e.NewValue is true)

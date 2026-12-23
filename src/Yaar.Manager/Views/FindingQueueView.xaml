@@ -13,10 +13,9 @@
       <DockPanel>
         <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Run again" Command="{Binding RunAgainCommand}"
                 Visibility="{Binding Access.IsAvailable, Converter={StaticResource Visible}}" />
-        <Button Style="{StaticResource Link}" Content="← To do" Command="{Binding ToDoCommand}" HorizontalAlignment="Left" Margin="-4,0,0,0" />
+        <TextBlock Style="{StaticResource PageTitle}" Text="{Binding PullRequest}" TextTrimming="CharacterEllipsis" />
       </DockPanel>
       <views:BusyBar />
-      <TextBlock Style="{StaticResource PageTitle}" Text="{Binding PullRequest}" Margin="0,6,0,0" TextTrimming="CharacterEllipsis" />
       <!-- The bar of the pull request (change change-finding-decision-area, D1): what belongs to the whole pull request
            stands here, above the line, never at the finding. It follows the pull request of the chosen finding. -->
       <WrapPanel Margin="0,4,0,0" AutomationProperties.Name="Pull request">

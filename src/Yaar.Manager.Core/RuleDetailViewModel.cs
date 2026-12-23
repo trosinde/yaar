@@ -60,7 +60,6 @@ public sealed class RuleDetailViewModel : BusyViewModel
         _navigator = navigator;
         _session = session;
         _ruleId = ruleId;
-        BackCommand = new RelayCommand(() => _navigator.OpenRules());
         MeasureCommand = new RelayCommand(() => _navigator.Measure([RuleId]), () => _detail is { Cases.Count: > 0, Rule.Enabled: true });
         ReleaseCommand = new RelayCommand(() => OpenRelease(), () => NextStatus is not null);
         DemoteCommand = new AsyncCommand(DemoteAsync, () => _detail?.Rule.Status == RuleStatus.Released);
@@ -200,8 +199,6 @@ public sealed class RuleDetailViewModel : BusyViewModel
         get => _message;
         private set => Set(ref _message, value);
     }
-
-    public RelayCommand BackCommand { get; }
 
     public RelayCommand MeasureCommand { get; }
 

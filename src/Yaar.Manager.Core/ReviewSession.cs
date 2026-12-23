@@ -6,8 +6,6 @@ namespace Yaar.Manager.Core;
 /// <summary>Moves between the review pages.</summary>
 public interface IReviewNavigator
 {
-    void OpenToDo();
-
     void OpenPullRequests();
 
     void OpenLastRun();
