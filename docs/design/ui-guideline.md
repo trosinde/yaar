@@ -113,6 +113,14 @@ manager uses the Windows fonts above with the same roles.
 | Allow / Ask / Block | segmented switch: Allow accent, Ask `MajorBrush`, Block `CriticalBrush`, text `OnAccentBrush` |
 | Learning buttons | a button that opens OpenCode ends in "in OpenCode" ("Find candidates in OpenCode", "Improve in OpenCode", "Add cases in OpenCode") and is a normal button, manager only; the same task without OpenCode has the short name ("Find candidates", "Improve") and runs with the project's model access in the manager and in YAAR Web (decision 118, board "Lernen · zwei Wege") |
 
+**Back leads to the page before; no page names a fixed way back** (change add-back-navigation, decision 133). The window draws the one
+Back above every page, style `Link`, as "← " and the name of the page it leads to; Alt+← and the back button of the mouse do the same.
+Without a page before it nothing is shown. A view never has a button, link or text of its own that starts with "←" or says "Back" or
+"Back to …". What only sounds like it is listed here with its reason; an exception that no view uses fails the test:
+
+- Back exception: `Views/SetupAssistantView.xaml` "Back" – the step before within the assistant, not a page
+- Back exception: `Views/EffectivenessView.xaml` "Back to gym" – starts a measurement of the rule, does not go back
+
 The templates of the standard controls are in `Themes/Controls.xaml`. The Windows templates paint light surfaces whatever
 `Background` says, so a view never uses a standard control without a template there.
 
@@ -123,7 +131,7 @@ to this list in the same pull request; the test fails for a screen that is not l
 
 | File | Board |
 |---|---|
-| `MainWindow.xaml` | shell: activity bar with the check-Y on the accent tile, side bar of the area, header with project, search and jobs, status bar, jobs list (boards of "YAAR Navigation") |
+| `MainWindow.xaml` | shell: activity bar with the check-Y on the accent tile, side bar of the area, header with project, search and jobs, the one Back above the page (change add-back-navigation), status bar, jobs list (boards of "YAAR Navigation") |
 | `Tray/TrayMenuWindow.xaml` | Tray menu |
 | `Views/ToDoPageView.xaml` | To do (board "To do" of "YAAR Navigation") |
 | `Views/PlannedPageView.xaml` | To do · no project, pages that come later |
@@ -225,6 +233,8 @@ Benutzerverwaltung".
 
 8. The contrast of every pair in `tokens.json`; status and severity in tables in colour.
 9. Every standard control used in a view has a template in `Themes/`, and no table has a fixed height.
+10. No view has a fixed way back (section 6). `ArchitectureTests` keeps one method that shows a page, and `BackNavigationTests` opens every page of
+    `NavigationMap` and every page template of `MainWindow.xaml` and goes back.
 
 ### Planned screens (decision 118)
 

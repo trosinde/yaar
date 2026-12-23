@@ -4,7 +4,6 @@
              xmlns:vm="clr-namespace:Yaar.Manager.Core;assembly=Yaar.Manager.Core"
              xmlns:views="clr-namespace:Yaar.Manager.Views">
   <StackPanel>
-    <Button Style="{StaticResource Link}" Content="← Rules" Command="{Binding BackCommand}" HorizontalAlignment="Left" Margin="-4,0,0,6" />
     <views:BusyBar />
     <TextBlock Text="{Binding LoadProblem}" Foreground="{DynamicResource RedFgBrush}" Visibility="{Binding LoadProblem, Converter={StaticResource Visible}}" />
     <TextBlock Style="{StaticResource PageTitle}"><Run Text="{Binding RuleId, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding Title, Mode=OneWay}" /></TextBlock>
