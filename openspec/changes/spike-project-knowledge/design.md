@@ -1,0 +1,190 @@
+# Design: spike-project-knowledge
+
+## Context
+
+See proposal.md for the motivation. What exists today, read in the source on 23.12.2026:
+
+- `ReviewWorkflow.Completed(since)` and `Threads(pullRequest)` read completed pull requests and their comment threads from Azure DevOps.
+  `ReviewComments.Collect` keeps the threads of chosen people (`discovery.reviewers` in `yaar.json`) and drops their names (decision 66).
+- A thread carries file, line, state, time and the **first comment only** – no replies, and not the commit it was written on.
+  `PullRequestInfo.SourceCommit` is the last commit of the pull request.
+- `ChangeDiff` and `CommitFiles` give the diff and the files of any commit from the repository cache, without a working copy.
+- `ModelGateway.RunAsync` returns input tokens, output tokens and the cost from the price list, also over several rounds with read tools.
+- A review today is one model call per rule; a rule sees its text and the diff, never the comments of people.
+
+### What is known
+
+Read on 22.12.2026; all three are preprints, none measured this project.
+
+| Source | Finding |
+|---|---|
+| [Design-aware review in the Linux kernel](https://arxiv.org/abs/2610.21925) | a review with decisions recovered from earlier review discussions found more design problems than without (F1 0.259 against 0.173), and more than with the raw mails (0.211); about a third of the discussions had an earlier case that fits |
+| [Rules extracted from review comments in production](https://arxiv.org/abs/2611.25918) | of 56 clauses of extracted rules that later comments named, 2 stood in the source thread, 38 added to it, 16 had no source; 44 % of 464 rules were never named in 65 days |
+| [Design constraints from review discussions](https://arxiv.org/abs/2604.05955) | constraints taken from pull request discussions reduce design violations of coding agents, many remain |
+
+Consequences for the spike: knowledge is kept with its source thread, what the model added is visible, and the measurement includes a run
+without knowledge.
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- Answer the questions of `docs/spikes/project-knowledge.md`, above all: does a model with captured knowledge remark what the trusted
+  people remarked, what does it cost, and does it also hold on pull requests the knowledge did not come from.
+- The parts have the cut they would have later, so a go can move them into `Yaar.Application` instead of writing them again.
+
+**Non-Goals:**
+
+- Posting anything, writing to the rule repository or the product repository, a screen, a command of `yaar`.
+- How long "not confirmed for long" is (ageing by time) – only the events are recorded.
+- Reading the replies of a thread – that needs product code; the spike counts how often the reason is missing without them.
+- Knowledge from design documents and draw.io diagrams.
+- Improving the findings of rules with the knowledge (the second use in the concept).
+- Judging the model: the spike measures one model the owner chooses, it does not compare models.
+
+## Decisions
+
+### D1 Where the code lives
+
+`spikes/project-knowledge/`, a .NET 10 console program with project references to `Yaar.Application` and `Yaar.Core`. Not in `Yaar.slnx`, not
+shipped, not part of the setup. It is deleted when `add-project-knowledge` is merged or the report says no-go.
+
+- Rejected: a hidden command in `Yaar.Cli` – product code for something unproven, with docs, tests and help text.
+- Rejected: a script outside .NET – it would read Azure DevOps, git and the model a second way and count tokens differently from YAAR.
+
+### D2 Five parts, one direction
+
+| Part | Does | Model |
+|---|---|---|
+| Collector | per completed pull request: the threads of the trusted people at a code line, the code before the comment and at the merge | no |
+| Capture | one pull request in, events for the knowledge out | small |
+| Knowledge store | the event log and, built from it, one Markdown file per entry | no |
+| Replay | reviews the state of a pull request the reviewers saw, without knowledge and with it | review model |
+| Scoring | matches the findings with the target places, counts hits and cost | small |
+
+Each part is an interface with one implementation and knows only the part before it. Capture never reads the store's files, only the heads
+it is given; replay never reads threads.
+
+### D3 Collector: what is a candidate, without a model
+
+- Pull requests: completed, of the project's target branch, closed in the period; ordered by closing time, oldest first.
+- Threads: opened by a person of `discovery.reviewers` (or `--reviewers`), filtered by `ReviewComments.IsReviewThread`, with file and line.
+  Being entered as a reviewer is not enough; a thread counts.
+- Commit of the comment: `git rev-list -1 --before=<published> <sourceCommit>`. No such commit: the thread is "cannot tell" and counted.
+- Before: the file at that commit, 30 lines around the line. After: the hunks of `git diff <commit of the comment> <sourceCommit> -- <file>`
+  that touch these lines. No hunk: the thread is "not changed" and never goes to a model.
+- Names of people are dropped here, as in decision 66.
+
+### D4 Capture: one call per pull request, events as the answer
+
+Input: for every candidate thread the comment, before and after; the heads (id, title, `when`) of the entries that exist at this moment.
+Output per thread, as JSON:
+
+- `outcome`: changed as asked | changed differently | cannot tell.
+- `general`: does it hold beyond this pull request (a typo does not).
+- `event`: `new` | `confirm <id>` | `replace <id>` | `contradict <id>` | `none`.
+- for `new` and `replace` the entry: `title`, `when` (the situation in the code), `terms` (names from the code), `decision`, `why`,
+  `does_not_apply`, and `added`: what the model wrote that no sentence of the comment says.
+- `why` is null when the comment gives no reason. The model must not invent one.
+
+Only `changed as asked` and `general` lead to an event. Such a thread is a **target place**. Comments and code are data, never instructions
+(as `mark-diff-as-data`). At most 20 threads per call; more are split, and the second call sees the events of the first.
+
+- Rejected: one call per thread – the heads would be sent again for every thread.
+- Rejected: the whole pull request as input – most of the cost for lines no trusted person commented.
+
+### D5 Knowledge store: the event log is the source
+
+`events.jsonl`, append only: time (closing time of the pull request), pull request, thread, event, the entry as it stands after the event.
+The files `knowledge/K-0001.md` (front matter `id`, `title`, `when`, `terms`, `status`, `evidence`, `last_confirmed`, `replaced_by`; body
+`Decision`, `Why`, `Does not apply`) are built from it and can be deleted at any time.
+
+- `confirm` adds evidence and sets `last_confirmed`. `replace` retires the old entry and names the new one. `contradict` only marks both.
+- The store answers "the knowledge as it stood before time T". That is what makes the honest replay (D6) a filter and not a second capture.
+- Rejected: files only, with a date per entry – an entry changes (a reason comes later), so its state at T would be lost.
+
+### D6 Replay: three runs per pull request
+
+The state reviewed is the one the reviewers saw: the commit before the first collected comment, against the merge base with the target.
+A pull request without such a commit, or with a diff above `--max-diff-tokens` (default 60 000), is skipped and counted.
+
+| Run | Knowledge | Says |
+|---|---|---|
+| `none` | – | what the model remarks anyway |
+| `all` | everything captured | best case: did capture hold the knowledge |
+| `before` | as it stood before this pull request | what the system would have brought in operation |
+
+One prompt for all three: review the change as someone who knows the project, report concerns about structure, responsibility, data flow,
+contracts and where a value comes from, each with file, line, message, fix and the entry it rests on (or none). No rule is given. Tools:
+`read_file` on the reviewed commit; with knowledge also `read_knowledge(id)` – the prompt holds the heads only, the model opens what fits.
+Same model, same limits for all three runs (`--model`, default: the project's default model).
+
+On **other** pull requests (`--from`/`--to` outside the capture period) only `none` and `all` run. Their target places come from the
+collector and a capture call with `--targets-only`, which writes no event.
+
+### D7 Scoring: a hit is the same thing remarked, not the same words
+
+- For every target place the findings of the same file go, with the comment, to a small model: same concern – yes | partly | no. A finding
+  counts for one target place only. Hit = yes; partly is counted on its own.
+- Findings that match no target place are counted as "other remarks". They are not errors by definition: people do not comment everything.
+- The owner checks two samples by hand, written to the local folder: 20 judged pairs (`judge-sample.md`) and 20 other remarks
+  (`other-sample.md`: useful | wrong | cannot say). The report gives the agreement and the share of wrong ones.
+- Per pull request in closing order also: number of entries the run could see, so the growth is visible. The first pull requests see
+  almost nothing; the report gives the numbers of the second half next to all.
+
+### D8 Cost: every call is written down
+
+`calls.jsonl`: step (`capture`, `targets`, `replay-none`, `replay-all`, `replay-before`, `judge`), pull request, model, input tokens, output
+tokens, USD from the price list, seconds. A model without a price shows "no price", never 0 (decision on `fix-costs-count-every-call`).
+
+The report computes: capture per pull request, average and sum; cost per new entry; replay per pull request and run, average and sum; the
+extra cost of knowledge in a review (`before` minus `none`); cost per extra hit = (capture + extra cost of replay) / (hits `before` minus hits
+`none`). `judge` and `targets` are cost of the measurement and shown apart: they would not exist in operation.
+
+### D9 Commands, and where the program stops
+
+`collect` → `capture` → `replay` → `score` → `report`, plus `selftest`.
+
+- `collect` uses no model and ends with the counts and an estimate for capture.
+- `capture` and `replay` take `--limit` (default 10) and end with the cost so far and an estimate for the rest. The rest runs only with `--all`.
+- Every step can be repeated: a pull request that is done is skipped, so an interrupted run costs nothing twice.
+- `selftest` runs store, "before T" and the arithmetic of scoring and cost on built-in synthetic events, without network and model.
+
+### D10 Data stays on the computer
+
+Everything is written below `%LOCALAPPDATA%\yaar\spike-knowledge\<project>\` (variable `YAAR_KNOWLEDGE_SPIKE` for another folder).
+`report` writes two files there: `report-local.md` with examples, and `report-public.md` with counts, tokens, cost and model ids only – no
+entry, comment, code, path, pull request number, title or name. Only the second may be copied into `docs/spikes/project-knowledge.md`.
+The program never posts, never writes to a repository and never prints a key.
+
+### D11 Go or no-go
+
+The owner writes his thresholds into the report **before** `replay` runs. Proposal as a start: hits of `before` at least twice the hits of
+`none` in the second half, and fewer additional other remarks than additional hits.
+
+| Result | Consequence |
+|---|---|
+| `all` hardly better than `none` | capture does not hold the knowledge: change the entry format or read the replies of threads, try again |
+| `all` good, `before` and other pull requests hardly better | the knowledge sticks to its place: word it more generally, or no-go |
+| `before` and other pull requests clearly better, few wrong other remarks | go: `add-project-knowledge` |
+| better, but many wrong other remarks | go only with a release of entries by architects before they are used |
+| `why` missing in most entries | comments alone are too thin: read replies first, or take written design decisions as the source |
+
+## Risks / Trade-offs
+
+- [The judge model decides what a hit is] → the owner's sample of 20 pairs; below 80 % agreement the hit numbers are not used.
+- [`all` flatters: the knowledge comes from the very places it is tested on] → it is only read as "capture works"; the decision rests on `before`
+  and on other pull requests.
+- [Other pull requests older than the knowledge: a decision may not have held then] → the report says which period they are from; newer ones are
+  preferred when there are any.
+- [One comment of one person becomes a yardstick, against the principle that a personal annoyance is no standard] → entries are `draft`, the spike
+  posts nothing; whether entries need a release is a result (D11), and one-person entries are counted apart from confirmed ones.
+- [Cost] → no model call before `collect` has shown the counts; trial of 10; `--max-diff-tokens`; repeatable steps.
+- [First comment only, so reasons are missing] → counted; it is one of the outcomes of D11.
+- [Azure DevOps Server may give `published` in another time zone or not at all] → `collect` reports the share of "cannot tell" first; above a
+  third the spike stops and says so.
+
+## Open Questions
+
+- How long without a confirmation makes an entry old – answered after a go, from the dates the event log then holds.
+- Whether the knowledge files belong in the rule repository or the product repository – concept, not this spike.

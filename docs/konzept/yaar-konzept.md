@@ -186,3 +186,4 @@ Details und Stand je Change: `docs/plan/roadmap.md`.
 - Bildeingabe über die Schnittstelle (für draw.io-PNG im Gym) ungeprüft.
 - Prompt-Caching und sein Einfluss auf die Kosten ungeprüft.
 - draw.io-Extraktion: für Review und Gym in .NET umgesetzt (`add-drawio-review`); als Quelle für neue Regeln offen.
+- Projektwissen: Ob YAAR das implizite Wissen vertrauenswürdiger Personen aus abgeschlossenen PRs erfassen und ohne Regeln im Review anwenden kann, klärt der Spike `spike-project-knowledge` (Capture und Replay, Entscheidung 137). Bis dahin wird nichts davon gebaut.
