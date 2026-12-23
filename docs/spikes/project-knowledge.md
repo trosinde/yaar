@@ -47,6 +47,8 @@ has seen them (design D11).
 | 17 | Second step: in how many reviewed pull requests was code reworked where no captured comment stands, and how many of these changes are a decision (design, general)? | open |
 | 18 | How many entries did the rework add, how many did it confirm, and how many rest on rework alone? | open |
 | 19 | Hits on comments and on rework places, without and with the knowledge from rework? | open |
+| 20 | How many pull requests were too large for one call, and what are their hits when reviewed from the knowledge? | open |
+| 21 | How many entries are hit at the places they were learned from, and how many never come up? | open |
 
 ## Numbers
 

@@ -136,17 +136,20 @@ internal sealed class Workflow(DataFolder folder, Action<string> print)
         {
             var tokens = next.Select(p => Change(source, p, exclude).Tokens).ToList();
             var heads = KnowledgeStore.Valid(store.AsOf(null, rework)).Sum(e => KnowledgeStore.Head(e).Length) / 4;
-            var fits = next.Zip(tokens).Where(t => t.Second <= maxTokens).ToList();
-            print(string.Create(C, $"{open.Count} pull requests to replay, {next.Count} in this step, {tokens.Count - fits.Count} of them too large. About {fits.Sum(t => (long)(t.Second + heads) * wanted.Count(r => !Done(t.First, r))):N0} input tokens for the changes and the heads at most; what the model reads on top (files, entries) comes in addition, often several times as much. No model was called."));
+            var all = next.Zip(tokens).ToList();
+            long Runs_(CollectedPullRequest p) => wanted.Count(r => !Done(p, r));
+            // A large one is reviewed only where terms of the knowledge occur, at most up to the limit per run.
+            long Large(CollectedPullRequest p) => Focus.Select(Change(source, p, exclude).Diff, Knowledge(Runs.All, p), [], maxTokens).Parts.Sum(x => x.Text.Length / 4);
+            print(string.Create(C, $"{open.Count} pull requests to replay, {next.Count} in this step, {all.Count(t => t.Second > maxTokens)} of them large: these are reviewed only where terms of the knowledge occur. About {all.Sum(t => (t.Second <= maxTokens ? t.Second + heads : Large(t.First)) * Runs_(t.First)):N0} input tokens for the changes and the knowledge; what the model reads on top (files, entries) comes in addition, often several times as much. No model was called."));
             return;
         }
 
         var finished = Each(next, pr =>
         {
             var change = Change(source, pr, exclude);
-            if (change.Tokens > maxTokens || change.Diff.Length == 0)
+            if (change.Diff.Length == 0)
             {
-                var reason = change.Diff.Length == 0 ? "with an empty change" : "with a change that is too large";
+                const string reason = "with an empty change";
                 foreach (var run in wanted.Where(r => stored.GetValueOrDefault((pr.Id, r))?.Skipped != reason))
                 {
                     folder.AddReplay(new ReplayRun(pr.Id, run, model, 0, [], [], 0, 0, 0m, 0, Skipped: reason));
@@ -165,9 +168,21 @@ internal sealed class Workflow(DataFolder folder, Action<string> print)
                 var same = run == Runs.None ? null
                     : knowledge.Count == 0 ? Runs.None
                     : Runs.IsRework(run) && Knowledge(Runs.BaseOf(run), pr).Select(e => e.Id).SequenceEqual(knowledge.Select(e => e.Id)) ? Runs.BaseOf(run) : null;
+                ReplayRun Review()
+                {
+                    if (change.Tokens <= maxTokens)
+                    {
+                        return replay!.Run(pr.Id, run, change, knowledge);
+                    }
+
+                    // Too large for one call: only where terms of the knowledge occur. The run without knowledge sees the hunks all the knowledge points at.
+                    var (parts, cut) = Focus.Select(change.Diff, run == Runs.None ? Knowledge(rework ? Runs.AllRework : Runs.All, pr) : knowledge, knowledge, maxTokens);
+                    return replay!.RunFocused(pr.Id, run, change, parts, knowledge.Count, cut);
+                }
+
                 var result = Done(pr, run) ? stored[(pr.Id, run)]
                     : same is not null && now.TryGetValue(same, out var earlier) ? earlier with { Run = run, Reused = true, ReusedFrom = same }
-                    : replay!.Run(pr.Id, run, change, knowledge);
+                    : Review();
                 now[run] = result;
                 if (!Done(pr, run))
                 {
@@ -177,7 +192,7 @@ internal sealed class Workflow(DataFolder folder, Action<string> print)
                 text.Add(string.Create(C, $"{run} {result.Findings.Count}"));
             }
 
-            return "findings: " + string.Join(", ", text);
+            return (change.Tokens > maxTokens ? string.Create(C, $"large ({change.Tokens:N0} tokens), reviewed where terms of the knowledge occur; ") : "") + "findings: " + string.Join(", ", text);
         });
         Rest("replay", open.Count - finished, "pull requests");
         print("Next: score, then report.");

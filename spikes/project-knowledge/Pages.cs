@@ -39,7 +39,7 @@ internal static class Page
         .code td.note{white-space:normal;padding:8px 12px;font:15px/1.5 "Segoe UI",system-ui,sans-serif}
         .card{max-width:900px;border:1px solid var(--line);border-left:4px solid var(--none);border-radius:8px;padding:11px 14px;margin:4px 0;background:var(--card)}
         .card.hit{border-left-color:var(--hit)}.card.partly{border-left-color:var(--part)}.card.human{border-left-color:var(--man);background:var(--manbg)}
-        .source{border-top:1px solid var(--line);margin-top:9px;padding-top:8px;font-size:14px}.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0 18px}
+        .source{border-top:1px solid var(--line);margin-top:9px;padding-top:8px;font-size:14px}.nw{white-space:nowrap}.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0 18px}
         .files .card{margin:8px 12px}fieldset{border:0;margin:8px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px 18px}label{display:inline-flex;gap:6px;align-items:center;cursor:pointer}
         details.after{margin-top:6px}details.after summary{cursor:pointer;color:var(--link)}
         pre{margin:6px 0 0;padding:8px 10px;overflow-x:auto;border-radius:6px;background:var(--head);font:13px/1.45 Consolas,ui-monospace,monospace}
@@ -63,7 +63,7 @@ internal static class OverviewPage
         else
         {
             html.Append(c, $"<p>{none.Places} places where a trusted person's comment led to the rework asked for, in {none.PullRequests} pull requests. A hit is the same concern, in whatever words.</p>\n<div class=\"bars\">\n");
-            foreach (var row in r.Runs.Where(x => !x.Run.EndsWith("-half", StringComparison.Ordinal)))
+            foreach (var row in r.Runs.Where(x => !x.Run.EndsWith("-half", StringComparison.Ordinal) && !x.Run.EndsWith("-large", StringComparison.Ordinal)))
             {
                 html.Append(c, $"<span>{Name(row)}</span><div class=\"track\"><div class=\"fill {row.Run}\" style=\"width:{Percent(row.Hits, row.Places)}%\"></div></div><span class=\"n\">{row.Hits} of {row.Places}</span>\n");
             }
@@ -72,7 +72,7 @@ internal static class OverviewPage
             if (r.Runs.Any(x => x.ReworkPlaces > 0))
             {
                 html.Append(c, $"<p>Rework places: {r.Row(Runs.None)?.ReworkPlaces} places where the code was changed after the review and no captured comment stands. A hit: the review asks for that change.</p>\n<div class=\"bars\">\n");
-                foreach (var row in r.Runs.Where(x => !x.Run.EndsWith("-half", StringComparison.Ordinal) && x.ReworkPlaces > 0))
+                foreach (var row in r.Runs.Where(x => !x.Run.EndsWith("-half", StringComparison.Ordinal) && !x.Run.EndsWith("-large", StringComparison.Ordinal) && x.ReworkPlaces > 0))
                 {
                     html.Append(c, $"<span>{Name(row)}</span><div class=\"track\"><div class=\"fill {row.Run}\" style=\"width:{Percent(row.ReworkHits, row.ReworkPlaces)}%\"></div></div><span class=\"n\">{row.ReworkHits} of {row.ReworkPlaces}</span>\n");
                 }
@@ -130,14 +130,46 @@ internal static class OverviewPage
             Fact("Rework: new · confirmed · replaced · contradicted", string.Create(c, $"{w.New} · {w.Confirm} · {w.Replace} · {w.Contradict}; {w.EntriesOnlyFromRework} entries rest on rework alone"));
         }
 
-        html.Append("</tbody></table></div>\n<h2>Pull requests</h2>\n<div class=\"scroll\"><table><thead><tr><th>Pull request</th><th>Closed</th><th class=\"n\">Comments</th><th class=\"n\">Places</th><th class=\"n\">Hits without</th><th class=\"n\">Hits all</th><th class=\"n\">Hits before</th><th class=\"n\">Unchecked before</th></tr></thead><tbody>\n");
-        foreach (var pr in r.PullRequests)
+        html.Append("</tbody></table></div>\n");
+        if (r.Use is { Count: > 0 } use)
         {
-            string Hits(string run) => !(pr.Runs ?? []).Contains(run) ? "-" : pr.Findings.Count(f => f.Run == run && f.Pot == "hit").ToString(c);
-            html.Append(c, $"<tr><td><a href=\"review/{pr.Id}.html\">{pr.Id} · {Page.E(pr.Title)}</a>{(pr.Other ? " <span class=\"soft small\">other period</span>" : "")}</td><td>{pr.Closed:yyyy-MM-dd}</td><td class=\"n\">{pr.Places.Count}</td><td class=\"n\">{pr.Places.Count(p => p.Target) + (pr.Changes ?? []).Where(x => x.Target).Select(x => x.Id).Distinct().Count()}</td><td class=\"n\">{Hits(Runs.None)}</td><td class=\"n\">{Hits(Runs.All)}</td><td class=\"n\">{Hits(Runs.Before)}</td><td class=\"n\">{pr.Findings.Count(f => f.Run == Runs.Before && f.Pot == "unchecked")}</td></tr>\n");
+            html.Append("<h2>Does an entry come back?</h2>\n<p class=\"soft\">Input against output. \"Own places\": where the entry was learned, reviewed with all knowledge – if it is not hit there, the entry is worded badly or its terms do not fit. \"Elsewhere\": findings in pull requests it was not learned from (knowledge from before).</p>\n<div class=\"scroll\"><table><thead><tr><th>Entry</th><th>Learned from pull requests</th><th class=\"n\">Own places hit</th><th class=\"n\">Elsewhere: findings</th><th class=\"n\">of these hits</th></tr></thead><tbody>\n");
+            foreach (var e in use)
+            {
+                html.Append(c, $"<tr><td>{Page.E(e.Id)} · {Page.E(e.Title)}</td><td>{string.Join(", ", e.LearnedFrom.Select(p => string.Create(c, $"<a href=\"review/{p}.html\">{p}</a>")))}</td><td class=\"n\">{(e.OwnPlaces == 0 ? "not replayed" : string.Create(c, $"{e.OwnHits} of {e.OwnPlaces}"))}</td><td class=\"n\">{e.Cited}</td><td class=\"n\">{e.CitedHits}</td></tr>\n");
+            }
+
+            html.Append("</tbody></table></div>\n");
         }
 
-        html.Append("</tbody></table></div>\n");
+        Table("Pull requests the knowledge was learned from", "Input: what the people decided there. Output: whether the review says the same – with all knowledge (it knows this pull request) and with the knowledge from before.", r.PullRequests.Where(p => !p.Other).ToList());
+        Table("Pull requests that were never input", "Another period: here the knowledge has to carry over.", r.PullRequests.Where(p => p.Other).ToList());
+        void Table(string title, string about, List<PullRequestView> list)
+        {
+            if (list.Count == 0)
+            {
+                return;
+            }
+
+            var more = list.Any(p => (p.Runs ?? []).Any(Runs.IsRework));
+            html.Append(c, $"<h2>{title}</h2>\n<p class=\"soft\">{about}</p>\n<div class=\"scroll\"><table><thead><tr><th>Pull request</th><th>Closed</th><th>Entries learned here</th><th class=\"n\">Places</th><th class=\"n\">Hits without</th><th class=\"n\">Hits all</th><th class=\"n\">Hits before</th>{(more ? "<th class=\"n\">Hits all + rework</th><th class=\"n\">Hits before + rework</th>" : "")}<th class=\"n\">Unchecked</th></tr></thead><tbody>\n");
+            foreach (var pr in list)
+            {
+                var changes = (pr.Changes ?? []).DistinctBy(x => x.Id).ToList();
+                string Hits(string run) => !(pr.Runs ?? []).Contains(run) ? "-" : pr.Findings.Count(f => f.Run == run && f.Pot == "hit").ToString(c);
+                var entries = pr.Places.Select(p => p.Entry).Concat(changes.Select(x => x.Entry)).OfType<string>().Distinct().Order(StringComparer.Ordinal);
+                var last = (pr.Runs ?? []).LastOrDefault(x => !Runs.IsRework(x));
+                html.Append(c, $"<tr><td><a href=\"review/{pr.Id}.html\">{pr.Id} · {Page.E(pr.Title)}</a>{(pr.Focused ? " <span class=\"soft small\">large</span>" : "")}</td><td>{pr.Closed:yyyy-MM-dd}</td><td>{Page.E(string.Join(", ", entries))}</td><td class=\"n\">{pr.Places.Count(p => p.Target) + changes.Count(x => x.Target)}</td><td class=\"n\">{Hits(Runs.None)}</td><td class=\"n\">{Hits(Runs.All)}</td><td class=\"n\">{Hits(Runs.Before)}</td>{(more ? string.Create(c, $"<td class=\"n\">{Hits(Runs.AllRework)}</td><td class=\"n\">{Hits(Runs.BeforeRework)}</td>") : "")}<td class=\"n\">{(last is null ? "-" : pr.Findings.Count(f => f.Run == last && f.Pot == "unchecked").ToString(c))}</td></tr>\n");
+            }
+
+            html.Append("</tbody></table></div>\n");
+        }
+
+        if (r.PullRequests.Any(p => p.Focused))
+        {
+            html.Append("<p class=\"soft small\">large: the change was too big for one call. It was reviewed only where terms of the knowledge occur in the changed code; the run without knowledge saw the same parts.</p>\n");
+        }
+
         return Page.Render("Capture and Replay", html.ToString());
 
         void Fact(string name, string value) => html.Append("<tr><td>").Append(name).Append("</td><td>").Append(Page.E(value)).Append("</td></tr>\n");
@@ -156,6 +188,7 @@ internal static class OverviewPage
     {
         "before-half" => "Knowledge from before, second half",
         "none-half" => "Without knowledge, second half",
+        _ when row.Run.EndsWith("-large", StringComparison.Ordinal) => RunName(row.Run[..^6]) + ", large pull requests only",
         _ => (row.Other ? "Other period: " + RunName(row.Run).ToLowerInvariant() : RunName(row.Run)),
     };
 
@@ -204,6 +237,31 @@ internal static class ReviewPage
         }
 
         html.Append("</div>\n");
+        var targets = pr.Places.Where(p => p.Target).Select(p => (Key: p.Thread.ToString(c), What: p.Text, Where: string.Create(c, $"{p.File}, line {p.Line}"), p.Entry, Kind: "Comment"))
+            .Concat(changes.Where(x => x.Target).DistinctBy(x => x.Id).Select(x => (Key: x.Id, x.What, Where: string.Create(c, $"{x.File}, line {x.Line}"), x.Entry, Kind: "Changed after the review"))).ToList();
+        if (targets.Count > 0)
+        {
+            html.Append("<h2>Input and output</h2>\n<div class=\"scroll\"><table><thead><tr><th>What the people decided</th><th>Entry</th>").Append(string.Concat(runs.Select(x => "<th>" + OverviewPage.RunName(x) + "</th>"))).Append("</tr></thead><tbody>\n");
+            foreach (var place in targets)
+            {
+                html.Append(c, $"<tr><td><span class=\"soft small\">{place.Kind} · {Page.E(place.Where)}</span><br>{Text(place.What.Length > 300 ? place.What[..300] + " …" : place.What)}</td><td class=\"nw\">{Page.E(place.Entry ?? "-")}</td>");
+                foreach (var run in runs)
+                {
+                    var met = pr.Findings.FirstOrDefault(f => f.Run == run && (f.Change ?? f.Thread?.ToString(c)) == place.Key);
+                    html.Append(met is null ? "<td class=\"soft\">not found</td>" : string.Create(c, $"<td><span class=\"badge {met.Pot}\">{(met.Pot == "hit" ? "Hit" : "Partly")}</span></td>"));
+                }
+
+                html.Append("</tr>\n");
+            }
+
+            html.Append("</tbody></table></div>\n");
+        }
+
+        if (pr.Focused)
+        {
+            html.Append("<p class=\"soft\">This change was too large for one call: the review saw only the parts in which terms of the knowledge occur.</p>\n");
+        }
+
         var files = Diffs.Parse(diff ?? "");
         if (files.Count == 0)
         {

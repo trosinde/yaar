@@ -108,6 +108,10 @@ internal static partial class Diffs
         return text.ToString();
     }
 
+    /// <summary>One hunk for the model, with the numbers of the new file.</summary>
+    public static string Numbered(IReadOnlyList<DiffLine> hunk) => string.Concat(hunk.Where(l => l.Kind != '@')
+        .Select(line => string.Create(CultureInfo.InvariantCulture, $"{(line.Kind == '-' ? "" : line.New),5} {line.Kind} {line.Text}\n")));
+
     /// <summary>The hunks of a file's diff that touch the lines <paramref name="from"/> to <paramref name="to"/> of the old file.</summary>
     public static string Touching(string diff, int from, int to, int maxLines = 200)
     {

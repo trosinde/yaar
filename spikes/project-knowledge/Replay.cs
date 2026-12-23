@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Yaar.Core.Cache;
 using Yaar.Core.Gym;
 using Yaar.Core.Models;
@@ -23,9 +24,83 @@ internal sealed record ReviewedChange(string Diff, IReadTool ReadFile)
     }
 }
 
+/// <summary>Hunks of a change that go into one call, and the entries whose terms occur in them.</summary>
+internal sealed record FocusedPart(string Text, IReadOnlyList<Entry> Entries);
+
+/// <summary>For a change that is too large to review in one call: starts from the knowledge instead of the change. Without a model it looks
+/// where the terms of an entry occur in the changed code; only these hunks are reviewed, each with the entries that pointed at it. So the cost
+/// follows the knowledge that fits, not the size of the pull request.</summary>
+internal static class Focus
+{
+    private const int EntriesPerPart = 12;
+
+    public static bool Occurs(string term, string text) => term.Length >= 3
+        && Regex.IsMatch(text, @"(?<![A-Za-z0-9_])" + Regex.Escape(term) + @"(?![A-Za-z0-9_])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    /// <param name="selectBy">The entries whose terms choose the hunks.</param>
+    /// <param name="offer">The entries a part may name; the run without knowledge offers none, on the same hunks.</param>
+    public static (IReadOnlyList<FocusedPart> Parts, int Cut) Select(string diff, IReadOnlyList<Entry> selectBy, IReadOnlyList<Entry> offer, int maxTokens, int partTokens = 12_000)
+    {
+        var offered = offer.Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
+        var hunks = new List<(int Order, string File, string Text, List<Entry> Entries)>();
+        foreach (var file in Diffs.Parse(diff))
+        {
+            foreach (var hunk in Diffs.Hunks(file))
+            {
+                // What the developer wrote and what stands around it; a removed line is no place for a finding.
+                var code = file.Path + "\n" + string.Join('\n', hunk.Where(l => l.Kind is ' ' or '+').Select(l => l.Text));
+                var entries = selectBy.Where(e => e.Text.Terms.Any(t => Occurs(t, code))).ToList();
+                if (entries.Count > 0)
+                {
+                    hunks.Add((hunks.Count, file.Path, Diffs.Numbered(hunk), entries));
+                }
+            }
+        }
+
+        // When even that is too much: the hunks most entries point at first.
+        var (kept, tokens) = (new List<(int Order, string File, string Text, List<Entry> Entries)>(), 0);
+        foreach (var hunk in hunks.OrderByDescending(h => h.Entries.Count).ThenBy(h => h.Order))
+        {
+            if ((tokens += hunk.Text.Length / 4) <= maxTokens || kept.Count == 0)
+            {
+                kept.Add(hunk);
+            }
+        }
+
+        var parts = new List<FocusedPart>();
+        var (text, size, last, entriesOfPart) = (new StringBuilder(), 0, "", new List<Entry>());
+        void Close()
+        {
+            if (size > 0)
+            {
+                parts.Add(new FocusedPart(text.ToString(), [.. entriesOfPart.Where(e => offered.Contains(e.Id)).GroupBy(e => e.Id).OrderByDescending(g => g.Count()).Take(EntriesPerPart).Select(g => g.First())]));
+                (text, size, last, entriesOfPart) = (new StringBuilder(), 0, "", []);
+            }
+        }
+
+        foreach (var hunk in kept.OrderBy(h => h.Order))
+        {
+            if (size > 0 && size + hunk.Text.Length / 4 > partTokens)
+            {
+                Close();
+            }
+
+            text.Append(hunk.File == last ? "" : "=== " + hunk.File + "\n").Append("...\n").Append(hunk.Text);
+            (size, last) = (size + Math.Max(1, hunk.Text.Length / 4), hunk.File);
+            entriesOfPart.AddRange(hunk.Entries);
+        }
+
+        Close();
+        return (parts, hunks.Count - kept.Count);
+    }
+}
+
 internal interface IReplay
 {
     ReplayRun Run(int pullRequest, string run, ReviewedChange change, IReadOnlyList<Entry> knowledge);
+
+    /// <summary>Reviews only the parts of <see cref="Focus"/>, one call per part.</summary>
+    ReplayRun RunFocused(int pullRequest, string run, ReviewedChange change, IReadOnlyList<FocusedPart> parts, int offered, int cut);
 }
 
 /// <summary>Reviews a change without knowledge and with it. One prompt, no rules (design D6).</summary>
@@ -73,14 +148,53 @@ internal sealed class Replayer(IAsk model, string modelId) : IReplay
 
         user.Append("<change>\n").Append(Diffs.Numbered(change.Diff)).Append("</change>\n");
         var answer = model.Ask("replay-" + run, pullRequest, SystemText + (valid.Count > 0 ? KnowledgeText : "") + AnswerText, user.ToString(), tools);
-        var ids = valid.Select(e => e.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var findings = answer.Json.List("findings")
+        return new ReplayRun(pullRequest, run, modelId, valid.Count, knowledgeTool.Read, Findings(answer, valid, 0), answer.InputTokens, answer.OutputTokens, answer.Usd, answer.Seconds);
+    }
+
+    private const string PartsText = """
+
+        The change is too large to show whole: you see only the parts in which terms of the project knowledge occur.
+        """;
+
+    private const string EntriesText = """
+
+        The entries of the project knowledge below were captured from earlier reviews and may apply to these parts, or not: a term alone proves nothing.
+        For each entry check in the code whether its situation is really given, and report a finding only if it is. Report other concerns too. When two
+        entries that contradict each other both fit, make one finding that offers both ways as alternatives and asks for neither.
+        """;
+
+    public ReplayRun RunFocused(int pullRequest, string run, ReviewedChange change, IReadOnlyList<FocusedPart> parts, int offered, int cut)
+    {
+        var findings = new List<ReplayFinding>();
+        var answers = new List<Answer>();
+        foreach (var part in parts)
+        {
+            var user = new StringBuilder();
+            if (part.Entries.Count > 0)
+            {
+                user.Append("<project_knowledge>\n").Append(string.Concat(part.Entries.Select(e => KnowledgeStore.Head(e) + "\n" + KnowledgeStore.Markdown(e) + "\n"))).Append("</project_knowledge>\n\n");
+            }
+
+            user.Append("<change>\n").Append(part.Text).Append("</change>\n");
+            var answer = model.Ask("replay-" + run, pullRequest, SystemText + PartsText + (part.Entries.Count > 0 ? EntriesText : "") + AnswerText, user.ToString(),
+                [new LimitedReads(MaxReads).Wrap(change.ReadFile)]);
+            answers.Add(answer);
+            findings.AddRange(Findings(answer, part.Entries, findings.Count));
+        }
+
+        return new ReplayRun(pullRequest, run, modelId, offered, [.. parts.SelectMany(p => p.Entries).Select(e => e.Id).Distinct()], findings,
+            answers.Sum(a => a.InputTokens), answers.Sum(a => a.OutputTokens), answers.Any(a => a.Usd is null) ? null : answers.Sum(a => a.Usd!.Value),
+            answers.Sum(a => a.Seconds), Focused: true, Parts: parts.Count, CutParts: cut);
+    }
+
+    private static List<ReplayFinding> Findings(Answer answer, IReadOnlyList<Entry> known, int before)
+    {
+        var ids = known.Select(e => e.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return [.. answer.Json.List("findings")
             .Where(f => f.Text("message") is not null && f.Text("file") is not null)
             .Select((f, i) => new ReplayFinding(
-                string.Create(CultureInfo.InvariantCulture, $"F{i + 1}"), f.Text("file")!.Replace('\\', '/').TrimStart('/'), Math.Max(1, f.Number("line") ?? 1),
-                f.Text("message")!, f.Text("fix"), [.. f.Texts("entries").Select(e => e.ToUpperInvariant()).Where(ids.Contains).Distinct()]))
-            .ToList();
-        return new ReplayRun(pullRequest, run, modelId, valid.Count, knowledgeTool.Read, findings, answer.InputTokens, answer.OutputTokens, answer.Usd, answer.Seconds);
+                string.Create(CultureInfo.InvariantCulture, $"F{before + i + 1}"), f.Text("file")!.Replace('\\', '/').TrimStart('/'), Math.Max(1, f.Number("line") ?? 1),
+                f.Text("message")!, f.Text("fix"), [.. f.Texts("entries").Select(e => e.ToUpperInvariant()).Where(ids.Contains).Distinct()]))];
     }
 }
 

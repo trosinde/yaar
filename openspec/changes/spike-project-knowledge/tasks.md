@@ -57,6 +57,15 @@ good; do not work around. Real data never leaves the local folder (design D10).
   gives hits on comments and on rework places for all five runs; no call of the steps `capture`, `replay-none`, `replay-all`, `replay-before` was
   added for pull requests done before.
 
+## 7. Large pull requests and input against output (design D14, D15)
+
+- [x] 7.1 Replay from the knowledge for changes above the limit; "Input and output" per pull request; the two lists of pull requests; "Does an
+  entry come back?". Verify: `selftest` – with a limit that makes every change large nothing is skipped, hits are those of the whole review, the run
+  without knowledge sees the same parts.
+- [ ] 7.2 `replay --estimate`, then `replay` in the folder of the first run. Verify: the pull requests skipped as too large are reviewed now and
+  marked "large"; no run of a small pull request is called again; the owner reads "Does an entry come back?" – how many entries are not hit at
+  their own places.
+
 ## 5. Result
 
 - [ ] 5.1 `report` (reports, overview, review views, `results.json`); copy `report-public.md` into `docs/spikes/project-knowledge.md` and answer every question there, with go or no-go (D11).

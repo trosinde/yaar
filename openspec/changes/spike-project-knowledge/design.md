@@ -111,7 +111,7 @@ The files `knowledge/K-0001.md` (front matter `id`, `title`, `when`, `terms`, `s
 ### D6 Replay: three runs per pull request
 
 The state reviewed is the one the reviewers saw: the commit before the first collected comment, against the merge base with the target.
-A pull request without such a commit, or with a diff above `--max-diff-tokens` (default 60 000), is skipped and counted.
+A pull request without such a commit is skipped and counted; one with a diff above `--max-diff-tokens` (default 60 000) is reviewed as D14 says.
 
 | Run | Knowledge | Says |
 |---|---|---|
@@ -257,6 +257,39 @@ to it and repeats nothing.
 - Rejected: a command of `yaar` now (asked by the owner, who named the parameter for a local clone as the alternative): product code, help,
   manual and tests for something unproven. What he wanted from it – no new clone – the spike has, because it reads through `Yaar.Application`.
   The parts are cut so that `add-project-knowledge` can move them.
+
+### D14 A large pull request is reviewed from the knowledge, not skipped
+
+First run of the owner (23.12.2026): 40 of 68 pull requests were above `--max-diff-tokens` and skipped – and the large ones are where most of the
+architecture feedback is. Nobody can load such a change whole. So for a change above the limit the replay starts from the knowledge:
+
+- Without a model, the program looks in which hunks of the change a term of an entry occurs (`terms`, which capture writes for every entry
+  since the first run; whole word, upper or lower case, at least three letters; also in the path). Removed lines do not count.
+- Only these hunks are reviewed, in parts of about 12 000 tokens, one call per part. Each part gets the full text of the entries that pointed
+  at it, at most 12, and the question whether their situation is really given there: a term alone proves nothing. `read_file` stays.
+- The run without knowledge sees the hunks all the knowledge points at, and no entry: the same code, so the comparison holds.
+- When even these hunks are above the limit, those most entries point at come first; the rest is counted.
+- Pull requests that were skipped as too large are picked up by the next `replay` by themselves. Runs of small pull requests stay as they are.
+- The report marks these pull requests "large" and gives their numbers also apart.
+
+- Price: an entry whose terms do not occur in the code never comes up, and what only shows across files that share no term is missed. The
+  table "Does an entry come back?" shows the first: an entry that is not hit at the very places it was learned from is worded badly.
+- Rejected: reviewing file by file without knowledge of where to look – many calls on code nobody would comment, and the knowledge of all
+  entries in each of them.
+- Not yet: the component of the evidence as a second key beside the terms (owner's worry that entries are not used); decided when the
+  numbers show how many entries never come up.
+
+### D15 Input against output
+
+The owner's check is not to judge every entry by hand – nobody has the people for that – but to compare (owner, 23.12.2026):
+
+- Per pull request the review view starts with "Input and output": every place the people decided (comment or rework), the entry learned
+  from it, and per run whether the review found it.
+- The overview lists the pull requests the knowledge was learned from, with their entries and hits per run, and apart from them the pull
+  requests that were never input (other period).
+- "Does an entry come back?": per entry the pull requests it was learned from, how many of its own places the run with all knowledge hit, and
+  how many findings and hits it gave elsewhere (run `before`).
+- Marking entries and samples on `check.html` stays possible and is not needed for any of this.
 
 ## Risks / Trade-offs
 

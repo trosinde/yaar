@@ -137,8 +137,13 @@ gets that code; use only one that is allowed to see it.
   when the knowledge grew.
 - **Cost.** The program counts tokens and calls. For USD the model needs a price in YAAR (Settings › Models), otherwise it says "no price". What
   GitHub bills for a Copilot call is not known to the program; look at your Copilot usage after the first 10.
-- **Large pull requests** above 60 000 tokens are skipped; change it with `--max-diff-tokens`. Leave out generated code with
-  `--exclude "**/*.Designer.cs,**/*.g.cs"`.
+- **Large pull requests** above 60 000 tokens (`--max-diff-tokens`) are not skipped: the program looks, without a model, where the terms of an
+  entry occur in the changed code, and reviews only these parts, each with the entries that pointed at it. Every entry has such terms; capture
+  writes them (`terms:` in `knowledge\K-….md`). If an earlier run skipped pull requests as too large, start `replay` again: only those are done.
+  Leave out generated code with `--exclude "**/*.Designer.cs,**/*.g.cs"`.
+- **Your check is the comparison, not marking.** Each review view starts with "Input and output": what the people decided, the entry learned
+  from it, and per run whether the review found it. The overview has "Does an entry come back?" and two lists: pull requests the knowledge was
+  learned from, and pull requests that were never input. `check.html` and `marks` are optional.
 - **"cannot tell"** means the code before a comment was not found, for example after a force push. Above a third, `capture` refuses.
 - **Look at five pull requests by hand** after `capture`: is the code in the review view really what the reviewer saw? The program goes by the time
   of the commits, and a commit made before the comment but pushed later misleads it.

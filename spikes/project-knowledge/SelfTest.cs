@@ -277,7 +277,33 @@ internal static class SelfTest
         var page = File.ReadAllText(Path.Join(folder.PathOf("review"), "19.html"));
         Is("the review view shows what was changed after the review", true, page.Contains("Changed after the review", StringComparison.Ordinal) && page.Contains("mailer.Send", StringComparison.Ordinal));
         Is("and that the knowledge was seen in rework", true, page.Contains("generalised from pull request 17", StringComparison.Ordinal) && page.Contains("seen in the rework", StringComparison.Ordinal));
+        Is("input against output for every place", true, page.Contains("Input and output", StringComparison.Ordinal));
+        var mail = results.Use!.First(e => e.Id == "K-0003");
+        Is("an entry comes back at its own places and elsewhere", "17,19: 2 of 2", $"{string.Join(",", mail.LearnedFrom)}: {mail.OwnHits} of {mail.OwnPlaces}");
+        Large(shop, folder, results);
         Is("a comment shows how the people decided", true, File.ReadAllText(Path.Join(folder.PathOf("review"), "9.html")).Contains("What was changed afterwards", StringComparison.Ordinal));
+    }
+
+    /// <summary>The same replay with a limit so low that every change is "too large": each is reviewed only where terms of the knowledge occur.</summary>
+    private static void Large(Shop shop, DataFolder folder, Results whole)
+    {
+        var copy = new DataFolder(folder.Root + "-large");
+        foreach (var file in Directory.GetFiles(folder.Root).Where(f => Path.GetFileName(f) is not ("replays.jsonl" or "scores.jsonl")))
+        {
+            File.Copy(file, copy.PathOf(Path.GetFileName(file)));
+        }
+
+        var ask = new CountedModel("made-up-model", new MadeUpModel().Answer, copy);
+        var workflow = new Workflow(copy, _ => { });
+        workflow.Replay(new Replayer(ask, ask.Model), shop, ask.Model, false, true, null, 20, [], estimate: false);
+        workflow.Score(new Scorer(ask));
+        var results = Report.Write(copy, Shop.At(12, 1));
+        string Hits(Results r) => string.Join(" ", ((string[])[Runs.None, Runs.All, Runs.Before, Runs.BeforeRework]).Select(x => $"{r.Row(x)?.Hits}+{r.Row(x)?.ReworkHits}"));
+        Is("a large change is reviewed where terms of the knowledge occur, not skipped", "True 0", $"{copy.Replays().All(r => r.Focused)} {results.Skipped.Count}");
+        Is("and finds the same as the review of the whole change", Hits(whole), Hits(results));
+        Is("the run without knowledge sees the same parts", true, copy.Replays().Where(r => r.Run == Runs.None).All(r => r.Parts > 0));
+        Is("a term must stand alone, not inside a name", "True False", $"{Focus.Occurs("Order", "var x = order.Sum;")} {Focus.Occurs("Order", "var x = reorderList;")}");
+        Directory.Delete(copy.Root, recursive: true);
     }
 
     /// <summary>git marks its objects read-only, which stops a plain delete on Windows.</summary>
@@ -508,7 +534,7 @@ internal static class SelfTest
 
             if (user.Contains("K-0001 |", StringComparison.Ordinal) && user.Contains("country switch", StringComparison.Ordinal))
             {
-                knowledge!.Execute(JsonSerializer.SerializeToElement(new { id = "K-0001" }));
+                knowledge?.Execute(JsonSerializer.SerializeToElement(new { id = "K-0001" }));
                 findings.Add(new { file = "/" + file, line = 7, message = "The cost is derived from the country; in this project it comes from the tariff table.", fix = "Use Tariffs.For(order).", entries = (string[])["K-0001", "K-9999"] });
             }
 

@@ -121,10 +121,11 @@ internal sealed record CapturedPullRequest(int Id, DateTimeOffset Closed, bool O
 internal sealed record ReplayFinding(string Id, string File, int Line, string Message, string? Fix, IReadOnlyList<string> Entries);
 
 /// <summary>One run over one pull request.</summary>
+/// <param name="Focused">The change was too large for one call: only the parts in which terms of the knowledge occur were reviewed.</param>
 /// <param name="Reused">The run had the same knowledge to offer as <paramref name="ReusedFrom"/> (null: the run without knowledge); nothing was called.</param>
 internal sealed record ReplayRun(
     int PullRequest, string Run, string Model, int Offered, IReadOnlyList<string> Read, IReadOnlyList<ReplayFinding> Findings,
-    long InputTokens, long OutputTokens, decimal? Usd, double Seconds, bool Reused = false, string? Skipped = null, string? ReusedFrom = null);
+    long InputTokens, long OutputTokens, decimal? Usd, double Seconds, bool Reused = false, string? Skipped = null, string? ReusedFrom = null, bool Focused = false, int Parts = 0, int CutParts = 0);
 
 /// <summary>A finding and a target place in the same file, judged.</summary>
 /// <param name="Verdict">yes | partly | no.</param>

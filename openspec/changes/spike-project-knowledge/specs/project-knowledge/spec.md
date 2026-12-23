@@ -106,6 +106,22 @@ was changed afterwards. The spike SHALL NOT print a probability.
 - **WHEN** the report is written for a real project
 - **THEN** overview, review views and `results.json` are in the local folder only and load nothing from the network
 
+### Requirement: A large pull request is measured too
+
+The spike SHALL NOT leave out a pull request because its change is too large for one call. It SHALL then review the parts of the change in which
+terms of the knowledge occur, with the entries that pointed at them, and without knowledge the same parts. It SHALL mark such pull requests and
+give their numbers also apart.
+
+#### Scenario: Change above the limit
+
+- **WHEN** the change of a pull request is above the limit and a term of an entry occurs in one of its hunks
+- **THEN** that hunk is reviewed with this entry in full, and the pull request is not counted as skipped
+
+#### Scenario: Entry that never comes up
+
+- **WHEN** an entry is not hit at the places it was learned from
+- **THEN** the overview shows it with "0 of" its own places
+
 ### Requirement: The spike reports the cost of both steps
 The spike SHALL record input tokens, output tokens and cost of every model call and SHALL report them for capture and for replay per pull request,
 as average and as sum, together with the cost per new entry and the cost per extra hit. A call of a model without a price SHALL be shown as
