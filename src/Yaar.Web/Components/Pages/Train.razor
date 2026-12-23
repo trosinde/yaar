@@ -91,7 +91,7 @@
                                     @foreach (var row in _rows)
                                     {
                                         <tr>
-                                            <th scope="row"><span class="mono subtle">@row.Id</span> @row.Title<div class="hint">@row.Category</div></th>
+                                            <th scope="row"><RuleLink Project="Project" Rights="Rights" RuleId="@row.Id" /> @row.Title<div class="hint">@row.Category</div></th>
                                             <td>@row.Status@if (_ready.Contains(row.Id)) { <div class="state ok" data-testid="ready">ready for released</div> }</td>
                                             <td>@row.Level</td>
                                             <td class="mono">@(row.Model ?? "–")</td>

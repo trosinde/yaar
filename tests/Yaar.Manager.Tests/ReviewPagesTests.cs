@@ -540,7 +540,7 @@ public sealed class ReviewPagesTests : IDisposable
         main.OpenPullRequests();
         var prs = Assert.IsType<PullRequestsPageViewModel>(main.Page);
         await prs.Loading;
-        prs.OpenCommand.Execute(Assert.Single(prs.Rows));
+        main.References.OpenPullRequestCommand.Execute(Assert.Single(prs.Rows).Id);
         var queue = Assert.IsType<FindingQueueViewModel>(main.Page);
         await queue.Loading;
 

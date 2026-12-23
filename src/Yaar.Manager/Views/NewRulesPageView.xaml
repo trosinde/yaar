@@ -110,7 +110,9 @@
                 <DataGridTextColumn Header="Fixed" Binding="{Binding Fixed}" MinWidth="60" />
                 <DataGridTextColumn Header="Level" Binding="{Binding Level}" MinWidth="60" />
                 <DataGridTextColumn Header="Category" Binding="{Binding Category}" MinWidth="90" />
-                <DataGridTextColumn Header="Covered by" Binding="{Binding CoveredBy}" MinWidth="100" />
+                <DataGridTemplateColumn Header="Covered by" SortMemberPath="CoveredBy" MinWidth="100">
+                  <DataGridTemplateColumn.CellTemplate><DataTemplate><views:RuleLink RuleId="{Binding Candidate.CoveredBy}" /></DataTemplate></DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
               </DataGrid.Columns>
             </DataGrid>
             <Expander Header="Single comments (below the thresholds of yaar.json)" Margin="0,8,0,0"

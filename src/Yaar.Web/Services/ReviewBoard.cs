@@ -49,6 +49,9 @@ public sealed class ReviewBoard(DbContextOptions<WebDb> options, WorkspaceFactor
         return (rows, problems);
     }
 
+    /// <summary>The index of a code repository in the address of the findings.</summary>
+    public int IndexOf(WebProject project, string repository) => IndexOf(_workspaces.Open(project).CodeRepositories, repository);
+
     /// <summary>Saved reviews of the project, newest first, with decided counts.</summary>
     public async Task<IReadOnlyList<(int Index, SavedReviewInfo Review, int Decided)>> SavedAsync(WebProject project)
     {

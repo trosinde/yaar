@@ -19,7 +19,7 @@
         else
         {
             <div class="title-row">
-                <div><h1>#@_review.PullRequest @_review.Title</h1><span class="subtle">@_review.Author · @_review.SourceRef.Replace("refs/heads/", "", StringComparison.Ordinal) · @_findings.Count(f => f.State is not null) of @_findings.Count decided</span></div>
+                <div><h1 data-plain="title">#@_review.PullRequest @_review.Title</h1><span class="subtle">@_review.Author · @_review.SourceRef.Replace("refs/heads/", "", StringComparison.Ordinal) · @_findings.Count(f => f.State is not null) of @_findings.Count decided</span></div>
             </div>
             <div class="pr-bar" aria-label="Pull request" data-testid="pr-bar">
                 @if (Yaar.Application.ReviewWorkflow.RulesInReview(_review) is { } rulesLine)
@@ -33,7 +33,7 @@
                                     <ul class="plain">
                                         @foreach (var rule in group.Rules)
                                         {
-                                            <li><span class="mono">@rule.RuleId</span> @rule.Detail</li>
+                                            <li><RuleLink Project="Project" Rights="Rights" RuleId="@rule.RuleId" /> @rule.Detail</li>
                                         }
                                     </ul>
                                 </div>
@@ -95,7 +95,7 @@
                             <div class="finding-head">
                                 <span class="sev @finding.Severity.ToString().ToLowerInvariant()"><i></i>@finding.Severity.ToString().ToLowerInvariant()</span>
                                 <span class="pill reviewer">@finding.Level</span>
-                                <span class="mono">@finding.RuleId</span>
+                                <RuleLink Project="Project" Rights="Rights" RuleId="@finding.RuleId" />
                                 <span class="subtle">@finding.RuleTitle</span>
                                 @if (finding.File is not null)
                                 {
@@ -124,13 +124,13 @@
                                     <p style="margin:0">@row.Cause</p>
                                     @if (others.Count > 0)
                                     {
-                                        <p class="hint">Also violates @string.Join(", ", others.Select(f => f.RuleId + " " + f.RuleTitle)). Wrong counts for @finding.RuleId only.</p>
+                                        <p class="hint">Also violates @foreach (var other in others) { <text><RuleLink Project="Project" Rights="Rights" RuleId="@other.RuleId" /> @other.RuleTitle@(other == others[^1] ? "" : ", ")</text> }. Wrong counts for <RuleLink Project="Project" Rights="Rights" RuleId="@finding.RuleId" /> only.</p>
                                     }
                                     @foreach (var place in row.Others)
                                     {
                                         var alone = state is null ? "" : "change-";
                                         <details>
-                                            <summary><span class="mono">@Yaar.Core.Review.Reviewer.Place(place.Finding)</span> <span class="subtle">@place.Finding.RuleId</span></summary>
+                                            <summary><span class="mono">@Yaar.Core.Review.Reviewer.Place(place.Finding)</span> <RuleLink Project="Project" Rights="Rights" RuleId="@place.Finding.RuleId" /></summary>
                                             <p style="margin:0">@place.Finding.Message</p>
                                             @if (!string.IsNullOrEmpty(place.Finding.Code))
                                             {

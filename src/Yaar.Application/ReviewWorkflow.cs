@@ -586,8 +586,15 @@ public sealed class ReviewWorkflow : IDisposable
 
     /// <summary>The pull request in the Azure DevOps web page; with <paramref name="file"/> its changes at that file.</summary>
     public string Url(int pullRequest, string? file = null) =>
-        _project.Repository.TrimEnd('/') + "/pullrequest/" + pullRequest.ToString(CultureInfo.InvariantCulture)
+        UrlOf(_project.Repository, pullRequest)
         + (file is null ? "" : "?_a=files&path=" + Uri.EscapeDataString("/" + file.TrimStart('/')));
+
+    /// <summary>The page of a pull request in the browser, for clients that have only the address of its repository.</summary>
+    public static string UrlOf(string repository, int pullRequest)
+    {
+        ArgumentNullException.ThrowIfNull(repository);
+        return repository.TrimEnd('/') + "/pullrequest/" + pullRequest.ToString(CultureInfo.InvariantCulture);
+    }
 
     public void Dispose() => _service.Dispose();
 }

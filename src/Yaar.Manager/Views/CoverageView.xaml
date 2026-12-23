@@ -52,9 +52,13 @@
           <TextBlock Style="{StaticResource SectionTitle}" Text="Merged without a review of the group, YAAR found critical or major" Margin="0,0,0,6" TextWrapping="Wrap" />
           <DataGrid ItemsSource="{Binding Report.WithoutReview}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column">
             <DataGrid.Columns>
-              <DataGridTextColumn Header="PR" Binding="{Binding PullRequest, StringFormat=#{0}}" />
+              <DataGridTemplateColumn Header="PR" SortMemberPath="PullRequest">
+                <DataGridTemplateColumn.CellTemplate><DataTemplate><views:PullRequestLink PullRequest="{Binding PullRequest}" /></DataTemplate></DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
               <DataGridTextColumn Header="Title" Binding="{Binding Title}" Width="*" MinWidth="140" ElementStyle="{StaticResource CellText}" />
-              <DataGridTextColumn Header="Finding" Binding="{Binding RuleId}" MinWidth="96" />
+              <DataGridTemplateColumn Header="Finding" SortMemberPath="RuleId" MinWidth="96">
+                <DataGridTemplateColumn.CellTemplate><DataTemplate><views:RuleLink RuleId="{Binding RuleId}" /></DataTemplate></DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
               <DataGridTemplateColumn Header="Severity" MinWidth="92" SortMemberPath="Severity">
                 <DataGridTemplateColumn.CellTemplate><DataTemplate><views:SeverityMark Severity="{Binding Severity}" /></DataTemplate></DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>

@@ -37,7 +37,10 @@
                     <ColumnDefinition Width="110" />
                   </Grid.ColumnDefinitions>
                   <StackPanel Margin="0,0,12,0">
-                    <TextBlock TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}"><Run Text="#" Foreground="{DynamicResource SubtleTextBrush}" /><Run Text="{Binding Id, Mode=OneWay}" Foreground="{DynamicResource SubtleTextBrush}" /><Run Text=" " /><Run Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold" /></TextBlock>
+                    <DockPanel>
+                      <views:PullRequestLink PullRequest="{Binding Id}" />
+                      <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}" VerticalAlignment="Center" />
+                    </DockPanel>
                     <TextBlock Style="{StaticResource Subtle}" Text="{Binding Author}" />
                   </StackPanel>
                   <TextBlock Grid.Column="1" Style="{StaticResource MonoText}" Text="{Binding Findings}" VerticalAlignment="Center" />
@@ -86,7 +89,10 @@
                     <ColumnDefinition Width="110" />
                   </Grid.ColumnDefinitions>
                   <StackPanel Margin="0,0,12,0">
-                    <TextBlock TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}"><Run Text="{Binding RuleId, Mode=OneWay}" FontFamily="{StaticResource MonoFont}" FontWeight="SemiBold" /><Run Text="  " /><Run Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold" /></TextBlock>
+                    <DockPanel>
+                      <views:RuleLink RuleId="{Binding RuleId}" FontFamily="{StaticResource MonoFont}" FontWeight="SemiBold" />
+                      <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}" VerticalAlignment="Center" />
+                    </DockPanel>
                     <TextBlock Text="{Binding Why}" TextWrapping="Wrap">
                       <TextBlock.Style>
                         <Style TargetType="TextBlock" BasedOn="{StaticResource Subtle}">

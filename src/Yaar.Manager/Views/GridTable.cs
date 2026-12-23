@@ -26,6 +26,14 @@ public sealed class GridTable : DataGrid
     public static readonly DependencyProperty CellCommandProperty = DependencyProperty.Register(
         nameof(CellCommand), typeof(ICommand), typeof(GridTable));
 
+    /// <summary>The rule of each column, null for the others: its header is a link to the rule (change add-reference-links, D4).</summary>
+    public static readonly DependencyProperty RuleIdsProperty = DependencyProperty.Register(
+        nameof(RuleIds), typeof(IReadOnlyList<string?>), typeof(GridTable), new PropertyMetadata(null, (d, _) => ((GridTable)d).Build()));
+
+    /// <summary>The pull request of each row: the column "PR" then holds links.</summary>
+    public static readonly DependencyProperty PullRequestsProperty = DependencyProperty.Register(
+        nameof(PullRequests), typeof(IReadOnlyList<int?>), typeof(GridTable), new PropertyMetadata(null, (d, _) => ((GridTable)d).Build()));
+
     public GridTable()
     {
         SetResourceReference(StyleProperty, typeof(DataGrid));
@@ -57,6 +65,18 @@ public sealed class GridTable : DataGrid
         set => SetValue(FrozenProperty, value);
     }
 
+    public IReadOnlyList<string?>? RuleIds
+    {
+        get => (IReadOnlyList<string?>?)GetValue(RuleIdsProperty);
+        set => SetValue(RuleIdsProperty, value);
+    }
+
+    public IReadOnlyList<int?>? PullRequests
+    {
+        get => (IReadOnlyList<int?>?)GetValue(PullRequestsProperty);
+        set => SetValue(PullRequestsProperty, value);
+    }
+
     public ICommand? CellCommand
     {
         get => (ICommand?)GetValue(CellCommandProperty);
@@ -69,11 +89,27 @@ public sealed class GridTable : DataGrid
         var titles = ColumnTitles ?? [];
         for (var i = 0; i < titles.Count; i++)
         {
-            // Severity marks in colour, which a text column cannot show.
-            var cell = new FrameworkElementFactory(typeof(TextBlock));
-            cell.SetBinding(Marks.OverviewProperty, new Binding("[" + i.ToString(CultureInfo.InvariantCulture) + "]") { Mode = BindingMode.OneWay });
-            cell.SetValue(TextBlock.TextWrappingProperty, TextWrapping.NoWrap);
-            Columns.Add(new DataGridTemplateColumn { Header = titles[i], CellTemplate = new DataTemplate { VisualTree = cell } });
+            var value = new Binding("[" + i.ToString(CultureInfo.InvariantCulture) + "]") { Mode = BindingMode.OneWay };
+            FrameworkElementFactory cell;
+            if (PullRequests is not null && titles[i] == "PR")
+            {
+                cell = new FrameworkElementFactory(typeof(PullRequestLink));
+                cell.SetBinding(PullRequestLink.PullRequestProperty, value);
+            }
+            else
+            {
+                // Severity marks in colour, which a text column cannot show.
+                cell = new FrameworkElementFactory(typeof(TextBlock));
+                cell.SetBinding(Marks.OverviewProperty, value);
+                cell.SetValue(TextBlock.TextWrappingProperty, TextWrapping.NoWrap);
+            }
+
+            var rule = RuleIds is { } ids && i < ids.Count ? ids[i] : null;
+            Columns.Add(new DataGridTemplateColumn
+            {
+                Header = rule is null ? titles[i] : new RuleLink { RuleId = rule, Text = titles[i] },
+                CellTemplate = new DataTemplate { VisualTree = cell },
+            });
         }
 
         FrozenColumnCount = Math.Min(Frozen, titles.Count);

@@ -107,6 +107,14 @@ public sealed partial class ReviewTests : IAsyncDisposable
         await Assertions.Expect(admin.GetByText("Exception is swallowed.").First).ToBeVisibleAsync();
         await admin.GetByRole(AriaRole.Button, new() { Name = "Post", Exact = true }).First.ClickAsync();
         await Assertions.Expect(admin.GetByTestId("decision").First).ToContainTextAsync("posted by admin");
+
+        // Ids of rules and pull requests are links on every page (change add-reference-links, D7 stage 2).
+        await LinkCheck.EveryPageAsync(admin);
+        await admin.GotoAsync("/review/last");
+        await admin.Locator("a[data-reference=pull-request]").First.ClickAsync();
+        await Assertions.Expect(admin.GetByTestId("rules-in-review")).ToBeVisibleAsync();
+        await admin.Locator("section.finding a[data-reference=rule]").First.ClickAsync();
+        await Assertions.Expect(admin.Locator("h1")).ToContainTextAsync("DEMO-");
         await Browser.SignOutAsync(admin);
 
         // The reviewer sees the result, has no "Review selected", and decides the next finding as wrong with a reason.
@@ -138,6 +146,8 @@ public sealed partial class ReviewTests : IAsyncDisposable
         await reviewer.GotoAsync("/review/findings?repo=0&pr=42");
         // The bar of the pull request (change change-finding-decision-area): the rules of the review as numbers.
         await Assertions.Expect(reviewer.GetByTestId("rules-in-review")).ToContainTextAsync("Rules in this review: ");
+        // No Train for a reviewer, so no rule id leads there (change add-reference-links, D6).
+        await Assertions.Expect(reviewer.Locator("a[href^='/train']")).ToHaveCountAsync(0);
         var open = reviewer.GetByRole(AriaRole.Button, new() { Name = "Wrong (false positive)" });
         if (await open.CountAsync() > 0)
         {

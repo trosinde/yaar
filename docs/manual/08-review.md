@@ -34,11 +34,11 @@ saves the findings on your computer. **Nothing is posted** until you decide, fin
 | State | **up to date**, or **changed since review** – a new commit came in; its findings cannot be posted until it is reviewed again |
 | Findings | ✓ clean, or the findings by severity |
 | Decided | findings decided / all findings |
-| Missed | **Report …** on a reviewed pull request, also one whose review found nothing: a problem the rules missed becomes a bad test case ([A missed problem](#a-missed-problem)) |
 
 Tick pull requests in the first column (the box in its header ticks all shown ones) and press **Review 2 selected …**
-to choose category and status for a review of only those. The number of a pull request opens it in Azure
-DevOps.
+to choose category and status for a review of only those. The number of a pull request opens
+its findings; without a review it opens the pull request in the browser and shows **↗**. The findings of a changed pull request are those
+of its older review: they cannot be posted, **Run again** at the top reviews it anew.
 
 ## Run review
 
@@ -71,7 +71,8 @@ the daily collection ([chapter 9](09-automation.md)) tries again; the run itself
 **Last run** shows the result of the saved reviews with one tab per rule category. Each tab is one table: pull requests
 as rows, rules as columns, the worst finding first. Light, PR, title and author stay in place while you scroll through
 the rule columns. **Click a cell** and the panel on the right lists its findings – a rule cell the findings of that rule
-in that pull request, the PR or title the findings of the whole pull request – with **Go through these findings**.
+in that pull request, the title the findings of the whole pull request – with **Go through these findings**. The number of a pull request opens its
+findings at once, the id in a column header opens the rule.
 
 ![The page Last run: review overview per category with the pull requests that have findings, the rules with a hit and the clean pull requests in one line](images/last-run.png)
 
@@ -256,8 +257,7 @@ rules should update: an older version may report such a file as an error.
 ## A missed problem
 
 **Report a missed problem …** stands in the bar of the pull request, also when its review found nothing: click the number
-of the pull request in **Open pull requests** or **Last run**. If the pull request changed since the review, its number
-leads to a new review first. The button opens a panel: choose the **Rule** from the rules of the review, type or
+of the pull request, wherever it stands. The button opens a panel: choose the **Rule** from the rules of the review, type or
 paste the **File**, optionally the **Line**, and say **What did the rule miss?**. The comment is needed, for the same
 reason as for Wrong. **Add bad case** adds a bad test case of this pull request – the rule should have found something
 there – and goes the same way to the rule branch, without your name. Then **Measure … again now** shows whether the rule

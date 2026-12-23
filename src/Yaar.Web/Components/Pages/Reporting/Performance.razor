@@ -60,7 +60,7 @@
                                     @foreach (var r in report.Rules)
                                     {
                                         <tr>
-                                            <th scope="row" class="mono">@r.RuleId</th>
+                                            <th scope="row"><RuleLink Project="Project" Rights="Rights" RuleId="@r.RuleId" /></th>
                                             <td><div class="bar-row" style="grid-template-columns:minmax(0,1fr) 90px"><span class="bar"><i class="accent" style="@Width(r.MeanSeconds ?? 0, slowest)"></i></span><span class="mono">@PerformanceReport.Seconds(r.MeanSeconds)</span></div></td>
                                             <td class="mono">@PerformanceReport.Seconds(r.LongestSeconds)</td>
                                             <td class="mono">@(r.Share is { } share ? (share * 100).ToString("0", CultureInfo.InvariantCulture) + " %" : "–")</td>

@@ -144,7 +144,7 @@ public sealed class ModelAccessTests : IDisposable
         main = await Main();
 
         var pullRequests = await Open<PullRequestsPageViewModel>(main, "prs");
-        Assert.True(pullRequests.OpenCommand.CanExecute(Assert.Single(pullRequests.Rows)));
+        Assert.True(main.References.OpenPullRequestCommand.CanExecute(Assert.Single(pullRequests.Rows).Id));
         main.OpenRunReview([42], start: true);
         Assert.Same(pullRequests, main.Page);
 
