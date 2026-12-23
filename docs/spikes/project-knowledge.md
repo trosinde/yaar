@@ -1,6 +1,6 @@
 # Spike: project knowledge – Capture and Replay
 
-Change `spike-project-knowledge`. **Status: planned, nothing tried yet.** No product code. Goal: know whether YAAR can capture the implicit
+Change `spike-project-knowledge`. **Status: program written and tested on made-up data; nothing tried on a real project yet.** No product code. Goal: know whether YAAR can capture the implicit
 knowledge of trusted reviewers from completed pull requests, whether a model that gets this knowledge remarks the same things as they did –
 without rules –, and what both steps cost.
 
@@ -9,16 +9,8 @@ computer (design D10).
 
 ## Start here
 
-In a local clone on the branch `spike-project-knowledge`, give this to the coding agent you use (GitHub Copilot CLI, Claude Code or OpenCode – the text is the same):
-
-```text
-Read CLAUDE.md (it applies to every coding agent), openspec/changes/spike-project-knowledge (proposal, design, tasks, specs) and docs/spikes/project-knowledge.md.
-Work through the tasks in order on this Windows computer. Do not change anything under src/. Section 1 uses built-in synthetic data only.
-From section 2 on you read a real project: write everything below %LOCALAPPDATA%\yaar\spike-knowledge only, never into this repository,
-never print or store a key, never post to a pull request, never write to the rule repository or the product repository.
-Stop after every task that says "owner" and wait for my answer. Before a step that calls a model, show me the estimate and wait for my yes.
-Commit and push to this branch only the program under spikes/project-knowledge and, at the end, the numbers in this file.
-```
+The program is in [`spikes/project-knowledge/`](../../spikes/project-knowledge/README.md). The README there says what to install, which commands to
+run by hand, and has a text to copy for GitHub Copilot CLI, Claude Code or OpenCode.
 
 ## What you look at
 

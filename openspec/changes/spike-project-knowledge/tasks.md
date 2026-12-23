@@ -5,16 +5,16 @@ good; do not work around. Real data never leaves the local folder (design D10).
 
 ## 1. Program without a model
 
-- [ ] 1.1 `spikes/project-knowledge/`: console program with the five parts as interfaces (design D2) and the commands of D9; references
+- [x] 1.1 `spikes/project-knowledge/`: console program with the five parts as interfaces (design D2) and the commands of D9; references
   `Yaar.Application` and `Yaar.Core`, not in `Yaar.slnx`. Verify: `dotnet build spikes/project-knowledge` is clean; `git diff --stat origin/main -- src`
   is empty.
-- [ ] 1.2 Knowledge store: event log, files built from it, "as it stood before T" (D5). Verify: `selftest` – new, confirm, replace and contradict
+- [x] 1.2 Knowledge store: event log, files built from it, "as it stood before T" (D5). Verify: `selftest` – new, confirm, replace and contradict
   give the expected files; an entry with first evidence on day 5 is missing before day 5 and there after; deleting `knowledge/` and building again
   gives the same files.
-- [ ] 1.3 Arithmetic of scoring and cost (D7, D8). Verify: `selftest` – hits, partly, unchecked, the split by evidence and component, second half, cost per entry and per extra hit
+- [x] 1.3 Arithmetic of scoring and cost (D7, D8). Verify: `selftest` – hits, partly, unchecked, the split by evidence and component, second half, cost per entry and per extra hit
   on built-in numbers; a call without a price prints "no price".
-- [ ] 1.4 Local folder and the two reports (D10). Verify: `selftest` writes both; `report-public.md` of the built-in data holds no path, no
-  number of a pull request and none of the words of the built-in entries.
+- [x] 1.4 Local folder and `report-public.md` (D10). Verify: `selftest` – `report-public.md` of the built-in data holds no path, no number of a pull
+  request and none of the words of the built-in entries; a folder inside a git working copy is refused.
 - [ ] 1.5 Overview and review view (D12). Verify: `selftest` writes `overview.html`, one `review/<pull request>.html` per built-in pull request
   and `results.json`; the owner opens them in a browser: findings stand at their lines, each with entry, "generalised from pull request N",
   number of evidences and hit, partly or unchecked; the pages load nothing from the network (no `http` in the files).
@@ -30,7 +30,7 @@ good; do not work around. Real data never leaves the local folder (design D10).
 ## 3. Capture
 
 - [ ] 3.1 `capture` on 10 pull requests, oldest first (D4). Verify: events written; cost of the 10 and the estimate for the rest printed; the owner
-  reads the entries in `knowledge/` and marks in `report-local.md` how many are right, wrong or too local.
+  reads the entries in `knowledge/` and marks on `check.html` (after `report`) how many are right, wrong or too local.
 - [ ] 3.2 After the owner's yes: `capture --all`. Verify: every pull request of the period is done or counted as skipped; a second start does no call.
 
 ## 4. Replay
@@ -41,7 +41,7 @@ good; do not work around. Real data never leaves the local folder (design D10).
   them before 4.2 (D11).
 - [ ] 4.2 After the owner's yes: `replay --all`, `score`. Verify: the two samples are written; the owner marks the judged pairs, a trusted person
   marks the unchecked findings as justified, wrong or does not matter (D7).
-- [ ] 4.3 `collect`, `capture --targets-only`, `replay`, `score` for pull requests of another period (`--from`, `--to`). Verify: the store has no
+- [ ] 4.3 `collect`, `capture`, `replay`, all with `--other`, then `score`, for pull requests of another period (`--from`, `--to`). Verify: the store has no
   new event afterwards; hits of `none` and `all` are in the report.
 
 ## 5. Result

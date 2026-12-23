@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Spike "Capture and Replay" (change spike-project-knowledge, decision 137). Not in Yaar.slnx, not shipped; deleted after the decision. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>knowledge-spike</AssemblyName>
+    <RootNamespace>Yaar.Spike.Knowledge</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Yaar.Application\Yaar.Application.csproj" />
+    <ProjectReference Include="..\..\src\Yaar.Core\Yaar.Core.csproj" />
+  </ItemGroup>
+</Project>

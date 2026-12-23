@@ -97,7 +97,7 @@ tokens, cost and model ids only – no entry of the knowledge, comment, code, pa
 
 #### Scenario: Report for the repository
 - **WHEN** the owner runs `report`
-- **THEN** `report-public.md` holds numbers only, and `report-local.md` with examples stays in the local folder
+- **THEN** `report-public.md` holds numbers only, and the pages with examples stay in the local folder
 
 #### Scenario: Names
 - **WHEN** threads of the chosen reviewers are collected

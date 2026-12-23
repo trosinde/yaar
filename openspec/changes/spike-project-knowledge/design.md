@@ -99,7 +99,8 @@ Only `changed as asked` and `general` lead to an event. Such a thread is a **tar
 
 ### D5 Knowledge store: the event log is the source
 
-`events.jsonl`, append only: time (closing time of the pull request), pull request, thread, event, the entry as it stands after the event.
+`events.jsonl`: kind of event, entry, time (closing time of the pull request), pull request, thread, component, and for `new` the text of the entry.
+The state at any time is built from the events in the order the pull requests were closed, not in the order they were captured.
 The files `knowledge/K-0001.md` (front matter `id`, `title`, `when`, `terms`, `status`, `evidence`, `last_confirmed`, `replaced_by`; body
 `Decision`, `Why`, `Does not apply`) are built from it and can be deleted at any time.
 
@@ -126,17 +127,25 @@ Same model, same limits for all three runs (`--model`, default: the project's de
 Every finding stores the entries it rests on. When two entries marked as contradicting both fit, the finding offers both ways as
 alternatives with their evidence and asks for nothing (owner, 23.12.2026); such findings are counted on their own.
 
+- Only pull requests with a target place are replayed; without one there is nothing to hit. So "unchecked" says nothing about pull requests nobody
+  commented on.
+- When no entry existed yet, `before` is the same as `none`; its result is taken over and nothing is called.
+- When the knowledge grew after a run, that run is done again; the others stay.
+- At most 15 reads per call, so a model that reads on and on does not eat the budget.
+
 On **other** pull requests (`--from`/`--to` outside the capture period) only `none` and `all` run. Their target places come from the
-collector and a capture call with `--targets-only`, which writes no event.
+collector and a capture call, both with `--other`; it writes no event.
 
 ### D7 Scoring: a hit is the same thing remarked, not the same words
 
-- For every target place the findings of the same file go, with the comment, to a small model: same concern – yes | partly | no. A finding
+- One call per pull request: the comments of its target places and the findings of all runs in the same files go to a small model, which does not
+  see which run a finding is from: same concern – yes | partly | no. A finding
   counts for one target place only. Hit = yes; partly is counted on its own.
 - Three pots, not two: hit, partly, and **unchecked** – every finding that matches no target place. Unchecked is not wrong: people do not
   comment everything.
-- Two samples are checked by hand, written to the local folder: 20 judged pairs (`judge-sample.md`, by the owner) and 20 unchecked findings
-  (`unchecked-sample.md`, by a trusted person: justified | wrong | does not matter). The report gives the agreement, the shares of the sample
+- Two samples are checked by hand on the local page `check.html`: 20 judged pairs, half of them called the same by the model (by the owner), and
+  20 unchecked findings of the run `before` (by a trusted person: justified | wrong | does not matter). The entries are marked there too (right |
+  wrong | too local). The marks are saved as a file and read by `marks`. The report gives the agreement, the shares of the sample
   and what they mean for all unchecked findings. Justified ones show what slipped through the review of people.
 - One evidence or several: hits and the sample of unchecked findings are also counted by the entry a finding rests on – one evidence or
   several – and by whether the finding lies in the component of an evidence or in another one. This measures the risk of making a principle
@@ -160,13 +169,17 @@ extra cost of knowledge in a review (`before` minus `none`); cost per extra hit 
 - `collect` uses no model and ends with the counts and an estimate for capture.
 - `capture` and `replay` take `--limit` (default 10) and end with the cost so far and an estimate for the rest. The rest runs only with `--all`.
 - Every step can be repeated: a pull request that is done is skipped, so an interrupted run costs nothing twice.
-- `selftest` runs store, "before T" and the arithmetic of scoring and cost on built-in synthetic events, without network and model.
+- `check` shows project, number of trusted people and models; `marks` takes over what was marked by hand; `replay --estimate` calls no model.
+- One model for all replays of a folder, one for capture and judging; another one is refused, because the runs could not be compared.
+- `copilot/<id>` stays with GitHub Copilot, also when the endpoint offers the same model: the owner decides who pays.
+- `selftest` runs the whole way – a small invented git repository, invented comments, a model that answers from a table – without network.
+- `.github/workflows/spike-project-knowledge.yml` builds the program and runs `selftest` when it changes. It goes with the spike.
 
 ### D10 Data stays on the computer
 
 Everything is written below `%LOCALAPPDATA%\yaar\spike-knowledge\<project>\` (variable `YAAR_KNOWLEDGE_SPIKE` for another folder).
-`report` writes two files there: `report-local.md` with examples, and `report-public.md` with counts, tokens, cost and model ids only – no
-entry, comment, code, path, pull request number, title or name. Only the second may be copied into `docs/spikes/project-knowledge.md`.
+`report` writes the pages of D12 there and `report-public.md` with counts, tokens, cost and model ids only – no
+entry, comment, code, path, pull request number, title or name. Only this file may be copied into `docs/spikes/project-knowledge.md`.
 The program never posts, never writes to a repository and never prints a key.
 
 ### D11 Go or no-go
@@ -186,7 +199,7 @@ aid, not a rule.
 
 ### D12 What the owner looks at: an overview and a review view
 
-The owner does not read text files (owner, 23.12.2026). `report` writes, next to the two reports, into the local folder:
+The owner does not read text files (owner, 23.12.2026). `report` writes, next to `report-public.md`, into the local folder:
 
 - `overview.html` – one page: hits of the three runs side by side, unchecked findings, the split by evidence and component, cost of capture
   and replay per pull request and in sum, each as a table and as a simple bar chart; a list of the pull requests, each a link to its review view.
@@ -224,6 +237,9 @@ loosely. The review view is at the same time a first sketch of the idea "assiste
 - [Azure DevOps Server may give `published` in another time zone or not at all] → `collect` reports the share of "cannot tell" first; above a
   third the spike stops and says so.
 
+- [The commit of a comment is found over the commit time, which is set on the developer's computer and not at the push] → a commit made before the
+  comment and pushed after it is taken for the code the reviewer saw; task 2.2 looks at five by hand. The exact way (the pushes Azure DevOps
+  lists per pull request) needs product code.
 - **The review view makes single findings look convincing** → the overview with the run without knowledge is the first page, the review
   view always shows the support of a finding and never a percentage (D12).
 
