@@ -41,7 +41,7 @@ None.
 
 ## Impact
 
-- New folder `spikes/project-knowledge/` (not in `Yaar.slnx`, not shipped, not built by CI), new report `docs/spikes/project-knowledge.md`.
+- New folder `spikes/project-knowledge/` (not in `Yaar.slnx`, not shipped; a workflow of its own builds it and runs its self test), new report `docs/spikes/project-knowledge.md`.
 - Reads through `Yaar.Application` and `Yaar.Core` as they are: completed pull requests and their threads, the repository cache, the model
   gateway with its prices. Nothing in `src/` changes.
 - Model cost on the owner's side: bounded by a trial of 10 pull requests per step and an estimate before the rest.

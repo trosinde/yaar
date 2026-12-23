@@ -1,0 +1,35 @@
+name: Spike project knowledge
+
+# Builds spikes/project-knowledge (change spike-project-knowledge, not in Yaar.slnx) and runs its self test on made-up data: no network to Azure
+# DevOps, no model, no secret. Deleted together with the spike.
+on:
+  pull_request:
+    paths:
+      - 'spikes/project-knowledge/**'
+      - '.github/workflows/spike-project-knowledge.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+
+jobs:
+  selftest:
+    name: Spike self test (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Build
+        run: dotnet build spikes/project-knowledge -c Release
+
+      - name: Self test
+        run: dotnet run --project spikes/project-knowledge -c Release --no-build -- selftest
