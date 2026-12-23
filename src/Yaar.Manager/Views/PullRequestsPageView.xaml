@@ -86,10 +86,10 @@
             </DataTemplate>
           </DataGridTemplateColumn.CellTemplate>
         </DataGridTemplateColumn>
-        <DataGridTemplateColumn Header="PR" Width="60" MinWidth="60">
+        <DataGridTemplateColumn Header="PR" Width="76" MinWidth="76" SortMemberPath="Id">
           <DataGridTemplateColumn.CellTemplate>
             <DataTemplate>
-              <Button Style="{StaticResource CellLink}" Content="{Binding Id}" Command="{Binding DataContext.OpenCommand, ElementName=Root}" CommandParameter="{Binding}" />
+              <views:PullRequestLink PullRequest="{Binding Id}" />
             </DataTemplate>
           </DataGridTemplateColumn.CellTemplate>
         </DataGridTemplateColumn>

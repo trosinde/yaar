@@ -25,7 +25,8 @@
               Visibility="{Binding HasSelected, Converter={StaticResource Visible}}">
         <StackPanel>
           <TextBlock Style="{StaticResource Subtle}" FontSize="12" Text="FROM OBSERVE TO RELEASED" />
-          <TextBlock FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,8"><Run Text="{Binding Selected.Row.RuleId, Mode=OneWay}" /><Run Text=" " /><Run Text="{Binding Selected.Row.Title, Mode=OneWay}" /></TextBlock>
+          <views:RuleLink RuleId="{Binding Selected.Row.RuleId}" FontSize="16" FontWeight="SemiBold" Margin="-4,4,0,0" />
+          <TextBlock Text="{Binding Selected.Row.Title}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,8" />
           <ItemsControl ItemsSource="{Binding Selected.Row.Readiness}">
             <ItemsControl.ItemTemplate>
               <DataTemplate>
@@ -60,7 +61,9 @@
       <StackPanel>
         <DataGrid ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" SelectionMode="Single">
           <DataGrid.Columns>
-            <DataGridTextColumn Header="Rule" Binding="{Binding Row.RuleId}" MinWidth="100" />
+            <DataGridTemplateColumn Header="Rule" SortMemberPath="Row.RuleId" MinWidth="100">
+              <DataGridTemplateColumn.CellTemplate><DataTemplate><views:RuleLink RuleId="{Binding Row.RuleId}" /></DataTemplate></DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
             <DataGridTemplateColumn Header="Status" MinWidth="104" SortMemberPath="Status">
               <DataGridTemplateColumn.CellTemplate><DataTemplate><views:StatusPill Status="{Binding Status}" /></DataTemplate></DataGridTemplateColumn.CellTemplate>
             </DataGridTemplateColumn>

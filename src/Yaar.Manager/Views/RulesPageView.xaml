@@ -45,8 +45,7 @@
         <DataGridTemplateColumn Header="Rule" Width="104" MinWidth="104">
           <DataGridTemplateColumn.CellTemplate>
             <DataTemplate>
-              <Button Style="{StaticResource CellLink}" Content="{Binding Row.Id}"
-                      Command="{Binding DataContext.OpenCommand, ElementName=Root}" CommandParameter="{Binding}" />
+              <views:RuleLink RuleId="{Binding Row.Id}" />
             </DataTemplate>
           </DataGridTemplateColumn.CellTemplate>
         </DataGridTemplateColumn>

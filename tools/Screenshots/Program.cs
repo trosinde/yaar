@@ -15,7 +15,8 @@ namespace Yaar.Screenshots;
 /// Renders the real manager views with synthetic data (see <see cref="Fixture"/>) to PNG files:
 /// docs/manual/images/*.png for the manual and docs/assets/*.png for the README; artifacts/controls/*.png shows what
 /// those pictures cannot (open drop-down, calendar, title bar) and is only looked at, never committed.
-/// Usage: Screenshots.exe [repository root]. Exit code 1 when a view fails to render.
+/// Usage: Screenshots.exe [repository root]. Exit code 1 when a view fails to render. With <c>--check-links</c> no picture is written; every
+/// page is checked for ids that are no links (<see cref="LinkCheck"/>).
 /// </summary>
 public static class Program
 {
@@ -28,7 +29,8 @@ public static class Program
     [STAThread]
     public static int Main(string[] args)
     {
-        var root = Path.GetFullPath(args.Length > 0 ? args[0] : ".");
+        var links = args.Contains("--check-links");
+        var root = Path.GetFullPath(args.FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal)) ?? ".");
         var manual = Path.Join(root, "docs", "manual", "images");
         var assets = Path.Join(root, "docs", "assets");
         var controls = Path.Join(root, "artifacts", "controls");
@@ -56,7 +58,7 @@ public static class Program
         Task? pages = null;
         app.Startup += (_, _) =>
         {
-            pages = RunAsync(manual, assets, controls);
+            pages = RunAsync(manual, assets, controls, links);
             _ = pages.ContinueWith(
                 done => app.Dispatcher.Invoke(() => app.Shutdown(done.IsCompletedSuccessfully ? 0 : 1)), TaskScheduler.Default);
         };
@@ -70,7 +72,7 @@ public static class Program
         return 0;
     }
 
-    private static async Task RunAsync(string manual, string assets, string controls)
+    private static async Task RunAsync(string manual, string assets, string controls, bool links)
     {
         using var fx = Fixture.Create(Dispatcher.CurrentDispatcher);
         var updates = new UpdateViewModel(new NoUpdates(), fx.Context.Shell, () => fx.Context.Jobs.Running, jobs: fx.Context.Jobs);
@@ -109,6 +111,13 @@ public static class Program
         {
             RootVisual = host,
         };
+
+        if (links)
+        {
+            await LinkCheck.RunAsync(vm, host, fx.Rules, SettleAsync);
+            window.Close();
+            return;
+        }
 
         async Task Shot(params string[] files)
         {

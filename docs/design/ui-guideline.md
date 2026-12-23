@@ -121,6 +121,15 @@ Without a page before it nothing is shown. A view never has a button, link or te
 - Back exception: `Views/SetupAssistantView.xaml` "Back" – the step before within the assistant, not a page
 - Back exception: `Views/EffectivenessView.xaml` "Back to gym" – starts a measurement of the rule, does not go back
 
+**Every rule id and every pull request number is a link** (change add-reference-links, decision 134). A view shows them only with `RuleLink`
+and `PullRequestLink`; a line YAAR wrote itself, such as the notes of "Last run", with `ReferenceTextBlock`. A rule opens in Train; a pull
+request opens its review, and without a review the browser, marked with ↗. A rule that is gone is plain text with a tooltip. The number or id
+is the link, not the row. Titles, messages and comments are free text and are not searched. Where an id is text on purpose, the view says
+`views:Reference.Plain="…"` with one of these keys; a key that no view uses fails the test:
+
+- Plain reference `title` – the title of the page about this very rule or pull request: the link would lead to itself
+- Plain reference `choice` – an entry whose click chooses it: finding in the list, measurement of this window, hit of the search
+
 The templates of the standard controls are in `Themes/Controls.xaml`. The Windows templates paint light surfaces whatever
 `Background` says, so a view never uses a standard control without a template there.
 
@@ -235,6 +244,8 @@ Benutzerverwaltung".
 9. Every standard control used in a view has a template in `Themes/`, and no table has a fixed height.
 10. No view has a fixed way back (section 6). `ArchitectureTests` keeps one method that shows a page, and `BackNavigationTests` opens every page of
     `NavigationMap` and every page template of `MainWindow.xaml` and goes back.
+11. Ids of rules and pull requests are links (section 6), in two stages: the bindings of every XAML file, and the rendered pages with demo
+    data (`tools/Screenshots --check-links`, step "Links on every page" of `ci.yml`), which also sees an id inside a composed text.
 
 ### Planned screens (decision 118)
 

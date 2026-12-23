@@ -440,7 +440,7 @@
                    MouseDoubleClick="OnSearchHit" KeyDown="OnSearchHitKey">
             <ListBox.ItemTemplate>
               <DataTemplate DataType="{x:Type vm:SearchHit}">
-                <StackPanel Margin="2,4">
+                <StackPanel Margin="2,4" views:Reference.Plain="choice">
                   <TextBlock><Run Text="{Binding Kind, Mode=OneWay}" FontSize="11" Foreground="{DynamicResource SubtleTextBrush}" /><Run Text="  " /><Run Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold" /></TextBlock>
                   <TextBlock Text="{Binding Detail}" Style="{StaticResource Subtle}" FontSize="12" />
                 </StackPanel>

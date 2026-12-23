@@ -97,7 +97,6 @@ public sealed class RulesPageViewModel : BusyViewModel
         _project = project;
         _navigator = navigator;
         _session = session;
-        OpenCommand = new RelayCommand(r => _navigator.OpenRule(((RuleRowViewModel)r!).Row.Id), r => r is RuleRowViewModel);
         ActionCommand = new AsyncCommand(r => ActAsync((RuleRowViewModel)r!), r => r is RuleRowViewModel { HasAction: true });
         SyncCommand = new AsyncCommand(SyncAsync, () => _project.RulesBranch is not null);
         ValidateCommand = new AsyncCommand(ValidateAsync);
@@ -209,8 +208,6 @@ public sealed class RulesPageViewModel : BusyViewModel
         get => _message;
         private set => Set(ref _message, value);
     }
-
-    public RelayCommand OpenCommand { get; }
 
     public AsyncCommand ActionCommand { get; }
 

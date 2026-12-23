@@ -423,7 +423,6 @@ public sealed class GymPageViewModel : BusyViewModel
         _session = session;
         _navigator = navigator;
         ShowCommand = new RelayCommand(m => Current = m as MeasurementViewModel, m => m is MeasurementViewModel);
-        OpenRuleCommand = new RelayCommand(r => _navigator.OpenRule(((RuleRowViewModel)r!).Row.Id), r => r is RuleRowViewModel);
         CloseCurrentCommand = new RelayCommand(() => Current = null);
         MeasureUntestedCommand = new AsyncCommand(MeasureUntestedAsync, () => _project() is not null);
         MeasureUntestedCommand.Failed += (_, ex) => Message = ex.Message;
@@ -458,8 +457,6 @@ public sealed class GymPageViewModel : BusyViewModel
         get => _openPullRequests;
         private set => Set(ref _openPullRequests, value);
     }
-
-    public RelayCommand OpenRuleCommand { get; }
 
     /// <summary>Back to the overview after a measurement has ended.</summary>
     public RelayCommand CloseCurrentCommand { get; }

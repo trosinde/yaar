@@ -229,7 +229,8 @@ public sealed partial class BackNavigationTests : IDisposable
         var row = Assert.Single(list.Rows);
         row.IsSelected = true;
         var open = row.Row.Undecided;
-        list.OpenCommand.Execute(row);
+        list.Chosen = row; // the table chooses the row whose number is clicked
+        main.References.OpenPullRequestCommand.Execute(row.Id);
         await Loaded(main);
         var queue = (FindingQueueViewModel)main.Page;
         queue.DecisionComment = "Synthetic reason.";

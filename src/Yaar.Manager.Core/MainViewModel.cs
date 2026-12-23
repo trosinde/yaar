@@ -44,6 +44,7 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
             }
         };
         Search = new SearchViewModel(Picker, OpenHit);
+        References = new References(context, () => Picker.Current, CurrentSession, this, this);
         _groups = Enum.GetValues<Area>().ToDictionary(a => a, a => (IReadOnlyList<NavGroupViewModel>)BuildGroups(a));
         Areas = BuildAreas();
         MainAreas = [.. Areas.Where(a => a.Area != Area.Settings)];
@@ -72,6 +73,7 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
             context.Waiting.Reset(Picker.Current?.Name);
             _rules = null;
             _loading.Clear();
+            References.Reset();
             _session?.Dispose();
             _session = null;
             SetRun(null);
@@ -92,6 +94,7 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
             OnPropertyChanged(nameof(JobsText));
             OnPropertyChanged(nameof(HasJobs));
             OnJobsProgress();
+            References.Refresh(); // a review or a rule may be new
             ShowNumbers();
         };
         context.Jobs.ProgressChanged += (_, _) => OnJobsProgress();
@@ -154,6 +157,9 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
     public ProjectPickerViewModel Picker { get; }
 
     public SearchViewModel Search { get; }
+
+    /// <summary>Where rule ids and pull request numbers lead, on every page (change add-reference-links).</summary>
+    public References References { get; }
 
     public UpdateViewModel Updates { get; }
 
@@ -468,6 +474,7 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
         Area = entry.Area;
         _pageKey = entry.Key;
         Page = step.Page;
+        References.Refresh();
         Select(entry.Key);
         Remember(entry);
         OnPropertyChanged(nameof(PageKey));

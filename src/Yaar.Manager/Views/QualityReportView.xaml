@@ -76,7 +76,7 @@
               <TextBlock Style="{StaticResource SectionTitle}" Text="Rule changes in the period" />
               <ItemsControl ItemsSource="{Binding RuleChanges}" Margin="0,4,0,0">
                 <ItemsControl.ItemTemplate>
-                  <DataTemplate><TextBlock Text="{Binding}" Style="{StaticResource Subtle}" FontSize="12" TextWrapping="Wrap" /></DataTemplate>
+                  <DataTemplate><views:ReferenceTextBlock Line="{Binding}" Style="{StaticResource Subtle}" FontSize="12" /></DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
             </StackPanel>
@@ -123,10 +123,7 @@
         <DataGrid.Columns>
           <DataGridTemplateColumn Header="Rule" MinWidth="100">
             <DataGridTemplateColumn.CellTemplate>
-              <DataTemplate>
-                <Button Style="{StaticResource CellLink}" Content="{Binding Label}" CommandParameter="{Binding RuleId}"
-                        Command="{Binding DataContext.OpenRuleCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
-              </DataTemplate>
+              <DataTemplate><views:RuleLink RuleId="{Binding RuleId}" Text="{Binding Label}" /></DataTemplate>
             </DataGridTemplateColumn.CellTemplate>
           </DataGridTemplateColumn>
           <DataGridTextColumn Header="Title" Binding="{Binding Title}" Width="*" MinWidth="180" ElementStyle="{StaticResource CellText}" />
@@ -146,7 +143,9 @@
       <TextBlock Text="{Binding EmptyText}" Style="{StaticResource Subtle}" Margin="0,0,0,6" Visibility="{Binding NotableEmpty, Converter={StaticResource Visible}}" />
       <DataGrid ItemsSource="{Binding Report.Notable}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column">
         <DataGrid.Columns>
-          <DataGridTextColumn Header="PR" Binding="{Binding PullRequest, StringFormat=#{0}}" />
+          <DataGridTemplateColumn Header="PR" SortMemberPath="PullRequest">
+            <DataGridTemplateColumn.CellTemplate><DataTemplate><views:PullRequestLink PullRequest="{Binding PullRequest}" /></DataTemplate></DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
           <DataGridTextColumn Header="Title" Binding="{Binding Title}" Width="*" />
           <DataGridTextColumn Header="Rules" Binding="{Binding Mark}" />
           <DataGridCheckBoxColumn Header="Merged" Binding="{Binding Completed}" />

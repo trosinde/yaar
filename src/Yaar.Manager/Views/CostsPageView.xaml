@@ -111,7 +111,9 @@
       <TextBlock Style="{StaticResource SectionTitle}" Text="Rules of the selected month" Margin="0,0,0,6" />
       <DataGrid ItemsSource="{Binding Rules}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" AutomationProperties.Name="Rules of the month">
         <DataGrid.Columns>
-          <DataGridTextColumn Header="Rule" Binding="{Binding RuleId}" />
+          <DataGridTemplateColumn Header="Rule" SortMemberPath="RuleId">
+            <DataGridTemplateColumn.CellTemplate><DataTemplate><views:RuleLink RuleId="{Binding RuleId}" /></DataTemplate></DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
           <DataGridTextColumn Header="Execution USD" Binding="{Binding Execution}" />
           <DataGridTextColumn Header="Training USD" Binding="{Binding Training}" />
           <DataGridTextColumn Header="Total USD" Binding="{Binding Total}" />

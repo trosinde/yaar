@@ -69,6 +69,12 @@ jobs:
           dotnet test --solution Yaar.slnx -c Release --no-build
           --report-xunit-trx --results-directory TestResults
 
+      # Change add-reference-links: every page with demo data; an id of a rule or a pull request that is no link is red here by name.
+      - name: Links on every page
+        if: (success() || failure()) && steps.build.outcome == 'success'
+        timeout-minutes: 6
+        run: dotnet run -c Release --project tools/Screenshots -- . --check-links
+
       # Failed tests as annotations: readable on the run page and via the public API, without log access.
       - name: Annotate failed tests
         if: failure()
