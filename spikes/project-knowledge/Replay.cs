@@ -19,7 +19,33 @@ internal sealed record ReviewedChange(string Diff, IReadTool ReadFile)
         var changed = git.Check(repository, "diff", "--name-only", "--no-renames", pr.BaseCommit!, pr.ReviewedCommit!)
             .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Where(f => exclude.Count == 0 || !Glob.Matches(exclude, f)).ToList();
-        var diff = changed.Count == 0 ? "" : git.RunUntrimmed(repository, ["diff", "--no-color", "--no-renames", "--unified=5", pr.BaseCommit!, pr.ReviewedCommit!, "--", .. changed]).Output;
+        string diff;
+        if (changed.Count == 0)
+        {
+            diff = "";
+        }
+        else
+        {
+            string[] args = ["diff", "--no-color", "--no-renames", "--unified=5", pr.BaseCommit!, pr.ReviewedCommit!];
+            if (exclude.Count == 0)
+            {
+                diff = git.RunUntrimmed(repository, args).Output;
+            }
+            else
+            {
+                // A long file list would pass the command line limit of Windows (32 000 characters).
+                var list = Path.GetTempFileName();
+                try
+                {
+                    File.WriteAllLines(list, changed);
+                    diff = git.RunUntrimmed(repository, [.. args, $"--pathspec-from-file={list}"]).Output;
+                }
+                finally
+                {
+                    File.Delete(list);
+                }
+            }
+        }
         return new ReviewedChange(diff, new ReadFileTool(new CommitFiles(git, repository, pr.ReviewedCommit!).Read));
     }
 }
