@@ -142,6 +142,10 @@ gets that code; use only one that is allowed to see it.
   entry occur in the changed code, and reviews only these parts, each with the entries that pointed at it. Every entry has such terms; capture
   writes them (`terms:` in `knowledge\K-….md`). If an earlier run skipped pull requests as too large, start `replay` again: only those are done.
   Leave out generated code with `--exclude "**/*.Designer.cs,**/*.g.cs"`.
+- **All pull requests in one replay:** add `--unreviewed`, for example `replay --unreviewed --from 2026-10-01 --to 2026-12-31 --estimate`. Pull
+  requests in which the trusted people decided something are compared with that decision, as before. All others are reviewed too, without
+  knowledge and with the knowledge from before; there is nothing to compare with, so the overview lists them apart as "output only" and their
+  findings count as unchecked. They must be collected: `collect` with the same `--from` and `--to` adds what is missing, without a model.
 - **Replay of a period:** `replay --from 2026-10-01 --to 2026-10-31` replays only pull requests closed then. The knowledge is not cut by it.
 - **Terms that stand everywhere** in a change (a word like "Allowed", a namespace every file imports) select nothing alone; a second term of the
   same entry has to stand in the same part.

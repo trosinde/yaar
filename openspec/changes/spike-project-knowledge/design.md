@@ -294,6 +294,22 @@ The owner's check is not to judge every entry by hand – nobody has the people 
   how many findings and hits it gave elsewhere (run `before`).
 - Marking entries and samples on `check.html` stays possible and is not needed for any of this.
 
+### D16 One replay for all pull requests
+
+Owner, 23.12.2026: the replay must be able to take every pull request of a period, not only those the trusted people reviewed. Where they
+decided something, the review is compared with it; where they did not, there is nothing to compare with, and what the review says is shown
+as it is.
+
+- `replay --unreviewed` takes, in one go and in the order of closing, every collected pull request of the period (`--from`, `--to`):
+  - with a place to hit – a comment that led to the rework asked for, or with `--rework` rework nobody commented: all runs, as before;
+  - without one – the trusted people did not review it, or nothing they said counted: two runs, without knowledge and with the knowledge
+    from before (other period: all knowledge), with `--rework` a third with the rework knowledge. `all` would say nothing more there.
+- Without a state the reviewers saw, the change is reviewed as it was merged.
+- Their findings are all "unchecked". The report lists these pull requests apart ("output only"): findings without and with knowledge, how
+  many rest on an entry, which entries, and the cost. They are no part of the hit numbers, which stay what they were.
+- They do take part in "Does an entry come back?" (findings elsewhere) and in the sample of unchecked findings.
+- Large ones are reviewed as D14 says. Nothing that ran is run again.
+
 ## Risks / Trade-offs
 
 - [The judge model decides what a hit is] → the owner's sample of 20 pairs; below 80 % agreement the hit numbers are not used.

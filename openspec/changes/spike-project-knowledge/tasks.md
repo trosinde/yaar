@@ -66,6 +66,14 @@ good; do not work around. Real data never leaves the local folder (design D10).
   marked "large"; no run of a small pull request is called again; the owner reads "Does an entry come back?" – how many entries are not hit at
   their own places.
 
+## 8. All pull requests in one replay (design D16)
+
+- [x] 8.1 `replay --unreviewed`. Verify: `selftest` – a pull request no trusted person saw is replayed in two runs, its findings are unchecked and
+  name the entry, the hit numbers stay, no earlier run is called again.
+- [ ] 8.2 `replay --unreviewed --from <first day of the quarter> --to <last> --estimate`, then with the owner's yes without `--estimate`, `score`,
+  `report`. Verify: the overview shows the pull requests with a comparison and, apart, those with output only; the owner opens five of the
+  second kind and reads the findings.
+
 ## 5. Result
 
 - [ ] 5.1 `report` (reports, overview, review views, `results.json`); copy `report-public.md` into `docs/spikes/project-knowledge.md` and answer every question there, with go or no-go (D11).

@@ -122,27 +122,35 @@ internal sealed class Workflow(DataFolder folder, Action<string> print)
     }
 
     public void Replay(IReplay? replay, IPullRequestSource source, string model, bool other, bool rework, int? limit, int maxTokens, IReadOnlyList<string> exclude, bool estimate,
-        DateTimeOffset? from = null, DateTimeOffset? to = null)
+        DateTimeOffset? from = null, DateTimeOffset? to = null, bool unreviewed = false)
     {
         var store = new KnowledgeStore(folder.Events());
         var stored = folder.Replays().GroupBy(r => (r.PullRequest, r.Run)).ToDictionary(g => g.Key, g => g.Last());
-        IReadOnlyList<string> wanted = rework ? [.. Runs.Of(other), .. Runs.Rework(other)] : Runs.Of(other);
+        // One replay for all pull requests. Where the trusted people decided something, all runs are made and compared with it. Where they
+        // decided nothing there is nothing to hit: two runs are enough to see what the knowledge says there.
+        var compared = Measurable(other, rework).Select(p => p.Id).ToHashSet();
+        string[] full = rework ? [.. Runs.Of(other), .. Runs.Rework(other)] : [.. Runs.Of(other)];
+        string[] lean = [Runs.None, other ? Runs.All : Runs.Before, .. rework ? (string[])[other ? Runs.AllRework : Runs.BeforeRework] : []];
+        string[] Wanted(CollectedPullRequest pr) => compared.Contains(pr.Id) ? full : lean;
+        string Widest(CollectedPullRequest pr) => compared.Contains(pr.Id) ? (rework ? Runs.AllRework : Runs.All) : lean[^1];
         IReadOnlyList<Entry> Knowledge(string run, CollectedPullRequest pr) => run == Runs.None ? []
             : KnowledgeStore.Valid(store.AsOf(Runs.FromBefore(run) ? pr.Closed : null, Runs.IsRework(run)));
         // The knowledge of a run may have grown since; then it is run again. A skipped one is looked at again, without a call.
         bool Done(CollectedPullRequest pr, string run) => stored.GetValueOrDefault((pr.Id, run)) is { Skipped: null } old && old.Offered == Knowledge(run, pr).Count;
         // Only pull requests closed in the period asked for; the knowledge is not cut by it.
-        var open = Measurable(other, rework).Where(p => (from is null || p.Closed >= from) && (to is null || p.Closed <= to) && wanted.Any(r => !Done(p, r))).ToList();
+        var open = folder.PullRequests().Where(p => p.Other == other && (compared.Contains(p.Id) || (unreviewed && p.SourceCommit.Length > 0 && p.TargetCommit.Length > 0)))
+            .Where(p => (from is null || p.Closed >= from) && (to is null || p.Closed <= to) && Wanted(p).Any(r => !Done(p, r))).ToList();
         var next = open.Take(limit ?? int.MaxValue).ToList();
         if (estimate)
         {
             var tokens = next.Select(p => Change(source, p, exclude).Tokens).ToList();
             var heads = KnowledgeStore.Valid(store.AsOf(null, rework)).Sum(e => KnowledgeStore.Head(e).Length) / 4;
+            var plain = next.Count(p => !compared.Contains(p.Id));
             var all = next.Zip(tokens).ToList();
-            long Runs_(CollectedPullRequest p) => wanted.Count(r => !Done(p, r));
+            long Runs_(CollectedPullRequest p) => Wanted(p).Count(r => !Done(p, r));
             // A large one is reviewed only where terms of the knowledge occur, at most up to the limit per run.
-            long Large(CollectedPullRequest p) => Focus.Select(Change(source, p, exclude).Diff, Knowledge(Runs.All, p), [], maxTokens).Parts.Sum(x => x.Text.Length / 4);
-            print(string.Create(C, $"{open.Count} pull requests to replay, {next.Count} in this step, {all.Count(t => t.Second > maxTokens)} of them large: these are reviewed only where terms of the knowledge occur. About {all.Sum(t => (t.Second <= maxTokens ? t.Second + heads : Large(t.First)) * Runs_(t.First)):N0} input tokens for the changes and the knowledge; what the model reads on top (files, entries) comes in addition, often several times as much. No model was called."));
+            long Large(CollectedPullRequest p) => Focus.Select(Change(source, p, exclude).Diff, Knowledge(Widest(p), p), [], maxTokens).Parts.Sum(x => x.Text.Length / 4);
+            print(string.Create(C, $"{open.Count} pull requests to replay, {next.Count} in this step: {next.Count - plain} with a decision of the trusted people to compare with, {plain} without (output only). {all.Count(t => t.Second > maxTokens)} of them are large: these are reviewed only where terms of the knowledge occur. About {all.Sum(t => (t.Second <= maxTokens ? t.Second + heads : Large(t.First)) * Runs_(t.First)):N0} input tokens for the changes and the knowledge; what the model reads on top (files, entries) comes in addition, often several times as much. No model was called."));
             return;
         }
 
@@ -152,7 +160,7 @@ internal sealed class Workflow(DataFolder folder, Action<string> print)
             if (change.Diff.Length == 0)
             {
                 const string reason = "with an empty change";
-                foreach (var run in wanted.Where(r => stored.GetValueOrDefault((pr.Id, r))?.Skipped != reason))
+                foreach (var run in Wanted(pr).Where(r => stored.GetValueOrDefault((pr.Id, r))?.Skipped != reason))
                 {
                     folder.AddReplay(new ReplayRun(pr.Id, run, model, 0, [], [], 0, 0, 0m, 0, Skipped: reason));
                 }
@@ -163,7 +171,7 @@ internal sealed class Workflow(DataFolder folder, Action<string> print)
             folder.SaveDiff(pr.Id, change.Diff);
             var text = new List<string>();
             var now = new Dictionary<string, ReplayRun>(StringComparer.Ordinal);
-            foreach (var run in wanted)
+            foreach (var run in Wanted(pr))
             {
                 var knowledge = Knowledge(run, pr);
                 // The same knowledge as an earlier run gives the same review: its result is taken, nothing is called.
@@ -178,7 +186,7 @@ internal sealed class Workflow(DataFolder folder, Action<string> print)
                     }
 
                     // Too large for one call: only where terms of the knowledge occur. The run without knowledge sees the hunks all the knowledge points at.
-                    var (parts, cut) = Focus.Select(change.Diff, run == Runs.None ? Knowledge(rework ? Runs.AllRework : Runs.All, pr) : knowledge, knowledge, maxTokens);
+                    var (parts, cut) = Focus.Select(change.Diff, run == Runs.None ? Knowledge(Widest(pr), pr) : knowledge, knowledge, maxTokens);
                     return replay!.RunFocused(pr.Id, run, change, parts, knowledge.Count, cut);
                 }
 
@@ -260,8 +268,13 @@ internal sealed class Workflow(DataFolder folder, Action<string> print)
         folder.Save("settings.json", step == "replay" ? settings with { ReplayModel = model } : settings with { CaptureModel = model });
     }
 
-    private static ReviewedChange Change(IPullRequestSource source, CollectedPullRequest pr, IReadOnlyList<string> exclude) =>
-        ReviewedChange.Load(source.Git, source.Repository(new PullRequestInfo(pr.Id, pr.Title, "", pr.SourceRef, pr.TargetRef, pr.SourceCommit, pr.TargetCommit, pr.Closed, pr.CloneUrl)), pr, exclude);
+    private static ReviewedChange Change(IPullRequestSource source, CollectedPullRequest pr, IReadOnlyList<string> exclude)
+    {
+        var repository = source.Repository(new PullRequestInfo(pr.Id, pr.Title, "", pr.SourceRef, pr.TargetRef, pr.SourceCommit, pr.TargetCommit, pr.Closed, pr.CloneUrl));
+        // Nobody of the trusted people commented: there is no "state they saw", so it is the change as it was merged.
+        var reviewed = pr.ReviewedCommit ?? pr.SourceCommit;
+        return ReviewedChange.Load(source.Git, repository, pr with { ReviewedCommit = reviewed, BaseCommit = pr.BaseCommit ?? source.Git.Check(repository, "merge-base", pr.TargetCommit, reviewed) }, exclude);
+    }
 
     private static bool TooUnclear(List<CollectedPullRequest> set)
     {

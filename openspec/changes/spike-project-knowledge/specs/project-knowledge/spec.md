@@ -106,6 +106,17 @@ was changed afterwards. The spike SHALL NOT print a probability.
 - **WHEN** the report is written for a real project
 - **THEN** overview, review views and `results.json` are in the local folder only and load nothing from the network
 
+### Requirement: The replay can take every pull request
+
+The spike SHALL be able to replay, in one run, every completed pull request of a period: those with a decision of the chosen reviewers, where
+the review is compared with that decision, and those without, where only the findings are shown. Findings of the second kind SHALL count as
+unchecked and SHALL NOT change the numbers of hits.
+
+#### Scenario: Pull request no chosen reviewer saw
+
+- **WHEN** the replay runs with all pull requests and one of them has no comment of a chosen reviewer
+- **THEN** it is reviewed without knowledge and with the knowledge from before, and the overview lists it under "output only"
+
 ### Requirement: A large pull request is measured too
 
 The spike SHALL NOT leave out a pull request because its change is too large for one call. It SHALL then review the parts of the change in which

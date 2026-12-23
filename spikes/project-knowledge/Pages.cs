@@ -142,8 +142,27 @@ internal static class OverviewPage
             html.Append("</tbody></table></div>\n");
         }
 
-        Table("Pull requests the knowledge was learned from", "Input: what the people decided there. Output: whether the review says the same – with all knowledge (it knows this pull request) and with the knowledge from before.", r.PullRequests.Where(p => !p.Other).ToList());
-        Table("Pull requests that were never input", "Another period: here the knowledge has to carry over.", r.PullRequests.Where(p => p.Other).ToList());
+        Table("Pull requests the knowledge was learned from", "Input: what the people decided there. Output: whether the review says the same – with all knowledge (it knows this pull request) and with the knowledge from before.", r.PullRequests.Where(p => !p.Other && !p.OutputOnly).ToList());
+        Table("Pull requests that were never input", "Another period: here the knowledge has to carry over.", r.PullRequests.Where(p => p.Other && !p.OutputOnly).ToList());
+        var only = r.PullRequests.Where(p => p.OutputOnly).ToList();
+        if (only.Count > 0)
+        {
+            html.Append("<h2>Pull requests the trusted people did not decide on: output only</h2>\n<p class=\"soft\">Nobody of them commented here, or nothing they said counted. So there is nothing to compare with: you see what the review says, without knowledge and with it. Open a pull request and judge by reading.</p>\n<div class=\"scroll\"><table><thead><tr><th>Run</th><th class=\"n\">Pull requests</th><th class=\"n\">Findings</th><th class=\"n\">of these from an entry</th><th class=\"n\">Tokens per review</th><th class=\"n\">USD per review</th></tr></thead><tbody>\n");
+            foreach (var row in r.Output ?? [])
+            {
+                html.Append(c, $"<tr><td>{(row.Other ? "Other period: " : "")}{RunName(row.Run)}</td><td class=\"n\">{row.PullRequests}</td><td class=\"n\">{row.Findings}</td><td class=\"n\">{row.FromEntries}</td><td class=\"n\">{row.Cost.Tokens / Math.Max(1, row.PullRequests):N0}</td><td class=\"n\">{Report.Usd(row.Cost.Usd, row.PullRequests)}</td></tr>\n");
+            }
+
+            html.Append("</tbody></table></div>\n<div class=\"scroll\" style=\"margin-top:12px\"><table><thead><tr><th>Pull request</th><th>Closed</th><th class=\"n\">Findings without knowledge</th><th class=\"n\">Findings with knowledge</th><th class=\"n\">of these from an entry</th><th>Entries used</th></tr></thead><tbody>\n");
+            foreach (var pr in only)
+            {
+                var with = pr.Findings.Where(f => pr.Runs is { Count: > 0 } runs && f.Run == runs[^1]).ToList();
+                html.Append(c, $"<tr><td><a href=\"review/{pr.Id}.html\">{pr.Id} · {Page.E(pr.Title)}</a>{(pr.Focused ? " <span class=\"soft small\">large</span>" : "")}{(pr.Other ? " <span class=\"soft small\">other period</span>" : "")}</td><td>{pr.Closed:yyyy-MM-dd}</td><td class=\"n\">{pr.Findings.Count(f => f.Run == Runs.None)}</td><td class=\"n\">{with.Count}</td><td class=\"n\">{with.Count(f => f.Sources.Count > 0)}</td><td>{Page.E(string.Join(", ", with.SelectMany(f => f.Sources.Select(x => x.Id)).Distinct().Order(StringComparer.Ordinal)))}</td></tr>\n");
+            }
+
+            html.Append("</tbody></table></div>\n");
+        }
+
         void Table(string title, string about, List<PullRequestView> list)
         {
             if (list.Count == 0)
@@ -266,6 +285,10 @@ internal static class ReviewPage
         if (files.Count == 0)
         {
             html.Append("<p>This pull request was not replayed; you see only what the people said and changed.</p>\n");
+        }
+        else if (pr.OutputOnly)
+        {
+            html.Append("<p class=\"soft\">The trusted people decided nothing here, so there is nothing to compare with: every finding is \"unchecked\". Where no state they saw is known, this is the change as it was merged.</p>\n");
         }
 
         // Files with a comment or a finding first and open.

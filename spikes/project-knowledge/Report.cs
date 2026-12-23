@@ -68,6 +68,15 @@ internal static class Report
         text.Append(c, $"\nAn extra hit costs: {Usd(r.UsdPerExtraHit, 1, "cannot be computed (no extra hit or no price)")}, {(r.TokensPerExtraHit is { } tokens ? tokens.ToString(c) + " tokens" : "no extra hit")}.");
         text.Append(c, $"\nFindings that offered alternatives (run \"before\"): {r.Row(Runs.Before)?.Alternatives ?? 0}.");
         text.Append(c, $"\nNot measured: {(r.Skipped.Count == 0 ? "none" : string.Join(", ", r.Skipped.Select(s => string.Create(c, $"{s.Value} {s.Key}"))))}; not scored yet: {r.NotScored}.\n");
+        if (r.Output is { Count: > 0 } rows)
+        {
+            text.Append("\n### Pull requests the trusted people did not decide on (output only)\n\n| Run | Pull requests | Findings | of these from an entry | Input tokens | Output tokens | USD | Per pull request, USD |\n|---|---|---|---|---|---|---|---|\n");
+            foreach (var row in rows)
+            {
+                text.Append(c, $"| {(row.Other ? "other period, " : "")}{row.Run} | {row.PullRequests} | {row.Findings} | {row.FromEntries} | {row.Cost.InputTokens} | {row.Cost.OutputTokens} | {Usd(row.Cost.Usd)} | {Usd(row.Cost.Usd, row.PullRequests)} |\n");
+            }
+        }
+
         text.Append("\n### One evidence or several (run \"before\")\n\n| Entry the finding rests on | Findings | Hits | In the sample: justified | wrong | does not matter |\n|---|---|---|---|---|---|\n");
         foreach (var row in r.Support)
         {

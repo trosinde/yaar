@@ -51,7 +51,10 @@ internal sealed record ChangeView(string Id, string What, bool Target, bool Desi
 
 internal sealed record PullRequestView(
     int Id, string Title, DateTimeOffset Closed, bool Other, IReadOnlyList<PlaceView> Places, IReadOnlyList<FindingView> Findings, Cost Capture,
-    IReadOnlyList<ChangeView>? Changes = null, IReadOnlyList<string>? Runs = null, bool Focused = false);
+    IReadOnlyList<ChangeView>? Changes = null, IReadOnlyList<string>? Runs = null, bool Focused = false, bool OutputOnly = false);
+
+/// <summary>Pull requests without a place to hit: what the review says there, per run.</summary>
+internal sealed record OutputRow(string Run, bool Other, int PullRequests, int Findings, int FromEntries, Cost Cost);
 
 /// <summary>Does an entry come back: at the places it was learned from, and elsewhere.</summary>
 /// <param name="OwnPlaces">Places it was learned from, in replayed pull requests.</param>
@@ -79,7 +82,7 @@ internal sealed record Results(
     DateTimeOffset At, SpikeSettings Settings, Counts Training, Counts OtherPeriod, IReadOnlyList<RunRow> Runs, IReadOnlyList<SupportRow> Support,
     Cost Capture, int CapturePullRequests, IReadOnlyDictionary<string, Cost> Spent, IReadOnlyDictionary<string, int> Skipped, int NotScored,
     IReadOnlyList<PullRequestView> PullRequests, IReadOnlyList<SourceView> Entries, Samples Samples, IReadOnlyList<Mark> Marks, int JudgeMarked, int JudgeAgreed,
-    ReworkCounts? Rework = null, IReadOnlyList<EntryUse>? Use = null)
+    ReworkCounts? Rework = null, IReadOnlyList<EntryUse>? Use = null, IReadOnlyList<OutputRow>? Output = null)
 {
     private const int SampleSize = 20;
 
@@ -129,6 +132,7 @@ internal sealed record Results(
         var measured = new List<Measured>();
         var skipped = new Dictionary<string, int>(StringComparer.Ordinal);
         var notScored = 0;
+        var output = new List<(CollectedPullRequest Pr, List<ReplayRun> Runs)>();
         var pairs = new List<(int PullRequest, Judged Pair)>();
         foreach (var pr in collected)
         {
@@ -180,9 +184,22 @@ internal sealed record Results(
                 }
             }
 
-            if (places.Count + changes.Count > 0)
+            var outputOnly = commentPlaces + reworkPlaces == 0 && runs.Count > 0 && runs.All(r => r.Skipped is null);
+            if (outputOnly)
             {
-                views.Add(new PullRequestView(pr.Id, pr.Title, pr.Closed, pr.Other, places, findings, Cost.Of(captureCalls[pr.Id]), changes, [.. wanted.Where(r => findings.Any(f => f.Run == r) || runs.Any(x => x.Run == r && x.Skipped is null))], runs.Any(x => x.Focused)));
+                // Nothing to hit here: every finding is output, to look at and to sample.
+                foreach (var run in runs)
+                {
+                    var entries = store.AsOf(Yaar.Spike.Knowledge.Runs.FromBefore(run.Run) ? pr.Closed : null, Yaar.Spike.Knowledge.Runs.IsRework(run.Run)).ToDictionary(e => e.Id, StringComparer.Ordinal);
+                    findings.AddRange(run.Findings.Select(f => View(f, run.Run, pr, null, entries)));
+                }
+
+                output.Add((pr, runs));
+            }
+
+            if (places.Count + changes.Count > 0 || outputOnly)
+            {
+                views.Add(new PullRequestView(pr.Id, pr.Title, pr.Closed, pr.Other, places, findings, Cost.Of(captureCalls[pr.Id]), changes, [.. wanted.Where(r => findings.Any(f => f.Run == r) || runs.Any(x => x.Run == r && x.Skipped is null))], runs.Any(x => x.Focused), outputOnly));
             }
         }
 
@@ -245,13 +262,17 @@ internal sealed record Results(
                 own.Count(x => x.Findings!.Any(f => f.Pot == "hit" && (f.Change ?? f.Thread?.ToString(CultureInfo.InvariantCulture)) == x.Place)), cited.Count, cited.Count(f => f.Finding.Pot == "hit"));
         }).ToList();
 
+        var outputRows = output.SelectMany(o => o.Runs.Select(r => (o.Pr.Other, Run: r))).GroupBy(x => (x.Other, x.Run.Run)).OrderBy(g => g.Key.Other).ThenBy(g => g.Key.Run.Length)
+            .Select(g => new OutputRow(g.Key.Run, g.Key.Other, g.Count(), g.Sum(x => x.Run.Findings.Count), g.Sum(x => x.Run.Findings.Count(f => f.Entries.Count > 0)),
+                Cost.Of(g.Select(x => (x.Run.InputTokens, x.Run.OutputTokens, x.Run.Usd))))).ToList();
+
         var trainingCapture = calls.Where(c => c.Step == "capture").ToList();
         return new Results(now, folder.Load<SpikeSettings>("settings.json") ?? new SpikeSettings(),
             Count([.. collected.Where(p => !p.Other)], captured, folder.Events(), all), Count([.. collected.Where(p => p.Other)], captured, [], []),
             rows, support, Cost.Of(trainingCapture), collected.Count(p => !p.Other && captured.ContainsKey(p.Id) && p.Changed.Any()),
             calls.GroupBy(c => c.Step).OrderBy(g => g.Key, StringComparer.Ordinal).ToDictionary(g => g.Key, g => Cost.Of(g)),
             skipped, notScored, views, [.. all.Select(e => Source(e, null, null))], samples, marks, judgeMarks.Count, judgeMarks.Count(m => verdicts[m.Key.Key] == m.Value),
-            Count([.. rework.Values.Where(r => !r.Other && r.Involved)], reworkCaptured, all), use);
+            Count([.. rework.Values.Where(r => !r.Other && r.Involved)], reworkCaptured, all), use, outputRows);
     }
 
     private static RunRow Row(string label, string run, bool other, List<Measured> set, string? source = null)

@@ -145,7 +145,7 @@ internal static class SelfTest
         workflow.Collect(new Collector(shop), november);
         var pullRequests = folder.PullRequests();
         Candidate Thread(int id) => folder.PullRequests().SelectMany(p => p.Threads).First(t => t.Thread == id);
-        Is("pull requests are read oldest first", "7,9,12,15,17,19", string.Join(",", pullRequests.Select(p => p.Id)));
+        Is("pull requests are read oldest first", "7,9,12,15,17,19,23", string.Join(",", pullRequests.Select(p => p.Id)));
         Is("a comment before the rework: changed", ThreadState.Changed, Thread(71).State);
         Is("the code before is the code of that day", true, Thread(71).Before!.Contains("country switch", StringComparison.Ordinal));
         Is("the rework is what came later", true, Thread(71).After!.Contains('+') && Thread(71).After!.Contains("_tariffs.For(order)", StringComparison.Ordinal));
@@ -226,7 +226,7 @@ internal static class SelfTest
         string[] secrets = ["Tariff", "src/", "K-0", "Shipping", "Invoice", "pull request 7", "country"];
         Is("the public report holds numbers only", "", string.Join(",", secrets.Where(s => open.Contains(s, StringComparison.OrdinalIgnoreCase))));
 
-        Rework(shop, folder, workflow, ask, november, people);
+        Rework(shop, folder, workflow, ask, november, people, output);
 
         folder.Save("marks.json", (List<Mark>)[new("entry", "K-0001", "right"), new("unchecked", results.Samples.Unchecked[0], "wrong"), new("judge", results.Samples.Judge[0], "yes")]);
         var marked = Report.Write(folder, now);
@@ -238,8 +238,9 @@ internal static class SelfTest
 
     /// <summary>The second step, on a folder in which capture, replay and score have run already: what was changed after the review where no
     /// captured comment stands. Nothing that was done is done again.</summary>
-    private static void Rework(Shop shop, DataFolder folder, Workflow workflow, CountedModel ask, CollectRequest november, IReadOnlyList<DiscoveryReviewer> people)
+    private static void Rework(Shop shop, DataFolder folder, Workflow workflow, CountedModel ask, CollectRequest november, IReadOnlyList<DiscoveryReviewer> people, List<string> printed)
     {
+        string output_(Workflow _) => printed[^1];
         var first = Report.Write(folder, Shop.At(12, 1));
         int Calls(Func<ModelCall, bool> which) => folder.Calls().Count(which);
         bool Replayed(ModelCall c) => c.Step is "replay-none" or "replay-all" or "replay-before" && c.PullRequest is 7 or 9;
@@ -282,6 +283,17 @@ internal static class SelfTest
         Is("input against output for every place", true, page.Contains("Input and output", StringComparison.Ordinal));
         var mail = results.Use!.First(e => e.Id == "K-0003");
         Is("an entry comes back at its own places and elsewhere", "17,19: 2 of 2", $"{string.Join(",", mail.LearnedFrom)}: {mail.OwnHits} of {mail.OwnPlaces}");
+        var done = Calls(Replayed);
+        workflow.Replay(null, shop, "", false, true, null, 60_000, [], estimate: true, unreviewed: true);
+        Is("one replay takes all pull requests: those to compare and those with output only", true, output_(workflow).Contains("0 with a decision of the trusted people to compare with, 3 without", StringComparison.Ordinal));
+        workflow.Replay(new Replayer(ask, ask.Model), shop, ask.Model, false, true, null, 60_000, [], estimate: false, from: Shop.At(11, 28), unreviewed: true);
+        Is("and runs nothing again that was done", done, Calls(Replayed));
+        var output = Report.Write(folder, Shop.At(12, 1));
+        var label = output.PullRequests.First(p => p.Id == 23);
+        Is("a pull request the trusted people never saw is replayed for its output, in two runs", "True none,before,before-rework", $"{label.OutputOnly} {string.Join(",", label.Runs!)}");
+        Is("there the knowledge speaks, and nothing counts as a hit", "K-0001 0", $"{string.Join(",", label.Findings.Where(f => f.Run == Runs.Before).SelectMany(f => f.Sources.Select(x => x.Id)).Distinct())} {label.Findings.Count(f => f.Pot != "unchecked")}");
+        Is("the numbers of the comparison stay", $"{results.Row(Runs.Before)?.Hits} of {results.Row(Runs.Before)?.Places} in {results.Row(Runs.Before)?.PullRequests}", $"{output.Row(Runs.Before)?.Hits} of {output.Row(Runs.Before)?.Places} in {output.Row(Runs.Before)?.PullRequests}");
+        Is("and a period limits it", 1, output.PullRequests.Count(p => p.OutputOnly));
         Large(shop, folder, results);
         Is("a comment shows how the people decided", true, File.ReadAllText(Path.Join(folder.PathOf("review"), "9.html")).Contains("What was changed afterwards", StringComparison.Ordinal));
     }
@@ -367,6 +379,21 @@ internal static class SelfTest
             Add(15, "Text on the start page", 23, "src/Shop/Start/Start.cs", "Start", [Said(151, "src/Shop/Start/Start.cs", 7, 1, "This was written before anything was pushed to the branch.")]);
             Quiet(17, "Mail after an order", 25, "src/Shop/Mail/Sender.cs", "Sender", mergeTarget: true);
             Quiet(19, "Reminder mail", 27, "src/Shop/Reminder/Reminder.cs", "Reminder", mergeTarget: false);
+            Unreviewed(23, "Shipping cost on the label", 28, "src/Shop/Label/Label.cs", "Label");
+        }
+
+        /// <summary>A pull request none of the trusted people looked at, merged as it was handed in.</summary>
+        private void Unreviewed(int id, string title, int day, string file, string name)
+        {
+            var branch = "feature/" + id.ToString(CultureInfo.InvariantCulture);
+            Git.Check(_folder, "checkout", "--quiet", "-b", branch, "main");
+            Commit(At(11, day, 8), (file, Code(name, false)));
+            var source = Git.Check(_folder, "rev-parse", "HEAD");
+            var target = Git.Check(_folder, "rev-parse", "main");
+            Git.Check(_folder, "checkout", "--quiet", "main");
+            On(At(11, day + 1)).Check(_folder, "merge", "--quiet", "--no-ff", "-m", "Merge", source);
+            _all.Add((new CompletedPullRequest(new PullRequestInfo(id, title, "Some Developer", "refs/heads/" + branch, "refs/heads/main", source, target, At(11, day, 9), "https://shop.invalid/_git/shop"),
+                At(11, day + 1), [new PullRequestVote("Somebody Else", 10, false, [])]), []));
         }
 
         /// <summary>A pull request nobody commented: a trusted person only voted, and the developer reworked it after a talk.</summary>

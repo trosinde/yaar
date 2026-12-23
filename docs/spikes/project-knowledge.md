@@ -49,6 +49,7 @@ has seen them (design D11).
 | 19 | Hits on comments and on rework places, without and with the knowledge from rework? | open |
 | 20 | How many pull requests were too large for one call, and what are their hits when reviewed from the knowledge? | open |
 | 21 | How many entries are hit at the places they were learned from, and how many never come up? | open |
+| 22 | In pull requests the trusted people did not decide on: how many findings without and with knowledge, and how many rest on an entry? | open |
 
 ## Numbers
 
