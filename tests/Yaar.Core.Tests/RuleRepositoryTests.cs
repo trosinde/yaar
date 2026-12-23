@@ -188,6 +188,19 @@ public sealed class RuleRepositoryTests : IDisposable
     }
 
     [Fact]
+    public void A_push_problem_names_the_reason_and_not_the_warning_before_it()
+    {
+        const string Error = "warning: ----------------- SECURITY WARNING ----------------\n"
+            + "warning: connection is not using a post-quantum key exchange algorithm.\n"
+            + "To ssh://example/rules\n"
+            + " ! [rejected]        HEAD -> develop (non-fast-forward)\n"
+            + "error: failed to push some refs to 'ssh://example/rules'\n";
+
+        Assert.Equal("! [rejected]        HEAD -> develop (non-fast-forward)", RuleRepository.PushProblem(Error, ""));
+        Assert.Equal("To ssh://example/rules", RuleRepository.PushProblem("warning: a\nTo ssh://example/rules", ""));
+    }
+
+    [Fact]
     public void History_lists_the_commits_of_one_file()
     {
         var mine = CloneOnDevelop("mine");
