@@ -206,6 +206,9 @@ internal static class SelfTest
         var results = Report.Write(folder, now);
         Is("hits without, with all, from before", "0 3 1", $"{results.Row(Runs.None)?.Hits} {results.Row(Runs.All)?.Hits} {results.Row(Runs.Before)?.Hits}");
         Is("places", 3, results.Row(Runs.Before)?.Places);
+        var counted = results.Row(Runs.All)!;
+        Is("places shown to the review, and decisions: all, shown, hit", "3; 3 3 3", $"{counted.Shown}; {counted.Decisions} {counted.DecisionsShown} {counted.DecisionHits}");
+        Is("with the knowledge from before the first pull request shows nothing new", "2 1", $"{results.Row(Runs.Before)!.DecisionsShown} {results.Row(Runs.Before)!.DecisionHits}");
         Is("other period: without and with", "0 1", $"{results.Row(Runs.None, true)?.Hits} {results.Row(Runs.All, true)?.Hits}");
         Is("a finding where nobody commented is unchecked", true, results.Row(Runs.None)?.Unchecked > 0);
         Is("one evidence in another component", 1, results.Support.First(s => s.Label == Results.SupportLabels[1]).Hits);

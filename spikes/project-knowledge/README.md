@@ -132,6 +132,14 @@ request whose commits you do not have counts as "cannot tell".
 Everything except `report-public.md` holds real code and comments. Keep it on the computer. When you let an agent read `results.json`, its model
 gets that code; use only one that is allowed to see it.
 
+## Reading the hits
+
+The table of the overview has two counts side by side. **Places** are single comments. **Decisions** count the comments of one pull request
+that gave the same entry once: ten comments asking for the same thing in ten files are ten places and one decision. Beside each stands
+**shown**: how many of them stood in a part of the change the review got to see. What was not shown cannot be found, and that is a matter of
+the key words of the entries, not of the model. Read the hits against "shown" first. Both columns come from stored data: `report` alone
+brings them, without a model call.
+
 ## Good to know
 
 - **Repeating costs nothing.** What is done is not called again; after a stop start the same command again. A run over all knowledge is done again

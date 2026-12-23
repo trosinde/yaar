@@ -316,6 +316,21 @@ as it is.
 - They do take part in "Does an entry come back?" (findings elsewhere) and in the sample of unchecked findings.
 - Every one is reviewed as D14 says.
 
+### D17 Not shown is not "not found", and a decision is counted once
+
+Owner's first replay on real data, 23.12.2026: a handful of hits on about a hundred target places. The number cannot be read as it stands, for
+two reasons the program can tell apart without a model call:
+
+- Since D14 the review sees only the hunks the key words point at. A target place outside these hunks cannot be found. That is a matter of
+  the key words, not of the model. The report therefore counts, per run, how many target places stood in a hunk the review got to see
+  ("shown"), and the page of a pull request says "not shown to the review" or "shown, not found" for every place.
+- One decision often shows as many comments in one pull request (the same thing asked for in ten files). One finding answers them all, but
+  only one comment is hit. The comments of one pull request that gave the same entry are therefore also counted as one decision: decisions,
+  decisions shown, decisions hit. A decision is hit when one of its places is hit.
+
+Both are computed from what is stored (`diffs/`, knowledge, scores); `report` alone brings them, nothing is replayed or judged again. The
+places stay in the report beside the decisions: nothing is replaced, so the first numbers stay comparable.
+
 ## Risks / Trade-offs
 
 - [The judge model decides what a hit is] → the owner's sample of 20 pairs; below 80 % agreement the hit numbers are not used.

@@ -59,10 +59,10 @@ internal static class Report
 
         text.Append("\n### Capture\n\n| Pull requests | Calls | Input tokens | Output tokens | USD | Per pull request, USD | Per new entry, USD |\n|---|---|---|---|---|---|---|\n");
         text.Append(c, $"| {r.CapturePullRequests} | {r.Capture.Calls} | {r.Capture.InputTokens} | {r.Capture.OutputTokens} | {Usd(r.Capture.Usd)} | {Usd(r.Capture.Usd, r.CapturePullRequests)} | {Usd(r.Capture.Usd, t.Entries)} |\n");
-        text.Append("\n### Replay\n\n| Run | Pull requests | Target places | Hits | Rework places | Rework hits | Partly | Unchecked | Input tokens | Output tokens | USD | Per pull request, USD |\n|---|---|---|---|---|---|---|---|---|---|---|---|\n");
+        text.Append("\n### Replay\n\n| Run | Pull requests | Target places | shown | Hits | Decisions | shown | hit | Rework places | Rework hits | Partly | Unchecked | Input tokens | Output tokens | USD | Per pull request, USD |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n");
         foreach (var row in r.Runs)
         {
-            text.Append(c, $"| {row.Label} | {row.PullRequests} | {row.Places} | {row.Hits} | {row.ReworkPlaces} | {row.ReworkHits} | {row.Partly} | {row.Unchecked} | {row.Cost.InputTokens} | {row.Cost.OutputTokens} | {Usd(row.Cost.Usd)} | {Usd(row.Cost.Usd, row.PullRequests)} |\n");
+            text.Append(c, $"| {row.Label} | {row.PullRequests} | {row.Places} | {row.Shown} | {row.Hits} | {row.Decisions} | {row.DecisionsShown} | {row.DecisionHits} | {row.ReworkPlaces} | {row.ReworkHits} | {row.Partly} | {row.Unchecked} | {row.Cost.InputTokens} | {row.Cost.OutputTokens} | {Usd(row.Cost.Usd)} | {Usd(row.Cost.Usd, row.PullRequests)} |\n");
         }
 
         text.Append(c, $"\nAn extra hit costs: {Usd(r.UsdPerExtraHit, 1, "cannot be computed (no extra hit or no price)")}, {(r.TokensPerExtraHit is { } tokens ? tokens.ToString(c) + " tokens" : "no extra hit")}.");

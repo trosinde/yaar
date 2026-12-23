@@ -81,3 +81,11 @@ good; do not work around. Real data never leaves the local folder (design D10).
 - [ ] 5.2 Decision in `docs/decisions.md` with the next free number, confirmed by the owner. Verify: owner's yes.
 - [ ] 5.3 After a go: propose `add-project-knowledge`. After a no-go: delete `spikes/project-knowledge/`. Verify: `openspec validate --all --strict`.
 - [x] 5.4 Docs: not affected – no product code, nothing users see changes.
+
+## 9. Not shown or not found, and decisions counted once (design D17)
+
+- [x] 9.1 The report counts target places shown to the review and decisions (all, shown, hit) per run; the page of a pull request tells
+  "not shown to the review" from "shown, not found". Verify: `selftest` – the counts of the made-up data, and both texts on the page.
+  Docs: not affected – the spike is no part of the product; its README names the new columns.
+- [ ] 9.2 Owner: `report` on the data of the first replay (no model call), then read the hits against the places shown. Verify: the
+  numbers stand in `docs/spikes/project-knowledge.md`.

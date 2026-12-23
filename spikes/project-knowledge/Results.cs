@@ -21,9 +21,12 @@ internal sealed record Cost(int Calls, long InputTokens, long OutputTokens, deci
 }
 
 /// <param name="Places">Comments that led to the rework asked for.</param>
+/// <param name="Shown">Of these, in a part of the change the review got to see.</param>
+/// <param name="Decisions">The places of a pull request that gave the same entry are one decision; one finding can answer them all.</param>
 /// <param name="ReworkPlaces">Rework nobody commented at the place (step "rework").</param>
 internal sealed record RunRow(
-    string Label, string Run, bool Other, int PullRequests, int Places, int Hits, int Partly, int Unchecked, int Alternatives, Cost Cost, int ReworkPlaces = 0, int ReworkHits = 0);
+    string Label, string Run, bool Other, int PullRequests, int Places, int Hits, int Partly, int Unchecked, int Alternatives, Cost Cost, int ReworkPlaces = 0, int ReworkHits = 0,
+    int Shown = 0, int Decisions = 0, int DecisionsShown = 0, int DecisionHits = 0);
 
 internal sealed record SupportRow(string Label, int Findings, int Hits, int Justified, int Wrong, int DoesNotMatter);
 
@@ -44,7 +47,9 @@ internal sealed record FindingView(
 
 /// <param name="After">What the developer changed there afterwards: how the people decided.</param>
 /// <param name="Entry">The entry capture wrote or confirmed from it.</param>
-internal sealed record PlaceView(int Thread, string File, int Line, string Text, string State, string? Outcome, bool Target, string? After = null, string? Entry = null);
+/// <param name="ShownIn">The runs whose review got to see this place.</param>
+internal sealed record PlaceView(int Thread, string File, int Line, string Text, string State, string? Outcome, bool Target, string? After = null, string? Entry = null,
+    IReadOnlyList<string>? ShownIn = null);
 
 /// <summary>Rework nobody commented at the place, as capture grouped it.</summary>
 internal sealed record ChangeView(string Id, string What, bool Target, bool Design, string? Comment, string File, int Line, string Diff, string? Entry);
@@ -109,6 +114,11 @@ internal sealed record Results(
 
     private sealed record Measured(CollectedPullRequest Pr, int Places, int ReworkPlaces, Dictionary<string, (ReplayRun Run, IReadOnlyList<FindingView> Findings)> Runs)
     {
+        /// <summary>Per run: places shown, decisions shown, decisions hit.</summary>
+        public Dictionary<string, (int Shown, int DecisionsShown, int DecisionHits)> Seen { get; } = new(StringComparer.Ordinal);
+
+        public int Decisions { get; init; }
+
         public bool Focused => Runs.Values.Any(r => r.Run.Focused);
     }
 
@@ -180,7 +190,40 @@ internal sealed record Results(
                         findings.AddRange(list);
                     }
 
-                    measured.Add(new Measured(pr, commentPlaces, reworkPlaces, perRun));
+                    // Several comments of one pull request that gave the same entry are one decision. And a place the review never got to see
+                    // cannot be found: both are counted, so "not shown" is not read as "not found".
+                    var targets = places.Where(p => p.Target).ToList();
+                    var groups = targets.GroupBy(p => p.Entry ?? "thread " + p.Thread.ToString(CultureInfo.InvariantCulture)).ToList();
+                    var one = new Measured(pr, commentPlaces, reworkPlaces, perRun) { Decisions = groups.Count };
+                    var shown = folder.Diff(pr.Id) is { } diff ? Focus.Shown(diff, all) : [];
+                    var seen = new Dictionary<int, List<string>>();
+                    foreach (var run in runs)
+                    {
+                        var from = run;
+                        while (from.Reused && replays.GetValueOrDefault((pr.Id, from.ReusedFrom ?? Yaar.Spike.Knowledge.Runs.None)) is { } earlier && earlier != from)
+                        {
+                            from = earlier;
+                        }
+
+                        // The run without knowledge sees the parts all the knowledge points at.
+                        var ids = KnowledgeStore.Valid(store.AsOf(Yaar.Spike.Knowledge.Runs.FromBefore(run.Run) ? pr.Closed : null, run.Run == Yaar.Spike.Knowledge.Runs.None || Yaar.Spike.Knowledge.Runs.IsRework(run.Run)))
+                            .Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
+                        bool Sees(PlaceView p) => !run.Focused || shown.Any(h => Scorer.SameFile(h.File, p.File) && p.Line >= h.First && p.Line <= h.Last && h.Entries.Overlaps(ids));
+                        var met = judged.Where(p => p.Run == from.Run && p is { Verdict: "yes", Change: null }).Select(p => p.Thread).ToHashSet();
+                        foreach (var place in targets.Where(Sees))
+                        {
+                            (seen.TryGetValue(place.Thread, out var list) ? list : seen[place.Thread] = []).Add(run.Run);
+                        }
+
+                        one.Seen[run.Run] = (targets.Count(Sees), groups.Count(g => g.Any(Sees)), groups.Count(g => g.Any(p => met.Contains(p.Thread))));
+                    }
+
+                    for (var i = 0; i < places.Count; i++)
+                    {
+                        places[i] = places[i] with { ShownIn = seen.GetValueOrDefault(places[i].Thread) ?? [] };
+                    }
+
+                    measured.Add(one);
                 }
             }
 
@@ -281,7 +324,9 @@ internal sealed record Results(
         var findings = runs.SelectMany(r => r.Findings).ToList();
         return new RunRow(label, run, other, set.Count, set.Sum(m => m.Places), findings.Count(f => f is { Pot: "hit", Change: null }), findings.Count(f => f.Pot == "partly"),
             findings.Count(f => f.Pot == "unchecked"), findings.Count(f => f.Alternatives), Cost.Of(runs.Select(r => (r.Run.InputTokens, r.Run.OutputTokens, r.Run.Usd))),
-            set.Sum(m => m.ReworkPlaces), findings.Count(f => f is { Pot: "hit", Change: not null }));
+            set.Sum(m => m.ReworkPlaces), findings.Count(f => f is { Pot: "hit", Change: not null }),
+            set.Sum(m => m.Seen.GetValueOrDefault(source ?? run).Shown), set.Sum(m => m.Decisions), set.Sum(m => m.Seen.GetValueOrDefault(source ?? run).DecisionsShown),
+            set.Sum(m => m.Seen.GetValueOrDefault(source ?? run).DecisionHits));
     }
 
     private static FindingView View(ReplayFinding finding, string run, CollectedPullRequest pr, Judged? met, Dictionary<string, Entry> entries)

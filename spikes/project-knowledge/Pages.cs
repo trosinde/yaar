@@ -80,13 +80,13 @@ internal static class OverviewPage
                 html.Append("</div>\n");
             }
 
-            html.Append("<div class=\"scroll\"><table><thead><tr><th>Run</th><th class=\"n\">Pull requests</th><th class=\"n\">Places</th><th class=\"n\">Hits</th><th class=\"n\">Rework places</th><th class=\"n\">Rework hits</th><th class=\"n\">Partly</th><th class=\"n\">Unchecked</th><th class=\"n\">Alternatives</th><th class=\"n\">Tokens per review</th><th class=\"n\">USD per review</th></tr></thead><tbody>\n");
+            html.Append("<div class=\"scroll\"><table><thead><tr><th>Run</th><th class=\"n\">Pull requests</th><th class=\"n\">Places</th><th class=\"n\">shown</th><th class=\"n\">Hits</th><th class=\"n\">Decisions</th><th class=\"n\">shown</th><th class=\"n\">hit</th><th class=\"n\">Rework places</th><th class=\"n\">Rework hits</th><th class=\"n\">Partly</th><th class=\"n\">Unchecked</th><th class=\"n\">Alternatives</th><th class=\"n\">Tokens per review</th><th class=\"n\">USD per review</th></tr></thead><tbody>\n");
             foreach (var row in r.Runs)
             {
-                html.Append(c, $"<tr><td>{Name(row)}</td><td class=\"n\">{row.PullRequests}</td><td class=\"n\">{row.Places}</td><td class=\"n\">{row.Hits}</td><td class=\"n\">{row.ReworkPlaces}</td><td class=\"n\">{row.ReworkHits}</td><td class=\"n\">{row.Partly}</td><td class=\"n\">{row.Unchecked}</td><td class=\"n\">{row.Alternatives}</td><td class=\"n\">{row.Cost.Tokens / Math.Max(1, row.PullRequests):N0}</td><td class=\"n\">{Report.Usd(row.Cost.Usd, row.PullRequests)}</td></tr>\n");
+                html.Append(c, $"<tr><td>{Name(row)}</td><td class=\"n\">{row.PullRequests}</td><td class=\"n\">{row.Places}</td><td class=\"n\">{row.Shown}</td><td class=\"n\">{row.Hits}</td><td class=\"n\">{row.Decisions}</td><td class=\"n\">{row.DecisionsShown}</td><td class=\"n\">{row.DecisionHits}</td><td class=\"n\">{row.ReworkPlaces}</td><td class=\"n\">{row.ReworkHits}</td><td class=\"n\">{row.Partly}</td><td class=\"n\">{row.Unchecked}</td><td class=\"n\">{row.Alternatives}</td><td class=\"n\">{row.Cost.Tokens / Math.Max(1, row.PullRequests):N0}</td><td class=\"n\">{Report.Usd(row.Cost.Usd, row.PullRequests)}</td></tr>\n");
             }
 
-            html.Append("</tbody></table></div>\n<p class=\"soft small\">Unchecked is not wrong: people do not comment everything. \"All knowledge\" is flattered, because it knows the comments of the same pull requests; \"knowledge from before\" is what the system would have brought in operation.</p>\n");
+            html.Append("</tbody></table></div>\n<p class=\"soft small\">A decision: the comments of one pull request that gave the same entry, so one finding can answer them all. Shown: in a part of the change the review got to see – what was not shown cannot be found, and that is a matter of the key words, not of the model. Unchecked is not wrong: people do not comment everything. \"All knowledge\" is flattered, because it knows the comments of the same pull requests; \"knowledge from before\" is what the system would have brought in operation.</p>\n");
             html.Append("<h2>What the findings rest on (knowledge from before)</h2>\n<div class=\"scroll\"><table><thead><tr><th>Entry behind the finding</th><th class=\"n\">Findings</th><th class=\"n\">Hits</th><th class=\"n\">Sample: justified</th><th class=\"n\">wrong</th><th class=\"n\">does not matter</th></tr></thead><tbody>\n");
             foreach (var row in r.Support)
             {
@@ -264,7 +264,9 @@ internal static class ReviewPage
                 foreach (var run in runs)
                 {
                     var met = pr.Findings.FirstOrDefault(f => f.Run == run && (f.Change ?? f.Thread?.ToString(c)) == place.Key);
-                    html.Append(met is null ? "<td class=\"soft\">not found</td>" : string.Create(c, $"<td><span class=\"badge {met.Pot}\">{(met.Pot == "hit" ? "Hit" : "Partly")}</span></td>"));
+                    var hidden = pr.Places.FirstOrDefault(p => p.Thread.ToString(c) == place.Key) is { ShownIn: { } runsShown } && !runsShown.Contains(run);
+                    html.Append(met is not null ? string.Create(c, $"<td><span class=\"badge {met.Pot}\">{(met.Pot == "hit" ? "Hit" : "Partly")}</span></td>")
+                        : hidden ? "<td class=\"soft\">not shown to the review</td>" : "<td class=\"soft\">shown, not found</td>");
                 }
 
                 html.Append("</tr>\n");

@@ -133,6 +133,18 @@ without knowledge the same parts.
 - **WHEN** an entry is not hit at the places it was learned from
 - **THEN** the overview shows it with "0 of" its own places
 
+### Requirement: The report tells what the review could not see
+The report SHALL count, per run, how many target places stood in a part of the change the review got to see, and SHALL count the comments of
+one pull request that gave the same entry as one decision, beside the count per place. Both SHALL come from stored data without a model call.
+
+#### Scenario: A place outside the parts shown
+- **WHEN** a target place stands in a hunk no key word pointed at
+- **THEN** the page of the pull request says "not shown to the review" for it, and the report does not count it as shown
+
+#### Scenario: Ten comments, one decision
+- **WHEN** several comments of one pull request gave the same entry and a finding meets one of them
+- **THEN** the report counts one decision and one decision hit, beside the places and hits
+
 ### Requirement: The spike reports the cost of both steps
 The spike SHALL record input tokens, output tokens and cost of every model call and SHALL report them for capture and for replay per pull request,
 as average and as sum, together with the cost per new entry and the cost per extra hit. A call of a model without a price SHALL be shown as

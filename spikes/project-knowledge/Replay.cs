@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using Yaar.Core.Cache;
 using Yaar.Core.Gym;
 using Yaar.Core.Models;
@@ -60,21 +59,36 @@ internal static class Focus
 {
     private const int EntriesPerPart = 20;
 
-    public static bool Occurs(string term, string text) => term.Length >= 3
-        && Regex.IsMatch(text, @"(?<![A-Za-z0-9_])" + Regex.Escape(term) + @"(?![A-Za-z0-9_])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-
-    /// <param name="selectBy">The entries whose terms choose the hunks.</param>
-    /// <param name="offer">The entries a part may name; the run without knowledge offers none, on the same hunks.</param>
-    public static (IReadOnlyList<FocusedPart> Parts, int Cut) Select(string diff, IReadOnlyList<Entry> selectBy, IReadOnlyList<Entry> offer, int maxTokens, int partTokens = 12_000)
+    /// <summary>The term as a whole word, upper or lower case. Without a regular expression: it runs for every term on every hunk.</summary>
+    public static bool Occurs(string term, string text)
     {
-        var offered = offer.Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
+        static bool Word(char c) => char.IsAsciiLetterOrDigit(c) || c == '_';
+        if (term.Length < 3)
+        {
+            return false;
+        }
+
+        for (var at = text.IndexOf(term, StringComparison.OrdinalIgnoreCase); at >= 0; at = text.IndexOf(term, at + 1, StringComparison.OrdinalIgnoreCase))
+        {
+            if ((at == 0 || !Word(text[at - 1])) && (at + term.Length == text.Length || !Word(text[at + term.Length])))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>The hunks of a change the key words of these entries point at, in the order of the change.</summary>
+    private static List<(string File, IReadOnlyList<DiffLine> Hunk, List<Entry> Entries)> Chosen(string diff, IReadOnlyList<Entry> selectBy)
+    {
         // What the developer wrote and what stands around it; a removed line is no place for a finding.
         var all = Diffs.Parse(diff).SelectMany(f => Diffs.Hunks(f).Select(h => (File: f.Path, Hunk: h, Code: f.Path + "\n" + string.Join('\n', h.Where(l => l.Kind is ' ' or '+').Select(l => l.Text))))).ToList();
         var terms = selectBy.SelectMany(e => e.Text.Terms).Distinct(StringComparer.OrdinalIgnoreCase)
             .ToDictionary(t => t, t => all.Select((h, i) => (h, i)).Where(x => Occurs(t, x.h.Code)).Select(x => x.i).ToHashSet(), StringComparer.OrdinalIgnoreCase);
         // A term that stands all over this change ("Allowed", a namespace every file imports) points nowhere: alone it selects nothing.
         var common = Math.Max(5, all.Count / 5);
-        var hunks = new List<(int Order, string File, string Text, List<Entry> Entries)>();
+        var chosen = new List<(string, IReadOnlyList<DiffLine>, List<Entry>)>();
         for (var i = 0; i < all.Count; i++)
         {
             var entries = selectBy.Where(e =>
@@ -84,9 +98,30 @@ internal static class Focus
             }).ToList();
             if (entries.Count > 0)
             {
-                hunks.Add((hunks.Count, all[i].File, Diffs.Numbered(all[i].Hunk), entries));
+                chosen.Add((all[i].File, all[i].Hunk, entries));
             }
         }
+
+        return chosen;
+    }
+
+    /// <summary>Which lines of which files the review gets to see, and for which entries: to tell "not shown" from "shown and not found".
+    /// Whether an entry points at a hunk does not depend on the other entries, so one pass serves every run.</summary>
+    public static IReadOnlyList<(string File, int First, int Last, IReadOnlySet<string> Entries)> Shown(string diff, IReadOnlyList<Entry> selectBy) =>
+    [
+        .. Chosen(diff, selectBy).Select(c =>
+        {
+            var lines = c.Hunk.Where(l => l.Kind is ' ' or '+').Select(l => l.New).ToList();
+            return (c.File, lines.Count == 0 ? 0 : lines.Min(), lines.Count == 0 ? 0 : lines.Max(), (IReadOnlySet<string>)c.Entries.Select(e => e.Id).ToHashSet(StringComparer.Ordinal));
+        }),
+    ];
+
+    /// <param name="selectBy">The entries whose terms choose the hunks.</param>
+    /// <param name="offer">The entries a part may name; the run without knowledge offers none, on the same hunks.</param>
+    public static (IReadOnlyList<FocusedPart> Parts, int Cut) Select(string diff, IReadOnlyList<Entry> selectBy, IReadOnlyList<Entry> offer, int maxTokens, int partTokens = 12_000)
+    {
+        var offered = offer.Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
+        var hunks = Chosen(diff, selectBy).Select((c, i) => (Order: i, c.File, Text: Diffs.Numbered(c.Hunk), c.Entries)).ToList();
 
         // When even that is too much: the hunks most entries point at first.
         var (kept, tokens) = (new List<(int Order, string File, string Text, List<Entry> Entries)>(), 0);
