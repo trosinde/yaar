@@ -62,6 +62,22 @@ rework that followed a comment of YAAR SHALL NOT become or confirm an entry.
 - **WHEN** a chosen person is a reviewer of a pull request but opened no thread
 - **THEN** the pull request gives no knowledge
 
+### Requirement: The owner sees the findings like in a code review
+
+The spike SHALL write, for every replayed pull request, a page that shows the changed code with the findings of a run at their lines, and
+one overview page with the numbers of all runs. Every finding SHALL show the entry it comes from, the pull requests its evidence comes from,
+the number of evidences, and whether it is a hit, partly a hit or unchecked. The spike SHALL NOT print a probability.
+
+#### Scenario: Finding from another pull request
+
+- **WHEN** a finding in pull request 12 rests on an entry whose only evidence is pull request 7
+- **THEN** the review view of pull request 12 shows the finding at its line with the entry, "generalised from pull request 7" and "one evidence"
+
+#### Scenario: Pages stay local
+
+- **WHEN** the report is written for a real project
+- **THEN** overview, review views and `results.json` are in the local folder only and load nothing from the network
+
 ### Requirement: The spike reports the cost of both steps
 The spike SHALL record input tokens, output tokens and cost of every model call and SHALL report them for capture and for replay per pull request,
 as average and as sum, together with the cost per new entry and the cost per extra hit. A call of a model without a price SHALL be shown as

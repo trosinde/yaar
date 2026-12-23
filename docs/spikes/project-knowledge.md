@@ -9,16 +9,23 @@ computer (design D10).
 
 ## Start here
 
-In a local clone on the branch `spike-project-knowledge`, give this to Claude Code or OpenCode:
+In a local clone on the branch `spike-project-knowledge`, give this to the coding agent you use (GitHub Copilot CLI, Claude Code or OpenCode – the text is the same):
 
 ```text
-Read CLAUDE.md, openspec/changes/spike-project-knowledge (proposal, design, tasks, specs) and docs/spikes/project-knowledge.md.
+Read CLAUDE.md (it applies to every coding agent), openspec/changes/spike-project-knowledge (proposal, design, tasks, specs) and docs/spikes/project-knowledge.md.
 Work through the tasks in order on this Windows computer. Do not change anything under src/. Section 1 uses built-in synthetic data only.
 From section 2 on you read a real project: write everything below %LOCALAPPDATA%\yaar\spike-knowledge only, never into this repository,
 never print or store a key, never post to a pull request, never write to the rule repository or the product repository.
 Stop after every task that says "owner" and wait for my answer. Before a step that calls a model, show me the estimate and wait for my yes.
 Commit and push to this branch only the program under spikes/project-knowledge and, at the end, the numbers in this file.
 ```
+
+## What you look at
+
+Not text files. `report` writes into the local folder `overview.html` (numbers of the three runs, cost, charts, a link per pull request) and one
+`review/<pull request>.html` per pull request: the code as in a code review, the findings at their lines, each with the entry it comes from,
+"generalised from pull request N", the number of evidences and hit, partly or unchecked. No probability – design D12 says why.
+`results.json` holds the same data for further questions in OpenCode. All of it holds real code and stays local.
 
 ## No threshold beforehand
 

@@ -184,6 +184,28 @@ aid, not a rule.
 | the wrong ones come mostly from entries with one evidence, outside their component | go with the brake: such an entry applies in its component only until it is confirmed elsewhere |
 | `why` missing in most entries | comments alone are too thin: read replies first, or take written design decisions as the source |
 
+### D12 What the owner looks at: an overview and a review view
+
+The owner does not read text files (owner, 23.12.2026). `report` writes, next to the two reports, into the local folder:
+
+- `overview.html` – one page: hits of the three runs side by side, unchecked findings, the split by evidence and component, cost of capture
+  and replay per pull request and in sum, each as a table and as a simple bar chart; a list of the pull requests, each a link to its review view.
+- `review/<pull request>.html` – one page per pull request that reads like a code review: the changed files with the diff the developer
+  handed in, and the findings of the chosen run (`none`, `all`, `before`, switch at the top) at their lines. Every finding shows
+  - where it comes from: the entry (id, title) and its evidence, as "generalised from pull request N" for every pull request the evidence
+    comes from, and "same pull request" when the evidence is this pull request itself (only possible in run `all`);
+  - how well it is supported: the number of evidences (one or several), how often it was confirmed, the date of the last evidence, same or
+    other component. No probability is printed: nothing in the spike could calibrate one, and an invented percentage would look more
+    certain than it is. If the numbers of 4.2 show that support and hits go together, a later change may turn it into a score;
+  - what it met: hit, partly or unchecked, and at a target place the comment of the trusted person beside it;
+  - two contradicting entries as alternatives side by side (D6).
+- `results.json` – everything the pages show, one file, so the owner can ask further questions in a coding agent without reading logs.
+
+The pages are single files without external resources, like `ReviewOverviewPage` of the product (decision 47), every text encoded. They
+hold real code and comments, so they exist in the local folder only (D10) and never in the repository; `selftest` writes them from the
+built-in synthetic data. They are not a screen of the product: the guideline tests do not apply, the look follows the review overview
+loosely. The review view is at the same time a first sketch of the idea "assisted code review", which stays an idea.
+
 ## Risks / Trade-offs
 
 - [The judge model decides what a hit is] → the owner's sample of 20 pairs; below 80 % agreement the hit numbers are not used.
@@ -201,6 +223,9 @@ aid, not a rule.
 - [First comment only, so reasons are missing] → counted; it is one of the outcomes of D11.
 - [Azure DevOps Server may give `published` in another time zone or not at all] → `collect` reports the share of "cannot tell" first; above a
   third the spike stops and says so.
+
+- **The review view makes single findings look convincing** → the overview with the run without knowledge is the first page, the review
+  view always shows the support of a finding and never a percentage (D12).
 
 ## Open Questions
 

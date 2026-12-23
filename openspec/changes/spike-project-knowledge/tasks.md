@@ -15,6 +15,9 @@ good; do not work around. Real data never leaves the local folder (design D10).
   on built-in numbers; a call without a price prints "no price".
 - [ ] 1.4 Local folder and the two reports (D10). Verify: `selftest` writes both; `report-public.md` of the built-in data holds no path, no
   number of a pull request and none of the words of the built-in entries.
+- [ ] 1.5 Overview and review view (D12). Verify: `selftest` writes `overview.html`, one `review/<pull request>.html` per built-in pull request
+  and `results.json`; the owner opens them in a browser: findings stand at their lines, each with entry, "generalised from pull request N",
+  number of evidences and hit, partly or unchecked; the pages load nothing from the network (no `http` in the files).
 
 ## 2. Collect (no model, no cost)
 
@@ -34,7 +37,8 @@ good; do not work around. Real data never leaves the local folder (design D10).
 
 - [ ] 4.1 `replay` on 10 pull requests with the three runs (D6), then `score`. Verify: findings of `none`, `all`, `before` stored; hits and cost
   printed with an estimate for the rest, hits also by entries with one evidence and with several and by component (D7); in `before` no finding
-  names an entry that is younger than its pull request. The owner reads the numbers of the trial before 4.2 (D11).
+  names an entry that is younger than its pull request. `report` writes the overview and the review views of the 10 (D12); the owner looks at
+  them before 4.2 (D11).
 - [ ] 4.2 After the owner's yes: `replay --all`, `score`. Verify: the two samples are written; the owner marks the judged pairs, a trusted person
   marks the unchecked findings as justified, wrong or does not matter (D7).
 - [ ] 4.3 `collect`, `capture --targets-only`, `replay`, `score` for pull requests of another period (`--from`, `--to`). Verify: the store has no
@@ -42,7 +46,7 @@ good; do not work around. Real data never leaves the local folder (design D10).
 
 ## 5. Result
 
-- [ ] 5.1 `report`; copy `report-public.md` into `docs/spikes/project-knowledge.md` and answer every question there, with go or no-go (D11).
+- [ ] 5.1 `report` (reports, overview, review views, `results.json`); copy `report-public.md` into `docs/spikes/project-knowledge.md` and answer every question there, with go or no-go (D11).
   Verify: no cell says "open"; the file holds numbers only (spec, "Data of real pull requests stays on the computer").
 - [ ] 5.2 Decision in `docs/decisions.md` with the next free number, confirmed by the owner. Verify: owner's yes.
 - [ ] 5.3 After a go: propose `add-project-knowledge`. After a no-go: delete `spikes/project-knowledge/`. Verify: `openspec validate --all --strict`.
