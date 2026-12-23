@@ -288,6 +288,7 @@ internal static class SelfTest
         Is("one replay takes all pull requests: those to compare and those with output only", true, output_(workflow).Contains("0 with a decision of the trusted people to compare with, 3 without", StringComparison.Ordinal));
         workflow.Replay(new Replayer(ask, ask.Model), shop, ask.Model, false, true, null, 60_000, [], estimate: false, from: Shop.At(11, 28), unreviewed: true);
         Is("and runs nothing again that was done", done, Calls(Replayed));
+        Is("it says why a pull request has a comparison or not", true, printed.Any(l => l.Contains("collected. A trusted person commented in", StringComparison.Ordinal)));
         var output = Report.Write(folder, Shop.At(12, 1));
         var label = output.PullRequests.First(p => p.Id == 23);
         Is("a pull request the trusted people never saw is replayed for its output, in two runs", "True none,before,before-rework", $"{label.OutputOnly} {string.Join(",", label.Runs!)}");

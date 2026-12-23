@@ -300,7 +300,9 @@ Owner, 23.12.2026: the replay must be able to take every pull request of a perio
 decided something, the review is compared with it; where they did not, there is nothing to compare with, and what the review says is shown
 as it is.
 
-- `replay --unreviewed` takes, in one go and in the order of closing, every collected pull request of the period (`--from`, `--to`):
+- `replay` takes, in one go and in the order of closing, every collected pull request of the period (`--from`, `--to`); the owner wanted no
+  filter there. `--compared-only` leaves out those without a comparison. Before it starts it prints how many pull requests drop out of the
+  comparison at which step (no comment, no code line, not changed, not asked for, not general), so a wrong filter shows:
   - with a place to hit – a comment that led to the rework asked for, or with `--rework` rework nobody commented: all runs, as before;
   - without one – the trusted people did not review it, or nothing they said counted: two runs, without knowledge and with the knowledge
     from before (other period: all knowledge), with `--rework` a third with the rework knowledge. `all` would say nothing more there.

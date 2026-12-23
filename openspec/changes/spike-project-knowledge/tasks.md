@@ -68,9 +68,9 @@ good; do not work around. Real data never leaves the local folder (design D10).
 
 ## 8. All pull requests in one replay (design D16)
 
-- [x] 8.1 `replay --unreviewed`. Verify: `selftest` – a pull request no trusted person saw is replayed in two runs, its findings are unchecked and
+- [x] 8.1 `replay` takes all pull requests (`--compared-only` for the old behaviour) and prints the steps of the comparison. Verify: `selftest` – a pull request no trusted person saw is replayed in two runs, its findings are unchecked and
   name the entry, the hit numbers stay, no earlier run is called again.
-- [ ] 8.2 `replay --unreviewed --from <first day of the quarter> --to <last> --estimate`, then with the owner's yes without `--estimate`, `score`,
+- [ ] 8.2 `replay --from <first day of the quarter> --to <last> --estimate`, then with the owner's yes without `--estimate`, `score`,
   `report`. Verify: the overview shows the pull requests with a comparison and, apart, those with output only; the owner opens five of the
   second kind and reads the findings.
 

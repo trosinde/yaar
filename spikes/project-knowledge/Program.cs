@@ -14,8 +14,8 @@ const string Usage = """
       capture  --project <name> [--model <id>] [--limit 10 | --all] [--other] [--unclear]
       replay   --project <name> [--model <id>] [--limit 10 | --all] [--from <yyyy-mm-dd>] [--to <yyyy-mm-dd>] [--other] [--estimate]
                [--max-diff-tokens 60000] [--exclude <glob,glob>]     --from/--to: only pull requests closed then
-               --unreviewed: one replay for all pull requests of the period, also those the trusted people did not decide on.
-               Where they decided, the review is compared with it; elsewhere there is only what the review says (two runs).
+               Replays every collected pull request of the period. Where the trusted people decided something, the review is
+               compared with it; elsewhere there is only what the review says (two runs). --compared-only leaves those out.
       score    --project <name>
       report   --project <name>                  overview.html, review/<pull request>.html, check.html, results.json, report-public.md
       marks    --project <name> [--file <marks.json>]   takes over what was marked on check.html (default: the Downloads folder)
@@ -170,7 +170,7 @@ static int Run(string[] args)
             using var source = Source();
             if (options.ContainsKey("--estimate"))
             {
-                workflow.Replay(null, source, "", other, rework, limit, most, exclude, estimate: true, first, last, options.ContainsKey("--unreviewed"));
+                workflow.Replay(null, source, "", other, rework, limit, most, exclude, estimate: true, first, last, !options.ContainsKey("--compared-only"));
                 break;
             }
 
@@ -178,7 +178,7 @@ static int Run(string[] args)
             using var models = new YaarModels(environment);
             var ask = models.Open(model, folder);
             workflow.Keep("replay", ask.Model);
-            workflow.Replay(new Replayer(ask, ask.Model), source, ask.Model, other, rework, limit, most, exclude, estimate: false, first, last, options.ContainsKey("--unreviewed"));
+            workflow.Replay(new Replayer(ask, ask.Model), source, ask.Model, other, rework, limit, most, exclude, estimate: false, first, last, !options.ContainsKey("--compared-only"));
             break;
         }
 
@@ -226,7 +226,7 @@ static int Check(YaarEnvironment environment, Project project, DataFolder folder
 
 static Dictionary<string, string> Options(string[] args)
 {
-    string[] flags = ["--other", "--all", "--unclear", "--estimate", "--rework", "--no-fetch", "--unreviewed"];
+    string[] flags = ["--other", "--all", "--unclear", "--estimate", "--rework", "--no-fetch", "--unreviewed", "--compared-only"];
     string[] values = ["--project", "--model", "--from", "--to", "--reviewers", "--component-depth", "--limit", "--max-diff-tokens", "--exclude", "--out", "--file",
         "--repo", "--run", "--from-run", "--max-rework-lines"];
     var result = new Dictionary<string, string>(StringComparer.Ordinal);

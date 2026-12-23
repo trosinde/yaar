@@ -141,6 +141,7 @@ internal sealed class Workflow(DataFolder folder, Action<string> print)
         var open = folder.PullRequests().Where(p => p.Other == other && (compared.Contains(p.Id) || (unreviewed && p.SourceCommit.Length > 0 && p.TargetCommit.Length > 0)))
             .Where(p => (from is null || p.Closed >= from) && (to is null || p.Closed <= to) && Wanted(p).Any(r => !Done(p, r))).ToList();
         var next = open.Take(limit ?? int.MaxValue).ToList();
+        Funnel(other, from, to, compared);
         if (estimate)
         {
             var tokens = next.Select(p => Change(source, p, exclude).Tokens).ToList();
@@ -206,6 +207,19 @@ internal sealed class Workflow(DataFolder folder, Action<string> print)
         });
         Rest("replay", open.Count - finished, "pull requests");
         print("Next: score, then report.");
+    }
+
+    /// <summary>Why a pull request has a comparison or not, step by step, so a wrong filter shows.</summary>
+    private void Funnel(bool other, DateTimeOffset? from, DateTimeOffset? to, HashSet<int> compared)
+    {
+        var set = folder.PullRequests().Where(p => p.Other == other && (from is null || p.Closed >= from) && (to is null || p.Closed <= to)).ToList();
+        var captured = folder.Captured().GroupBy(c => c.Id).ToDictionary(g => g.Key, g => g.Last());
+        var commented = set.Where(p => p.Threads.Count > 0 || p.WithoutPlace > 0).ToList();
+        var atLine = commented.Where(p => p.Threads.Count > 0).ToList();
+        var changed = atLine.Where(p => p.Changed.Any()).ToList();
+        var read = changed.Where(p => captured.ContainsKey(p.Id)).ToList();
+        var asked = read.Where(p => captured[p.Id].Threads.Any(t => t.Outcome == "asked")).ToList();
+        print(string.Create(C, $"Pull requests of the period: {set.Count} collected. A trusted person commented in {commented.Count}, at a code line in {atLine.Count}; the code there was changed afterwards in {changed.Count}; capture has read {read.Count} of these, found the change asked for in {asked.Count}, and called it a decision beyond the pull request in {asked.Count(p => captured[p.Id].Threads.Any(t => t.IsTarget))}. With a comparison in this replay: {set.Count(p => compared.Contains(p.Id))} (needs also the commit the reviewers saw; with --rework rework nobody commented counts too)."));
     }
 
     public void Score(IScoring scoring)
