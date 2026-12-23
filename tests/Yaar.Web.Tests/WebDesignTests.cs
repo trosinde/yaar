@@ -125,29 +125,30 @@ public sealed partial class WebDesignTests
     private static string WithoutTags(string line)
     {
         var text = new System.Text.StringBuilder();
+        var (inTag, quoted, depth) = (false, false, 0);
         for (var i = 0; i < line.Length; i++)
         {
-            if (line[i] != '<' || i + 1 == line.Length || !(char.IsLetter(line[i + 1]) || line[i + 1] == '/'))
+            if (!inTag)
             {
-                text.Append(line[i]);
-                continue;
+                inTag = line[i] == '<' && i + 1 < line.Length && (char.IsLetter(line[i + 1]) || line[i + 1] == '/');
+                text.Append(inTag ? ' ' : line[i]);
             }
-
-            var quoted = false;
-            var depth = 0;
-            for (i++; i < line.Length && (quoted || line[i] != '>'); i++)
+            else if (line[i] == '"' && depth == 0)
             {
-                if (line[i] == '"' && depth == 0)
-                {
-                    quoted = !quoted;
-                }
-                else if (quoted && (depth > 0 || line[i - 1] == '@') && line[i] is '(' or ')')
-                {
-                    depth += line[i] == '(' ? 1 : depth > 0 ? -1 : 0;
-                }
+                quoted = !quoted;
             }
-
-            text.Append(' ');
+            else if (quoted && line[i] == '(' && (depth > 0 || line[i - 1] == '@'))
+            {
+                depth++;
+            }
+            else if (quoted && line[i] == ')' && depth > 0)
+            {
+                depth--;
+            }
+            else if (!quoted && line[i] == '>')
+            {
+                inTag = false;
+            }
         }
 
         return text.ToString();
