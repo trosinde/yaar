@@ -76,12 +76,12 @@ internal static class SelfTest
             // Captured last, but closed first.
             new("new", "K-0004", At(1, 9), text),
         ]);
-        Is("an entry of day 5 is missing on day 5", "K-0004", string.Join(",", store.AsOf(At(5, 1).At).Select(e => e.Id)));
-        Is("and is there a moment later", "K-0001,K-0004", string.Join(",", store.AsOf(At(5, 1).At.AddTicks(1)).Select(e => e.Id)));
-        Is("confirming adds an evidence", 2, store.AsOf(At(9, 4).At).First(e => e.Id == "K-0001").PullRequests);
-        Is("a replaced entry does not hold any more", "K-0002,K-0003,K-0004", string.Join(",", KnowledgeStore.Valid(store.AsOf(null)).Select(e => e.Id)));
-        Is("before that it still did", null, store.AsOf(At(9, 4).At).First(e => e.Id == "K-0001").ReplacedBy);
-        Is("a contradiction marks both", "K-0003|K-0002", string.Join("|", store.AsOf(null).Where(e => e.Contradicts.Count > 0).Select(e => e.Contradicts[0])));
+        Is("an entry of day 5 is missing on day 5", "K-0004", string.Join(",", store.AsOf(At(5, 1).At, true).Select(e => e.Id)));
+        Is("and is there a moment later", "K-0001,K-0004", string.Join(",", store.AsOf(At(5, 1).At.AddTicks(1), true).Select(e => e.Id)));
+        Is("confirming adds an evidence", 2, store.AsOf(At(9, 4).At, true).First(e => e.Id == "K-0001").PullRequests);
+        Is("a replaced entry does not hold any more", "K-0002,K-0003,K-0004", string.Join(",", KnowledgeStore.Valid(store.AsOf(null, true)).Select(e => e.Id)));
+        Is("before that it still did", null, store.AsOf(At(9, 4).At, true).First(e => e.Id == "K-0001").ReplacedBy);
+        Is("a contradiction marks both", "K-0003|K-0002", string.Join("|", store.AsOf(null, true).Where(e => e.Contradicts.Count > 0).Select(e => e.Contradicts[0])));
 
         var assigned = Scorer.Assign([new("all", "F1", 1, "yes"), new("all", "F1", 2, "yes"), new("all", "F2", 1, "yes"), new("all", "F3", 3, "partly"), new("all", "F4", 3, "no")]);
         Is("one finding counts for one place", "F1:2:yes F2:1:yes F3:3:partly", string.Join(" ", assigned.OrderBy(a => a.Key, StringComparer.Ordinal).Select(a => $"{a.Key}:{a.Value.Thread}:{a.Value.Verdict}")));
@@ -106,12 +106,15 @@ internal static class SelfTest
             $$"""{"threads":[{"thread":81,"outcome":"asked","general":true,"event":"contradict","id":"K-0001",{{Said}}},{"thread":82,"outcome":"asked","general":true,"event":"replace","id":"K-0002",{{Said}}},{"thread":83,"outcome":"asked","general":true,"event":"confirm","id":"K-7777"},{"thread":84,"outcome":"asked","general":true,"event":"confirm","id":"same as 82"}]}"""))
             .Capture(three, log, 3);
         Is("contradict, replace, an unknown entry, the same twice", "contradict:K-0003 replace:K-0004 none: confirm:K-0004", string.Join(" ", captured.Threads.Select(t => t.Event + ":" + t.Entry)));
-        var after = new KnowledgeStore([.. log, .. events]).AsOf(null);
+        var after = new KnowledgeStore([.. log, .. events]).AsOf(null, true);
         Is("what holds afterwards", "K-0001,K-0003,K-0004", string.Join(",", KnowledgeStore.Valid(after).Select(e => e.Id)));
         SourceView View(string id) => new(id, "t", "w", "d", null, null, null, [new EvidenceView(1, At(1, 1).At, "src/A", false)], 1, At(1, 1).At, true, []);
         var alternatives = ReviewPage.Render(new PullRequestView(1, "t", At(2, 1).At, false, [],
             [new FindingView("before", "F1", "x.cs", 1, "m", null, "unchecked", null, [View("K-0001"), View("K-0003")], true, "")], Cost.Of((IEnumerable<ModelCall>)[])), null);
         Is("contradicting entries are shown as alternatives", true, alternatives.Contains("Both are offered as alternatives", StringComparison.Ordinal));
+
+        var oldLine = JsonSerializer.Deserialize<KnowledgeEvent>("{\"kind\":\"confirm\",\"entry\":\"K-0001\",\"evidence\":{\"pullRequest\":1,\"thread\":2,\"at\":\"2026-11-01T00:00:00+00:00\",\"component\":\"a\"}}", DataFolder.Json);
+        Is("data written before the step \"rework\" existed is still read", "2 True", $"{oldLine?.Evidence.Thread} {oldLine?.Evidence.Change is null}");
 
         var repository = Path.Join(root, "working-copy");
         Directory.CreateDirectory(Path.Join(repository, ".git"));
@@ -142,7 +145,7 @@ internal static class SelfTest
         workflow.Collect(new Collector(shop), november);
         var pullRequests = folder.PullRequests();
         Candidate Thread(int id) => folder.PullRequests().SelectMany(p => p.Threads).First(t => t.Thread == id);
-        Is("pull requests are read oldest first", "7,9,12,15", string.Join(",", pullRequests.Select(p => p.Id)));
+        Is("pull requests are read oldest first", "7,9,12,15,17,19", string.Join(",", pullRequests.Select(p => p.Id)));
         Is("a comment before the rework: changed", ThreadState.Changed, Thread(71).State);
         Is("the code before is the code of that day", true, Thread(71).Before!.Contains("country switch", StringComparison.Ordinal));
         Is("the rework is what came later", true, Thread(71).After!.Contains('+') && Thread(71).After!.Contains("_tariffs.For(order)", StringComparison.Ordinal));
@@ -160,25 +163,25 @@ internal static class SelfTest
         var calls = folder.Calls().Count;
         workflow.Capture(new Capturer(ask), other: false, limit: null, unclear: false);
         Is("a second start calls nothing", calls, folder.Calls().Count);
-        var entries = new KnowledgeStore(folder.Events()).AsOf(null);
+        var entries = new KnowledgeStore(folder.Events()).AsOf(null, true);
         Is("two entries, the first one confirmed", "K-0001:2,K-0002:1", string.Join(",", entries.Select(e => $"{e.Id}:{e.PullRequests}")));
         Is("a typo is no knowledge", "none", folder.Captured().SelectMany(c => c.Threads).First(t => t.Thread == 72).Event);
         Is("no reason is invented", null, entries[1].Text.Why);
         KnowledgeStore.WriteFiles(entries, folder.PathOf("knowledge"));
         var files = Directory.GetFiles(folder.PathOf("knowledge")).ToDictionary(f => f, File.ReadAllText);
         Directory.Delete(folder.PathOf("knowledge"), recursive: true);
-        KnowledgeStore.WriteFiles(new KnowledgeStore(folder.Events()).AsOf(null), folder.PathOf("knowledge"));
+        KnowledgeStore.WriteFiles(new KnowledgeStore(folder.Events()).AsOf(null, true), folder.PathOf("knowledge"));
         Is("the files are built again the same", true, files.All(f => File.ReadAllText(f.Key) == f.Value));
 
         Is("the entries can be checked before any replay", 2, Report.Write(folder, Shop.At(12, 1)).Entries.Count);
 
         workflow.Collect(new Collector(shop), november with { From = Shop.At(9, 1), To = Shop.At(9, 30), Other = true });
         workflow.Capture(new Capturer(ask), other: true, limit: null, unclear: false);
-        Is("another period teaches nothing", 2, new KnowledgeStore(folder.Events()).AsOf(null).Count);
+        Is("another period teaches nothing", 2, new KnowledgeStore(folder.Events()).AsOf(null, true).Count);
 
-        void Replay(bool other) => workflow.Replay(new Replayer(ask, ask.Model), shop, ask.Model, other, null, 60_000, [], estimate: false);
+        void Replay(bool other, bool rework = false) => workflow.Replay(new Replayer(ask, ask.Model), shop, ask.Model, other, rework, null, 60_000, [], estimate: false);
         calls = folder.Calls().Count;
-        workflow.Replay(null, shop, "", false, null, 60_000, [], estimate: true);
+        workflow.Replay(null, shop, "", false, false, null, 60_000, [], estimate: true);
         Is("an estimate calls nothing", calls, folder.Calls().Count);
         Replay(false);
         Replay(true);
@@ -221,12 +224,60 @@ internal static class SelfTest
         string[] secrets = ["Tariff", "src/", "K-0", "Shipping", "Invoice", "pull request 7", "country"];
         Is("the public report holds numbers only", "", string.Join(",", secrets.Where(s => open.Contains(s, StringComparison.OrdinalIgnoreCase))));
 
+        Rework(shop, folder, workflow, ask, november, people);
+
         folder.Save("marks.json", (List<Mark>)[new("entry", "K-0001", "right"), new("unchecked", results.Samples.Unchecked[0], "wrong"), new("judge", results.Samples.Judge[0], "yes")]);
         var marked = Report.Write(folder, now);
         Is("marks are counted", "1 1", $"{marked.JudgeMarked} {marked.Support.Sum(s => s.Wrong)}");
-        Is("the sample stays the same", string.Join(";", results.Samples.Judge), string.Join(";", marked.Samples.Judge));
+        Is("what was drawn for the sample stays in it", true, results.Samples.Judge.All(marked.Samples.Judge.Contains) && results.Samples.Unchecked.All(marked.Samples.Unchecked.Contains));
 
         Is("another model in the same folder is refused", true, Throws(() => workflow.Model("replay", "other-model", null)));
+    }
+
+    /// <summary>The second step, on a folder in which capture, replay and score have run already: what was changed after the review where no
+    /// captured comment stands. Nothing that was done is done again.</summary>
+    private static void Rework(Shop shop, DataFolder folder, Workflow workflow, CountedModel ask, CollectRequest november, IReadOnlyList<DiscoveryReviewer> people)
+    {
+        var first = Report.Write(folder, Shop.At(12, 1));
+        int Calls(Func<ModelCall, bool> which) => folder.Calls().Count(which);
+        bool Replayed(ModelCall c) => c.Step is "replay-none" or "replay-all" or "replay-before" && c.PullRequest is 7 or 9;
+        var (capture, replayed, events) = (Calls(c => c.Step == "capture"), Calls(Replayed), File.ReadAllLines(folder.PathOf("events.jsonl")));
+
+        workflow.Rework(new Collector(shop), new ReworkCollector(shop), shop, november, new ReworkRequest(people));
+        var rework = folder.Rework().ToDictionary(r => r.Id);
+        Is("a vote of a trusted person is enough", "True False", $"{rework[17].Involved} {rework[17].Comments.Count > 0}");
+        Is("rework at a captured comment is not read again", "covered", string.Join(",", rework[7].Pieces.Concat(rework[9].Pieces).Select(p => p.State).Distinct()));
+        Is("rework where YAAR commented is left out", "yaar,covered", string.Join(",", rework[12].Pieces.Select(p => p.State)));
+        Is("what the target branch brought in between is no rework", "src/Shop/Mail/Sender.cs", string.Join(",", rework[17].Pieces.Select(p => p.File)));
+        Is("without a commit before the first comment: cannot tell", null, rework[15].InputCommit);
+        Is("a pull request nobody commented gets the commit it was opened with", "opened True", $"{rework[19].InputFrom} {folder.PullRequests().First(p => p.Id == 19).ReviewedCommit is not null}");
+
+        workflow.CaptureRework(new ReworkCapturer(ask), other: false, limit: null);
+        workflow.CaptureRework(new ReworkCapturer(ask), other: false, limit: null);
+        Is("only rework without a captured comment goes to the model, once", "2 " + capture, $"{Calls(c => c.Step == "capture-rework")} {Calls(c => c.Step == "capture")}");
+        Is("what the first capture wrote is untouched", true, File.ReadAllLines(folder.PathOf("events.jsonl")).Take(events.Length).SequenceEqual(events));
+        var store = new KnowledgeStore(folder.Events());
+        Is("the rework adds an entry and confirms it", "K-0001:2,K-0002:1,K-0003:2", string.Join(",", store.AsOf(null, true).Select(e => $"{e.Id}:{e.PullRequests}")));
+        Is("without the rework the knowledge is what it was", "K-0001,K-0002", string.Join(",", store.AsOf(null, false).Select(e => e.Id)));
+
+        workflow.Replay(new Replayer(ask, ask.Model), shop, ask.Model, false, true, null, 60_000, [], estimate: false);
+        Is("the runs that were done are not run again", replayed, Calls(Replayed));
+        Is("the same knowledge is not asked twice", "before", folder.Replays().First(r => r is { PullRequest: 9, Run: Runs.BeforeRework }).ReusedFrom);
+        workflow.Score(new Scorer(ask));
+        var judged = Calls(c => c.Step == "judge");
+        workflow.Score(new Scorer(ask));
+        Is("a second scoring calls nothing", judged, Calls(c => c.Step == "judge"));
+
+        var results = Report.Write(folder, Shop.At(12, 1));
+        Is("the first numbers stay", $"{first.Row(Runs.None)?.Hits} {first.Row(Runs.All)?.Hits} {first.Row(Runs.Before)?.Hits} of {first.Row(Runs.Before)?.Places}",
+            $"{results.Row(Runs.None)?.Hits} {results.Row(Runs.All)?.Hits} {results.Row(Runs.Before)?.Hits} of {results.Row(Runs.Before)?.Places}");
+        Is("rework places, and their hits without, from before, from before + rework, all + rework", "2: 0 0 1 2",
+            $"{results.Row(Runs.None)?.ReworkPlaces}: {results.Row(Runs.None)?.ReworkHits} {results.Row(Runs.Before)?.ReworkHits} {results.Row(Runs.BeforeRework)?.ReworkHits} {results.Row(Runs.AllRework)?.ReworkHits}");
+        Is("with the rework the comments are hit as before", results.Row(Runs.Before)?.Hits, results.Row(Runs.BeforeRework)?.Hits);
+        var page = File.ReadAllText(Path.Join(folder.PathOf("review"), "19.html"));
+        Is("the review view shows what was changed after the review", true, page.Contains("Changed after the review", StringComparison.Ordinal) && page.Contains("mailer.Send", StringComparison.Ordinal));
+        Is("and that the knowledge was seen in rework", true, page.Contains("generalised from pull request 17", StringComparison.Ordinal) && page.Contains("seen in the rework", StringComparison.Ordinal));
+        Is("a comment shows how the people decided", true, File.ReadAllText(Path.Join(folder.PathOf("review"), "9.html")).Contains("What was changed afterwards", StringComparison.Ordinal));
     }
 
     /// <summary>git marks its objects read-only, which stops a plain delete on Windows.</summary>
@@ -281,6 +332,34 @@ internal static class SelfTest
                 Said(122, "src/Shop/Cart/Cart.cs", 1, 16, "This has nothing to do with the export, please leave it."),
             ], extra: ("src/Shop/Cart/Cart.cs", "class Cart { int _unused; }\n", "class Cart { }\n"));
             Add(15, "Text on the start page", 23, "src/Shop/Start/Start.cs", "Start", [Said(151, "src/Shop/Start/Start.cs", 7, 1, "This was written before anything was pushed to the branch.")]);
+            Quiet(17, "Mail after an order", 25, "src/Shop/Mail/Sender.cs", "Sender", mergeTarget: true);
+            Quiet(19, "Reminder mail", 27, "src/Shop/Reminder/Reminder.cs", "Reminder", mergeTarget: false);
+        }
+
+        /// <summary>A pull request nobody commented: a trusted person only voted, and the developer reworked it after a talk.</summary>
+        private void Quiet(int id, string title, int day, string file, string name, bool mergeTarget)
+        {
+            string Mail(bool reworked) => reworked
+                ? $"namespace Shop;\n\nclass {name}(IMailer mailer)\n{{\n    public void Send(Mail mail) => mailer.Send(mail);\n}}\n"
+                : $"namespace Shop;\n\nclass {name}\n{{\n    public void Send(Mail mail) => new SmtpClient().Send(mail);\n}}\n";
+            var branch = "feature/" + id.ToString(CultureInfo.InvariantCulture);
+            Git.Check(_folder, "checkout", "--quiet", "-b", branch, "main");
+            Commit(At(11, day, 8), (file, Mail(false)));
+            if (mergeTarget)
+            {
+                Git.Check(_folder, "checkout", "--quiet", "main");
+                Commit(At(11, day, 10), ("docs/notes.md", "Somebody else changed this on the target branch.\n"));
+                Git.Check(_folder, "checkout", "--quiet", branch);
+                On(At(11, day, 13)).Check(_folder, "merge", "--quiet", "--no-ff", "-m", "Merge main", "main");
+            }
+
+            Commit(At(11, day, 18), (file, Mail(true)));
+            var source = Git.Check(_folder, "rev-parse", "HEAD");
+            var target = Git.Check(_folder, "rev-parse", "main");
+            Git.Check(_folder, "checkout", "--quiet", "main");
+            On(At(11, day + 1)).Check(_folder, "merge", "--quiet", "--no-ff", "-m", "Merge", source);
+            _all.Add((new CompletedPullRequest(new PullRequestInfo(id, title, "Some Developer", "refs/heads/" + branch, "refs/heads/main", source, target, At(11, day, 9), "https://shop.invalid/_git/shop"),
+                At(11, day + 1), [new PullRequestVote("Trusted Person", 10, false, [])]), []));
         }
 
         public GitRunner Git { get; } = new();
@@ -356,7 +435,8 @@ internal static class SelfTest
 
         public GatewayResult Answer(string system, string user, IReadOnlyList<IReadTool> tools)
         {
-            var json = system.StartsWith("You capture", StringComparison.Ordinal) ? Capture(user)
+            var json = system.StartsWith("You read the rework", StringComparison.Ordinal) ? Rework(user)
+                : system.StartsWith("You capture", StringComparison.Ordinal) ? Capture(user)
                 : system.StartsWith("You review", StringComparison.Ordinal) ? Review(user, tools) : Judge(user);
             return new GatewayResult(JsonSerializer.SerializeToElement(json), "", user.Length / 4, 50, null, false, 1);
         }
@@ -389,13 +469,44 @@ internal static class SelfTest
             return new { threads };
         }
 
+        private const string MailTitle = "Mail goes through the mailer";
+
+        /// <summary>The id of the entry about mail in the heads of a prompt.</summary>
+        private static string? MailEntry(string user) => user.Split('\n').FirstOrDefault(l => l.Contains("| " + MailTitle + " |", StringComparison.Ordinal))?[..6];
+
+        private static object Rework(string user)
+        {
+            var changes = new List<object>();
+            foreach (var part in user.Split("<piece id=\"")[1..])
+            {
+                var id = part[..part.IndexOf('"', StringComparison.Ordinal)];
+                var mail = part.Contains("-    public void Send(Mail mail) => new SmtpClient()", StringComparison.Ordinal);
+                var known = MailEntry(user);
+                changes.Add(new
+                {
+                    pieces = (string[])[id], what = mail ? "Mail is now sent through the injected mailer instead of an own SmtpClient." : "Something small.",
+                    kind = mail ? "design" : "other", general = mail, comment = (int?)null, @event = !mail ? "none" : known is null ? "new" : "confirm", id = mail ? known : null,
+                    entry = mail && known is null
+                        ? new { title = MailTitle, when = "Code creates an SmtpClient itself", terms = (string[])["IMailer", "SmtpClient"], decision = "Send mail through the injected IMailer.", why = (string?)null, doesNotApply = (string?)null, added = (string?)null }
+                        : null,
+                });
+            }
+
+            return new { changes };
+        }
+
         private object Review(string user, IReadOnlyList<IReadTool> tools)
         {
             var file = user.Split("=== ")[1].Split('\n')[0];
             var findings = new List<object> { new { file, line = 4, message = "The class has no interface.", fix = "Add one.", entries = (string[])[] } };
             var knowledge = tools.FirstOrDefault(t => t.Name == "read_knowledge");
             Seen.Add((knowledge is null ? Runs.None : "with", user));
-            if (user.Contains("K-0001 |", StringComparison.Ordinal))
+            if (MailEntry(user) is { } mail && user.Contains("new SmtpClient", StringComparison.Ordinal))
+            {
+                findings.Add(new { file, line = 5, message = "Mail is sent with an own SmtpClient; this project sends through the mailer.", fix = "Inject IMailer.", entries = (string[])[mail] });
+            }
+
+            if (user.Contains("K-0001 |", StringComparison.Ordinal) && user.Contains("country switch", StringComparison.Ordinal))
             {
                 knowledge!.Execute(JsonSerializer.SerializeToElement(new { id = "K-0001" }));
                 findings.Add(new { file = "/" + file, line = 7, message = "The cost is derived from the country; in this project it comes from the tariff table.", fix = "Use Tariffs.For(order).", entries = (string[])["K-0001", "K-9999"] });
@@ -411,14 +522,14 @@ internal static class SelfTest
 
         private static object Judge(string user)
         {
-            var parts = user.Split('<').Where(p => p.StartsWith("comment ", StringComparison.Ordinal) || p.StartsWith("finding ", StringComparison.Ordinal))
+            var parts = user.Split('<').Where(p => p.StartsWith("comment ", StringComparison.Ordinal) || p.StartsWith("changed_after_review ", StringComparison.Ordinal) || p.StartsWith("finding ", StringComparison.Ordinal))
                 .Select(p => (Id: p.Split('"')[1], Text: p)).ToList();
             bool About(string text, string word) => text.Contains(word, StringComparison.OrdinalIgnoreCase);
             return new
             {
                 pairs = parts.Where(p => p.Id[0] == 'C').SelectMany(p => parts.Where(f => f.Id[0] == 'A').Select(f => (Comment: p, Finding: f)))
-                    .Where(p => ((string[])["tariff", "must not write"]).Any(w => About(p.Comment.Text, w) && About(p.Finding.Text, w)))
-                    .Select(p => new { comment = p.Comment.Id, finding = p.Finding.Id, verdict = "yes" }).ToList(),
+                    .Where(p => ((string[])["tariff", "must not write", "mailer"]).Any(w => About(p.Comment.Text, w) && About(p.Finding.Text, w)))
+                    .Select(p => new { place = p.Comment.Id, finding = p.Finding.Id, verdict = "yes" }).ToList(),
             };
         }
     }

@@ -28,8 +28,10 @@ internal sealed class DataFolder
 
     public string Root { get; }
 
-    public static string DefaultRoot(string project, Func<string, string?> variables)
+    /// <param name="run">A second run of the same project gets a folder of its own, next to the first.</param>
+    public static string DefaultRoot(string project, Func<string, string?> variables, string? run = null)
     {
+        project += run is null ? "" : "-run-" + run;
         var root = variables(Variable) is { Length: > 0 } configured
             ? configured
             : Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "yaar", "spike-knowledge");
@@ -51,23 +53,42 @@ internal sealed class DataFolder
     public IReadOnlyList<KnowledgeEvent> Events()
     {
         var done = Captured().Select(c => c.Id).ToHashSet();
-        return [.. Lines<KnowledgeEvent>("events.jsonl").Where(e => done.Contains(e.Evidence.PullRequest))];
+        var rework = ReworkCaptured().Select(c => c.Id).ToHashSet();
+        return [.. Lines<KnowledgeEvent>("events.jsonl").Where(e => (e.Evidence.Change is null ? done : rework).Contains(e.Evidence.PullRequest))];
     }
 
     public void AddCapture(CapturedPullRequest captured, IReadOnlyList<KnowledgeEvent> events)
     {
+        AddEvents(captured.Id, rework: false, events);
+        Append("captured.jsonl", captured);
+    }
+
+    public IReadOnlyList<ReworkPullRequest> Rework() => [.. Lines<ReworkPullRequest>("rework.jsonl").OrderBy(p => p.Closed).ThenBy(p => p.Id)];
+
+    public void SaveRework(IEnumerable<ReworkPullRequest> rework) => Replace("rework.jsonl", rework);
+
+    public IReadOnlyList<ReworkCaptured> ReworkCaptured() => Lines<ReworkCaptured>("rework-captured.jsonl");
+
+    public void AddReworkCapture(ReworkCaptured captured, IReadOnlyList<KnowledgeEvent> events)
+    {
+        AddEvents(captured.Id, rework: true, events);
+        Append("rework-captured.jsonl", captured);
+    }
+
+    /// <summary>What the two capture steps wrote is kept apart: one never removes the events of the other.</summary>
+    private void AddEvents(int pullRequest, bool rework, IReadOnlyList<KnowledgeEvent> events)
+    {
+        bool Same(KnowledgeEvent e) => e.Evidence.PullRequest == pullRequest && e.Evidence.Change is not null == rework;
         var all = Lines<KnowledgeEvent>("events.jsonl");
-        if (all.Any(e => e.Evidence.PullRequest == captured.Id))
+        if (all.Any(Same))
         {
-            Replace("events.jsonl", all.Where(e => e.Evidence.PullRequest != captured.Id));
+            Replace("events.jsonl", all.Where(e => !Same(e)));
         }
 
         foreach (var line in events)
         {
             Append("events.jsonl", line);
         }
-
-        Append("captured.jsonl", captured);
     }
 
     public IReadOnlyList<ReplayRun> Replays() => Lines<ReplayRun>("replays.jsonl");
@@ -75,8 +96,8 @@ internal sealed class DataFolder
     public void AddReplay(ReplayRun run) => Append("replays.jsonl", run);
 
     /// <summary>The newest score of every pull request.</summary>
-    public IReadOnlyDictionary<int, PullRequestScore> Scores() =>
-        Lines<PullRequestScore>("scores.jsonl").GroupBy(s => s.PullRequest).ToDictionary(g => g.Key, g => g.Last());
+    public IReadOnlyDictionary<(int PullRequest, string Kind), PullRequestScore> Scores() =>
+        Lines<PullRequestScore>("scores.jsonl").GroupBy(s => (s.PullRequest, s.Kind)).ToDictionary(g => g.Key, g => g.Last());
 
     public void AddScore(PullRequestScore score) => Append("scores.jsonl", score);
 

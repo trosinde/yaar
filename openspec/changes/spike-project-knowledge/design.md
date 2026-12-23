@@ -219,6 +219,45 @@ hold real code and comments, so they exist in the local folder only (D10) and ne
 built-in synthetic data. They are not a screen of the product: the guideline tests do not apply, the look follows the review overview
 loosely. The review view is at the same time a first sketch of the idea "assisted code review", which stays an idea.
 
+### D13 Second step: the rework itself, where no captured comment stands
+
+Owner, 23.12.2026, after the first run: the comment is not the best source – what counts is what the code looked like when the reviewers saw
+it and what was merged. A rework agreed in a talk leaves no thread. The first step stays as it is and its data stays valid; the second step adds
+to it and repeats nothing.
+
+- `rework` (no model): for every completed pull request of the period a trusted person **reviewed** – opened a thread or voted –, the diff
+  between the state the reviewers saw and the merge. That state is the commit of D3 when there is one, else the commit before the first comment
+  of any person, else the commit the pull request was opened with. White space and pure renames are left out (`git diff -M -w`).
+- What the target branch brought in between is no rework: when the merge base moved, the input is compared as it would look on the newer
+  target (`git merge-tree --write-tree`); when that does not work cleanly, the pull request says so.
+- Every hunk is a piece. A piece within 30 lines of a thread the first step captured is **covered** and never goes to a model again; a piece
+  within 10 lines of a comment of YAAR is left out (D3); the others are **open**. At most 1 500 lines of open pieces per pull request
+  (`--max-rework-lines`), the rest is counted.
+- `capture --rework`: one call per pull request with open pieces, 400 lines per call: the pieces, all comments of the trusted people in that
+  pull request (also general ones and those at other places) and the heads of the entries known then, also those of the first step. The model
+  groups pieces into changes and says for each: what was changed, design or other (fix, typo, test, new functionality, cannot tell – in doubt
+  other), general or not, the comment that explains it if there is one, and the event of D4. So an entry of the first step is confirmed
+  instead of written again.
+- A change that is design and general is a **rework place**. Its evidence carries the id of the change, so the store can leave it out:
+  "the knowledge without the rework" is exactly what the first step gave.
+- `replay --rework` adds the runs `all-rework` and `before-rework` and replays pull requests that have a rework place only. A run whose
+  knowledge is the same as that of a run already done takes its result and calls nothing. The runs of the first step are never run again.
+- Scoring is kept in three parts, so nothing judged is judged again: comments with the first runs, comments with the two new runs, rework
+  places with all runs. For a rework place the judge sees what was changed (and the comment, if one explains it) and decides whether the
+  finding asks for that change.
+- The report gives hits on comments and hits on rework places apart, for every run. The review view shows the rework as "Changed after the
+  review" with its diff, and under every comment "What was changed afterwards": the owner compares a finding with how the people decided.
+- `copy-run --run <name>` makes a second folder that starts as a copy of the first; `--run <name>` on every command works there. The first
+  run stays as a reference.
+- `--repo <folder>` reads git from a clone of the owner instead of YAAR's repository cache: nothing is cloned, and only single commits that
+  are missing are fetched, as objects only (`--no-fetch`: not even those; such pull requests are "cannot tell"). Without it the program uses
+  the cache YAAR's reviews use, which holds the history without file contents and is cloned only when YAAR never read the repository.
+
+- Rejected: replacing the first step – its data would be lost and its tokens paid again.
+- Rejected: a command of `yaar` now (asked by the owner, who named the parameter for a local clone as the alternative): product code, help,
+  manual and tests for something unproven. What he wanted from it – no new clone – the spike has, because it reads through `Yaar.Application`.
+  The parts are cut so that `add-project-knowledge` can move them.
+
 ## Risks / Trade-offs
 
 - [The judge model decides what a hit is] → the owner's sample of 20 pairs; below 80 % agreement the hit numbers are not used.
@@ -240,6 +279,10 @@ loosely. The review view is at the same time a first sketch of the idea "assiste
 - [The commit of a comment is found over the commit time, which is set on the developer's computer and not at the push] → a commit made before the
   comment and pushed after it is taken for the code the reviewer saw; task 2.2 looks at five by hand. The exact way (the pushes Azure DevOps
   lists per pull request) needs product code.
+- [Rework is not always review: the developer may have found it alone, or added a feature] → the model must call it "design" and "general", in
+  doubt "other"; hits on rework places are counted apart from hits on comments, and entries that rest on rework alone are counted.
+- [The same decision twice: an entry of a later pull request is not known when the rework of an earlier one is captured] → accepted; the
+  honest order of time matters more than a tidy store.
 - **The review view makes single findings look convincing** → the overview with the run without knowledge is the first page, the review
   view always shows the support of a finding and never a percentage (D12).
 

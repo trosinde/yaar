@@ -9,8 +9,21 @@ internal static class Runs
     public const string All = "all";
     public const string Before = "before";
 
+    /// <summary>Like <see cref="All"/> and <see cref="Before"/>, with the knowledge from the rework nobody commented on top.</summary>
+    public const string AllRework = "all-rework";
+    public const string BeforeRework = "before-rework";
+
     /// <summary>Runs of a pull request: the knowledge "from before" makes no sense for pull requests of another period.</summary>
     public static IReadOnlyList<string> Of(bool other) => other ? [None, All] : [None, All, Before];
+
+    public static IReadOnlyList<string> Rework(bool other) => other ? [AllRework] : [AllRework, BeforeRework];
+
+    public static bool IsRework(string run) => run is AllRework or BeforeRework;
+
+    public static bool FromBefore(string run) => run is Before or BeforeRework;
+
+    /// <summary>The same run without the knowledge from the rework.</summary>
+    public static string BaseOf(string run) => run == AllRework ? All : run == BeforeRework ? Before : run;
 }
 
 /// <summary>What the collector says about a thread.</summary>
@@ -46,7 +59,36 @@ internal sealed record EntryText(
     string Title, string When, IReadOnlyList<string> Terms, string Decision, string? Why, string? DoesNotApply, string? Added);
 
 /// <summary>Where an entry comes from.</summary>
-internal sealed record Evidence(int PullRequest, int Thread, DateTimeOffset At, string Component);
+/// <param name="Change">Set when it comes from rework without a captured comment (step "rework"); then <paramref name="Thread"/> is 0.</param>
+internal sealed record Evidence(int PullRequest, int Thread, DateTimeOffset At, string Component, string? Change = null);
+
+/// <summary>One hunk of what the developer changed between the state the reviewers saw and the merge.</summary>
+/// <param name="State">open | covered (a captured comment stands there, it was read already) | yaar (YAAR commented there).</param>
+internal sealed record Piece(string Id, string File, int Line, int LastLine, string Component, string Diff, string State);
+
+/// <summary>A comment of a trusted person, as explanation for rework; without file it is a general one.</summary>
+internal sealed record ReworkComment(int Thread, string? File, int? Line, string Text);
+
+/// <summary>The rework of a pull request that trusted people reviewed (step "rework").</summary>
+/// <param name="InputFrom">How the state the reviewers saw was found: first comment | opened.</param>
+internal sealed record ReworkPullRequest(
+    int Id, DateTimeOffset Closed, bool Other, bool Involved, string? InputCommit, string? BaseCommit, string? InputFrom,
+    IReadOnlyList<Piece> Pieces, IReadOnlyList<ReworkComment> Comments, int Cut, string? Problem = null)
+{
+    [JsonIgnore]
+    public IEnumerable<Piece> Open => Pieces.Where(p => p.State == "open");
+}
+
+/// <summary>What capture said about pieces of rework that follow from one decision.</summary>
+/// <param name="Design">The approach was changed; false for fixes, typos, tests and the like.</param>
+/// <param name="Comment">The comment that asks for it, if there is one.</param>
+internal sealed record ChangeResult(string Id, IReadOnlyList<string> Pieces, string What, bool Design, bool General, int? Comment, string Event, string? Entry)
+{
+    [JsonIgnore]
+    public bool IsTarget => Design && General;
+}
+
+internal sealed record ReworkCaptured(int Id, DateTimeOffset Closed, bool Other, IReadOnlyList<ChangeResult> Changes);
 
 /// <summary>One line of the event log, the source of the knowledge (design D5).</summary>
 /// <param name="Kind">new | confirm | replaced | contradicted.</param>
@@ -79,20 +121,27 @@ internal sealed record CapturedPullRequest(int Id, DateTimeOffset Closed, bool O
 internal sealed record ReplayFinding(string Id, string File, int Line, string Message, string? Fix, IReadOnlyList<string> Entries);
 
 /// <summary>One run over one pull request.</summary>
-/// <param name="Reused">The run had no knowledge to offer, so it is the run without knowledge; nothing was called.</param>
+/// <param name="Reused">The run had the same knowledge to offer as <paramref name="ReusedFrom"/> (null: the run without knowledge); nothing was called.</param>
 internal sealed record ReplayRun(
     int PullRequest, string Run, string Model, int Offered, IReadOnlyList<string> Read, IReadOnlyList<ReplayFinding> Findings,
-    long InputTokens, long OutputTokens, decimal? Usd, double Seconds, bool Reused = false, string? Skipped = null);
+    long InputTokens, long OutputTokens, decimal? Usd, double Seconds, bool Reused = false, string? Skipped = null, string? ReusedFrom = null);
 
 /// <summary>A finding and a target place in the same file, judged.</summary>
 /// <param name="Verdict">yes | partly | no.</param>
-internal sealed record Judged(string Run, string Finding, int Thread, string Verdict);
+/// <param name="Change">Set when the place is rework without a captured comment.</param>
+internal sealed record Judged(string Run, string Finding, int Thread, string Verdict, string? Change = null)
+{
+    [JsonIgnore]
+    public string Place => Change ?? Thread.ToString(System.Globalization.CultureInfo.InvariantCulture);
+}
 
-internal sealed record PullRequestScore(int PullRequest, string Key, IReadOnlyList<Judged> Pairs);
+/// <param name="Kind">"" comments and the first runs | "runs+" comments and the runs with rework knowledge | "places+" rework places and all runs.</param>
+internal sealed record PullRequestScore(int PullRequest, string Key, IReadOnlyList<Judged> Pairs, string Kind = "");
 
 /// <summary>One model call (design D8).</summary>
 internal sealed record ModelCall(
     string Step, int PullRequest, string Model, long InputTokens, long OutputTokens, decimal? Usd, double Seconds, bool Failed = false, bool UsageMissing = false);
 
 /// <summary>What stays the same over all steps, so that runs can be compared.</summary>
-internal sealed record SpikeSettings(string? CaptureModel = null, string? ReplayModel = null);
+/// <param name="LocalRepository">A clone on this computer that is used instead of YAAR's repository cache.</param>
+internal sealed record SpikeSettings(string? CaptureModel = null, string? ReplayModel = null, string? LocalRepository = null, bool NoFetch = false);

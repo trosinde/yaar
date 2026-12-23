@@ -56,6 +56,42 @@ internal static partial class Diffs
         return files;
     }
 
+    /// <summary>The hunks of a file, each with its head line first.</summary>
+    public static IReadOnlyList<IReadOnlyList<DiffLine>> Hunks(DiffFile file)
+    {
+        var hunks = new List<List<DiffLine>>();
+        foreach (var line in file.Lines)
+        {
+            if (line.Kind == '@')
+            {
+                hunks.Add([]);
+            }
+
+            hunks[^1].Add(line);
+        }
+
+        return hunks;
+    }
+
+    /// <summary>First and last changed line of a hunk, as line numbers of the old file; an added line counts at the place it was put in.</summary>
+    public static (int First, int Last) Changed(IReadOnlyList<DiffLine> hunk)
+    {
+        var (first, last, next) = (0, 0, Math.Max(1, hunk[0].Old));
+        foreach (var line in hunk.Skip(1))
+        {
+            if (line.Kind != ' ')
+            {
+                var at = line.Kind == '-' ? line.Old : next;
+                first = first == 0 ? at : first;
+                last = Math.Max(last, at);
+            }
+
+            next = line.Kind == '+' ? next : line.Old + 1;
+        }
+
+        return (first, last);
+    }
+
     /// <summary>The diff for the model: every line with its number in the new file, so a finding can name it.</summary>
     public static string Numbered(string diff)
     {

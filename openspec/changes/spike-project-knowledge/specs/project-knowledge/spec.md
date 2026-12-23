@@ -58,15 +58,43 @@ rework that followed a comment of YAAR SHALL NOT become or confirm an entry.
 - **WHEN** a completed pull request holds a thread posted by YAAR and the code was changed after it
 - **THEN** no entry is written or confirmed from it
 
-#### Scenario: Entered as reviewer only
+#### Scenario: Entered as reviewer only, first step
 - **WHEN** a chosen person is a reviewer of a pull request but opened no thread
 - **THEN** the pull request gives no knowledge
+
+### Requirement: Rework without a comment is captured on top, not instead
+
+The spike SHALL be able to add knowledge from what was changed between the state the reviewers saw and the merge, in pull requests a chosen
+reviewer commented or voted on, also where no comment stands. It SHALL NOT read again what the capture from comments read, SHALL NOT change or
+repeat its results, and SHALL keep both apart: every number SHALL be available without the knowledge from rework. Changes the target branch
+brought and rework near a comment of YAAR SHALL NOT count.
+
+#### Scenario: Rework after a talk
+
+- **WHEN** a chosen reviewer approved a pull request without a thread, and the developer changed the approach between its first state and the merge
+- **THEN** the step "rework" offers that change to the model, and an entry from it says that it was seen in rework and nobody commented
+
+#### Scenario: Rework at a captured comment
+
+- **WHEN** a piece of rework lies at a thread the first capture read
+- **THEN** it is marked covered and no model reads it again
+
+#### Scenario: First run stays
+
+- **WHEN** the rework was captured and replayed in a folder that holds a first run
+- **THEN** hits and cost of the runs "none", "all" and "before" on the comments are what they were, and none of those runs was called again
+
+#### Scenario: Target branch merged in between
+
+- **WHEN** the target branch was merged into the pull request after the reviewers saw it
+- **THEN** what that merge brought is no rework
 
 ### Requirement: The owner sees the findings like in a code review
 
 The spike SHALL write, for every replayed pull request, a page that shows the changed code with the findings of a run at their lines, and
 one overview page with the numbers of all runs. Every finding SHALL show the entry it comes from, the pull requests its evidence comes from,
-the number of evidences, and whether it is a hit, partly a hit or unchecked. The spike SHALL NOT print a probability.
+the number of evidences, and whether it is a hit, partly a hit or unchecked. Beside it the page SHALL show how the people decided: the comment and what
+was changed afterwards. The spike SHALL NOT print a probability.
 
 #### Scenario: Finding from another pull request
 

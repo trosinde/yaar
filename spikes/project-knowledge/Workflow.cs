@@ -34,6 +34,55 @@ internal sealed class Workflow(DataFolder folder, Action<string> print)
         print(string.Create(C, $"Capture would read about {set.SelectMany(p => p.Changed).Sum(t => Capturer.Prompt([t], []).Length) / 4 + set.Count(p => p.Changed.Any()) * Capturer.System.Length / 4:N0} input tokens in {set.Count(p => p.Changed.Any())} calls, plus the known entries. No model was called yet."));
     }
 
+    /// <summary>Adds, for the pull requests of the period, what was reworked after the review. Nothing that exists is changed, except that a
+    /// pull request without a comment gets the commit the reviewers saw.</summary>
+    public void Rework(ICollector collector, ReworkCollector rework, IPullRequestSource source, CollectRequest request, ReworkRequest more)
+    {
+        Collect(collector, request);
+        var completed = source.Completed(request.From, request.To).ToDictionary(p => p.PullRequest.Id);
+        var known = folder.Rework().ToDictionary(r => r.Id);
+        var open = folder.PullRequests().Where(p => p.Other == request.Other && completed.ContainsKey(p.Id) && !known.ContainsKey(p.Id)).ToList();
+        for (var i = 0; i < open.Count; i++)
+        {
+            print(string.Create(C, $"rework of pull request {i + 1} of {open.Count}"));
+            known[open[i].Id] = rework.Read(open[i], completed[open[i].Id], more);
+        }
+
+        folder.SaveRework(known.Values.OrderBy(r => r.Closed).ThenBy(r => r.Id));
+        folder.SavePullRequests(folder.PullRequests().Select(p => p.ReviewedCommit is null && known.GetValueOrDefault(p.Id) is { InputCommit: { } input, BaseCommit: { } start }
+            ? p with { ReviewedCommit = input, BaseCommit = start } : p));
+        var set = known.Values.Where(r => r.Other == request.Other && r.Involved).ToList();
+        var pieces = set.SelectMany(r => r.Pieces).ToList();
+        print(string.Create(C, $"{set.Count} pull requests a trusted person reviewed: {set.Count(r => r.InputCommit is null)} where the state they saw cannot be told, {set.Count(r => r.InputCommit is not null && r.Pieces.Count == 0)} without rework, {set.Count(r => r.Pieces.Count > 0)} with rework."));
+        print(string.Create(C, $"{pieces.Count} pieces of rework: {pieces.Count(p => p.State == "covered")} at a comment that is captured already, {pieces.Count(p => p.State == "yaar")} where YAAR commented, {pieces.Count(p => p.State == "open")} new. {set.Sum(r => r.Cut)} more were cut off."));
+        foreach (var problem in set.Where(r => r.Problem is not null).Take(5))
+        {
+            print($"  pull request {problem.Id.ToString(C)}: {problem.Problem}");
+        }
+
+        var todo = set.Where(r => r.Open.Any()).ToList();
+        print(string.Create(C, $"Capture of the rework would read about {todo.Sum(r => ReworkCapturer.Prompt([.. r.Open], r.Comments, []).Length) / 4 + todo.Count * ReworkCapturer.System.Length / 4:N0} input tokens in {todo.Count} calls or a few more, plus the known entries. No model was called."));
+    }
+
+    public void CaptureRework(IReworkCapture capture, bool other, int? limit)
+    {
+        var done = folder.ReworkCaptured().Select(c => c.Id).ToHashSet();
+        var all = folder.Rework().Where(r => r.Other == other && r.Open.Any() && !done.Contains(r.Id)).ToDictionary(r => r.Id);
+        var open = folder.PullRequests().Where(p => all.ContainsKey(p.Id)).ToList();
+        var finished = Each([.. open.Take(limit ?? int.MaxValue)], pr =>
+        {
+            var log = folder.Events();
+            var (captured, events) = capture.Capture(all[pr.Id], log, NextId());
+            folder.AddReworkCapture(captured, events);
+            return string.Create(C, $"{captured.Changes.Count(c => c.IsTarget)} places, {events.Count(e => e.Kind == "new")} new entries, {events.Count(e => e.Kind == "confirm")} confirmed");
+        });
+        KnowledgeStore.WriteFiles(new KnowledgeStore(folder.Events()).AsOf(null, true), folder.PathOf("knowledge"));
+        Rest(other ? "targets-rework" : "capture-rework", open.Count - finished, "pull requests");
+    }
+
+    /// <summary>The next free number of an entry, also above entries of a capture that was stopped.</summary>
+    private int NextId() => 1 + folder.Events().Select(e => int.Parse(e.Entry[2..], C)).DefaultIfEmpty(0).Max();
+
     public void Capture(ICapture capture, bool other, int? limit, bool unclear)
     {
         var set = folder.PullRequests().Where(p => p.Other == other).ToList();
@@ -54,40 +103,41 @@ internal sealed class Workflow(DataFolder folder, Action<string> print)
         var finished = Each(next, pr =>
         {
             var log = folder.Events();
-            var id = 1 + log.Select(e => int.Parse(e.Entry[2..], C)).DefaultIfEmpty(0).Max();
-            var (captured, events) = capture.Capture(pr, log, id);
+            var (captured, events) = capture.Capture(pr, log, NextId());
             folder.AddCapture(captured, events);
             return string.Create(C, $"{captured.Threads.Count(t => t.IsTarget)} places, {events.Count(e => e.Kind == "new")} new entries");
         });
-        KnowledgeStore.WriteFiles(new KnowledgeStore(folder.Events()).AsOf(null), folder.PathOf("knowledge"));
+        KnowledgeStore.WriteFiles(new KnowledgeStore(folder.Events()).AsOf(null, true), folder.PathOf("knowledge"));
         Rest(other ? "targets" : "capture", open.Count - finished, "pull requests");
     }
 
-    /// <summary>Pull requests the replay measures: captured, with a target place and with the commit the reviewers saw.</summary>
-    private List<(CollectedPullRequest Pr, CapturedPullRequest Captured)> Measurable(bool other)
+    /// <summary>Pull requests the replay measures: with the commit the reviewers saw and a place to hit – a comment that led to the rework asked
+    /// for, or (<paramref name="rework"/>) rework nobody commented.</summary>
+    private List<CollectedPullRequest> Measurable(bool other, bool rework)
     {
         var captured = folder.Captured().GroupBy(c => c.Id).ToDictionary(g => g.Key, g => g.Last());
-        return [.. folder.PullRequests().Where(p => p.Other == other && p.ReviewedCommit is not null && captured.GetValueOrDefault(p.Id)?.Threads.Any(t => t.IsTarget) == true)
-            .Select(p => (p, captured[p.Id]))];
+        var more = folder.ReworkCaptured().GroupBy(c => c.Id).ToDictionary(g => g.Key, g => g.Last());
+        return [.. folder.PullRequests().Where(p => p.Other == other && p.ReviewedCommit is not null
+            && (captured.GetValueOrDefault(p.Id)?.Threads.Any(t => t.IsTarget) == true || (rework && more.GetValueOrDefault(p.Id)?.Changes.Any(c => c.IsTarget) == true)))];
     }
 
-    public void Replay(IReplay? replay, IPullRequestSource source, string model, bool other, int? limit, int maxTokens, IReadOnlyList<string> exclude, bool estimate)
+    public void Replay(IReplay? replay, IPullRequestSource source, string model, bool other, bool rework, int? limit, int maxTokens, IReadOnlyList<string> exclude, bool estimate)
     {
         var store = new KnowledgeStore(folder.Events());
-        var all = store.AsOf(null);
-        var runs = folder.Replays().GroupBy(r => (r.PullRequest, r.Run)).ToDictionary(g => g.Key, g => g.Last());
-        IReadOnlyList<Entry> Knowledge(string run, CollectedPullRequest pr) => run switch { Runs.None => [], Runs.All => all, _ => store.AsOf(pr.Closed) };
+        var stored = folder.Replays().GroupBy(r => (r.PullRequest, r.Run)).ToDictionary(g => g.Key, g => g.Last());
+        IReadOnlyList<string> wanted = rework ? [.. Runs.Of(other), .. Runs.Rework(other)] : Runs.Of(other);
+        IReadOnlyList<Entry> Knowledge(string run, CollectedPullRequest pr) => run == Runs.None ? []
+            : KnowledgeStore.Valid(store.AsOf(Runs.FromBefore(run) ? pr.Closed : null, Runs.IsRework(run)));
         // The knowledge of a run may have grown since; then it is run again. A skipped one is looked at again, without a call.
-        bool Done(CollectedPullRequest pr, string run) => runs.GetValueOrDefault((pr.Id, run)) is { Skipped: null } old
-            && old.Offered == KnowledgeStore.Valid(Knowledge(run, pr)).Count;
-        var open = Measurable(other).Select(m => m.Pr).Where(p => Runs.Of(other).Any(r => !Done(p, r))).ToList();
+        bool Done(CollectedPullRequest pr, string run) => stored.GetValueOrDefault((pr.Id, run)) is { Skipped: null } old && old.Offered == Knowledge(run, pr).Count;
+        var open = Measurable(other, rework).Where(p => wanted.Any(r => !Done(p, r))).ToList();
         var next = open.Take(limit ?? int.MaxValue).ToList();
         if (estimate)
         {
             var tokens = next.Select(p => Change(source, p, exclude).Tokens).ToList();
-            var heads = KnowledgeStore.Valid(all).Sum(e => KnowledgeStore.Head(e).Length) / 4;
-            var fits = tokens.Where(t => t <= maxTokens).ToList();
-            print(string.Create(C, $"{open.Count} pull requests to replay, {next.Count} in this step, {tokens.Count - fits.Count} of them too large. About {fits.Sum(t => (long)t * Runs.Of(other).Count + heads * 2L):N0} input tokens for the changes and the heads; what the model reads on top (files, entries) comes in addition, often several times as much. No model was called."));
+            var heads = KnowledgeStore.Valid(store.AsOf(null, rework)).Sum(e => KnowledgeStore.Head(e).Length) / 4;
+            var fits = next.Zip(tokens).Where(t => t.Second <= maxTokens).ToList();
+            print(string.Create(C, $"{open.Count} pull requests to replay, {next.Count} in this step, {tokens.Count - fits.Count} of them too large. About {fits.Sum(t => (long)(t.Second + heads) * wanted.Count(r => !Done(t.First, r))):N0} input tokens for the changes and the heads at most; what the model reads on top (files, entries) comes in addition, often several times as much. No model was called."));
             return;
         }
 
@@ -97,7 +147,7 @@ internal sealed class Workflow(DataFolder folder, Action<string> print)
             if (change.Tokens > maxTokens || change.Diff.Length == 0)
             {
                 var reason = change.Diff.Length == 0 ? "with an empty change" : "with a change that is too large";
-                foreach (var run in Runs.Of(other).Where(r => runs.GetValueOrDefault((pr.Id, r))?.Skipped != reason))
+                foreach (var run in wanted.Where(r => stored.GetValueOrDefault((pr.Id, r))?.Skipped != reason))
                 {
                     folder.AddReplay(new ReplayRun(pr.Id, run, model, 0, [], [], 0, 0, 0m, 0, Skipped: reason));
                 }
@@ -107,18 +157,18 @@ internal sealed class Workflow(DataFolder folder, Action<string> print)
 
             folder.SaveDiff(pr.Id, change.Diff);
             var text = new List<string>();
-            ReplayRun? none = null;
-            foreach (var run in Runs.Of(other))
+            var now = new Dictionary<string, ReplayRun>(StringComparer.Ordinal);
+            foreach (var run in wanted)
             {
                 var knowledge = Knowledge(run, pr);
-                var result = Done(pr, run) ? runs[(pr.Id, run)]
-                    : run != Runs.None && KnowledgeStore.Valid(knowledge).Count == 0 && none is not null ? none with { Run = run, Reused = true }
+                // The same knowledge as an earlier run gives the same review: its result is taken, nothing is called.
+                var same = run == Runs.None ? null
+                    : knowledge.Count == 0 ? Runs.None
+                    : Runs.IsRework(run) && Knowledge(Runs.BaseOf(run), pr).Select(e => e.Id).SequenceEqual(knowledge.Select(e => e.Id)) ? Runs.BaseOf(run) : null;
+                var result = Done(pr, run) ? stored[(pr.Id, run)]
+                    : same is not null && now.TryGetValue(same, out var earlier) ? earlier with { Run = run, Reused = true, ReusedFrom = same }
                     : replay!.Run(pr.Id, run, change, knowledge);
-                if (run == Runs.None)
-                {
-                    none = result;
-                }
-
+                now[run] = result;
                 if (!Done(pr, run))
                 {
                     folder.AddReplay(result);
@@ -135,18 +185,42 @@ internal sealed class Workflow(DataFolder folder, Action<string> print)
 
     public void Score(IScoring scoring)
     {
-        var scores = folder.Scores();
-        var replays = folder.Replays().GroupBy(r => (r.PullRequest, r.Run)).ToDictionary(g => g.Key, g => g.Last());
-        var open = ((bool[])[false, true]).SelectMany(Measurable)
-            .Select(m => (m.Pr, m.Captured, Runs: Runs.Of(m.Pr.Other).Select(r => replays.GetValueOrDefault((m.Pr.Id, r))).OfType<ReplayRun>().Where(r => r.Skipped is null).ToList()))
-            .Where(m => m.Runs.Count == Runs.Of(m.Pr.Other).Count && scores.GetValueOrDefault(m.Pr.Id)?.Key != Scorer.KeyOf(m.Runs, m.Captured)).ToDictionary(m => m.Pr.Id);
-        Each([.. open.Values.Select(m => m.Pr)], pr =>
+        var open = Scoring(folder).Where(s => !s.Valid).ToList();
+        var byId = folder.PullRequests().ToDictionary(p => p.Id);
+        Each([.. open.Select(s => byId[s.PullRequest]).DistinctBy(p => p.Id)], pr =>
         {
-            var score = scoring.Score(pr, open[pr.Id].Captured, open[pr.Id].Runs);
-            folder.AddScore(score);
-            return "hits: " + string.Join(", ", Runs.Of(pr.Other).Select(r => string.Create(C, $"{r} {Scorer.Assign(score.Pairs.Where(p => p.Run == r)).Values.Count(p => p.Verdict == "yes")}")));
+            foreach (var plan in open.Where(s => s.PullRequest == pr.Id))
+            {
+                folder.AddScore(scoring.Score(pr.Id, plan.Plan));
+            }
+
+            return "judged";
         });
         print("Next: report.");
+    }
+
+    /// <summary>What has to be judged, per pull request whose first runs are complete, and whether it is judged already.</summary>
+    public static IReadOnlyList<(int PullRequest, ScorePlan Plan, bool Valid)> Scoring(DataFolder folder)
+    {
+        var scores = folder.Scores();
+        var replays = folder.Replays().GroupBy(r => (r.PullRequest, r.Run)).ToDictionary(g => g.Key, g => g.Last());
+        var captured = folder.Captured().GroupBy(c => c.Id).ToDictionary(g => g.Key, g => g.Last());
+        var rework = folder.Rework().ToDictionary(r => r.Id);
+        var more = folder.ReworkCaptured().GroupBy(c => c.Id).ToDictionary(g => g.Key, g => g.Last());
+        var result = new List<(int, ScorePlan, bool)>();
+        foreach (var pr in folder.PullRequests())
+        {
+            var runs = ((string[])[.. Runs.Of(pr.Other), .. Runs.Rework(pr.Other)]).Select(r => replays.GetValueOrDefault((pr.Id, r))).OfType<ReplayRun>().Where(r => r.Skipped is null).ToList();
+            if (runs.Count(r => !Runs.IsRework(r.Run)) < Runs.Of(pr.Other).Count)
+            {
+                continue;
+            }
+
+            var plans = Scorer.Plans(Scorer.CommentPlaces(pr, captured.GetValueOrDefault(pr.Id)), Scorer.ReworkPlaces(rework.GetValueOrDefault(pr.Id), more.GetValueOrDefault(pr.Id)), runs);
+            result.AddRange(plans.Select(p => (pr.Id, p, scores.GetValueOrDefault((pr.Id, p.Kind))?.Key == p.Key)));
+        }
+
+        return result;
     }
 
     /// <summary>The one model of a step: runs of different models cannot be compared.</summary>

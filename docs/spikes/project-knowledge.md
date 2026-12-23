@@ -44,6 +44,9 @@ has seen them (design D11).
 | 14 | After how many pull requests did new entries become rare? | open |
 | 15 | Do wrong findings come mostly from entries with one evidence, and from outside the component of that evidence? | open |
 | 16 | How often did two contradicting entries fit one place, so that alternatives were offered? | open |
+| 17 | Second step: in how many reviewed pull requests was code reworked where no captured comment stands, and how many of these changes are a decision (design, general)? | open |
+| 18 | How many entries did the rework add, how many did it confirm, and how many rest on rework alone? | open |
+| 19 | Hits on comments and on rework places, without and with the knowledge from rework? | open |
 
 ## Numbers
 
@@ -66,6 +69,15 @@ Filled from `report-public.md`. Model ids as the price list names them.
 | before, second half | open | open | open | open | open | open | open | open | open |
 | other period, none | open | open | open | open | open | open | open | open | open |
 | other period, all | open | open | open | open | open | open | open | open | open |
+
+### Rework (second step, design D13)
+
+| Run | Pull requests | Target places | Hits | Rework places | Rework hits | USD |
+|---|---|---|---|---|---|---|
+| none | open | open | open | open | open | open |
+| before | open | open | open | open | open | open |
+| before-rework | open | open | open | open | open | open |
+| all-rework | open | open | open | open | open | open |
 
 ### One evidence or several (run "before")
 

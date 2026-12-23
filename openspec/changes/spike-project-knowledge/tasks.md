@@ -44,6 +44,19 @@ good; do not work around. Real data never leaves the local folder (design D10).
 - [ ] 4.3 `collect`, `capture`, `replay`, all with `--other`, then `score`, for pull requests of another period (`--from`, `--to`). Verify: the store has no
   new event afterwards; hits of `none` and `all` are in the report.
 
+## 6. Rework (second step, after 4.1 or later; design D13)
+
+- [x] 6.1 `rework`, `capture --rework`, `replay --rework`, three-part scoring, `copy-run`, `--run`, `--repo`. Verify: `selftest` – a vote is
+  enough, covered pieces are not read again, the target branch's changes are no rework, the events and runs of the first step are untouched and
+  not called again, hits on rework places are counted apart.
+- [ ] 6.2 `copy-run --run rework`, then `rework --run rework`. Verify: prints pull requests reviewed, with and without rework, cannot tell, and
+  pieces covered, left out and open, with an estimate; the first folder is unchanged (same files, same sizes).
+- [ ] 6.3 `capture --rework --run rework` on 10, `report`. Verify: cost and estimate printed; the owner looks at five pull requests in the
+  review view: is "Changed after the review" a decision of the review, or the developer's own work?
+- [ ] 6.4 After the owner's yes: `capture --rework --all`, `replay --rework`, `score`, `report`, all with `--run rework`. Verify: the report
+  gives hits on comments and on rework places for all five runs; no call of the steps `capture`, `replay-none`, `replay-all`, `replay-before` was
+  added for pull requests done before.
+
 ## 5. Result
 
 - [ ] 5.1 `report` (reports, overview, review views, `results.json`); copy `report-public.md` into `docs/spikes/project-knowledge.md` and answer every question there, with go or no-go (D11).

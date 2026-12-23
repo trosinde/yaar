@@ -11,7 +11,7 @@ internal static class Report
         var results = Results.Build(folder, now);
         folder.Save("samples.json", results.Samples);
         folder.Save("results.json", results);
-        KnowledgeStore.WriteFiles(new KnowledgeStore(folder.Events()).AsOf(null), folder.PathOf("knowledge"));
+        KnowledgeStore.WriteFiles(new KnowledgeStore(folder.Events()).AsOf(null, true), folder.PathOf("knowledge"));
         var reviews = folder.PathOf("review");
         Directory.CreateDirectory(reviews);
         foreach (var pr in results.PullRequests)
@@ -48,12 +48,21 @@ internal static class Report
         text.Append(c, $"| Threads: new / confirm / replace / contradict | {t.New} / {t.Confirm} / {t.Replace} / {t.Contradict} |\n");
         text.Append(c, $"| New entries per quarter of the pull requests | {string.Join(" / ", t.NewPerQuarter)} |\n");
         text.Append(c, $"| Entries marked right / wrong / too local | {Marks("entry", "right")} / {Marks("entry", "wrong")} / {Marks("entry", "too local")} |\n");
+        if (r.Rework is { } w)
+        {
+            text.Append("\n### Rework after the review, where no captured comment stands (step \"rework\")\n\n| | |\n|---|---|\n");
+            text.Append(c, $"| Pull requests a trusted person reviewed | {w.Reviewed} |\n| … with rework / without / cannot tell | {w.WithRework} / {w.NoRework} / {w.CannotTell} |\n");
+            text.Append(c, $"| Pieces of rework | {w.Pieces} |\n| … at a captured comment / where YAAR commented / new / cut off | {w.Covered} / {w.Yaar} / {w.Open} / {w.Cut} |\n");
+            text.Append(c, $"| Target places from rework | {w.Targets} |\n| … explained by a comment elsewhere | {w.TargetsWithComment} |\n");
+            text.Append(c, $"| Changes: new / confirm / replace / contradict | {w.New} / {w.Confirm} / {w.Replace} / {w.Contradict} |\n| Entries that rest on rework alone | {w.EntriesOnlyFromRework} |\n");
+        }
+
         text.Append("\n### Capture\n\n| Pull requests | Calls | Input tokens | Output tokens | USD | Per pull request, USD | Per new entry, USD |\n|---|---|---|---|---|---|---|\n");
         text.Append(c, $"| {r.CapturePullRequests} | {r.Capture.Calls} | {r.Capture.InputTokens} | {r.Capture.OutputTokens} | {Usd(r.Capture.Usd)} | {Usd(r.Capture.Usd, r.CapturePullRequests)} | {Usd(r.Capture.Usd, t.Entries)} |\n");
-        text.Append("\n### Replay\n\n| Run | Pull requests | Target places | Hits | Partly | Unchecked | Input tokens | Output tokens | USD | Per pull request, USD |\n|---|---|---|---|---|---|---|---|---|---|\n");
+        text.Append("\n### Replay\n\n| Run | Pull requests | Target places | Hits | Rework places | Rework hits | Partly | Unchecked | Input tokens | Output tokens | USD | Per pull request, USD |\n|---|---|---|---|---|---|---|---|---|---|---|---|\n");
         foreach (var row in r.Runs)
         {
-            text.Append(c, $"| {row.Label} | {row.PullRequests} | {row.Places} | {row.Hits} | {row.Partly} | {row.Unchecked} | {row.Cost.InputTokens} | {row.Cost.OutputTokens} | {Usd(row.Cost.Usd)} | {Usd(row.Cost.Usd, row.PullRequests)} |\n");
+            text.Append(c, $"| {row.Label} | {row.PullRequests} | {row.Places} | {row.Hits} | {row.ReworkPlaces} | {row.ReworkHits} | {row.Partly} | {row.Unchecked} | {row.Cost.InputTokens} | {row.Cost.OutputTokens} | {Usd(row.Cost.Usd)} | {Usd(row.Cost.Usd, row.PullRequests)} |\n");
         }
 
         text.Append(c, $"\nAn extra hit costs: {Usd(r.UsdPerExtraHit, 1, "cannot be computed (no extra hit or no price)")}, {(r.TokensPerExtraHit is { } tokens ? tokens.ToString(c) + " tokens" : "no extra hit")}.");

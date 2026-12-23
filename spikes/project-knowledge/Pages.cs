@@ -41,7 +41,8 @@ internal static class Page
         .card.hit{border-left-color:var(--hit)}.card.partly{border-left-color:var(--part)}.card.human{border-left-color:var(--man);background:var(--manbg)}
         .source{border-top:1px solid var(--line);margin-top:9px;padding-top:8px;font-size:14px}.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0 18px}
         .files .card{margin:8px 12px}fieldset{border:0;margin:8px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px 18px}label{display:inline-flex;gap:6px;align-items:center;cursor:pointer}
-        body[data-run=none] .f:not(.r-none),body[data-run=all] .f:not(.r-all),body[data-run=before] .f:not(.r-before){display:none}
+        details.after{margin-top:6px}details.after summary{cursor:pointer;color:var(--link)}
+        pre{margin:6px 0 0;padding:8px 10px;overflow-x:auto;border-radius:6px;background:var(--head);font:13px/1.45 Consolas,ui-monospace,monospace}
         """;
 }
 
@@ -67,10 +68,22 @@ internal static class OverviewPage
                 html.Append(c, $"<span>{Name(row)}</span><div class=\"track\"><div class=\"fill {row.Run}\" style=\"width:{Percent(row.Hits, row.Places)}%\"></div></div><span class=\"n\">{row.Hits} of {row.Places}</span>\n");
             }
 
-            html.Append("</div>\n<div class=\"scroll\"><table><thead><tr><th>Run</th><th class=\"n\">Pull requests</th><th class=\"n\">Places</th><th class=\"n\">Hits</th><th class=\"n\">Partly</th><th class=\"n\">Unchecked</th><th class=\"n\">Alternatives</th><th class=\"n\">Tokens per review</th><th class=\"n\">USD per review</th></tr></thead><tbody>\n");
+            html.Append("</div>\n");
+            if (r.Runs.Any(x => x.ReworkPlaces > 0))
+            {
+                html.Append(c, $"<p>Rework places: {r.Row(Runs.None)?.ReworkPlaces} places where the code was changed after the review and no captured comment stands. A hit: the review asks for that change.</p>\n<div class=\"bars\">\n");
+                foreach (var row in r.Runs.Where(x => !x.Run.EndsWith("-half", StringComparison.Ordinal) && x.ReworkPlaces > 0))
+                {
+                    html.Append(c, $"<span>{Name(row)}</span><div class=\"track\"><div class=\"fill {row.Run}\" style=\"width:{Percent(row.ReworkHits, row.ReworkPlaces)}%\"></div></div><span class=\"n\">{row.ReworkHits} of {row.ReworkPlaces}</span>\n");
+                }
+
+                html.Append("</div>\n");
+            }
+
+            html.Append("<div class=\"scroll\"><table><thead><tr><th>Run</th><th class=\"n\">Pull requests</th><th class=\"n\">Places</th><th class=\"n\">Hits</th><th class=\"n\">Rework places</th><th class=\"n\">Rework hits</th><th class=\"n\">Partly</th><th class=\"n\">Unchecked</th><th class=\"n\">Alternatives</th><th class=\"n\">Tokens per review</th><th class=\"n\">USD per review</th></tr></thead><tbody>\n");
             foreach (var row in r.Runs)
             {
-                html.Append(c, $"<tr><td>{Name(row)}</td><td class=\"n\">{row.PullRequests}</td><td class=\"n\">{row.Places}</td><td class=\"n\">{row.Hits}</td><td class=\"n\">{row.Partly}</td><td class=\"n\">{row.Unchecked}</td><td class=\"n\">{row.Alternatives}</td><td class=\"n\">{row.Cost.Tokens / Math.Max(1, row.PullRequests):N0}</td><td class=\"n\">{Report.Usd(row.Cost.Usd, row.PullRequests)}</td></tr>\n");
+                html.Append(c, $"<tr><td>{Name(row)}</td><td class=\"n\">{row.PullRequests}</td><td class=\"n\">{row.Places}</td><td class=\"n\">{row.Hits}</td><td class=\"n\">{row.ReworkPlaces}</td><td class=\"n\">{row.ReworkHits}</td><td class=\"n\">{row.Partly}</td><td class=\"n\">{row.Unchecked}</td><td class=\"n\">{row.Alternatives}</td><td class=\"n\">{row.Cost.Tokens / Math.Max(1, row.PullRequests):N0}</td><td class=\"n\">{Report.Usd(row.Cost.Usd, row.PullRequests)}</td></tr>\n");
             }
 
             html.Append("</tbody></table></div>\n<p class=\"soft small\">Unchecked is not wrong: people do not comment everything. \"All knowledge\" is flattered, because it knows the comments of the same pull requests; \"knowledge from before\" is what the system would have brought in operation.</p>\n");
@@ -88,7 +101,7 @@ internal static class OverviewPage
         html.Append("<div class=\"bars\">\n");
         foreach (var (step, cost) in r.Spent)
         {
-            html.Append(c, $"<span>{Step(step)}</span><div class=\"track\"><div class=\"fill{(step is "judge" or "targets" ? " none" : "")}\" style=\"width:{Percent(cost.Tokens, most)}%\"></div></div><span class=\"n\">{cost.Tokens:N0} tokens · {cost.Calls} calls · {Usd(cost.Usd)}</span>\n");
+            html.Append(c, $"<span>{Step(step)}</span><div class=\"track\"><div class=\"fill{(step is "judge" or "targets" or "targets-rework" ? " none" : "")}\" style=\"width:{Percent(cost.Tokens, most)}%\"></div></div><span class=\"n\">{cost.Tokens:N0} tokens · {cost.Calls} calls · {Usd(cost.Usd)}</span>\n");
         }
 
         html.Append("</div>\n<div class=\"scroll\"><table><tbody>\n");
@@ -109,11 +122,19 @@ internal static class OverviewPage
         Fact("Entries", string.Create(c, $"{t.Entries}, {t.WithoutReason} of them without a reason"));
         Fact("New · confirmed · replaced · contradicted", string.Create(c, $"{t.New} · {t.Confirm} · {t.Replace} · {t.Contradict}"));
         Fact("New entries per quarter of the pull requests", string.Join(" · ", t.NewPerQuarter));
+        if (r.Rework is { } w)
+        {
+            Fact("Rework: pull requests a trusted person reviewed", string.Create(c, $"{w.Reviewed}: with rework {w.WithRework}, without {w.NoRework}, cannot tell {w.CannotTell}"));
+            Fact("Rework: pieces", string.Create(c, $"{w.Pieces}: at a captured comment {w.Covered}, where YAAR commented {w.Yaar}, new {w.Open}; cut off {w.Cut}"));
+            Fact("Rework: places that count", string.Create(c, $"{w.Targets}, {w.TargetsWithComment} of them explained by a comment elsewhere"));
+            Fact("Rework: new · confirmed · replaced · contradicted", string.Create(c, $"{w.New} · {w.Confirm} · {w.Replace} · {w.Contradict}; {w.EntriesOnlyFromRework} entries rest on rework alone"));
+        }
+
         html.Append("</tbody></table></div>\n<h2>Pull requests</h2>\n<div class=\"scroll\"><table><thead><tr><th>Pull request</th><th>Closed</th><th class=\"n\">Comments</th><th class=\"n\">Places</th><th class=\"n\">Hits without</th><th class=\"n\">Hits all</th><th class=\"n\">Hits before</th><th class=\"n\">Unchecked before</th></tr></thead><tbody>\n");
         foreach (var pr in r.PullRequests)
         {
-            string Hits(string run) => pr.Findings.Count == 0 && !pr.Places.Any(p => p.Target) || pr.Other && run == Runs.Before ? "-" : pr.Findings.Count(f => f.Run == run && f.Pot == "hit").ToString(c);
-            html.Append(c, $"<tr><td><a href=\"review/{pr.Id}.html\">{pr.Id} · {Page.E(pr.Title)}</a>{(pr.Other ? " <span class=\"soft small\">other period</span>" : "")}</td><td>{pr.Closed:yyyy-MM-dd}</td><td class=\"n\">{pr.Places.Count}</td><td class=\"n\">{pr.Places.Count(p => p.Target)}</td><td class=\"n\">{Hits(Runs.None)}</td><td class=\"n\">{Hits(Runs.All)}</td><td class=\"n\">{Hits(Runs.Before)}</td><td class=\"n\">{pr.Findings.Count(f => f.Run == Runs.Before && f.Pot == "unchecked")}</td></tr>\n");
+            string Hits(string run) => !(pr.Runs ?? []).Contains(run) ? "-" : pr.Findings.Count(f => f.Run == run && f.Pot == "hit").ToString(c);
+            html.Append(c, $"<tr><td><a href=\"review/{pr.Id}.html\">{pr.Id} · {Page.E(pr.Title)}</a>{(pr.Other ? " <span class=\"soft small\">other period</span>" : "")}</td><td>{pr.Closed:yyyy-MM-dd}</td><td class=\"n\">{pr.Places.Count}</td><td class=\"n\">{pr.Places.Count(p => p.Target) + (pr.Changes ?? []).Where(x => x.Target).Select(x => x.Id).Distinct().Count()}</td><td class=\"n\">{Hits(Runs.None)}</td><td class=\"n\">{Hits(Runs.All)}</td><td class=\"n\">{Hits(Runs.Before)}</td><td class=\"n\">{pr.Findings.Count(f => f.Run == Runs.Before && f.Pot == "unchecked")}</td></tr>\n");
         }
 
         html.Append("</tbody></table></div>\n");
@@ -122,7 +143,14 @@ internal static class OverviewPage
         void Fact(string name, string value) => html.Append("<tr><td>").Append(name).Append("</td><td>").Append(Page.E(value)).Append("</td></tr>\n");
     }
 
-    internal static string RunName(string run) => run switch { Runs.None => "Without knowledge", Runs.All => "All knowledge", _ => "Knowledge from before" };
+    internal static string RunName(string run) => run switch
+    {
+        Runs.None => "Without knowledge",
+        Runs.All => "All knowledge",
+        Runs.AllRework => "All knowledge + rework",
+        Runs.BeforeRework => "From before + rework",
+        _ => "Knowledge from before",
+    };
 
     private static string Name(RunRow row) => row.Run switch
     {
@@ -139,6 +167,10 @@ internal static class OverviewPage
         "replay-none" => "Replay without knowledge",
         "replay-all" => "Replay, all knowledge",
         "replay-before" => "Replay, knowledge from before",
+        "replay-all-rework" => "Replay, all knowledge + rework",
+        "replay-before-rework" => "Replay, from before + rework",
+        "capture-rework" => "Capture of the rework",
+        "targets-rework" => "Finding the rework of the other period",
         _ => Page.E(step),
     };
 
@@ -152,17 +184,19 @@ internal static class ReviewPage
 {
     private const string Script = """
         const buttons=[...document.querySelectorAll('[data-show]')];
-        function show(run){document.body.dataset.run=run;for(const b of buttons)b.setAttribute('aria-pressed',b.dataset.show===run)}
+        function show(run){for(const b of buttons)b.setAttribute('aria-pressed',b.dataset.show===run);for(const f of document.querySelectorAll('.f'))f.hidden=!f.classList.contains('r-'+run)}
         for(const b of buttons)b.addEventListener('click',()=>show(b.dataset.show));
+        show(document.body.dataset.run);
         """;
 
     public static string Render(PullRequestView pr, string? diff)
     {
         var c = CultureInfo.InvariantCulture;
-        var runs = Runs.Of(pr.Other);
-        var start = runs[^1];
+        var runs = pr.Runs is { Count: > 0 } present ? present : Runs.Of(pr.Other);
+        var changes = pr.Changes ?? [];
+        var start = runs.LastOrDefault(r => !Runs.IsRework(r)) ?? runs[^1];
         var html = new StringBuilder("<p><a href=\"../overview.html\">Overview</a></p>\n");
-        html.Append(c, $"<h1>{pr.Id} · {Page.E(pr.Title)}</h1>\n<p class=\"soft\">Closed {pr.Closed:yyyy-MM-dd}. The code as it was when the first trusted person commented.</p>\n<div class=\"switch\" role=\"group\" aria-label=\"Run\">");
+        html.Append(c, $"<h1>{pr.Id} · {Page.E(pr.Title)}</h1>\n<p class=\"soft\">Closed {pr.Closed:yyyy-MM-dd}. The code as the reviewers first saw it. Blue: what the people said and what was changed afterwards. White: what the review of the chosen run says.</p>\n<div class=\"switch\" role=\"group\" aria-label=\"Run\">");
         foreach (var run in runs)
         {
             var some = pr.Findings.Where(f => f.Run == run).ToList();
@@ -173,16 +207,17 @@ internal static class ReviewPage
         var files = Diffs.Parse(diff ?? "");
         if (files.Count == 0)
         {
-            html.Append("<p>This pull request was not replayed; you see only the comments.</p>\n");
+            html.Append("<p>This pull request was not replayed; you see only what the people said and changed.</p>\n");
         }
 
         // Files with a comment or a finding first and open.
-        bool Marked(string path) => pr.Places.Any(p => Scorer.SameFile(p.File, path)) || pr.Findings.Any(f => Scorer.SameFile(f.File, path));
+        bool Marked(string path) => pr.Places.Any(p => Scorer.SameFile(p.File, path)) || pr.Findings.Any(f => Scorer.SameFile(f.File, path)) || changes.Any(x => Scorer.SameFile(x.File, path));
         foreach (var file in files.OrderBy(f => Marked(f.Path) ? 0 : 1))
         {
             html.Append("<details class=\"file\"").Append(Marked(file.Path) ? " open" : "").Append("><summary>").Append(Page.E(file.Path)).Append("</summary>\n<div class=\"code\"><table><tbody>\n");
             var places = pr.Places.Where(p => Scorer.SameFile(p.File, file.Path)).ToList();
             var findings = pr.Findings.Where(f => Scorer.SameFile(f.File, file.Path)).ToList();
+            var reworked = changes.Where(x => Scorer.SameFile(x.File, file.Path)).ToList();
             foreach (var line in file.Lines)
             {
                 var kind = line.Kind switch { '+' => " class=\"add\"", '-' => " class=\"del\"", '@' => " class=\"hunk\"", _ => "" };
@@ -195,6 +230,12 @@ internal static class ReviewPage
                         places.Remove(place);
                     }
 
+                    foreach (var change in reworked.Where(x => x.Line == line.New).ToList())
+                    {
+                        html.Append("<tr><td class=\"note\" colspan=\"3\">").Append(Change(change)).Append("</td></tr>\n");
+                        reworked.Remove(change);
+                    }
+
                     foreach (var finding in findings.Where(f => f.Line == line.New).ToList())
                     {
                         html.Append("<tr class=\"f r-").Append(finding.Run).Append("\"><td class=\"note\" colspan=\"3\">").Append(Finding(finding, pr)).Append("</td></tr>\n");
@@ -204,27 +245,33 @@ internal static class ReviewPage
             }
 
             html.Append("</tbody></table></div>\n<div class=\"files\">");
-            Rest(html, places, findings, pr);
+            Rest(html, places, reworked, findings, pr);
             html.Append("</div></details>\n");
         }
 
         var missing = pr.Places.Where(p => !files.Any(f => Scorer.SameFile(f.Path, p.File))).ToList();
         var elsewhere = pr.Findings.Where(f => !files.Any(x => Scorer.SameFile(x.Path, f.File))).ToList();
-        if (missing.Count + elsewhere.Count > 0)
+        var later = changes.Where(f => !files.Any(x => Scorer.SameFile(x.Path, f.File))).ToList();
+        if (missing.Count + elsewhere.Count + later.Count > 0)
         {
             html.Append("<h2>In files outside the shown change</h2>\n");
-            Rest(html, missing, elsewhere, pr);
+            Rest(html, missing, later, elsewhere, pr);
         }
 
         return Page.Render(pr.Id.ToString(c) + " · " + pr.Title, html.ToString(), Script, " data-run=\"" + start + "\"");
     }
 
     /// <summary>What has no line in the shown change.</summary>
-    private static void Rest(StringBuilder html, List<PlaceView> places, List<FindingView> findings, PullRequestView pr)
+    private static void Rest(StringBuilder html, List<PlaceView> places, List<ChangeView> changes, List<FindingView> findings, PullRequestView pr)
     {
         foreach (var place in places)
         {
             html.Append(Comment(place, away: true));
+        }
+
+        foreach (var change in changes)
+        {
+            html.Append(Change(change, away: true));
         }
 
         foreach (var finding in findings)
@@ -237,7 +284,17 @@ internal static class ReviewPage
         "<div class=\"card human\"><p><span class=\"badge\">Trusted person</span> <span class=\"soft small\">"
         + Page.E(place.Target ? "changed as asked – a place that counts" : place.State != ThreadState.Changed ? place.State
             : place.Outcome switch { "asked" => "changed as asked, but it only matters here", "differently" => "changed in another way", null => "code changed afterwards", _ => "cannot tell what the change answers" })
-        + (away ? string.Create(CultureInfo.InvariantCulture, $" · {Page.E(place.File)}, line {place.Line}") : "") + "</span></p><p>" + Text(place.Text) + "</p></div>\n";
+        + (away ? string.Create(CultureInfo.InvariantCulture, $" · {Page.E(place.File)}, line {place.Line}") : "") + "</span></p><p>" + Text(place.Text) + "</p>" + After(place.After) + "</div>\n";
+
+    /// <summary>Rework nobody commented at the place: what the developer changed after the review.</summary>
+    private static string Change(ChangeView change, bool away = false) =>
+        "<div class=\"card human\"><p><span class=\"badge\">Changed after the review</span> <span class=\"soft small\">"
+        + (change.Target ? "no comment at this place – a place that counts" : change.Design ? "only matters here" : "a fix, a typo or the like – does not count")
+        + (away ? string.Create(CultureInfo.InvariantCulture, $" · {Page.E(change.File)}, line {change.Line}") : "") + "</span></p><p>" + Text(change.What) + "</p>"
+        + (change.Comment is null ? "" : "<p class=\"soft\">A trusted person wrote: " + Text(change.Comment) + "</p>") + After(change.Diff) + "</div>\n";
+
+    private static string After(string? diff) => string.IsNullOrEmpty(diff) ? ""
+        : "<details class=\"after\"><summary>What was changed afterwards</summary><pre>" + Page.E(diff) + "</pre></details>";
 
     private static string Finding(FindingView f, PullRequestView pr, bool away = false)
     {
@@ -247,6 +304,10 @@ internal static class ReviewPage
         if (f.Thread is { } thread && pr.Places.FirstOrDefault(p => p.Thread == thread) is { } met)
         {
             html.Append(c, $" <span class=\"soft small\">{(f.Pot == "hit" ? "same concern as" : "related to")} the comment at line {met.Line}</span>");
+        }
+        else if (f.Change is { } change && (pr.Changes ?? []).FirstOrDefault(x => x.Id == change) is { } reworked)
+        {
+            html.Append(c, $" <span class=\"soft small\">{(f.Pot == "hit" ? "the same as" : "related to")} what was changed after the review at line {reworked.Line}</span>");
         }
 
         if (away)
@@ -284,7 +345,8 @@ internal static class ReviewPage
     {
         var c = CultureInfo.InvariantCulture;
         var origins = s.Evidence.GroupBy(e => e.PullRequest).Select(g => g.First())
-            .Select(e => e.SamePullRequest ? "<strong>captured from this same pull request</strong>" : string.Create(c, $"generalised from pull request {e.PullRequest} ({e.At:yyyy-MM-dd}, {Page.E(e.Component)})"));
+            .Select(e => e.SamePullRequest ? "<strong>captured from this same pull request</strong>"
+                : string.Create(c, $"generalised from pull request {e.PullRequest} ({e.At:yyyy-MM-dd}, {Page.E(e.Component)}{(e.FromRework ? ", seen in the rework, nobody commented" : "")})"));
         var html = new StringBuilder();
         html.Append(c, $"<p><strong>{Page.E(s.Id)} · {Page.E(s.Title)}</strong></p><p>{string.Join("; ", origins)}</p>");
         html.Append(c, $"<p class=\"soft\">{(s.PullRequests == 1 ? "One evidence – a single case" : string.Create(c, $"{s.PullRequests} evidences from different pull requests"))}, last on {s.LastConfirmed:yyyy-MM-dd}{(place ? s.SameComponent ? " · same component" : " · other component" : "")}</p>");
@@ -339,14 +401,17 @@ internal static class CheckPage
             html.Append("</div>\n");
         }
 
-        html.Append(c, $"<h2>Same concern? ({r.Samples.Judge.Count})</h2>\n<p class=\"soft\">Does the finding raise the same concern as the comment? What the judge model said is not shown, so it does not lead you.</p>\n");
+        html.Append(c, $"<h2>Same concern? ({r.Samples.Judge.Count})</h2>\n<p class=\"soft\">Does the finding raise the same concern as the comment, or ask for what was changed? What the judge model said is not shown, so it does not lead you.</p>\n");
         foreach (var key in r.Samples.Judge.Order(StringComparer.Ordinal))
         {
             var parts = key.Split('|');
             var pr = r.PullRequests.First(p => p.Id.ToString(c) == parts[0]);
             var f = pr.Findings.First(x => x.Run == parts[1] && x.Id == parts[2]);
-            var place = pr.Places.First(p => p.Thread.ToString(c) == parts[3]);
-            html.Append(c, $"<div class=\"card\"><p class=\"soft small\"><a href=\"review/{pr.Id}.html\">Pull request {pr.Id}</a> · {Page.E(f.File)}</p><div class=\"two\"><div><h3>Comment, line {place.Line}</h3><p>{ReviewPage.Text(place.Text)}</p></div><div><h3>Finding, line {f.Line}</h3><p>{ReviewPage.Text(f.Message)}</p><p><strong>Fix:</strong> {ReviewPage.Text(f.Fix ?? "-")}</p></div></div>");
+            var change = (pr.Changes ?? []).FirstOrDefault(x => x.Id == parts[3]);
+            var place = pr.Places.FirstOrDefault(p => p.Thread.ToString(c) == parts[3]);
+            var (head, said) = change is not null ? (string.Create(c, $"Changed after the review, line {change.Line}"), change.What + (change.Comment is null ? "" : "\n" + change.Comment))
+                : (string.Create(c, $"Comment, line {place!.Line}"), place.Text);
+            html.Append(c, $"<div class=\"card\"><p class=\"soft small\"><a href=\"review/{pr.Id}.html\">Pull request {pr.Id}</a> · {Page.E(f.File)}</p><div class=\"two\"><div><h3>{head}</h3><p>{ReviewPage.Text(said)}</p></div><div><h3>Finding, line {f.Line}</h3><p>{ReviewPage.Text(f.Message)}</p><p><strong>Fix:</strong> {ReviewPage.Text(f.Fix ?? "-")}</p></div></div>");
             Choice("judge", key, "yes", "partly", "no");
             html.Append("</div>\n");
         }

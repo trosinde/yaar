@@ -6,7 +6,8 @@ namespace Yaar.Spike.Knowledge;
 internal interface IKnowledgeStore
 {
     /// <summary>The knowledge from everything that was closed before <paramref name="time"/>; null: all of it.</summary>
-    IReadOnlyList<Entry> AsOf(DateTimeOffset? time);
+    /// <param name="rework">False: only what the comments gave, as if the step "rework" had never run.</param>
+    IReadOnlyList<Entry> AsOf(DateTimeOffset? time, bool rework);
 }
 
 /// <summary>Builds the knowledge from the event log (design D5). Order is the closing time of the pull requests, not the order of capturing,
@@ -15,10 +16,10 @@ internal sealed class KnowledgeStore(IEnumerable<KnowledgeEvent> events) : IKnow
 {
     private readonly List<KnowledgeEvent> _events = [.. events];
 
-    public IReadOnlyList<Entry> AsOf(DateTimeOffset? time)
+    public IReadOnlyList<Entry> AsOf(DateTimeOffset? time, bool rework)
     {
         var entries = new Dictionary<string, Entry>(StringComparer.Ordinal);
-        foreach (var e in _events.Where(e => time is null || e.Evidence.At < time).OrderBy(e => e.Evidence.At))
+        foreach (var e in _events.Where(e => (time is null || e.Evidence.At < time) && (rework || e.Evidence.Change is null)).OrderBy(e => e.Evidence.At))
         {
             if (e is { Kind: "new", Text: { } text })
             {
@@ -68,7 +69,7 @@ internal sealed class KnowledgeStore(IEnumerable<KnowledgeEvent> events) : IKnow
         var text = new StringBuilder("---\n");
         text.Append("id: ").Append(entry.Id).Append("\ntitle: ").Append(Line(entry.Text.Title)).Append("\nwhen: ").Append(Line(entry.Text.When))
             .Append("\nterms: ").Append(Line(string.Join(", ", entry.Text.Terms))).Append("\nstatus: ").Append(entry.ReplacedBy is null ? "draft" : "replaced")
-            .Append("\nevidence: ").Append(string.Join(", ", entry.Evidence.Select(e => string.Create(c, $"pull request {e.PullRequest} thread {e.Thread} ({e.Component})"))))
+            .Append("\nevidence: ").Append(string.Join(", ", entry.Evidence.Select(e => string.Create(c, $"pull request {e.PullRequest} {(e.Change is null ? string.Create(c, $"thread {e.Thread}") : "rework " + e.Change)} ({e.Component})"))))
             .Append(c, $"\nlast_confirmed: {entry.LastConfirmed:yyyy-MM-dd}");
         if (entry.ReplacedBy is { } by)
         {

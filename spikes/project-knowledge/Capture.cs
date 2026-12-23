@@ -52,7 +52,7 @@ internal sealed class Capturer(IAsk model) : ICapture
         foreach (var part in pullRequest.Changed.Chunk(ThreadsPerCall))
         {
             // The second part sees what the first one wrote.
-            IReadOnlyList<Entry> known = pullRequest.Other ? [] : KnowledgeStore.Valid(new KnowledgeStore([.. log, .. events]).AsOf(pullRequest.Closed.AddTicks(1)));
+            IReadOnlyList<Entry> known = pullRequest.Other ? [] : KnowledgeStore.Valid(new KnowledgeStore([.. log, .. events]).AsOf(pullRequest.Closed.AddTicks(1), true));
             var answer = model.Ask(pullRequest.Other ? "targets" : "capture", pullRequest.Id, System, Prompt(part, known));
             var byThread = new Dictionary<int, string>();
             var answers = answer.Json.List("threads").Where(t => t.Number("thread") is not null)
@@ -85,7 +85,7 @@ internal sealed class Capturer(IAsk model) : ICapture
     }
 
     /// <summary>Turns the model's word into events. What names an unknown entry is not guessed: with a text it is new, without it is nothing.</summary>
-    private static (string Kind, string? Entry) Apply(
+    internal static (string Kind, string? Entry) Apply(
         global::System.Text.Json.JsonElement json, Evidence evidence, IReadOnlyList<Entry> known, Dictionary<int, string> byThread, List<KnowledgeEvent> events, ref int nextId)
     {
         var kind = json.Text("event") ?? "none";

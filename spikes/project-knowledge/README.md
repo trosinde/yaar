@@ -71,10 +71,50 @@ Command: dotnet run --project spikes/project-knowledge -- <command> --project <p
 5. Wait for my yes. Then replay --estimate, and tell me the number.
 6. Wait for my yes. Then replay --model <model>, score, report. Tell me the path of overview.html.
 7. Wait for my decision whether capture and replay run again with --all.
+8. Only when I ask for the second step: the commands under "Second step" in the README, in that order, with --run rework. Wait for my yes before
+   "capture --rework" and before "replay --rework".
 
 Never open or print the files in the local folder of the program: they hold real code and comments. The output of the commands is enough.
 Never post anything, never commit or push, never use --unclear without asking me.
 ```
+
+## Second step: the rework itself
+
+The first step learns only where a trusted person left a comment. The second adds what was changed between the state the reviewers saw and the
+merge, also where nobody commented and a trusted person only voted – for example after a talk. It reads nothing twice: rework at a comment that
+is captured already is skipped, known entries are confirmed instead of written again, and the runs that were done are not run again.
+
+Do it in a second folder that starts as a copy, so the first run stays as it is:
+
+```powershell
+spike copy-run --project <project> --run rework            # second folder, copy of the first
+spike rework   --project <project> --run rework            # no model: pieces of rework, and an estimate
+spike capture  --project <project> --run rework --rework   # 10 pull requests; then again with --all
+spike report   --project <project> --run rework            # look at "Changed after the review" in the review view
+spike replay   --project <project> --run rework --rework   # adds two runs with the new knowledge; add --all for the rest
+spike score    --project <project> --run rework
+spike report   --project <project> --run rework
+```
+
+If you ran `collect` with `--from`, `--to` or `--reviewers`, pass the same to `rework`. The overview then shows two kinds of places, each for
+every run: comments that led to the rework asked for, and rework nobody commented. "All knowledge" and "Knowledge from before" are the first step
+alone; "+ rework" is with the second.
+
+**Your check in the review view:** blue is how the people decided – the comment with "What was changed afterwards", or "Changed after the
+review" where nobody commented. White is what the review of the chosen run says. Compare the two.
+
+## Where git reads from
+
+Nothing is cloned for the spike. It reads through YAAR, from the repository cache YAAR's reviews use; only commits that are missing are fetched.
+`check` says whether that cache exists. If YAAR never read the repository on this computer, or you want your own clone to be used:
+
+```powershell
+spike check --project <project> --repo C:\src\my-clone                 # remembered for this folder
+spike check --project <project> --repo C:\src\my-clone --no-fetch      # never asks the server for commits
+```
+
+Then only single commits your clone lacks are fetched, as objects: no branch, no tag and no file of yours changes. With `--no-fetch` a pull
+request whose commits you do not have counts as "cannot tell".
 
 ## What you get
 

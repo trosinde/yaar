@@ -9,7 +9,7 @@ const string Usage = """
     Spike "Capture and Replay" (docs/spikes/project-knowledge.md). Reads pull requests, posts nothing, writes only to the local folder.
 
       selftest [--out <folder>]                  everything on made-up data, no network, no model
-      check    --project <name> [--model <id>]   project, trusted people and models; with --model one tiny call
+      check    --project <name> [--model <id>]   project, trusted people, where git reads from, models; with --model one tiny call
       collect  --project <name> [--from <yyyy-mm-dd>] [--to <yyyy-mm-dd>] [--other] [--reviewers <id,id>] [--component-depth 2]
       capture  --project <name> [--model <id>] [--limit 10 | --all] [--other] [--unclear]
       replay   --project <name> [--model <id>] [--limit 10 | --all] [--other] [--estimate] [--max-diff-tokens 60000] [--exclude <glob,glob>]
@@ -17,6 +17,14 @@ const string Usage = """
       report   --project <name>                  overview.html, review/<pull request>.html, check.html, results.json, report-public.md
       marks    --project <name> [--file <marks.json>]   takes over what was marked on check.html (default: the Downloads folder)
 
+    Second step, on top of what the comments gave: what was changed between the state the reviewers saw and the merge.
+      rework   --project <name> [--from] [--to] [--other] [--reviewers] [--exclude <glob,glob>] [--max-rework-lines 1500]   no model
+      capture  --project <name> --rework [--limit 10 | --all] [--other]     reads only rework no captured comment stands at
+      replay   --project <name> --rework [...]                              adds two runs with that knowledge; what ran is not run again
+      copy-run --project <name> --run <new> [--from-run <old>]              a second folder that starts as a copy; the first stays as it is
+
+    Everywhere: --run <name>   work in the folder of that run instead of the first one
+                --repo <folder> [--no-fetch]   read git from your own clone instead of YAAR's repository cache; remembered per folder
     --other: pull requests of another period; they are replayed, nothing is learned from them.
     Model ids: copilot/<id> is your GitHub Copilot license. Replay keeps the model of its first run, capture and score share one.
     """;
@@ -47,7 +55,7 @@ static int Run(string[] args)
         return SelfTest.Run(Option("--out"));
     }
 
-    if (command is not ("check" or "collect" or "capture" or "replay" or "score" or "report" or "marks"))
+    if (command is not ("check" or "collect" or "rework" or "capture" or "replay" or "score" or "report" or "marks" or "copy-run"))
     {
         throw new ArgumentException($"unknown command '{command}'; run help");
     }
@@ -55,18 +63,53 @@ static int Run(string[] args)
     var environment = YaarEnvironment.ForCurrentUser();
     var project = ProjectService.Find(new ProjectService(environment).ProjectsFile(null), Option("--project") ?? throw new ArgumentException("--project is missing"));
     var other = options.ContainsKey("--other");
+    var rework = options.ContainsKey("--rework");
     int? limit = options.ContainsKey("--all") ? null : Number(Option("--limit"), 10);
     var defaultModel = Directory.Exists(project.Rules) ? RuleConfigFile.Load(project.Rules).DefaultModel : null;
-    if (command == "check")
+    var folder = new DataFolder(DataFolder.DefaultRoot(project.Name, environment.Variables, Option("--run")));
+    if (command == "copy-run")
     {
-        return Check(environment, project, defaultModel, Option("--model"));
+        var from = new DataFolder(DataFolder.DefaultRoot(project.Name, environment.Variables, Option("--from-run")));
+        if (Option("--run") is null || from.Root == folder.Root)
+        {
+            throw new ArgumentException("copy-run needs --run <new name>, other than --from-run");
+        }
+
+        if (Directory.EnumerateFileSystemEntries(folder.Root).Any())
+        {
+            throw new InvalidOperationException($"{folder.Root} is not empty; choose another name");
+        }
+
+        foreach (var file in Directory.GetFiles(from.Root, "*", SearchOption.AllDirectories))
+        {
+            var target = Path.Join(folder.Root, Path.GetRelativePath(from.Root, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(file, target);
+        }
+
+        Console.WriteLine($"Copied {from.Root}\n    to {folder.Root}\nThe first stays as it is. Go on with --run {Option("--run")}; what is done there is not done again.");
+        return 0;
     }
 
-    var folder = new DataFolder(DataFolder.DefaultRoot(project.Name, environment.Variables));
+    var settings = folder.Load<SpikeSettings>("settings.json") ?? new SpikeSettings();
+    if (Option("--repo") is { } repo)
+    {
+        settings = settings with { LocalRepository = Path.GetFullPath(repo), NoFetch = options.ContainsKey("--no-fetch") };
+        folder.Save("settings.json", settings);
+    }
+
+    if (command == "check")
+    {
+        return Check(environment, project, folder, settings, defaultModel, Option("--model"));
+    }
+
     var workflow = new Workflow(folder, Console.WriteLine);
+    YaarSource Source() => new(environment, project, Console.WriteLine, settings.LocalRepository, settings.NoFetch);
+    var exclude = (Option("--exclude") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
     switch (command)
     {
         case "collect":
+        case "rework":
         {
             var reviewers = Option("--reviewers") is { } ids
                 ? [.. ids.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(i => new DiscoveryReviewer(i, i))]
@@ -78,8 +121,19 @@ static int Run(string[] args)
 
             var to = Option("--to") is { } end ? Day(end).AddDays(1).AddTicks(-1) : DateTimeOffset.Now;
             var from = Option("--from") is { } start ? Day(start) : to.AddMonths(-2);
-            using var source = new YaarSource(environment, project, Console.WriteLine);
-            workflow.Collect(new Collector(source), new CollectRequest(from, to, other, reviewers, Number(Option("--component-depth"), 2)));
+            var depth = Number(Option("--component-depth"), 2);
+            var request = new CollectRequest(from, to, other, reviewers, depth);
+            using var source = Source();
+            Console.WriteLine(YaarSource.Describe(environment, project, settings.LocalRepository, settings.NoFetch));
+            if (command == "collect")
+            {
+                workflow.Collect(new Collector(source), request);
+            }
+            else
+            {
+                workflow.Rework(new Collector(source), new ReworkCollector(source), source, request, new ReworkRequest(reviewers, depth, exclude, Number(Option("--max-rework-lines"), 1500)));
+            }
+
             break;
         }
 
@@ -90,13 +144,17 @@ static int Run(string[] args)
             using var models = new YaarModels(environment);
             var ask = models.Open(model, folder);
             workflow.Keep("capture", ask.Model);
-            if (command == "capture")
+            if (command == "score")
             {
-                workflow.Capture(new Capturer(ask), other, limit, options.ContainsKey("--unclear"));
+                workflow.Score(new Scorer(ask));
+            }
+            else if (rework)
+            {
+                workflow.CaptureRework(new ReworkCapturer(ask), other, limit);
             }
             else
             {
-                workflow.Score(new Scorer(ask));
+                workflow.Capture(new Capturer(ask), other, limit, options.ContainsKey("--unclear"));
             }
 
             break;
@@ -104,12 +162,11 @@ static int Run(string[] args)
 
         case "replay":
         {
-            var exclude = (Option("--exclude") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             var most = Number(Option("--max-diff-tokens"), 60_000);
-            using var source = new YaarSource(environment, project, Console.WriteLine);
+            using var source = Source();
             if (options.ContainsKey("--estimate"))
             {
-                workflow.Replay(null, source, "", other, limit, most, exclude, estimate: true);
+                workflow.Replay(null, source, "", other, rework, limit, most, exclude, estimate: true);
                 break;
             }
 
@@ -117,7 +174,7 @@ static int Run(string[] args)
             using var models = new YaarModels(environment);
             var ask = models.Open(model, folder);
             workflow.Keep("replay", ask.Model);
-            workflow.Replay(new Replayer(ask, ask.Model), source, ask.Model, other, limit, most, exclude, estimate: false);
+            workflow.Replay(new Replayer(ask, ask.Model), source, ask.Model, other, rework, limit, most, exclude, estimate: false);
             break;
         }
 
@@ -140,11 +197,12 @@ static int Run(string[] args)
     return 0;
 }
 
-static int Check(YaarEnvironment environment, Project project, string? defaultModel, string? model)
+static int Check(YaarEnvironment environment, Project project, DataFolder folder, SpikeSettings settings, string? defaultModel, string? model)
 {
     Console.WriteLine($"Project {project.Name}, target branch {project.Branch ?? "(default)"}.");
     Console.WriteLine($"Trusted people chosen in YAAR: {DiscoveryService.Chosen(project.Rules).Count}.");
-    Console.WriteLine("Local folder: " + new DataFolder(DataFolder.DefaultRoot(project.Name, environment.Variables)).Root);
+    Console.WriteLine("Local folder: " + folder.Root);
+    Console.WriteLine(YaarSource.Describe(environment, project, settings.LocalRepository, settings.NoFetch));
     using var models = new YaarModels(environment);
     Console.WriteLine($"Default model of the project: {defaultModel ?? "none"}. Models:");
     foreach (var known in models.All)
@@ -164,8 +222,9 @@ static int Check(YaarEnvironment environment, Project project, string? defaultMo
 
 static Dictionary<string, string> Options(string[] args)
 {
-    string[] flags = ["--other", "--all", "--unclear", "--estimate"];
-    string[] values = ["--project", "--model", "--from", "--to", "--reviewers", "--component-depth", "--limit", "--max-diff-tokens", "--exclude", "--out", "--file"];
+    string[] flags = ["--other", "--all", "--unclear", "--estimate", "--rework", "--no-fetch"];
+    string[] values = ["--project", "--model", "--from", "--to", "--reviewers", "--component-depth", "--limit", "--max-diff-tokens", "--exclude", "--out", "--file",
+        "--repo", "--run", "--from-run", "--max-rework-lines"];
     var result = new Dictionary<string, string>(StringComparer.Ordinal);
     for (var i = 0; i < args.Length; i++)
     {
