@@ -333,7 +333,7 @@ public sealed class RuleRepository(GitRunner git)
         var push = git.Run(folder, "push", "--porcelain", "origin", "HEAD:refs/heads/" + branch);
         if (!push.Succeeded)
         {
-            throw new InvalidOperationException($"push of '{branch}' refused (pull first with Sync rules): " + FirstLine(push.Error.Length > 0 ? push.Error : push.Output));
+            throw new InvalidOperationException($"push of '{branch}' refused (pull first with Sync rules): " + PushProblem(push.Error, push.Output));
         }
 
         return $"pushed {Head(folder)} to origin/{branch}";
@@ -360,5 +360,27 @@ public sealed class RuleRepository(GitRunner git)
     public static bool SameUrl(string a, string b) =>
         string.Equals(a.Trim().TrimEnd('/'), b.Trim().TrimEnd('/'), StringComparison.OrdinalIgnoreCase);
 
-    private static string FirstLine(string text) => text.Split('\n')[0].Trim();
+    /// <summary>
+    /// The line that says why git refused: git prints warnings first (for example the SSH "SECURITY WARNING" about the key
+    /// exchange), which hid the real reason.
+    /// </summary>
+    internal static string PushProblem(string error, string output)
+    {
+        var lines = (error + "\n" + output).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var reason = lines.FirstOrDefault(line =>
+            line.StartsWith("error:", StringComparison.Ordinal)
+            || line.StartsWith("fatal:", StringComparison.Ordinal)
+            || line.StartsWith("remote:", StringComparison.Ordinal)
+            || line.Contains("[rejected]", StringComparison.Ordinal)
+            || line.Contains("[remote rejected]", StringComparison.Ordinal));
+        return reason ?? FirstLine(error.Length > 0 ? error : output);
+    }
+
+    /// <summary>The first line that is not a git warning, or the first line when there is only warnings.</summary>
+    private static string FirstLine(string text)
+    {
+        var lines = text.Split('\n', StringSplitOptions.TrimEntries);
+        return lines.FirstOrDefault(line => line.Length > 0 && !line.StartsWith("warning:", StringComparison.Ordinal))
+            ?? lines[0];
+    }
 }
