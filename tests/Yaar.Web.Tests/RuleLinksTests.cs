@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using Yaar.Application;
 using Yaar.Web.Data;
 using Yaar.Web.Services;
 
