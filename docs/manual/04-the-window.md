@@ -33,6 +33,22 @@ The numbers are as of the last time a page read the pull requests or the rules; 
   target branch and where the rules come from, the status of the manager (for example "Ready · 1 project"), the running
   jobs and, on the right, the version and its update state (a click opens Settings › About and updates).
 
+## Back
+
+Above the title of a page stands where you came from, for example **← Open pull requests** or **← Findings of #42**. A click
+leads back there, whichever way you took: from a list, a report, the search, a job or the side bar. **Alt+←** and the back button
+of the mouse do the same. Several steps go back one after the other.
+
+The page comes back as you left it – filter, ticked rows, tab, chosen finding and a comment you have not finished – with its numbers
+read again. Another project starts anew, so nothing leads back there, and so does a restart.
+
+## Links to rules and pull requests
+
+Wherever the id of a rule or the number of a pull request stands, it is a link – in tables, in the column headers of **Last run**, in the
+reports. A rule opens in **Train**. A pull request opens its findings, also when the review found nothing; one that was not reviewed yet
+opens in the browser and has a **↗** behind its number. A rule that is no longer in the rule folder, for example in an old report, is
+plain text. **Back** leads to the page you came from.
+
 ## Search
 
 **Search rules and projects** (or Ctrl+K) finds rules of the current project by id or a word of the title, and

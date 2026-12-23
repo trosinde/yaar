@@ -19,7 +19,7 @@
             <EditForm Model="Input" method="post" FormName="rule-gym" OnSubmit="SubmitAsync">
                 <div style="display:flex;flex-direction:column;gap:20px">
                     <div class="title-row">
-                        <div><h1>@(_row?.Id ?? Id) @_row?.Title</h1><span class="subtle">@Project.Name · @(_row?.Status ?? "unknown") · next: @(_row is null || (_row.NeedsModel && !Project.HasModelAccess) ? "–" : _row.Next)</span>@if (_readiness is { } ready) { <div class="@(ready.Ready ? "state ok" : "state warn")" data-testid="readiness">@ready.ReadinessText</div> }</div>
+                        <div><h1 data-plain="title">@(_row?.Id ?? Id) @_row?.Title</h1><span class="subtle">@Project.Name · @(_row?.Status ?? "unknown") · next: @(_row is null || (_row.NeedsModel && !Project.HasModelAccess) ? "–" : _row.Next)</span>@if (_readiness is { } ready) { <div class="@(ready.Ready ? "state ok" : "state warn")" data-testid="readiness">@ready.ReadinessText</div> }</div>
                         @if (_canChange && _row is not null)
                         {
                             <div class="actions">

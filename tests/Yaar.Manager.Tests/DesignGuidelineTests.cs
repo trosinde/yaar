@@ -249,6 +249,109 @@ public sealed partial class DesignGuidelineTests
         Assert.True(problems.Count == 0, "Use StatusPill or SeverityMark (Views/Marks.cs) instead of plain text: " + string.Join(", ", problems));
     }
 
+    /// <summary>Back stands once, in the window, and names the page before (change add-back-navigation, D9). An exception needs a line in
+    /// section 6 of the guideline: file, text and reason; one that no view uses any more fails.</summary>
+    [Fact]
+    public void No_view_has_a_fixed_way_back()
+    {
+        var allowed = BackException().Matches(_guideline).Select(m => (File: m.Groups[1].Value, Text: m.Groups[2].Value)).ToList();
+        var used = new HashSet<(string, string)>();
+        var problems = new List<string>();
+        foreach (var file in XamlFiles())
+        {
+            foreach (var element in XDocument.Load(Path.Join(_manager, file), LoadOptions.SetLineInfo).Descendants())
+            {
+                var texts = element.Attributes().Where(a => a.Name.LocalName is "Content" or "Text" or "Header").Select(a => a.Value)
+                    .Concat(element.Nodes().OfType<XText>().Select(t => t.Value.Trim()));
+                foreach (var text in texts.Where(t => FixedBack().IsMatch(t)))
+                {
+                    if (allowed.Contains((file, text)))
+                    {
+                        used.Add((file, text));
+                    }
+                    else
+                    {
+                        problems.Add($"{file}:{((IXmlLineInfo)element).LineNumber}: \"{text}\" leads back to a fixed page; the window has one Back for all pages");
+                    }
+                }
+            }
+        }
+
+        problems.AddRange(allowed.Where(a => !used.Contains(a)).Select(a => $"ui-guideline.md: the exception \"{a.Text}\" in {a.File} is not used any more"));
+        Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems));
+    }
+
+    /// <summary>Change add-reference-links, D7 stage 1: what shows the id of a rule or the number of a pull request is a link. Stage 2, on the
+    /// rendered pages, is <c>tools/Screenshots --check-links</c>; it also sees ids inside a composed text.</summary>
+    [Fact]
+    public void Ids_of_rules_and_pull_requests_are_shown_by_the_link_controls_only()
+    {
+        var allowed = PlainReference().Matches(_guideline).Select(m => m.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
+        var used = new HashSet<string>(StringComparer.Ordinal);
+        var problems = new List<string>();
+        foreach (var file in XamlFiles())
+        {
+            var root = XDocument.Load(Path.Join(_manager, file), LoadOptions.SetLineInfo).Root!;
+            problems.AddRange(PlainIds(root, allowed, used).Select(p => file + ":" + p));
+        }
+
+        problems.AddRange(allowed.Except(used).Select(k => $"ui-guideline.md: the plain reference `{k}` is not used any more"));
+        Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems));
+    }
+
+    [Fact]
+    public void The_check_of_the_links_finds_a_plain_id()
+    {
+        static List<string> Check(string xaml) => [.. PlainIds(XDocument.Parse(xaml, LoadOptions.SetLineInfo).Root!, ["title"], [])];
+
+        Assert.Equal(["1: Binding=\"{Binding RuleId}\" is a plain id, use RuleLink or PullRequestLink"], Check("""<DataGridTextColumn Binding="{Binding RuleId}" />"""));
+        Assert.Single(Check("""<TextBlock><Run Text="{Binding Selected.Row.RuleId, Mode=OneWay}" /></TextBlock>"""));
+        Assert.Single(Check("""<Button Content="{Binding PullRequest, StringFormat=#{0}}" />"""));
+        Assert.Single(Check("""<TextBlock xmlns:v="v" v:Reference.Plain="because" Text="{Binding RuleId}" />"""));
+        Assert.Empty(Check("""<TextBlock xmlns:v="v" v:Reference.Plain="title"><Run Text="{Binding RuleId}" /></TextBlock>"""));
+        Assert.Empty(Check("""<v:RuleLink xmlns:v="v" RuleId="{Binding RuleId}" Text="{Binding Label}" />"""));
+        Assert.Empty(Check("""<DataGridTextColumn Header="Reviewed PRs" Binding="{Binding PullRequests}" SortMemberPath="RuleId" />"""));
+    }
+
+    /// <summary>Attributes that put a value on the screen.</summary>
+    private static readonly string[] _shown = ["Text", "Content", "Binding", "Header", "Marks.Text", "Marks.Overview"];
+
+    /// <summary>Bindings whose last part is one of these show an id. A new name for an id is added here.</summary>
+    private static readonly string[] _ids = ["RuleId", "Rule", "Row.Id", "Rule.Id", "CoveredBy", "PullRequest", "PullRequestId"];
+
+    private static IEnumerable<string> PlainIds(XElement root, HashSet<string> allowed, HashSet<string> used)
+    {
+        foreach (var element in root.DescendantsAndSelf().Where(e => e.Name.LocalName is not ("RuleLink" or "PullRequestLink")))
+        {
+            foreach (var attribute in element.Attributes().Where(a => _shown.Contains(a.Name.LocalName) && PathOf(a.Value) is { } path && _ids.Any(id => path == id || path.EndsWith("." + id, StringComparison.Ordinal))))
+            {
+                var key = element.AncestorsAndSelf().Select(e => e.Attributes().FirstOrDefault(a => a.Name.LocalName == "Reference.Plain")?.Value).FirstOrDefault(v => v is not null);
+                if (key is not null && allowed.Contains(key))
+                {
+                    used.Add(key);
+                }
+                else
+                {
+                    yield return $"{((IXmlLineInfo)element).LineNumber}: {attribute.Name.LocalName}=\"{attribute.Value}\" is a plain id, use RuleLink or PullRequestLink";
+                }
+            }
+        }
+    }
+
+    private static string? PathOf(string value) => BindingPath().Match(value) is { Success: true } match ? match.Groups[1].Value : null;
+
+    [GeneratedRegex(@"^\{Binding (?:Path=)?([\w.]+)")]
+    private static partial Regex BindingPath();
+
+    [GeneratedRegex("^- Plain reference `([^`]+)` – .+$", RegexOptions.Multiline)]
+    private static partial Regex PlainReference();
+
+    [GeneratedRegex("^(←|‹ Back|Back$|Back to )")]
+    private static partial Regex FixedBack();
+
+    [GeneratedRegex("^- Back exception: `([^`]+)` \"([^\"]+)\" – .+$", RegexOptions.Multiline)]
+    private static partial Regex BackException();
+
     /// <summary>An icon without a drawing would be an empty cell: every state of "Shared" has one (change tidy-pull-request-list).</summary>
     [Fact]
     public void Every_state_of_the_column_shared_has_an_icon()

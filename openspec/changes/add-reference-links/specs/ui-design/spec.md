@@ -2,15 +2,19 @@
 
 ### Requirement: Ids of rules and pull requests are links
 Every id of a rule and every number of a pull request the manager shows SHALL be a link: a rule id to the rule in Train, a pull request number to its
-findings, and without findings to the pull request in the browser, marked with ↗. Exceptions SHALL be listed in the UI guideline with their reason.
+findings, and without a review to the pull request in the browser, marked with ↗. Exceptions SHALL be listed in the UI guideline with their reason.
 
 #### Scenario: Pull request on Last run
 - **WHEN** the user clicks "#42" on "Last run" and its review has findings
 - **THEN** the findings of pull request 42 are shown
 
-#### Scenario: Pull request without findings
-- **WHEN** the review of pull request 43 found nothing
-- **THEN** "#43 ↗" opens the pull request in the browser
+#### Scenario: Review without findings
+- **WHEN** the review of pull request 43 found nothing and the user clicks "#43"
+- **THEN** its page in YAAR is shown, where a missed problem can be reported
+
+#### Scenario: Pull request without a review
+- **WHEN** pull request 44 was not reviewed
+- **THEN** "#44 ↗" opens the pull request in the browser
 
 #### Scenario: Rule in a column header
 - **WHEN** the user clicks "DEMO-001" in the header of "Last run"

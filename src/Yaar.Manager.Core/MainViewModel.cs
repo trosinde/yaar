@@ -14,6 +14,8 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
     private Area _area;
     private string _pageKey = NavigationMap.ToDo;
     private object? _page;
+    private PageStep? _shown;
+    private readonly PageHistory _history = new();
     private SettingsViewModel? _settings;
     private SetupAssistantViewModel? _setup;
     private GymPageViewModel? _gym;
@@ -42,6 +44,7 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
             }
         };
         Search = new SearchViewModel(Picker, OpenHit);
+        References = new References(context, () => Picker.Current, CurrentSession, this, this);
         _groups = Enum.GetValues<Area>().ToDictionary(a => a, a => (IReadOnlyList<NavGroupViewModel>)BuildGroups(a));
         Areas = BuildAreas();
         MainAreas = [.. Areas.Where(a => a.Area != Area.Settings)];
@@ -51,6 +54,7 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
         Automation.AfterRun = CountAsync;
         ShowAreaCommand = new RelayCommand(a => ShowArea(a is Area area ? area : Enum.Parse<Area>((string)a!)));
         NavigateCommand = new RelayCommand(k => Navigate((string)k!));
+        BackCommand = new RelayCommand(Back, () => HasBack);
         OpenSearchCommand = new RelayCommand(() => SearchOpen = true);
         CloseSearchCommand = new RelayCommand(() => SearchOpen = false);
         ToggleJobsCommand = new RelayCommand(() => JobsOpen = !JobsOpen);
@@ -69,6 +73,7 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
             context.Waiting.Reset(Picker.Current?.Name);
             _rules = null;
             _loading.Clear();
+            References.Reset();
             _session?.Dispose();
             _session = null;
             SetRun(null);
@@ -80,6 +85,7 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
                 Navigate(_pageKey);
             }
 
+            ForgetPages(); // they belong to the other project, and its session is closed
             CountUnlessToDo();
         };
         context.Jobs.Changed += (_, _) =>
@@ -88,6 +94,7 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
             OnPropertyChanged(nameof(JobsText));
             OnPropertyChanged(nameof(HasJobs));
             OnJobsProgress();
+            References.Refresh(); // a review or a rule may be new
             ShowNumbers();
         };
         context.Jobs.ProgressChanged += (_, _) => OnJobsProgress();
@@ -130,6 +137,8 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
                 Navigate(NavigationMap.Rules);
                 break;
         }
+
+        BackChanged(); // "New rules" is there or not
     }
 
     private void ShowTrainingEntries()
@@ -148,6 +157,9 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
     public ProjectPickerViewModel Picker { get; }
 
     public SearchViewModel Search { get; }
+
+    /// <summary>Where rule ids and pull request numbers lead, on every page (change add-reference-links).</summary>
+    public References References { get; }
 
     public UpdateViewModel Updates { get; }
 
@@ -341,8 +353,7 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
             SetRun(run);
         }
 
-        Navigate(NavigationMap.PullRequests);
-        Page = run;
+        ShowBelow(NavigationMap.PullRequests, run, "run", "Run review");
     }
 
     private void SetRun(RunReviewViewModel? run)
@@ -391,6 +402,100 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
 
     /// <summary>No model source set up yet, or no project.</summary>
     public bool NeedsSetup => !SetupService.CurrentModelSource(_context.ModelsFile).SettingsExist || Picker.Projects.Count == 0;
+
+    /// <summary>Back to the page shown before (change add-back-navigation): one link above every page, Alt+← and the mouse.</summary>
+    public RelayCommand BackCommand { get; }
+
+    public bool HasBack => _history.Last(IsAvailable) is not null;
+
+    /// <summary>"← Open pull requests": the page Back leads to; empty without one.</summary>
+    public string BackLabel => _history.Last(IsAvailable) is { } step ? "← " + step.Label : "";
+
+    /// <summary>"New rules" is not there without model access; Back passes over it.</summary>
+    private bool IsAvailable(PageStep step) => step.Key != NavigationMap.NewRules || Access.IsAvailable;
+
+    private void Back()
+    {
+        if (_history.Take(IsAvailable) is not { } step)
+        {
+            return;
+        }
+
+        SearchOpen = false;
+        if (step.Page is SettingsViewModel settings)
+        {
+            settings.Show(NavigationMap.Find(step.Key).Label); // one page object for all sections
+        }
+
+        Show(step, back: true);
+        ReadAgain(step.Page);
+    }
+
+    /// <summary>The page stays as it was left; its numbers are read again.</summary>
+    private static void ReadAgain(object page)
+    {
+        switch (page)
+        {
+            case ToDoPageViewModel toDo:
+                toDo.Reload();
+                break;
+            case PullRequestsPageViewModel pullRequests:
+                pullRequests.Reload();
+                break;
+            case LastRunPageViewModel lastRun:
+                lastRun.Reload(lastRun.ShowsAll);
+                break;
+            case FindingQueueViewModel findings:
+                findings.ReadAgain();
+                break;
+            case RulesPageViewModel rules:
+                rules.Reload();
+                break;
+            case RuleDetailViewModel rule:
+                rule.Load();
+                break;
+            case GymPageViewModel gym:
+                gym.Refresh();
+                break;
+        }
+    }
+
+    /// <summary>The only place that changes the page, so no page is shown past the history (ArchitectureTests). One user action is
+    /// one call. The same place again – a refresh, another section of the settings – is no step.</summary>
+    private void Show(PageStep step, bool back = false)
+    {
+        if (!back && _shown is { } before && before.Place != step.Place)
+        {
+            _history.Add(before);
+        }
+
+        var entry = NavigationMap.Find(step.Key);
+        _shown = step;
+        Area = entry.Area;
+        _pageKey = entry.Key;
+        Page = step.Page;
+        References.Refresh();
+        Select(entry.Key);
+        Remember(entry);
+        OnPropertyChanged(nameof(PageKey));
+        BackChanged();
+    }
+
+    /// <summary>A page below an entry of the side bar: findings, a rule, a run.</summary>
+    private void ShowBelow(string key, object page, string place, string label) => Show(new PageStep(page, key, place, label));
+
+    private void ForgetPages()
+    {
+        _history.Clear();
+        BackChanged();
+    }
+
+    private void BackChanged()
+    {
+        OnPropertyChanged(nameof(HasBack));
+        OnPropertyChanged(nameof(BackLabel));
+        BackCommand.Refresh();
+    }
 
     public RelayCommand ShowAreaCommand { get; }
 
@@ -454,9 +559,7 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
         }
 
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        Area = entry.Area;
-        _pageKey = entry.Key;
-        Page = entry.Key switch
+        object page = entry.Key switch
         {
             _ when entry.Area == Area.Settings => SettingsPage(entry.Label),
             NavigationMap.Rules when Picker.Current is not null => RulesPage(),
@@ -474,7 +577,14 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
             _ => new PlannedPageViewModel(entry),
         };
         var created = watch.Elapsed;
-        Select(entry.Key);
+        Show(new PageStep(page, entry.Key, entry.Area == Area.Settings ? NavigationMap.Settings : entry.Key, entry.Label));
+        _context.Log.Info("perf", string.Create(CultureInfo.InvariantCulture,
+            $"navigate {entry.Key} · {page.GetType().Name} · page created {created.TotalMilliseconds:0} ms · shown, settings saved {(watch.Elapsed - created).TotalMilliseconds:0} ms"));
+    }
+
+    /// <summary>Each area opens the page it showed last, also after a restart.</summary>
+    private void Remember(NavEntry entry)
+    {
         switch (entry.Area)
         {
             case Area.ToDo:
@@ -489,14 +599,10 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
             case Area.Reporting:
                 _context.Settings = _context.Settings with { LastReportingPage = entry.Key };
                 break;
-            default:
+            case Area.Settings when entry.Key != NavigationMap.Setup:
                 _settingsPage = entry.Key;
                 break;
         }
-
-        OnPropertyChanged(nameof(PageKey));
-        _context.Log.Info("perf", string.Create(CultureInfo.InvariantCulture,
-            $"navigate {entry.Key} · {_page?.GetType().Name} · page created {created.TotalMilliseconds:0} ms · settings saved {(watch.Elapsed - created).TotalMilliseconds:0} ms"));
     }
 
     /// <summary>A page that reads its data as a job (decision 68). While the job runs the same page is shown again, so
@@ -547,16 +653,13 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
                 Picker.Reload();
                 RefreshStatus();
                 Navigate(NavigationMap.ToDo);
+                ForgetPages();
             };
             _setup.DetailsRequested += (_, section) => OpenSettings(section);
         }
 
-        Area = Area.Settings;
         _setup.Open(step);
-        Page = _setup;
-        _pageKey = NavigationMap.Setup;
-        Select(NavigationMap.Setup);
-        OnPropertyChanged(nameof(PageKey));
+        Show(new PageStep(_setup, NavigationMap.Setup, NavigationMap.Setup, NavigationMap.Find(NavigationMap.Setup).Label));
     }
 
     /// <summary>Reads the shared files again (the command line may have changed them).</summary>
@@ -679,14 +782,13 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
             return;
         }
 
-        Navigate(NavigationMap.Rules);
         var detail = new RuleDetailViewModel(_context, project, ruleId, this, CurrentSession);
         if (release)
         {
             _ = detail.Loading.ContinueWith(_ => _context.Dispatcher.Post(detail.OpenRelease), TaskScheduler.Default);
         }
 
-        Page = detail;
+        ShowBelow(NavigationMap.Rules, detail, "rule:" + ruleId, ruleId);
     }
 
     public void OpenRules() => Navigate(NavigationMap.Rules);
@@ -705,7 +807,8 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
     /// <summary>Reporting › Quality report.</summary>
     public void OpenQualityReport() => Navigate(NavigationMap.QualityReport);
 
-    /// <summary>The queue of undecided findings, under "Review".</summary>
+    /// <summary>The queue of undecided findings, under "Review": opened from "Open pull requests" that entry stays marked, from
+    /// everywhere else "Last run" (change add-back-navigation, D8).</summary>
     public void OpenQueue(IReadOnlyList<int> pullRequests)
     {
         if (Picker.Current is null)
@@ -713,8 +816,10 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
             return;
         }
 
-        Navigate(NavigationMap.LastRun);
-        Page = new FindingQueueViewModel(_context, Session(), pullRequests, this, this);
+        var numbers = string.Join(",", pullRequests.Select(p => p.ToString(CultureInfo.InvariantCulture)));
+        ShowBelow(_page is PullRequestsPageViewModel ? NavigationMap.PullRequests : NavigationMap.LastRun,
+            new FindingQueueViewModel(_context, Session(), pullRequests, this, this), "findings:" + numbers,
+            pullRequests.Count == 1 ? "Findings of #" + numbers : "Findings");
     }
 
     /// <summary>"Run review"; with <paramref name="start"/> it starts at once with the last filters.</summary>
@@ -732,10 +837,9 @@ public sealed class MainViewModel : ObservableObject, ITrainNavigator, IReviewNa
             return;
         }
 
-        Navigate(NavigationMap.PullRequests);
         var run = new RunReviewViewModel(_context, Session(), this, pullRequests);
         SetRun(run);
-        Page = run;
+        ShowBelow(NavigationMap.PullRequests, run, "run", "Run review");
         if (start)
         {
             Reviewing = run.StartWhenLoadedAsync();

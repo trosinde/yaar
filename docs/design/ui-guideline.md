@@ -113,6 +113,23 @@ manager uses the Windows fonts above with the same roles.
 | Allow / Ask / Block | segmented switch: Allow accent, Ask `MajorBrush`, Block `CriticalBrush`, text `OnAccentBrush` |
 | Learning buttons | a button that opens OpenCode ends in "in OpenCode" ("Find candidates in OpenCode", "Improve in OpenCode", "Add cases in OpenCode") and is a normal button, manager only; the same task without OpenCode has the short name ("Find candidates", "Improve") and runs with the project's model access in the manager and in YAAR Web (decision 118, board "Lernen · zwei Wege") |
 
+**Back leads to the page before; no page names a fixed way back** (change add-back-navigation, decision 133). The window draws the one
+Back above every page, style `Link`, as "← " and the name of the page it leads to; Alt+← and the back button of the mouse do the same.
+Without a page before it nothing is shown. A view never has a button, link or text of its own that starts with "←" or says "Back" or
+"Back to …". What only sounds like it is listed here with its reason; an exception that no view uses fails the test:
+
+- Back exception: `Views/SetupAssistantView.xaml` "Back" – the step before within the assistant, not a page
+- Back exception: `Views/EffectivenessView.xaml` "Back to gym" – starts a measurement of the rule, does not go back
+
+**Every rule id and every pull request number is a link** (change add-reference-links, decision 134). A view shows them only with `RuleLink`
+and `PullRequestLink`; a line YAAR wrote itself, such as the notes of "Last run", with `ReferenceTextBlock`. A rule opens in Train; a pull
+request opens its review, and without a review the browser, marked with ↗. A rule that is gone is plain text with a tooltip. The number or id
+is the link, not the row. Titles, messages and comments are free text and are not searched. Where an id is text on purpose, the view says
+`views:Reference.Plain="…"`, in YAAR Web `data-plain="…"`, with one of these keys; a key that no view uses fails the test:
+
+- Plain reference `title` – the title of the page about this very rule or pull request: the link would lead to itself
+- Plain reference `choice` – an entry whose click chooses it: finding in the list, measurement of this window, hit of the search, review of an import
+
 The templates of the standard controls are in `Themes/Controls.xaml`. The Windows templates paint light surfaces whatever
 `Background` says, so a view never uses a standard control without a template there.
 
@@ -123,7 +140,7 @@ to this list in the same pull request; the test fails for a screen that is not l
 
 | File | Board |
 |---|---|
-| `MainWindow.xaml` | shell: activity bar with the check-Y on the accent tile, side bar of the area, header with project, search and jobs, status bar, jobs list (boards of "YAAR Navigation") |
+| `MainWindow.xaml` | shell: activity bar with the check-Y on the accent tile, side bar of the area, header with project, search and jobs, the one Back above the page (change add-back-navigation), status bar, jobs list (boards of "YAAR Navigation") |
 | `Tray/TrayMenuWindow.xaml` | Tray menu |
 | `Views/ToDoPageView.xaml` | To do (board "To do" of "YAAR Navigation") |
 | `Views/PlannedPageView.xaml` | To do · no project, pages that come later |
@@ -160,7 +177,7 @@ to this list in the same pull request; the test fails for a screen that is not l
 | `Views/ModelAccessHint.xaml` | component: line "No model access …" with "Set up model access" on To do, Rules, Gym and Open pull requests (decision 87) |
 | `Views/JobRing.xaml` | component: jobs ring |
 
-The controls written in C# (`Views/CodeView.cs`, `Views/MarkdownView.cs`, `Views/GridTable.cs`) take their colours and
+The controls written in C# (`Views/CodeView.cs`, `Views/MarkdownView.cs`, `Views/GridTable.cs`, `Views/ReferenceLinks.cs`) take their colours and
 fonts by resource key as well.
 
 Every listed view whose board does not start with "part:" or "component:" is a page and starts with a `PageTitle`;
@@ -178,6 +195,8 @@ Benutzerverwaltung".
 |---|---|
 | `Components/Layout/ReportingSide.razor` | side bar of Reporting: Quality, Rule effectiveness, Coverage, Costs and Performance (admins only) |
 | `Components/Layout/Shell.razor` | web shell: activity bar To do, Review, Train, Reporting, Admin, Account; side bar of the area; header with project, search, jobs and the signed-in person with role; status bar, for server admins with "Update: <version>" as text in the accent colour when a newer release exists (change add-web-update-notice) |
+| `Components/Layout/RuleLink.razor` | the id of a rule as a link: to Train, for people without Train to its wiki page, else text (change add-reference-links) |
+| `Components/Layout/PullRequestLink.razor` | the number of a pull request as a link: to its findings, without a review to its host with ↗ (change add-reference-links) |
 | `Components/Layout/CommandBlock.razor` | a command to copy: title, the command in a code block, button "Copy" |
 | `Components/Pages/Setup.razor` | Zugang · erster Start, erster Server-Admin, Zertifikat erzeugt |
 | `Components/Pages/Login.razor` | Zugang · Anmelden |
@@ -225,6 +244,11 @@ Benutzerverwaltung".
 
 8. The contrast of every pair in `tokens.json`; status and severity in tables in colour.
 9. Every standard control used in a view has a template in `Themes/`, and no table has a fixed height.
+10. No view has a fixed way back (section 6). `ArchitectureTests` keeps one method that shows a page, and `BackNavigationTests` opens every page of
+    `NavigationMap` and every page template of `MainWindow.xaml` and goes back.
+11. Ids of rules and pull requests are links (section 6), in two stages: the bindings of every XAML file, and the rendered pages with demo
+    data (`tools/Screenshots --check-links`, step "Links on every page" of `ci.yml`), which also sees an id inside a composed text. YAAR Web
+    has the same two stages in `WebDesignTests` and in the end-to-end tests, on every `@page`.
 
 ### Planned screens (decision 118)
 

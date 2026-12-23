@@ -134,7 +134,7 @@
                             <h2>Rule changes in the period</h2>
                             @foreach (var change in changes.Changes)
                             {
-                                <p class="hint mono">@($"{change.Day:yyyy-MM-dd} {change.RuleId} · {change.Subject}")</p>
+                                <p class="hint mono">@($"{change.Day:yyyy-MM-dd}") <RuleLink Project="Project" Rights="Rights" RuleId="@change.RuleId" /> · @change.Subject</p>
                             }
                         }
                     </section>
@@ -171,7 +171,7 @@
                                     @foreach (var rule in r.Rules)
                                     {
                                         <tr>
-                                            <th scope="row" class="mono">@rule.Label</th>
+                                            <th scope="row"><RuleLink Project="Project" Rights="Rights" RuleId="@rule.RuleId" Text="@rule.Label" /></th>
                                             <td>@rule.Title</td>
                                             <td>@rule.Level</td>
                                             <td><span class="@($"sev {rule.Severity.ToString().ToLowerInvariant()}")"><i></i>@rule.Severity.ToString().ToLowerInvariant()</span></td>
@@ -201,7 +201,7 @@
                             <tbody>
                                 @foreach (var pr in r.Notable)
                                 {
-                                    <tr><td class="mono">@($"#{pr.PullRequest}")</td><td>@pr.Title</td><td>@pr.Mark</td><td>@(pr.Completed ? "yes" : "no")</td><td>@pr.Critical</td><td>@pr.Major</td></tr>
+                                    <tr><td><PullRequestLink Repository="_query.Repository" PullRequest="pr.PullRequest" /></td><td>@pr.Title</td><td>@pr.Mark</td><td>@(pr.Completed ? "yes" : "no")</td><td>@pr.Critical</td><td>@pr.Major</td></tr>
                                 }
                                 @if (r.Notable.Count == 0)
                                 {

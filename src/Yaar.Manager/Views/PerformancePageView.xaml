@@ -45,7 +45,9 @@
       <TextBlock Style="{StaticResource SectionTitle}" Text="Rules, slowest first (last year)" Margin="0,12,0,6" />
       <DataGrid ItemsSource="{Binding Rules}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" AutomationProperties.Name="Rules by time">
         <DataGrid.Columns>
-          <DataGridTextColumn Header="Rule" Binding="{Binding RuleId}" />
+          <DataGridTemplateColumn Header="Rule" SortMemberPath="RuleId">
+            <DataGridTemplateColumn.CellTemplate><DataTemplate><views:RuleLink RuleId="{Binding RuleId}" /></DataTemplate></DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
           <DataGridTemplateColumn Header="Mean time" Width="200">
             <DataGridTemplateColumn.CellTemplate>
               <DataTemplate DataType="{x:Type vm:PerformanceRuleRow}">

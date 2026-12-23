@@ -48,7 +48,7 @@
       <ItemsControl ItemsSource="{Binding Measurements}">
         <ItemsControl.ItemTemplate>
           <DataTemplate DataType="{x:Type vm:MeasurementViewModel}">
-            <Button Style="{StaticResource Link}" HorizontalAlignment="Left" Margin="-4,0,0,2"
+            <Button Style="{StaticResource Link}" HorizontalAlignment="Left" Margin="-4,0,0,2" views:Reference.Plain="choice"
                     Command="{Binding DataContext.ShowCommand, ElementName=Root}" CommandParameter="{Binding}">
               <TextBlock><Run Text="{Binding RuleId, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding State, Mode=OneWay}" /></TextBlock>
             </Button>
@@ -59,7 +59,13 @@
       <ItemsControl ItemsSource="{Binding Recent}">
         <ItemsControl.ItemTemplate>
           <DataTemplate DataType="{x:Type vm:MeasurementLine}">
-            <TextBlock Margin="0,0,0,4"><Run Text="{Binding Rule, Mode=OneWay}" FontWeight="SemiBold" /><Run Text=" · " /><Run Text="{Binding State, Mode=OneWay}" /><LineBreak /><Run Text="{Binding Detail, Mode=OneWay}" Foreground="{DynamicResource SubtleTextBrush}" /></TextBlock>
+            <StackPanel Margin="0,0,0,4">
+              <StackPanel Orientation="Horizontal">
+                <views:RuleLink RuleId="{Binding Rule}" FontWeight="SemiBold" />
+                <TextBlock VerticalAlignment="Center"><Run Text="· " /><Run Text="{Binding State, Mode=OneWay}" /></TextBlock>
+              </StackPanel>
+              <TextBlock Text="{Binding Detail}" Foreground="{DynamicResource SubtleTextBrush}" TextWrapping="Wrap" />
+            </StackPanel>
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
@@ -76,8 +82,7 @@
           <DataGridTemplateColumn Header="Rule" Width="100" SortMemberPath="Row.Id">
             <DataGridTemplateColumn.CellTemplate>
               <DataTemplate>
-                <Button Style="{StaticResource CellLink}" Content="{Binding Row.Id}" ToolTip="Open the rule with all its measurements"
-                        Command="{Binding DataContext.OpenRuleCommand, ElementName=Root}" CommandParameter="{Binding}" />
+                <views:RuleLink RuleId="{Binding Row.Id}" />
               </DataTemplate>
             </DataGridTemplateColumn.CellTemplate>
           </DataGridTemplateColumn>
@@ -104,7 +109,10 @@
           <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Overview" Margin="0,0,12,0"
                   Command="{Binding DataContext.CloseCurrentCommand, ElementName=Root}"
                   ToolTip="Back to the last measurement of every rule; a running measurement goes on and stays in the list on the left" />
-          <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding Title}" />
+          <StackPanel Orientation="Horizontal">
+            <views:RuleLink RuleId="{Binding RuleId}" FontSize="16" FontWeight="SemiBold" />
+            <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding Title}" VerticalAlignment="Center" Margin="0" />
+          </StackPanel>
         </DockPanel>
         <TextBlock Style="{StaticResource Subtle}" Text="{Binding Plan}" Margin="0,2,0,4" />
         <StackPanel Orientation="Horizontal" Margin="0,0,0,10">

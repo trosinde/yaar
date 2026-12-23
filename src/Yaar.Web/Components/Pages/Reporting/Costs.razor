@@ -119,7 +119,7 @@
                                         @foreach (var rule in month.Rules)
                                         {
                                             <tr>
-                                                <th scope="row" class="mono">@rule.RuleId</th>
+                                                <th scope="row"><RuleLink Project="Project" Rights="Rights" RuleId="@rule.RuleId" /></th>
                                                 <td class="mono">@Usd(rule.Cost.ExecutionUsd)</td>
                                                 <td class="mono">@Usd(rule.Cost.TrainingUsd)</td>
                                                 <td class="mono">@Usd(rule.Cost.TotalUsd)</td>

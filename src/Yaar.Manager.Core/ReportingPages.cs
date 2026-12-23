@@ -149,7 +149,6 @@ public sealed class QualityReportViewModel : ReportPageViewModel
         _navigator = navigator;
         ReviewNewCommand = new AsyncCommand(ReviewNewAsync, () => _plan is { New.Count: > 0 } && !IsBusy);
         ExportCommand = new RelayCommand(Export, () => _report is not null);
-        OpenRuleCommand = new RelayCommand(r => _navigator.OpenRule((string)r!), r => r is string);
         Reload();
     }
 
@@ -340,8 +339,6 @@ public sealed class QualityReportViewModel : ReportPageViewModel
     public AsyncCommand ReviewNewCommand { get; }
 
     public RelayCommand ExportCommand { get; }
-
-    public RelayCommand OpenRuleCommand { get; }
 
     public override void Reload()
     {

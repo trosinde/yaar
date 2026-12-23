@@ -70,7 +70,7 @@
     </StackPanel>
     <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Subtle}" FontSize="12" Margin="0,8,0,0"
                Text="Changed since review: posting is refused until the pull request is reviewed again." />
-    <DataGrid ItemsSource="{Binding Rows}" AutomationProperties.Name="Pull requests">
+    <DataGrid ItemsSource="{Binding Rows}" SelectedItem="{Binding Chosen, Mode=TwoWay}" SelectionChanged="OnChosen" AutomationProperties.Name="Pull requests">
       <DataGrid.Columns>
         <!-- A template column with its own check box: the grid is read-only by the shared style, which also locked a
              DataGridCheckBoxColumn (owner test 19.12.2026). One click ticks it. -->
@@ -86,10 +86,10 @@
             </DataTemplate>
           </DataGridTemplateColumn.CellTemplate>
         </DataGridTemplateColumn>
-        <DataGridTemplateColumn Header="PR" Width="60" MinWidth="60">
+        <DataGridTemplateColumn Header="PR" Width="76" MinWidth="76" SortMemberPath="Id">
           <DataGridTemplateColumn.CellTemplate>
             <DataTemplate>
-              <Button Style="{StaticResource CellLink}" Content="{Binding Id}" Command="{Binding DataContext.OpenCommand, ElementName=Root}" CommandParameter="{Binding}" />
+              <views:PullRequestLink PullRequest="{Binding Id}" />
             </DataTemplate>
           </DataGridTemplateColumn.CellTemplate>
         </DataGridTemplateColumn>

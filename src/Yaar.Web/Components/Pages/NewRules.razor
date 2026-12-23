@@ -133,7 +133,7 @@
                                                     <td>@candidate.Fixed</td>
                                                     <td>@candidate.Level</td>
                                                     <td>@candidate.Category</td>
-                                                    <td class="mono">@(candidate.CoveredBy ?? "–")</td>
+                                                    <td><RuleLink Project="Project" Rights="Rights" RuleId="@candidate.CoveredBy" /></td>
                                                 </tr>
                                             }
                                         </tbody>

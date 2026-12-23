@@ -13,10 +13,9 @@
       <DockPanel>
         <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Run again" Command="{Binding RunAgainCommand}"
                 Visibility="{Binding Access.IsAvailable, Converter={StaticResource Visible}}" />
-        <Button Style="{StaticResource Link}" Content="← To do" Command="{Binding ToDoCommand}" HorizontalAlignment="Left" Margin="-4,0,0,0" />
+        <TextBlock Style="{StaticResource PageTitle}" views:Reference.Plain="title" Text="{Binding PullRequest}" TextTrimming="CharacterEllipsis" />
       </DockPanel>
       <views:BusyBar />
-      <TextBlock Style="{StaticResource PageTitle}" Text="{Binding PullRequest}" Margin="0,6,0,0" TextTrimming="CharacterEllipsis" />
       <!-- The bar of the pull request (change change-finding-decision-area, D1): what belongs to the whole pull request
            stands here, above the line, never at the finding. It follows the pull request of the chosen finding. -->
       <WrapPanel Margin="0,4,0,0" AutomationProperties.Name="Pull request">
@@ -48,7 +47,7 @@
           <DataGridTemplateColumn Header="Rule · place" Width="*" SortMemberPath="Rule">
             <DataGridTemplateColumn.CellTemplate>
               <DataTemplate DataType="{x:Type vm:FindingRow}">
-                <StackPanel Margin="4,3" ToolTip="{Binding RuleTitle}">
+                <StackPanel Margin="4,3" ToolTip="{Binding RuleTitle}" views:Reference.Plain="choice">
                   <TextBlock TextTrimming="CharacterEllipsis"><Run Text="{Binding Rule, Mode=OneWay}" FontWeight="SemiBold" /><Run Text=" · " /><Run Text="{Binding Level, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding PullRequest, Mode=OneWay}" /></TextBlock>
                   <TextBlock Style="{StaticResource Subtle}" FontSize="12" Text="{Binding Location}" ToolTip="{Binding FilePath}" TextTrimming="CharacterEllipsis" />
                 </StackPanel>
@@ -86,7 +85,7 @@
                       <ItemsControl ItemsSource="{Binding Rules}">
                         <ItemsControl.ItemTemplate>
                           <DataTemplate DataType="{x:Type app:RuleInReview}">
-                            <TextBlock Margin="0,0,0,2"><Run Text="{Binding RuleId, Mode=OneWay}" FontFamily="{DynamicResource MonoFont}" /><Run Text="  " /><Run Text="{Binding Detail, Mode=OneWay}" /></TextBlock>
+                            <StackPanel Orientation="Horizontal"><views:RuleLink RuleId="{Binding RuleId}" FontFamily="{DynamicResource MonoFont}" /><TextBlock Text="{Binding Detail}" VerticalAlignment="Center" Margin="4,0,0,0" /></StackPanel>
                           </DataTemplate>
                         </ItemsControl.ItemTemplate>
                       </ItemsControl>
@@ -113,7 +112,11 @@
               <DockPanel>
                 <Button DockPanel.Dock="Right" Content="Next ›" Command="{Binding NextCommand}" Margin="8,0,0,0" ToolTip="Next finding (J or ↓)" />
                 <Button DockPanel.Dock="Right" Content="‹ Previous" Command="{Binding BackCommand}" ToolTip="Previous finding (K or ↑)" />
-                <TextBlock Text="{Binding Rule}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
+                <WrapPanel VerticalAlignment="Center" AutomationProperties.Name="Rule">
+                  <TextBlock Text="{Binding RuleBefore}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,4,0" />
+                  <views:RuleLink RuleId="{Binding Current.Finding.RuleId}" FontWeight="SemiBold" />
+                  <TextBlock Text="{Binding RuleAfter}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
+                </WrapPanel>
               </DockPanel>
               <TextBlock Style="{StaticResource Subtle}" Text="{Binding Location}" Margin="0,6,0,8" />
               <WrapPanel>
@@ -135,7 +138,7 @@
               <StackPanel Margin="0,14,0,0" AutomationProperties.Name="Group" Visibility="{Binding GroupTitle, Converter={StaticResource Visible}}">
                 <TextBlock Style="{StaticResource Label}" Text="{Binding GroupTitle}" TextWrapping="Wrap" />
                 <TextBlock Text="{Binding Cause}" TextWrapping="Wrap" Margin="0,4,0,0" />
-                <TextBlock Style="{StaticResource Subtle}" Text="{Binding OtherRules}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding OtherRules, Converter={StaticResource Visible}}" />
+                <views:ReferenceTextBlock Style="{StaticResource Subtle}" Line="{Binding OtherRules}" Margin="0,4,0,0" Visibility="{Binding OtherRules, Converter={StaticResource Visible}}" />
                 <ItemsControl ItemsSource="{Binding Places}" Focusable="False" Margin="0,6,0,0">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate DataType="{x:Type vm:GroupPlace}">
@@ -146,7 +149,11 @@
                                   ToolTip="Takes this place out of the group and shows its code; your decision keeps it apart" />
                           <StackPanel Margin="0,0,12,0">
                             <TextBlock Style="{StaticResource MonoText}" Text="{Binding Place}" TextWrapping="Wrap" />
-                            <TextBlock Style="{StaticResource Subtle}" TextWrapping="Wrap"><Run Text="{Binding Rule, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Message, Mode=OneWay}" /></TextBlock>
+                            <StackPanel Orientation="Horizontal">
+                              <views:RuleLink RuleId="{Binding RuleId}" />
+                              <TextBlock Style="{StaticResource Subtle}" Text="{Binding RuleTitle}" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <TextBlock Style="{StaticResource Subtle}" Text="{Binding Message}" TextWrapping="Wrap" />
                           </StackPanel>
                         </DockPanel>
                       </Border>

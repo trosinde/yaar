@@ -7,6 +7,7 @@
         Style="{StaticResource WindowStyle}" WindowStartupLocation="CenterScreen">
   <Window.InputBindings>
     <KeyBinding Key="K" Modifiers="Control" Command="{Binding OpenSearchCommand}" />
+    <KeyBinding Key="Left" Modifiers="Alt" Command="{Binding BackCommand}" />
   </Window.InputBindings>
   <Window.Resources>
     <DataTemplate DataType="{x:Type vm:PlannedPageViewModel}"><views:PlannedPageView /></DataTemplate>
@@ -395,6 +396,9 @@
             <TextBlock Text="{Binding RunBarText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
           </DockPanel>
         </Border>
+        <!-- The one way back (change add-back-navigation): it names the page shown before; no page has a link back of its own. -->
+        <Button DockPanel.Dock="Top" Style="{StaticResource Link}" Content="{Binding BackLabel}" Command="{Binding BackCommand}" HorizontalAlignment="Left"
+                Margin="-4,-6,0,4" ToolTip="Back (Alt+←)" AutomationProperties.AutomationId="Back" Visibility="{Binding HasBack, Converter={StaticResource Visible}}" />
         <ScrollViewer VerticalScrollBarVisibility="Auto">
           <ContentControl Content="{Binding Page}" Margin="0,0,0,24" />
         </ScrollViewer>
@@ -436,7 +440,7 @@
                    MouseDoubleClick="OnSearchHit" KeyDown="OnSearchHitKey">
             <ListBox.ItemTemplate>
               <DataTemplate DataType="{x:Type vm:SearchHit}">
-                <StackPanel Margin="2,4">
+                <StackPanel Margin="2,4" views:Reference.Plain="choice">
                   <TextBlock><Run Text="{Binding Kind, Mode=OneWay}" FontSize="11" Foreground="{DynamicResource SubtleTextBrush}" /><Run Text="  " /><Run Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold" /></TextBlock>
                   <TextBlock Text="{Binding Detail}" Style="{StaticResource Subtle}" FontSize="12" />
                 </StackPanel>

@@ -269,6 +269,7 @@ public sealed class PullRequestsPageViewModel : BusyViewModel
     private string? _lastSync;
     private string? _shareMessage;
     private bool _synced;
+    private PullRequestItem? _chosen;
 
     public PullRequestsPageViewModel(ManagerContext context, ReviewSession session, IReviewNavigator navigator)
     {
@@ -280,7 +281,6 @@ public sealed class PullRequestsPageViewModel : BusyViewModel
         ReviewSelectedCommand = new RelayCommand(
             () => _navigator.OpenRunReview([.. _all.Where(p => p.IsSelected).Select(p => p.Id)], start: false),
             () => _all.Any(p => p.IsSelected));
-        OpenCommand = new RelayCommand(p => Open((PullRequestItem)p!), p => p is PullRequestItem item && (item.Row.Reviewed || _context.Access.IsAvailable));
         SyncCommand = new AsyncCommand(SyncAsync, () => HasServer);
         SyncCommand.Failed += (_, ex) => LastSync = ex.Message;
         ShareCommand = new AsyncCommand(p => ShareAsync((PullRequestItem)p!), p => p is PullRequestItem { CanShare: true });
@@ -331,6 +331,13 @@ public sealed class PullRequestsPageViewModel : BusyViewModel
         }
     }
 
+    /// <summary>The marked row: the pull request opened last, also after the list was read again.</summary>
+    public PullRequestItem? Chosen
+    {
+        get => _chosen;
+        set => Set(ref _chosen, value);
+    }
+
     /// <summary>"All open · 6   Needs decision · 2 …".</summary>
     public string Counts => string.Join("   ", Views.Select(v => string.Create(CultureInfo.InvariantCulture, $"{v} · {_all.Count(p => Matches(v, p))}")));
 
@@ -364,8 +371,6 @@ public sealed class PullRequestsPageViewModel : BusyViewModel
         }
     }
 
-    public RelayCommand OpenCommand { get; }
-
     public void Reload() => Loading = LoadLatest("Reading open pull requests …", () =>
     {
         var (rows, problem) = WaitingCounts.ReadPullRequests(_context, _session);
@@ -378,7 +383,8 @@ public sealed class PullRequestsPageViewModel : BusyViewModel
             _context.Waiting.Take(_session.Project.Name, loaded.rows);
         }
 
-        _all = [.. (loaded.rows ?? []).Select(r => new PullRequestItem(r))];
+        var ticked = _all.Where(p => p.IsSelected).Select(p => p.Id).ToHashSet();
+        _all = [.. (loaded.rows ?? []).Select(r => new PullRequestItem(r) { IsSelected = ticked.Contains(r.PullRequest.Id) })];
         ShowShared();
         foreach (var item in _all)
         {
@@ -463,27 +469,18 @@ public sealed class PullRequestsPageViewModel : BusyViewModel
 
     private void Filter()
     {
+        var chosen = _chosen?.Id;
         Rows.Clear();
         foreach (var item in _all.Where(p => Matches(_view, p)))
         {
             Rows.Add(item);
         }
 
+        Chosen = Rows.FirstOrDefault(p => p.Id == chosen);
         OnPropertyChanged(nameof(Counts));
+        OnPropertyChanged(nameof(ReviewSelectedLabel));
+        OnPropertyChanged(nameof(AllSelected));
         ReviewSelectedCommand.Refresh();
-    }
-
-    private void Open(PullRequestItem item)
-    {
-        // Without model access the findings of the older commit are all there is to show.
-        if (item.Row.Reviewed && (!item.Row.Changed || !_context.Access.IsAvailable))
-        {
-            _navigator.OpenQueue([item.Id]);
-        }
-        else
-        {
-            _navigator.OpenRunReview([item.Id], start: false);
-        }
     }
 }
 
@@ -522,7 +519,6 @@ public sealed class RunReviewViewModel : BusyViewModel
         StartCommand = new AsyncCommand(StartAsync, () => _open.Count > 0 && _context.Access.IsAvailable);
         CancelCommand = new RelayCommand(() => _stop?.Invoke(), () => StartCommand.IsRunning);
         GoThroughCommand = new RelayCommand(() => _navigator.OpenQueue([.. Targets().Select(p => p.Id)]), () => Lines.Count > 0 && !StartCommand.IsRunning);
-        OpenPullRequestCommand = new RelayCommand(p => _navigator.OpenQueue([((ReviewRunLine)p!).PullRequest]), p => p is ReviewRunLine);
         StartCommand.Failed += (_, ex) => Result = ex is OperationCanceledException ? "Cancelled." : ex.Message;
         StartCommand.Completed += (_, _) =>
         {
@@ -616,9 +612,6 @@ public sealed class RunReviewViewModel : BusyViewModel
     public RelayCommand CancelCommand { get; }
 
     public RelayCommand GoThroughCommand { get; }
-
-    /// <summary>The pull request number of a line is a link: its findings (owner test 19.12.2026).</summary>
-    public RelayCommand OpenPullRequestCommand { get; }
 
     /// <summary>True while the run is going; the window shows a bar to come back to it from every other page.</summary>
     public bool IsRunning => StartCommand.IsRunning;
@@ -814,6 +807,7 @@ public sealed class LastRunPageViewModel : BusyViewModel
     private IReadOnlyList<int> _ungrouped = [];
     private CostEstimate _groupingCost = new(0, null, 0);
     private string? _groupText;
+    private IReadOnlySet<int> _known = new HashSet<int>();
 
     public LastRunPageViewModel(ManagerContext context, ReviewSession session, IReviewNavigator navigator)
     {
@@ -876,6 +870,13 @@ public sealed class LastRunPageViewModel : BusyViewModel
     {
         get => _status;
         private set => Set(ref _status, value);
+    }
+
+    /// <summary>The reviewed pull requests: their numbers in the lines of this page are links, other numbers are text.</summary>
+    public IReadOnlySet<int> Known
+    {
+        get => _known;
+        private set => Set(ref _known, value);
     }
 
     /// <summary>The notes of the overview (clean, no rule applies, errors, rules without a hit), one per line.</summary>
@@ -1004,7 +1005,7 @@ public sealed class LastRunPageViewModel : BusyViewModel
         await Loading.ConfigureAwait(true);
     }
 
-    public void Reload(bool all) => Loading = LoadLatest<(string text, string markdown, OverviewView? view, string? page, string? problem, List<int> withFindings, (IReadOnlyList<int> PullRequests, CostEstimate Cost) grouping)>("Building the overview …", () =>
+    public void Reload(bool all) => Loading = LoadLatest<(string text, string markdown, OverviewView? view, string? page, string? problem, List<int> withFindings, IReadOnlyList<int> reviewed, (IReadOnlyList<int> PullRequests, CostEstimate Cost) grouping)>("Building the overview …", () =>
     {
         try
         {
@@ -1013,16 +1014,17 @@ public sealed class LastRunPageViewModel : BusyViewModel
             var overview = _session.Workflow.Overview(reviewed, all, wide: true);
             return (text: Render(overview.View), markdown: OverviewMarkdown.Render(overview.View), view: overview.View, page: overview.Page,
                 problem: overview.PageProblem, withFindings: rows.Where(r => r.Undecided > 0 && !r.Changed).Select(r => r.PullRequest.Id).ToList(),
-                grouping: _session.Workflow.EstimateGrouping(reviewed));
+                reviewed: reviewed, grouping: _session.Workflow.EstimateGrouping(reviewed));
         }
         catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or IOException or ArgumentException or TaskCanceledException)
         {
             _context.Log.Warning("review", "overview not built", ex);
-            return (text: "", markdown: "", view: null, page: Loaded.None, problem: Loaded.Problem(ex.Message), withFindings: new List<int>(), grouping: ([], new CostEstimate(0, null, 0)));
+            return (text: "", markdown: "", view: null, page: Loaded.None, problem: Loaded.Problem(ex.Message), withFindings: new List<int>(), reviewed: new List<int>(), grouping: ([], new CostEstimate(0, null, 0)));
         }
     }, loaded =>
     {
         ShowsAll = all;
+        Known = loaded.reviewed.ToHashSet();
         Text = loaded.text;
         Markdown = loaded.markdown;
         var chosen = _selectedTab?.Category;
@@ -1175,8 +1177,9 @@ public sealed record GroupPlace(QueueItem Item)
     /// <summary>"src/Demo/OrderWorker.cs:11".</summary>
     public string Place => Reviewer.Place(Item.Finding);
 
-    /// <summary>"DEMO-005 Layer direction".</summary>
-    public string Rule => Item.Finding.RuleId + " " + Item.Finding.RuleTitle;
+    public string RuleId => Item.Finding.RuleId;
+
+    public string RuleTitle => Item.Finding.RuleTitle;
 
     public string Message => Item.Finding.Message;
 }
@@ -1202,6 +1205,7 @@ public sealed class FindingQueueViewModel : BusyViewModel
     private readonly List<QueueItem> _items = [];
     private readonly HashSet<int> _decided = [];
     private ReviewResult? _clean;
+    private string? _stamps;
     private int _index;
     private FindingExcerpt? _excerpt;
     private readonly Dictionary<int, string> _drafts = [];
@@ -1234,7 +1238,6 @@ public sealed class FindingQueueViewModel : BusyViewModel
         OpenInAzureCommand = new RelayCommand(() => _context.Shell.OpenUrl(_session.Workflow.Url(Current!.Review.PullRequest, Current.Finding.File)), () => Current is not null);
         OpenWikiCommand = new RelayCommand(OpenWiki, () => Current is not null);
         RunAgainCommand = new RelayCommand(() => _review.OpenRunReview([Shown!.PullRequest], start: false), () => Shown is not null);
-        ToDoCommand = new RelayCommand(() => _review.OpenToDo());
         ShowRulesCommand = new RelayCommand(() => IsRulesOpen = !IsRulesOpen, () => RuleGroups.Count > 0);
         CloseRulesCommand = new RelayCommand(() => IsRulesOpen = false);
         AloneCommand = new RelayCommand(p => DecideAlone(((GroupPlace)p!).Item), p => p is GroupPlace);
@@ -1247,19 +1250,63 @@ public sealed class FindingQueueViewModel : BusyViewModel
 
         // Every finding of the pull requests, those the team decided already marked (change add-shared-triage): the queue
         // starts at the first open one and moves over the decided ones.
-        Loading = LoadLatest("Reading findings …", () => (Findings: _session.Workflow.Findings(_pullRequests), Review: _pullRequests.Count == 1 ? _session.Workflow.SavedReview(_pullRequests[0]) : null), read =>
-        {
-            var findings = read.Findings;
-            _clean = findings.Count == 0 ? read.Review : null;
-            foreach (var item in findings)
-            {
-                Add(item);
-            }
+        ReadAgain();
+    }
 
-            Move(Math.Max(0, _items.FindIndex(i => i.State is null)));
-            Linking = LinkAsync();
-            Sharing = ShowSharingAsync();
-        });
+    /// <summary>Reads the findings when the page opens, and when Back shows it again only if a pull request was reviewed again
+    /// meanwhile (change add-back-navigation, D4). The chosen finding and typed comments stay when the finding is still there.</summary>
+    public void ReadAgain() => Loading = LoadLatest("Reading findings …", () =>
+    {
+        var reviews = _pullRequests.Distinct().ToDictionary(p => p, _session.Workflow.SavedReview);
+        var stamps = string.Join('\n', reviews.Select(r => Stamp(r.Value)));
+        return stamps == _stamps ? null : new ReadFindings(stamps, _session.Workflow.Findings(_pullRequests), _pullRequests.Count == 1 ? reviews[_pullRequests[0]] : null);
+    }, read =>
+    {
+        if (read is null)
+        {
+            return;
+        }
+
+        _stamps = read.Stamps;
+        var chosen = Current;
+        var drafts = _drafts.Select(d => (Item: _items[d.Key], Text: d.Value)).ToList();
+        _items.Clear();
+        Items.Clear();
+        _decided.Clear();
+        _drafts.Clear();
+        _index = 0;
+        _clean = read.Findings.Count == 0 ? read.Review : null;
+        foreach (var item in read.Findings)
+        {
+            Add(item);
+        }
+
+        foreach (var (item, text) in drafts)
+        {
+            if (IndexOf(item) is >= 0 and var index)
+            {
+                _drafts[index] = text;
+            }
+        }
+
+        Move(chosen is not null && IndexOf(chosen) is >= 0 and var same ? same : Math.Max(0, _items.FindIndex(i => i.State is null)));
+        Linking = LinkAsync();
+        Sharing = ShowSharingAsync();
+    });
+
+    private sealed record ReadFindings(string Stamps, IReadOnlyList<QueueItem> Findings, ReviewResult? Review);
+
+    /// <summary>Another text when the pull request was reviewed or grouped again.</summary>
+    private static string Stamp(ReviewResult? review) => review is null ? "-"
+        : string.Create(CultureInfo.InvariantCulture, $"{review.SourceCommit} {review.RulesCommit} {review.CostUsd} {review.Seconds} {review.Runs?.Count} {review.Groups?.Count} ")
+            + string.Join(' ', review.Findings.Select(f => TriageMatch.KeyOf(review, f)));
+
+    /// <summary>The same finding after another review: rule and place, else the only finding of the rule in that file; -1 when it is gone.</summary>
+    private int IndexOf(QueueItem item)
+    {
+        bool SameFile(QueueItem i) => i.Review.PullRequest == item.Review.PullRequest && i.Finding.RuleId == item.Finding.RuleId && i.Finding.File == item.Finding.File;
+        var exact = _items.FindIndex(i => SameFile(i) && i.Finding.Line == item.Finding.Line);
+        return exact >= 0 || _items.Count(SameFile) != 1 ? exact : _items.FindIndex(SameFile);
     }
 
     /// <summary>Whether a model can be called; what starts a review is hidden without it (decision 87).</summary>
@@ -1377,9 +1424,11 @@ public sealed class FindingQueueViewModel : BusyViewModel
     public string PullRequest => Shown is not { } review ? ""
         : string.Create(CultureInfo.InvariantCulture, $"#{review.PullRequest} {review.Title} · {review.Author ?? "unknown author"} · {review.SourceRef.Replace("refs/heads/", "", StringComparison.Ordinal)}");
 
-    /// <summary>"critical · L3 · DEMO-003 Dispose disposable fields · observe".</summary>
-    public string Rule => Current is not { Finding: var f } ? ""
-        : $"{GymClassify.Name(f.Severity)} · {f.Level} · {f.RuleId} {f.RuleTitle} · {ProjectService.StatusName(f.Status)}";
+    /// <summary>"critical · L3 ·", before the link of the rule.</summary>
+    public string RuleBefore => Current is not { Finding: var f } ? "" : $"{GymClassify.Name(f.Severity)} · {f.Level} ·";
+
+    /// <summary>"Dispose disposable fields · observe", after it.</summary>
+    public string RuleAfter => Current is not { Finding: var f } ? "" : $"{f.RuleTitle} · {ProjectService.StatusName(f.Status)}";
 
     /// <summary>"src/Demo/OrderWorker.cs:11".</summary>
     public string Location => Current is not { Finding: var f } ? "" : f.File is null ? "(no file)"
@@ -1563,8 +1612,6 @@ public sealed class FindingQueueViewModel : BusyViewModel
     public RelayCommand OpenWikiCommand { get; }
 
     public RelayCommand RunAgainCommand { get; }
-
-    public RelayCommand ToDoCommand { get; }
 
     private void StartChange()
     {
@@ -1819,7 +1866,7 @@ public sealed class FindingQueueViewModel : BusyViewModel
 
     private void Refresh()
     {
-        foreach (var name in new[] { nameof(Current), nameof(IsDecided), nameof(IsDone), nameof(Position), nameof(PullRequest), nameof(Rule),
+        foreach (var name in new[] { nameof(Current), nameof(IsDecided), nameof(IsDone), nameof(Position), nameof(PullRequest), nameof(RuleBefore), nameof(RuleAfter),
             nameof(Location), nameof(RulesInReview), nameof(RuleGroups), nameof(OpenInAzureLabel), nameof(WikiLabel), nameof(WikiNote), nameof(FindingMessage), nameof(Fix), nameof(ObserveNote), nameof(Code),
             nameof(Selected), nameof(FindingMarkdown), nameof(CodeText), nameof(CodeFirstLine), nameof(CodeMarkedLine), nameof(CodeFile),
             nameof(HasCode), nameof(CodeNote), nameof(DecisionNote), nameof(IsChanging), nameof(CommentLabel), nameof(CommentHint), nameof(IsWithdrawing),

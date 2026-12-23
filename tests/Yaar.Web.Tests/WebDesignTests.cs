@@ -73,6 +73,91 @@ public sealed partial class WebDesignTests
         Assert.True(missing.Count == 0, "Not in docs/design/ui-guideline.md section 7: " + string.Join(", ", missing));
     }
 
+    /// <summary>Change add-reference-links, D7 stage 1: a page shows the id of a rule or the number of a pull request only with
+    /// <c>RuleLink</c> and <c>PullRequestLink</c>. Stage 2 looks at the rendered pages in the end-to-end tests.</summary>
+    [Fact]
+    public void Ids_of_rules_and_pull_requests_are_shown_by_the_link_components_only()
+    {
+        var allowed = Regex.Matches(File.ReadAllText(Path.Join(_root, "docs", "design", "ui-guideline.md")), "^- Plain reference `([^`]+)` – .+$", RegexOptions.Multiline)
+            .Select(m => m.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
+        var problems = Directory.EnumerateFiles(Path.Join(_web, "Components"), "*.razor", SearchOption.AllDirectories)
+            .Where(f => Path.GetFileName(f) is not ("RuleLink.razor" or "PullRequestLink.razor"))
+            .SelectMany(f => PlainIds(File.ReadAllText(f), allowed).Select(p => Path.GetRelativePath(_web, f) + ":" + p))
+            .ToList();
+
+        Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems));
+    }
+
+    [Theory]
+    [InlineData("""<td class="mono">@row.RuleId</td>""", 1)]
+    [InlineData("""<td>@($"#{pr.PullRequest}")</td>""", 1)]
+    [InlineData("""<span class="mono subtle">#@row.PullRequest.Id</span>""", 1)]
+    [InlineData("""<td>@(candidate.CoveredBy ?? "–")</td>""", 1)]
+    [InlineData("""<h1 data-plain="title">#@review.PullRequest</h1>""", 0)]
+    [InlineData("""<h1 data-plain="because">#@review.PullRequest</h1>""", 1)]
+    [InlineData("""<RuleLink RuleId="@row.RuleId" Text="@row.Label" />""", 0)]
+    [InlineData("""<button value="@($"release:{rule.RuleId}")">Release</button>""", 0)]
+    [InlineData("""<td>@(c.TrendOf(rule.RuleId) ?? "–")</td>""", 0)]
+    [InlineData("""<td>@row.PullRequest.Author</td>""", 0)]
+    [InlineData("""<td>@rule.Cost.ReviewedPullRequests</td>""", 0)]
+    [InlineData("""@foreach (var rule in rules.Where(r => r.RuleId != "")) { <p>text</p> }""", 0)]
+    public void The_check_of_the_links_finds_a_plain_id(string markup, int found) => Assert.Equal(found, PlainIds(markup, ["title"]).Count);
+
+    private static List<string> PlainIds(string razor, HashSet<string> allowed)
+    {
+        var end = razor.IndexOf("@code {", StringComparison.Ordinal);
+        var lines = (end < 0 ? razor : razor[..end]).Split('\n');
+        var problems = new List<string>();
+        for (var i = 0; i < lines.Length; i++)
+        {
+            var plain = Regex.Match(lines[i], "data-plain=\"([^\"]+)\"");
+            // What goes into a method (TrendOf(rule.RuleId)) is not shown.
+            if (ShownId().IsMatch(Regex.Replace(WithoutTags(lines[i]), @"\w+\([^()]*\)", "x")) && !(plain.Success && allowed.Contains(plain.Groups[1].Value)))
+            {
+                problems.Add(string.Create(CultureInfo.InvariantCulture, $"{i + 1}: {lines[i].Trim()}"));
+            }
+        }
+
+        return problems;
+    }
+
+    /// <summary>The line without its tags and their attributes; an attribute may hold quotes inside <c>@(…)</c>.</summary>
+    private static string WithoutTags(string line)
+    {
+        var text = new System.Text.StringBuilder();
+        var (inTag, quoted, depth) = (false, false, 0);
+        for (var i = 0; i < line.Length; i++)
+        {
+            if (!inTag)
+            {
+                inTag = line[i] == '<' && i + 1 < line.Length && (char.IsLetter(line[i + 1]) || line[i + 1] == '/');
+                text.Append(inTag ? ' ' : line[i]);
+            }
+            else if (line[i] == '"' && depth == 0)
+            {
+                quoted = !quoted;
+            }
+            else if (quoted && line[i] == '(' && (depth > 0 || line[i - 1] == '@'))
+            {
+                depth++;
+            }
+            else if (quoted && line[i] == ')' && depth > 0)
+            {
+                depth--;
+            }
+            else if (!quoted && line[i] == '>')
+            {
+                inTag = false;
+            }
+        }
+
+        return text.ToString();
+    }
+
+    /// <summary>An expression that writes an id: <c>@row.RuleId</c> or <c>@(…RuleId…)</c>, not the condition of a statement.</summary>
+    [GeneratedRegex(@"@(?!(?:if|else|foreach|for|while|switch|using)\b)(?:[\w.?!]*\b(?:RuleId|CoveredBy|PullRequest(?:\.Id)?)(?![\w.(])|\([^@]*\b(?:RuleId|CoveredBy|PullRequest(?:\.Id)?)(?![\w.(]))")]
+    private static partial Regex ShownId();
+
     [GeneratedRegex(@"#[0-9A-Fa-f]{3,8}\b(?![\w-])|\brgba?\(|\bhsla?\(")]
     private static partial Regex ColourLiteral();
 

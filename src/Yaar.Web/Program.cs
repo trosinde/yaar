@@ -61,6 +61,7 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<AccountService>();
 builder.Services.AddScoped<ProjectStore>();
 builder.Services.AddScoped<ReviewBoard>();
+builder.Services.AddScoped<RuleLinks>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<WorkspaceFactory>();
 builder.Services.AddSingleton<ReviewJobs>();

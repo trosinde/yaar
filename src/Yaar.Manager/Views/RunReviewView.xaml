@@ -36,8 +36,7 @@
         <DataGridTemplateColumn Header="PR" Width="76" SortMemberPath="PullRequest">
           <DataGridTemplateColumn.CellTemplate>
             <DataTemplate>
-              <Button Style="{StaticResource CellLink}" Content="{Binding PullRequest}" ToolTip="Open the findings of this pull request"
-                      Command="{Binding DataContext.OpenPullRequestCommand, ElementName=Root}" CommandParameter="{Binding}" />
+              <views:PullRequestLink PullRequest="{Binding PullRequest}" />
             </DataTemplate>
           </DataGridTemplateColumn.CellTemplate>
         </DataGridTemplateColumn>

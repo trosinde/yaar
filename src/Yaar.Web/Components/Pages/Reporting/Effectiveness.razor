@@ -49,7 +49,7 @@
                         {
                             <section class="card" aria-label="@($"From observe to released {rule.RuleId}")">
                                 <span class="hint">FROM OBSERVE TO RELEASED</span>
-                                <h2><span class="mono subtle">@rule.RuleId</span> @rule.Title</h2>
+                                <h2><RuleLink Project="Project" Rights="Rights" RuleId="@rule.RuleId" /> @rule.Title</h2>
                                 <p class="@(rule.Ready ? "state ok" : "state warn")">@rule.ReadinessText</p>
                                 @foreach (var check in rule.Readiness)
                                 {
@@ -78,7 +78,7 @@
                                         @foreach (var rule in r.Rules)
                                         {
                                             <tr>
-                                                <th scope="row"><span class="mono subtle">@rule.RuleId</span> @rule.Title</th>
+                                                <th scope="row"><RuleLink Project="Project" Rights="Rights" RuleId="@rule.RuleId" /> @rule.Title</th>
                                                 <td>@(rule.Status == Yaar.Core.RuleStatus.Released ? "released" : "observe")</td>
                                                 <td>@rule.Reviews</td>
                                                 <td>@(rule.Reviews == 0 ? "–" : ((double)rule.Applicable / rule.Reviews).ToString("P0", CultureInfo.InvariantCulture))</td>

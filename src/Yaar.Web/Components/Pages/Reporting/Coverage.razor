@@ -86,9 +86,9 @@
                                 @foreach (var row in r.WithoutReview)
                                 {
                                     <tr>
-                                        <td class="mono">@($"#{row.PullRequest}")</td>
+                                        <td><PullRequestLink Repository="_query.Repository" PullRequest="row.PullRequest" /></td>
                                         <td>@row.Title</td>
-                                        <td class="mono">@row.RuleId</td>
+                                        <td><RuleLink Project="Project" Rights="Rights" RuleId="@row.RuleId" /></td>
                                         <td><span class="@($"sev {row.Severity.ToString().ToLowerInvariant()}")"><i></i>@row.Severity.ToString().ToLowerInvariant()</span></td>
                                         <td class="mono">@row.Path</td>
                                         @if (r.Teams.Count > 0)

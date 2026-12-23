@@ -796,6 +796,19 @@ public sealed class ProjectWorkspace
         return ReportingService.Pulse(saved, released, now);
     }
 
+    /// <summary>The ids of the rules with the address of their wiki page, null without a wiki; null when the rules were not fetched yet
+    /// (change add-reference-links).</summary>
+    public IReadOnlyDictionary<string, string?>? RulePages()
+    {
+        if (!HasRules)
+        {
+            return null;
+        }
+
+        var loaded = RuleLoader.Load(RulesFolder);
+        return loaded.Rules.DistinctBy(r => r.Id, StringComparer.Ordinal).ToDictionary(r => r.Id, loaded.Config.Wiki.UrlOf, StringComparer.Ordinal);
+    }
+
     /// <summary>The rules with their next step (change add-web-gym).</summary>
     public RulesOverview Rules()
     {

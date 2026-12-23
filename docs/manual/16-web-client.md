@@ -302,6 +302,9 @@ project who is a reviewer in another has no Train there.
 
 ## Reporting
 
+The id of a rule and the number of a pull request are links on every page. A pull request opens its findings, one without a review opens
+on its host and shows **↗**. A rule opens in **Train**; reviewers, who have no Train, get its wiki page when the project has one.
+
 **Reporting** has the reports of the manager ([Reports](10-reports.md)) for the chosen project, from the same numbers as
 `yaar report`. Everybody with a role in the project reads them; reading costs nothing, because the reports count the
 saved reviews only. A project with several code repositories shows one at a time (**Repository**).
