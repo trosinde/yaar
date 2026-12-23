@@ -109,7 +109,10 @@
           <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Overview" Margin="0,0,12,0"
                   Command="{Binding DataContext.CloseCurrentCommand, ElementName=Root}"
                   ToolTip="Back to the last measurement of every rule; a running measurement goes on and stays in the list on the left" />
-          <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding Title}" />
+          <StackPanel Orientation="Horizontal">
+            <views:RuleLink RuleId="{Binding RuleId}" FontSize="16" FontWeight="SemiBold" />
+            <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding Title}" VerticalAlignment="Center" Margin="0" />
+          </StackPanel>
         </DockPanel>
         <TextBlock Style="{StaticResource Subtle}" Text="{Binding Plan}" Margin="0,2,0,4" />
         <StackPanel Orientation="Horizontal" Margin="0,0,0,10">

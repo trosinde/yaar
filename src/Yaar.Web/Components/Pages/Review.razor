@@ -73,7 +73,7 @@
                                             {
                                                 <td><input type="checkbox" name="pick" value="@($"{row.Index}:{row.PullRequest.Id}")" checked="@_picked.Contains($"{row.Index}:{row.PullRequest.Id}")" aria-label="@($"Select {row.PullRequest.Id}")" class="check-box" /></td>
                                             }
-                                            <th scope="row"><span class="mono subtle">#@row.PullRequest.Id</span> @row.PullRequest.Title<div class="hint mono">@row.PullRequest.SourceRef.Replace("refs/heads/", "", StringComparison.Ordinal)</div></th>
+                                            <th scope="row"><PullRequestLink Repository="row.Index" PullRequest="row.PullRequest.Id" Reviewed="row.Review is not null" Address="@row.Repository" /> @row.PullRequest.Title<div class="hint mono">@row.PullRequest.SourceRef.Replace("refs/heads/", "", StringComparison.Ordinal)</div></th>
                                             <td>@row.PullRequest.Author</td>
                                             <td>
                                                 @if (row.Active)

@@ -1,0 +1,34 @@
+@* The id of a rule (change add-reference-links, D3): the only way a page shows one. A rule that is gone, or that the person has no page
+   for, is text. *@
+@inject RuleLinks Links
+@if (string.IsNullOrEmpty(RuleId))
+{
+    <text>–</text>
+}
+else if (_target.Href is { } href)
+{
+    <a class="mono" href="@href" title="@_target.ToolTip" data-reference="rule">@(Text ?? RuleId)@(href.StartsWith('/') ? "" : " ↗")</a>
+}
+else
+{
+    <span class="mono" title="@(_target.ToolTip.Length > 0 ? _target.ToolTip : null)" data-reference="none">@(Text ?? RuleId)</span>
+}
+
+@code {
+    private (string? Href, string ToolTip) _target = (null, "");
+
+    [Parameter, EditorRequired]
+    public WebProject Project { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public Permissions Rights { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public string? RuleId { get; set; }
+
+    /// <summary>Shown instead of the id alone, such as "DEMO-001 · observe".</summary>
+    [Parameter]
+    public string? Text { get; set; }
+
+    protected override void OnParametersSet() => _target = string.IsNullOrEmpty(RuleId) ? (null, "") : Links.Of(Project, Rights, RuleId);
+}

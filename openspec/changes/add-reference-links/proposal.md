@@ -10,7 +10,7 @@ for it on another page (owner, 2026-12-22, with a photo of "Last run"). Some tab
 
 - Every pull request number and every rule id in the manager and in YAAR Web is a link, on every page, with the same target:
   - rule id → the rule in Train,
-  - pull request number → its findings in YAAR; without findings → the pull request in the browser, marked with ↗.
+  - pull request number → its findings in YAAR; without a review → the pull request in the browser, marked with ↗.
 - Two controls, `RuleLink` and `PullRequestLink`, in the manager and in YAAR Web. No page builds such a link itself.
 - A fixed check in the pipeline: a pull request that shows an id without a link fails the build. It reads the source of every screen and the
   rendered pages.

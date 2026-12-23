@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
+using System.Windows.Threading;
 using Yaar.Application;
 using Yaar.Manager.Core;
 using Yaar.Manager.Views;
@@ -14,7 +15,7 @@ namespace Yaar.Screenshots;
 /// <see cref="NavigationMap"/>, so a new page is checked without a change here. <c>views:Reference.Plain</c> marks what is text on purpose.</summary>
 internal static partial class LinkCheck
 {
-    public static async Task RunAsync(MainViewModel vm, FrameworkElement host, string rules, Func<Task> settle)
+    public static async Task RunAsync(MainViewModel vm, FrameworkElement host, string rules)
     {
         var ids = ProjectService.Overview(rules, activeOnly: false).Rows.Select(r => r.Id).ToHashSet(StringComparer.Ordinal);
         var problems = new List<string>();
@@ -30,11 +31,11 @@ internal static partial class LinkCheck
                     await busy.Loading;
                 }
 
-                await settle();
+                await SettleAsync();
                 await vm.References.Reading;
             }
 
-            await settle();
+            await SettleAsync();
             var found = new Found();
             Look(host, ids, found);
             links[name] = (found.Rules, found.PullRequests);
@@ -108,6 +109,16 @@ internal static partial class LinkCheck
             }
 
             throw new InvalidOperationException($"{problems.Count} ids are not links; use RuleLink or PullRequestLink (ui-guideline section 6).");
+        }
+    }
+
+    /// <summary>Shorter than for a picture: nothing has to be sharp, only there.</summary>
+    private static async Task SettleAsync()
+    {
+        for (var i = 0; i < 3; i++)
+        {
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            await Task.Delay(40);
         }
     }
 

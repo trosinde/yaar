@@ -269,7 +269,7 @@ public sealed class MeasurementViewModel : ObservableObject, IDisposable
 
     private void Start(GymMeasurement measurement)
     {
-        Title = $"{measurement.Rule.Id} {measurement.Rule.Title}";
+        Title = measurement.Rule.Title;
         Plan = string.Create(CultureInfo.InvariantCulture,
             $"{measurement.Cases.Count} cases · {measurement.Request.Runs} runs · {measurement.Models.Count} models = up to {measurement.Total} calls · cheapest first");
         Cases.Clear();

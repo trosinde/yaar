@@ -114,7 +114,7 @@ public static class Program
 
         if (links)
         {
-            await LinkCheck.RunAsync(vm, host, fx.Rules, SettleAsync);
+            await LinkCheck.RunAsync(vm, host, fx.Rules);
             window.Close();
             return;
         }

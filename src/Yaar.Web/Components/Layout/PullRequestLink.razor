@@ -1,0 +1,38 @@
+@* The number of a pull request (change add-reference-links, D3): the only way a page shows one. It leads to the review; without a
+   review to the pull request on its host, marked with ↗. *@
+<a class="mono" href="@_href" title="@_toolTip" data-reference="pull-request">#@_number@(Reviewed ? "" : " ↗")</a>
+
+@code {
+    private string _href = "";
+    private string _toolTip = "";
+    private string _number = "";
+
+    /// <summary>Index of the code repository in the project, as in the address of the findings.</summary>
+    [Parameter, EditorRequired]
+    public int Repository { get; set; }
+
+    [Parameter, EditorRequired]
+    public int PullRequest { get; set; }
+
+    /// <summary>False leads to <see cref="Address"/>.</summary>
+    [Parameter]
+    public bool Reviewed { get; set; } = true;
+
+    /// <summary>Address of the code repository, for a pull request without a review.</summary>
+    [Parameter]
+    public string? Address { get; set; }
+
+    /// <summary>Another project than the chosen one: the link chooses it first.</summary>
+    [Parameter]
+    public string? OtherProject { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        _number = PullRequest.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var findings = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"/review/findings?repo={Repository}&pr={PullRequest}");
+        _href = !Reviewed && Address is not null ? ReviewWorkflow.UrlOf(Address, PullRequest)
+            : OtherProject is null ? findings
+            : $"/project/select?name={Uri.EscapeDataString(OtherProject)}&back={Uri.EscapeDataString(findings)}";
+        _toolTip = (Reviewed ? "Findings of #" : "Not reviewed: open on its host #") + _number;
+    }
+}

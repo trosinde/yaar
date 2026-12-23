@@ -43,7 +43,7 @@
                         @foreach (var (index, review, decided) in _saved)
                         {
                             <tr>
-                                <th scope="row"><span class="mono subtle">#@review.PullRequest</span> @review.Title<div class="hint">@review.Author</div></th>
+                                <th scope="row"><PullRequestLink Repository="index" PullRequest="review.PullRequest" /> @review.Title<div class="hint">@review.Author</div></th>
                                 <td>@review.Saved.ToLocalTime().ToString("dd.MM. HH:mm", System.Globalization.CultureInfo.InvariantCulture)</td>
                                 <td><Severities Critical="review.Critical" Major="review.Major" Minor="review.Minor" />@if (review.Errors.Count > 0) { <span class="state bad">@review.Errors.Count error(s)</span> }</td>
                                 <td class="mono">@decided / @(review.Critical + review.Major + review.Minor)</td>

@@ -25,7 +25,8 @@ Already linked in the manager: Open pull requests, Run review, Rules, "Last meas
 ## Decisions
 
 - **D1 One target per kind, everywhere.** Rule id → rule detail in Train (`OpenRule`). Pull request number → its findings (`OpenQueue`) when the
-  saved review has findings, else `Workflow.Url` in the browser. A link that leaves YAAR ends in ↗, so nobody is surprised by the browser. The
+  pull request has a saved review, else `Workflow.Url` in the browser. A review that found nothing opens in YAAR too: a missed problem is reported there
+  (decision 136; corrected while building, decision 138). A link that leaves YAAR ends in ↗, so nobody is surprised by the browser. The
   tooltip names the target: "Findings of #42", "Open #42 in Azure DevOps", "Open rule DEMO-001".
 - **D2 Number or id is the link, not the row.** A click on the row keeps its meaning (choose, tick). The title stays text: it often holds
   numbers of work items that look like pull requests.
@@ -48,6 +49,8 @@ Already linked in the manager: Open pull requests, Run review, Rules, "Last meas
 - **D8 Exceptions are written down, not guessed.** Plain on purpose: the title of the page about this very rule or pull request, a choice (check box,
   drop-down, the list of findings, where a click chooses), names of jobs and progress texts, messages. Each stands in a list in
   `docs/design/ui-guideline.md` section 6 with its reason; the tests read that list. An entry that is not used any more fails.
+- **D10 Lines YAAR wrote itself** – the notes and the panel title of "Last run", "Also violates …", rule changes of the quality report – hold ids in the
+  middle. `ReferenceTextBlock` turns the ids it knows into links; a number that is no reviewed pull request stays text.
 - **D9 Guideline.** Section 6 gets the row "Reference": every id of a rule or a pull request is a `RuleLink` or `PullRequestLink`. So whoever builds the next
   screen reads it before the test says it.
 
@@ -59,6 +62,6 @@ Already linked in the manager: Open pull requests, Run review, Rules, "Last meas
 
 ## Risks
 
-- Stage 2 makes the Windows job longer; it reuses the fixture of the screenshots and writes no pictures. Limit: 2 minutes, else its own job.
+- Stage 2 makes the Windows job longer; it reuses the fixture of the screenshots and writes no pictures.
 - The accent colour appears more often. In tables `CellLink` already has it; if "Last run" gets too loud, the headers take the link colour only
   under the mouse. Owner decides on the picture.

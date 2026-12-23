@@ -2,6 +2,7 @@
 @attribute [Authorize]
 @inherits WebPage
 @inject ReviewJobs Queue
+@inject ReviewBoard Board
 @* Jobs that run in the container, also when the browser is closed. The page reloads itself while one runs. *@
 
 <Shell Area="review" Title="Jobs">
@@ -22,7 +23,12 @@
                         @foreach (var job in _jobs)
                         {
                             <tr>
-                                <th scope="row">@(job.Kind != "review" ? job.Title : $"Review #{job.PullRequest} {job.Title}")<div class="hint">@job.Project · @job.Queued.ToLocalTime().ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture)</div></th>
+                                <th scope="row">
+                                    @if (job.Kind == "review" && Visible.FirstOrDefault(p => p.Id == job.ProjectId) is { } project)
+                                    {
+                                        <text>Review <PullRequestLink Repository="Board.IndexOf(project, job.Repository)" PullRequest="job.PullRequest" Reviewed="@(job.State == "done")" Address="@job.Repository" OtherProject="@(project.Id == Project?.Id ? null : project.Name)" /> </text>
+                                    }
+                                    @job.Title<div class="hint">@job.Project · @job.Queued.ToLocalTime().ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture)</div></th>
                                 <td>@(job.Trigger switch { ReviewTrigger.Schedule => "schedule", ReviewTrigger.Webhook => "webhook", _ => job.StartedBy })</td>
                                 <td><span class="state @(job.State switch { "done" => "ok", "failed" => "bad", "running" => "warn", _ => "off" })" data-testid="job-state">@job.State</span></td>
                                 <td>@job.Step@if (job.Error is not null) { <div class="hint">@job.Error</div> }</td>

@@ -168,7 +168,7 @@
                                 {
                                     <tr>
                                         <td><input type="checkbox" name="key" value="@row.Key" checked="@row.ChosenAtFirst" disabled="@(!row.CanChoose)" aria-label="@($"PR {row.PullRequest}")" /></td>
-                                        <td>@(row.PullRequest > 0 ? $"PR {row.PullRequest} · {row.Title}" : "–")</td>
+                                        <td data-plain="choice">@(row.PullRequest > 0 ? $"PR {row.PullRequest} · {row.Title}" : "–")</td>
                                         <td>@row.StateText</td>
                                         <td>@(row.Blocked ?? $"{row.Findings} findings · {Short(row.SourceCommit)} · {row.Saved.ToLocalTime():yyyy-MM-dd HH:mm}")</td>
                                         <td>@(row.LocalSaved is { } here ? here.ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) : "–")</td>
