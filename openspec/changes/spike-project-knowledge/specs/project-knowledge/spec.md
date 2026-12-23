@@ -119,14 +119,14 @@ unchecked and SHALL NOT change the numbers of hits.
 
 ### Requirement: A large pull request is measured too
 
-The spike SHALL NOT leave out a pull request because its change is too large for one call. It SHALL then review the parts of the change in which
-terms of the knowledge occur, with the entries that pointed at them, and without knowledge the same parts. It SHALL mark such pull requests and
-give their numbers also apart.
+The spike SHALL NOT leave out a pull request because its change is too large for one call. It SHALL review every pull request the same way: the
+parts of the change in which key words of an entry occur, with the heads of the entries that pointed at them, the full entry read on demand; and
+without knowledge the same parts.
 
 #### Scenario: Change above the limit
 
 - **WHEN** the change of a pull request is above the limit and a term of an entry occurs in one of its hunks
-- **THEN** that hunk is reviewed with this entry in full, and the pull request is not counted as skipped
+- **THEN** that hunk is reviewed with the head of this entry, and the pull request is not counted as skipped
 
 #### Scenario: Entry that never comes up
 

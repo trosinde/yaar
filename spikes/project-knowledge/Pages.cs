@@ -157,7 +157,7 @@ internal static class OverviewPage
             foreach (var pr in only)
             {
                 var with = pr.Findings.Where(f => pr.Runs is { Count: > 0 } runs && f.Run == runs[^1]).ToList();
-                html.Append(c, $"<tr><td><a href=\"review/{pr.Id}.html\">{pr.Id} · {Page.E(pr.Title)}</a>{(pr.Focused ? " <span class=\"soft small\">large</span>" : "")}{(pr.Other ? " <span class=\"soft small\">other period</span>" : "")}</td><td>{pr.Closed:yyyy-MM-dd}</td><td class=\"n\">{pr.Findings.Count(f => f.Run == Runs.None)}</td><td class=\"n\">{with.Count}</td><td class=\"n\">{with.Count(f => f.Sources.Count > 0)}</td><td>{Page.E(string.Join(", ", with.SelectMany(f => f.Sources.Select(x => x.Id)).Distinct().Order(StringComparer.Ordinal)))}</td></tr>\n");
+                html.Append(c, $"<tr><td><a href=\"review/{pr.Id}.html\">{pr.Id} · {Page.E(pr.Title)}</a>{(pr.Other ? " <span class=\"soft small\">other period</span>" : "")}</td><td>{pr.Closed:yyyy-MM-dd}</td><td class=\"n\">{pr.Findings.Count(f => f.Run == Runs.None)}</td><td class=\"n\">{with.Count}</td><td class=\"n\">{with.Count(f => f.Sources.Count > 0)}</td><td>{Page.E(string.Join(", ", with.SelectMany(f => f.Sources.Select(x => x.Id)).Distinct().Order(StringComparer.Ordinal)))}</td></tr>\n");
             }
 
             html.Append("</tbody></table></div>\n");
@@ -178,16 +178,13 @@ internal static class OverviewPage
                 string Hits(string run) => !(pr.Runs ?? []).Contains(run) ? "-" : pr.Findings.Count(f => f.Run == run && f.Pot == "hit").ToString(c);
                 var entries = pr.Places.Select(p => p.Entry).Concat(changes.Select(x => x.Entry)).OfType<string>().Distinct().Order(StringComparer.Ordinal);
                 var last = (pr.Runs ?? []).LastOrDefault(x => !Runs.IsRework(x));
-                html.Append(c, $"<tr><td><a href=\"review/{pr.Id}.html\">{pr.Id} · {Page.E(pr.Title)}</a>{(pr.Focused ? " <span class=\"soft small\">large</span>" : "")}</td><td>{pr.Closed:yyyy-MM-dd}</td><td>{Page.E(string.Join(", ", entries))}</td><td class=\"n\">{pr.Places.Count(p => p.Target) + changes.Count(x => x.Target)}</td><td class=\"n\">{Hits(Runs.None)}</td><td class=\"n\">{Hits(Runs.All)}</td><td class=\"n\">{Hits(Runs.Before)}</td>{(more ? string.Create(c, $"<td class=\"n\">{Hits(Runs.AllRework)}</td><td class=\"n\">{Hits(Runs.BeforeRework)}</td>") : "")}<td class=\"n\">{(last is null ? "-" : pr.Findings.Count(f => f.Run == last && f.Pot == "unchecked").ToString(c))}</td></tr>\n");
+                html.Append(c, $"<tr><td><a href=\"review/{pr.Id}.html\">{pr.Id} · {Page.E(pr.Title)}</a></td><td>{pr.Closed:yyyy-MM-dd}</td><td>{Page.E(string.Join(", ", entries))}</td><td class=\"n\">{pr.Places.Count(p => p.Target) + changes.Count(x => x.Target)}</td><td class=\"n\">{Hits(Runs.None)}</td><td class=\"n\">{Hits(Runs.All)}</td><td class=\"n\">{Hits(Runs.Before)}</td>{(more ? string.Create(c, $"<td class=\"n\">{Hits(Runs.AllRework)}</td><td class=\"n\">{Hits(Runs.BeforeRework)}</td>") : "")}<td class=\"n\">{(last is null ? "-" : pr.Findings.Count(f => f.Run == last && f.Pot == "unchecked").ToString(c))}</td></tr>\n");
             }
 
             html.Append("</tbody></table></div>\n");
         }
 
-        if (r.PullRequests.Any(p => p.Focused))
-        {
-            html.Append("<p class=\"soft small\">large: the change was too big for one call. It was reviewed only where terms of the knowledge occur in the changed code; the run without knowledge saw the same parts.</p>\n");
-        }
+        html.Append("<p class=\"soft small\">How a change is reviewed: the program goes through the changed code and looks where key words of a decision occur. Only these parts are reviewed, with the heads of these decisions; the run without knowledge sees the same parts.</p>\n");
 
         return Page.Render("Capture and Replay", html.ToString());
 
@@ -278,7 +275,7 @@ internal static class ReviewPage
 
         if (pr.Focused)
         {
-            html.Append("<p class=\"soft\">This change was too large for one call: the review saw only the parts in which terms of the knowledge occur.</p>\n");
+            html.Append("<p class=\"soft\">The review saw only the parts of this change in which key words of a decision occur.</p>\n");
         }
 
         var files = Diffs.Parse(diff ?? "");

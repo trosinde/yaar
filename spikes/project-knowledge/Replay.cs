@@ -27,12 +27,12 @@ internal sealed record ReviewedChange(string Diff, IReadTool ReadFile)
 /// <summary>Hunks of a change that go into one call, and the entries whose terms occur in them.</summary>
 internal sealed record FocusedPart(string Text, IReadOnlyList<Entry> Entries);
 
-/// <summary>For a change that is too large to review in one call: starts from the knowledge instead of the change. Without a model it looks
-/// where the terms of an entry occur in the changed code; only these hunks are reviewed, each with the entries that pointed at it. So the cost
-/// follows the knowledge that fits, not the size of the pull request.</summary>
+/// <summary>The one way a change is reviewed, whatever its size, like skills are used: the program goes through the changed code without a model
+/// and looks where the key words (terms) of a decision occur. Only these hunks are reviewed, each with the heads of the decisions that pointed at
+/// it; the model opens a decision when its situation fits. So the cost follows the knowledge that fits, not the size of the pull request.</summary>
 internal static class Focus
 {
-    private const int EntriesPerPart = 12;
+    private const int EntriesPerPart = 20;
 
     public static bool Occurs(string term, string text) => term.Length >= 3
         && Regex.IsMatch(text, @"(?<![A-Za-z0-9_])" + Regex.Escape(term) + @"(?![A-Za-z0-9_])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
@@ -102,9 +102,7 @@ internal static class Focus
 
 internal interface IReplay
 {
-    ReplayRun Run(int pullRequest, string run, ReviewedChange change, IReadOnlyList<Entry> knowledge);
-
-    /// <summary>Reviews only the parts of <see cref="Focus"/>, one call per part.</summary>
+    /// <summary>Reviews the parts of <see cref="Focus"/>, one call per part.</summary>
     ReplayRun RunFocused(int pullRequest, string run, ReviewedChange change, IReadOnlyList<FocusedPart> parts, int offered, int cut);
 }
 
@@ -124,13 +122,6 @@ internal sealed class Replayer(IAsk model, string modelId) : IReplay
         The change shows every line with its number in the new file. read_file reads more of a file of the project. Read only what you need.
         """;
 
-    private const string KnowledgeText = """
-
-        The project knowledge below was captured from earlier reviews. You see the heads only; read_knowledge returns an entry in full. Read an entry when its
-        situation fits the change, and check in the code that it really does. Knowledge that does not fit is ignored. Report other concerns too. When two
-        entries that contradict each other both fit, make one finding that offers both ways as alternatives and asks for neither.
-        """;
-
     private const string AnswerText = """
 
         Answer with one JSON object. "line" is a line number of the new file. "fix" says what to do in this project, concretely. "entries" are the ids of the
@@ -138,56 +129,45 @@ internal sealed class Replayer(IAsk model, string modelId) : IReplay
         {"findings":[{"file":"","line":1,"message":"","fix":"","entries":[]}]}
         """;
 
-    public ReplayRun Run(int pullRequest, string run, ReviewedChange change, IReadOnlyList<Entry> knowledge)
-    {
-        var valid = KnowledgeStore.Valid(knowledge);
-        var reads = new LimitedReads(MaxReads);
-        var knowledgeTool = new ReadKnowledgeTool(valid);
-        List<IReadTool> tools = [reads.Wrap(change.ReadFile)];
-        var user = new StringBuilder();
-        if (valid.Count > 0)
-        {
-            tools.Add(reads.Wrap(knowledgeTool));
-            user.Append("<project_knowledge>\n").Append(string.Concat(valid.Select(e => KnowledgeStore.Head(e) + "\n"))).Append("</project_knowledge>\n\n");
-        }
-
-        user.Append("<change>\n").Append(Diffs.Numbered(change.Diff)).Append("</change>\n");
-        var answer = model.Ask("replay-" + run, pullRequest, SystemText + (valid.Count > 0 ? KnowledgeText : "") + AnswerText, user.ToString(), tools);
-        return new ReplayRun(pullRequest, run, modelId, valid.Count, knowledgeTool.Read, Findings(answer, valid, 0), answer.InputTokens, answer.OutputTokens, answer.Usd, answer.Seconds);
-    }
-
     private const string PartsText = """
 
-        The change is too large to show whole: you see only the parts in which terms of the project knowledge occur.
+        You do not see the whole change: the program went through it and shows you the parts in which key words of the project knowledge occur.
         """;
 
     private const string EntriesText = """
 
-        The entries of the project knowledge below were captured from earlier reviews and may apply to these parts, or not: a term alone proves nothing.
-        For each entry check in the code whether its situation is really given, and report a finding only if it is. Report other concerns too. When two
-        entries that contradict each other both fit, make one finding that offers both ways as alternatives and asks for neither.
+        The decisions of the project listed below were captured from earlier reviews. Their key words occur in these parts, so they may apply here, or
+        not: a key word alone proves nothing. You see their heads only; read_knowledge returns a decision in full. When the situation of a head fits the
+        code, read the decision, check in the code that it really applies, and report a finding only then. Report other concerns too. When two
+        decisions that contradict each other both fit, make one finding that offers both ways as alternatives and asks for neither.
         """;
 
     public ReplayRun RunFocused(int pullRequest, string run, ReviewedChange change, IReadOnlyList<FocusedPart> parts, int offered, int cut)
     {
         var findings = new List<ReplayFinding>();
         var answers = new List<Answer>();
+        var read = new List<string>();
         foreach (var part in parts)
         {
             var user = new StringBuilder();
+            var reads = new LimitedReads(MaxReads);
+            var knowledge = new ReadKnowledgeTool(part.Entries);
+            List<IReadTool> tools = [reads.Wrap(change.ReadFile)];
             if (part.Entries.Count > 0)
             {
-                user.Append("<project_knowledge>\n").Append(string.Concat(part.Entries.Select(e => KnowledgeStore.Head(e) + "\n" + KnowledgeStore.Markdown(e) + "\n"))).Append("</project_knowledge>\n\n");
+                // Like skills: the head says when a decision applies, the body is read only when it does.
+                tools.Add(reads.Wrap(knowledge));
+                user.Append("<project_knowledge>\n").Append(string.Concat(part.Entries.Select(e => KnowledgeStore.Head(e) + "\n"))).Append("</project_knowledge>\n\n");
             }
 
             user.Append("<change>\n").Append(part.Text).Append("</change>\n");
-            var answer = model.Ask("replay-" + run, pullRequest, SystemText + PartsText + (part.Entries.Count > 0 ? EntriesText : "") + AnswerText, user.ToString(),
-                [new LimitedReads(MaxReads).Wrap(change.ReadFile)]);
+            var answer = model.Ask("replay-" + run, pullRequest, SystemText + PartsText + (part.Entries.Count > 0 ? EntriesText : "") + AnswerText, user.ToString(), tools);
+            read.AddRange(knowledge.Read);
             answers.Add(answer);
             findings.AddRange(Findings(answer, part.Entries, findings.Count));
         }
 
-        return new ReplayRun(pullRequest, run, modelId, offered, [.. parts.SelectMany(p => p.Entries).Select(e => e.Id).Distinct()], findings,
+        return new ReplayRun(pullRequest, run, modelId, offered, [.. read.Distinct()], findings,
             answers.Sum(a => a.InputTokens), answers.Sum(a => a.OutputTokens), answers.Any(a => a.Usd is null) ? null : answers.Sum(a => a.Usd!.Value),
             answers.Sum(a => a.Seconds), Focused: true, Parts: parts.Count, CutParts: cut);
     }

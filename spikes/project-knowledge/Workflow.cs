@@ -136,7 +136,8 @@ internal sealed class Workflow(DataFolder folder, Action<string> print)
         IReadOnlyList<Entry> Knowledge(string run, CollectedPullRequest pr) => run == Runs.None ? []
             : KnowledgeStore.Valid(store.AsOf(Runs.FromBefore(run) ? pr.Closed : null, Runs.IsRework(run)));
         // The knowledge of a run may have grown since; then it is run again. A skipped one is looked at again, without a call.
-        bool Done(CollectedPullRequest pr, string run) => stored.GetValueOrDefault((pr.Id, run)) is { Skipped: null } old && old.Offered == Knowledge(run, pr).Count;
+        // A run of the first version, which loaded the whole change, is done again the one way there is now.
+        bool Done(CollectedPullRequest pr, string run) => stored.GetValueOrDefault((pr.Id, run)) is { Skipped: null, Focused: true } old && old.Offered == Knowledge(run, pr).Count;
         // Only pull requests closed in the period asked for; the knowledge is not cut by it.
         var open = folder.PullRequests().Where(p => p.Other == other && (compared.Contains(p.Id) || (unreviewed && p.SourceCommit.Length > 0 && p.TargetCommit.Length > 0)))
             .Where(p => (from is null || p.Closed >= from) && (to is null || p.Closed <= to) && Wanted(p).Any(r => !Done(p, r))).ToList();
@@ -144,14 +145,9 @@ internal sealed class Workflow(DataFolder folder, Action<string> print)
         Funnel(other, from, to, compared);
         if (estimate)
         {
-            var tokens = next.Select(p => Change(source, p, exclude).Tokens).ToList();
-            var heads = KnowledgeStore.Valid(store.AsOf(null, rework)).Sum(e => KnowledgeStore.Head(e).Length) / 4;
             var plain = next.Count(p => !compared.Contains(p.Id));
-            var all = next.Zip(tokens).ToList();
-            long Runs_(CollectedPullRequest p) => Wanted(p).Count(r => !Done(p, r));
-            // A large one is reviewed only where terms of the knowledge occur, at most up to the limit per run.
-            long Large(CollectedPullRequest p) => Focus.Select(Change(source, p, exclude).Diff, Knowledge(Widest(p), p), [], maxTokens).Parts.Sum(x => x.Text.Length / 4);
-            print(string.Create(C, $"{open.Count} pull requests to replay, {next.Count} in this step: {next.Count - plain} with a decision of the trusted people to compare with, {plain} without (output only). {all.Count(t => t.Second > maxTokens)} of them are large: these are reviewed only where terms of the knowledge occur. About {all.Sum(t => (t.Second <= maxTokens ? t.Second + heads : Large(t.First)) * Runs_(t.First)):N0} input tokens for the changes and the knowledge; what the model reads on top (files, entries) comes in addition, often several times as much. No model was called."));
+            long Parts(CollectedPullRequest p) => Focus.Select(Change(source, p, exclude).Diff, Knowledge(Widest(p), p), [], maxTokens).Parts.Sum(x => x.Text.Length / 4 + 300L);
+            print(string.Create(C, $"{open.Count} pull requests to replay, {next.Count} in this step: {next.Count - plain} with a decision of the trusted people to compare with, {plain} without (output only). About {next.Sum(p => Parts(p) * Wanted(p).Count(r => !Done(p, r))):N0} input tokens for the parts of the changes in which key words of a decision occur, with the heads of these decisions; what the model reads on top (files, decisions in full) comes in addition, often several times as much. No model was called."));
             return;
         }
 
@@ -166,7 +162,7 @@ internal sealed class Workflow(DataFolder folder, Action<string> print)
                     folder.AddReplay(new ReplayRun(pr.Id, run, model, 0, [], [], 0, 0, 0m, 0, Skipped: reason));
                 }
 
-                return string.Create(C, $"skipped, {reason} ({change.Tokens:N0} tokens)");
+                return "skipped, " + reason;
             }
 
             folder.SaveDiff(pr.Id, change.Diff);
@@ -181,12 +177,7 @@ internal sealed class Workflow(DataFolder folder, Action<string> print)
                     : Runs.IsRework(run) && Knowledge(Runs.BaseOf(run), pr).Select(e => e.Id).SequenceEqual(knowledge.Select(e => e.Id)) ? Runs.BaseOf(run) : null;
                 ReplayRun Review()
                 {
-                    if (change.Tokens <= maxTokens)
-                    {
-                        return replay!.Run(pr.Id, run, change, knowledge);
-                    }
-
-                    // Too large for one call: only where terms of the knowledge occur. The run without knowledge sees the hunks all the knowledge points at.
+                    // One way for every size: only where key words of a decision occur. The run without knowledge sees the same parts.
                     var (parts, cut) = Focus.Select(change.Diff, run == Runs.None ? Knowledge(Widest(pr), pr) : knowledge, knowledge, maxTokens);
                     return replay!.RunFocused(pr.Id, run, change, parts, knowledge.Count, cut);
                 }
@@ -203,7 +194,7 @@ internal sealed class Workflow(DataFolder folder, Action<string> print)
                 text.Add(string.Create(C, $"{run} {result.Findings.Count}"));
             }
 
-            return (change.Tokens > maxTokens ? string.Create(C, $"large ({change.Tokens:N0} tokens), reviewed where terms of the knowledge occur; ") : "") + "findings: " + string.Join(", ", text);
+            return "findings: " + string.Join(", ", text);
         });
         Rest("replay", open.Count - finished, "pull requests");
         print("Next: score, then report.");

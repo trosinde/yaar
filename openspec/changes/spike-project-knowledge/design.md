@@ -111,7 +111,7 @@ The files `knowledge/K-0001.md` (front matter `id`, `title`, `when`, `terms`, `s
 ### D6 Replay: three runs per pull request
 
 The state reviewed is the one the reviewers saw: the commit before the first collected comment, against the merge base with the target.
-A pull request without such a commit is skipped and counted; one with a diff above `--max-diff-tokens` (default 60 000) is reviewed as D14 says.
+A pull request without such a commit is skipped and counted. How the change is reviewed is said in D14, which replaces the prompt and the tools described below.
 
 | Run | Knowledge | Says |
 |---|---|---|
@@ -259,28 +259,32 @@ to it and repeats nothing.
   manual and tests for something unproven. What he wanted from it – no new clone – the spike has, because it reads through `Yaar.Application`.
   The parts are cut so that `add-project-knowledge` can move them.
 
-### D14 A large pull request is reviewed from the knowledge, not skipped
+### D14 One way to review, like skills: key words choose the decisions
 
 First run of the owner (23.12.2026): 40 of 68 pull requests were above `--max-diff-tokens` and skipped – and the large ones are where most of the
-architecture feedback is. Nobody can load such a change whole. So for a change above the limit the replay starts from the knowledge:
+architecture feedback is. Nobody can load such a change whole. A first answer reviewed small changes whole and large ones from the knowledge; the
+owner did not want two cases. So there is one way for every pull request, the way skills are used:
 
-- Without a model, the program looks in which hunks of the change a term of an entry occurs (`terms`, which capture writes for every entry
-  since the first run; whole word, upper or lower case, at least three letters; also in the path). Removed lines do not count.
-- A term that stands in more than a fifth of the hunks of this change (and in more than five) points nowhere – "Allowed", a namespace every
-  file imports: alone it selects nothing, a second term of the same entry has to stand in the same hunk (seen in the entries of the first run).
-- Only these hunks are reviewed, in parts of about 12 000 tokens, one call per part. Each part gets the full text of the entries that pointed
-  at it, at most 12, and the question whether their situation is really given there: a term alone proves nothing. `read_file` stays.
-- The run without knowledge sees the hunks all the knowledge points at, and no entry: the same code, so the comparison holds.
-- When even these hunks are above the limit, those most entries point at come first; the rest is counted.
-- Pull requests that were skipped as too large are picked up by the next `replay` by themselves. Runs of small pull requests stay as they are.
-- The report marks these pull requests "large" and gives their numbers also apart.
+- Without a model, the program goes through the changed code and looks in which hunks a key word of a decision occurs (`terms`, which capture
+  writes for every entry since the first run; whole word, upper or lower case, at least three letters; also in the path). Removed lines do not
+  count.
+- A key word that stands in more than a fifth of the hunks of this change (and in more than five) points nowhere – "Allowed", a namespace every
+  file imports: alone it selects nothing, a second key word of the same decision has to stand in the same hunk (seen in the entries of the first
+  run).
+- Only these hunks are reviewed, in parts of about 12 000 tokens, one call per part. Each part gets the **heads** of the decisions that pointed
+  at it, at most 20; the model opens a decision in full with `read_knowledge` when its situation fits, and reports a finding only when it really
+  applies: a key word alone proves nothing. `read_file` stays.
+- The run without knowledge sees the hunks all the knowledge points at, and no decision: the same code, so the comparison holds.
+- When these hunks are above `--max-diff-tokens`, those most decisions point at come first; the rest is counted.
+- Runs of the first version, which loaded the whole change, and pull requests it skipped as too large are done again this way by the next
+  `replay`.
 
-- Price: an entry whose terms do not occur in the code never comes up, and what only shows across files that share no term is missed. The
-  table "Does an entry come back?" shows the first: an entry that is not hit at the very places it was learned from is worded badly.
-- Rejected: reviewing file by file without knowledge of where to look – many calls on code nobody would comment, and the knowledge of all
-  entries in each of them.
-- Not yet: the component of the evidence as a second key beside the terms (owner's worry that entries are not used); decided when the
-  numbers show how many entries never come up.
+- Price: a decision whose key words do not occur in the code never comes up, code without any key word is not reviewed at all, and what only
+  shows across files that share no key word is missed. The table "Does an entry come back?" shows the first: a decision that is not hit at the
+  very places it was learned from is worded badly.
+- Rejected: the whole change in one call – impossible for large ones; and two ways side by side – numbers that cannot be compared.
+- Not yet: the component of the evidence as a second key beside the key words (owner's worry that decisions are not used); decided when the
+  numbers show how many never come up.
 
 ### D15 Input against output
 
@@ -310,7 +314,7 @@ as it is.
 - Their findings are all "unchecked". The report lists these pull requests apart ("output only"): findings without and with knowledge, how
   many rest on an entry, which entries, and the cost. They are no part of the hit numbers, which stay what they were.
 - They do take part in "Does an entry come back?" (findings elsewhere) and in the sample of unchecked findings.
-- Large ones are reviewed as D14 says. Nothing that ran is run again.
+- Every one is reviewed as D14 says.
 
 ## Risks / Trade-offs
 

@@ -138,9 +138,10 @@ gets that code; use only one that is allowed to see it.
   when the knowledge grew.
 - **Cost.** The program counts tokens and calls. For USD the model needs a price in YAAR (Settings › Models), otherwise it says "no price". What
   GitHub bills for a Copilot call is not known to the program; look at your Copilot usage after the first 10.
-- **Large pull requests** above 60 000 tokens (`--max-diff-tokens`) are not skipped: the program looks, without a model, where the terms of an
-  entry occur in the changed code, and reviews only these parts, each with the entries that pointed at it. Every entry has such terms; capture
-  writes them (`terms:` in `knowledge\K-….md`). If an earlier run skipped pull requests as too large, start `replay` again: only those are done.
+- **How a change is reviewed – one way for every pull request, like skills:** the program goes through the changed code, without a model, and
+  looks where key words of a decision occur (`terms:` in `knowledge\K-….md`; capture writes them). Only these parts go to the model, with the
+  heads of these decisions; it opens a decision in full when its situation fits. The run without knowledge sees the same parts. Nothing is
+  skipped for its size. Runs of the first version, which loaded the whole change, are done again this way by the next `replay`.
   Leave out generated code with `--exclude "**/*.Designer.cs,**/*.g.cs"`.
 - **Replay takes all pull requests** of the period, for example `replay --from 2026-10-01 --to 2026-12-31 --estimate`. Pull
   requests in which the trusted people decided something are compared with that decision, as before. All others are reviewed too, without

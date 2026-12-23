@@ -314,8 +314,8 @@ internal static class SelfTest
         workflow.Score(new Scorer(ask));
         var results = Report.Write(copy, Shop.At(12, 1));
         string Hits(Results r) => string.Join(" ", ((string[])[Runs.None, Runs.All, Runs.Before, Runs.BeforeRework]).Select(x => $"{r.Row(x)?.Hits}+{r.Row(x)?.ReworkHits}"));
-        Is("a large change is reviewed where terms of the knowledge occur, not skipped", "True 0", $"{copy.Replays().All(r => r.Focused)} {results.Skipped.Count}");
-        Is("and finds the same as the review of the whole change", Hits(whole), Hits(results));
+        Is("a change above the limit is reviewed all the same, nothing is skipped", "True 0", $"{copy.Replays().All(r => r.Focused)} {results.Skipped.Count}");
+        Is("and finds the same", Hits(whole), Hits(results));
         Is("the run without knowledge sees the same parts", true, copy.Replays().Where(r => r.Run == Runs.None).All(r => r.Parts > 0));
         Is("a term must stand alone, not inside a name", "True False", $"{Focus.Occurs("Order", "var x = order.Sum;")} {Focus.Occurs("Order", "var x = reorderList;")}");
         var everywhere = string.Concat(Enumerable.Range(1, 30).Select(i => $"--- a/f{i}.cs\n+++ b/f{i}.cs\n@@ -1 +1,2 @@\n using Common.Helpers;\n+{(i == 7 ? "var x = new RareThing();" : "var y = 1;")}\n"));
