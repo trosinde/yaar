@@ -183,6 +183,8 @@ internal static class SelfTest
         calls = folder.Calls().Count;
         workflow.Replay(null, shop, "", false, false, null, 60_000, [], estimate: true);
         Is("an estimate calls nothing", calls, folder.Calls().Count);
+        workflow.Replay(null, shop, "", false, false, null, 60_000, [], estimate: true, from: Shop.At(11, 5), to: Shop.At(11, 12));
+        Is("replay can be limited to a period", true, output[^1].StartsWith("1 pull requests to replay", StringComparison.Ordinal));
         Replay(false);
         Replay(true);
         var before = folder.Replays().First(r => r is { PullRequest: 7, Run: Runs.Before });
@@ -303,6 +305,11 @@ internal static class SelfTest
         Is("and finds the same as the review of the whole change", Hits(whole), Hits(results));
         Is("the run without knowledge sees the same parts", true, copy.Replays().Where(r => r.Run == Runs.None).All(r => r.Parts > 0));
         Is("a term must stand alone, not inside a name", "True False", $"{Focus.Occurs("Order", "var x = order.Sum;")} {Focus.Occurs("Order", "var x = reorderList;")}");
+        var everywhere = string.Concat(Enumerable.Range(1, 30).Select(i => $"--- a/f{i}.cs\n+++ b/f{i}.cs\n@@ -1 +1,2 @@\n using Common.Helpers;\n+{(i == 7 ? "var x = new RareThing();" : "var y = 1;")}\n"));
+        Entry Of(string id, params string[] terms) => new(id, new EntryText("t", "w", terms, "d", null, null, null), [new Evidence(1, 1, Shop.At(11, 1), "a")], null, []);
+        var (one, _) = Focus.Select(everywhere, [Of("K-1", "Common.Helpers", "RareThing")], [], 60_000);
+        var (none, _) = Focus.Select(everywhere, [Of("K-2", "Common.Helpers")], [], 60_000);
+        Is("a term that stands all over the change selects nothing alone", "True 0", $"{one.Count == 1 && one[0].Text.Contains("f7.cs", StringComparison.Ordinal) && !one[0].Text.Contains("f8.cs", StringComparison.Ordinal)} {none.Count}");
         Directory.Delete(copy.Root, recursive: true);
     }
 

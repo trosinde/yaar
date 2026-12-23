@@ -12,7 +12,8 @@ const string Usage = """
       check    --project <name> [--model <id>]   project, trusted people, where git reads from, models; with --model one tiny call
       collect  --project <name> [--from <yyyy-mm-dd>] [--to <yyyy-mm-dd>] [--other] [--reviewers <id,id>] [--component-depth 2]
       capture  --project <name> [--model <id>] [--limit 10 | --all] [--other] [--unclear]
-      replay   --project <name> [--model <id>] [--limit 10 | --all] [--other] [--estimate] [--max-diff-tokens 60000] [--exclude <glob,glob>]
+      replay   --project <name> [--model <id>] [--limit 10 | --all] [--from <yyyy-mm-dd>] [--to <yyyy-mm-dd>] [--other] [--estimate]
+               [--max-diff-tokens 60000] [--exclude <glob,glob>]     --from/--to: only pull requests closed then
       score    --project <name>
       report   --project <name>                  overview.html, review/<pull request>.html, check.html, results.json, report-public.md
       marks    --project <name> [--file <marks.json>]   takes over what was marked on check.html (default: the Downloads folder)
@@ -163,10 +164,11 @@ static int Run(string[] args)
         case "replay":
         {
             var most = Number(Option("--max-diff-tokens"), 60_000);
+            var (first, last) = (Option("--from") is { } a ? Day(a) : (DateTimeOffset?)null, Option("--to") is { } b ? Day(b).AddDays(1).AddTicks(-1) : (DateTimeOffset?)null);
             using var source = Source();
             if (options.ContainsKey("--estimate"))
             {
-                workflow.Replay(null, source, "", other, rework, limit, most, exclude, estimate: true);
+                workflow.Replay(null, source, "", other, rework, limit, most, exclude, estimate: true, first, last);
                 break;
             }
 
@@ -174,7 +176,7 @@ static int Run(string[] args)
             using var models = new YaarModels(environment);
             var ask = models.Open(model, folder);
             workflow.Keep("replay", ask.Model);
-            workflow.Replay(new Replayer(ask, ask.Model), source, ask.Model, other, rework, limit, most, exclude, estimate: false);
+            workflow.Replay(new Replayer(ask, ask.Model), source, ask.Model, other, rework, limit, most, exclude, estimate: false, first, last);
             break;
         }
 

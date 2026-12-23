@@ -84,10 +84,11 @@ The first step learns only where a trusted person left a comment. The second add
 merge, also where nobody commented and a trusted person only voted – for example after a talk. It reads nothing twice: rework at a comment that
 is captured already is skipped, known entries are confirmed instead of written again, and the runs that were done are not run again.
 
-Do it in a second folder that starts as a copy, so the first run stays as it is:
+You can go on in the same folder: what exists stays valid, and every number stays available without the second step. If you want to keep
+the first run untouched as a reference, work in a second folder that starts as a copy – then add `--run rework` to every command:
 
 ```powershell
-spike copy-run --project <project> --run rework            # second folder, copy of the first
+spike copy-run --project <project> --run rework            # optional: second folder, copy of the first
 spike rework   --project <project> --run rework            # no model: pieces of rework, and an estimate
 spike capture  --project <project> --run rework --rework   # 10 pull requests; then again with --all
 spike report   --project <project> --run rework            # look at "Changed after the review" in the review view
@@ -141,6 +142,9 @@ gets that code; use only one that is allowed to see it.
   entry occur in the changed code, and reviews only these parts, each with the entries that pointed at it. Every entry has such terms; capture
   writes them (`terms:` in `knowledge\K-….md`). If an earlier run skipped pull requests as too large, start `replay` again: only those are done.
   Leave out generated code with `--exclude "**/*.Designer.cs,**/*.g.cs"`.
+- **Replay of a period:** `replay --from 2026-10-01 --to 2026-10-31` replays only pull requests closed then. The knowledge is not cut by it.
+- **Terms that stand everywhere** in a change (a word like "Allowed", a namespace every file imports) select nothing alone; a second term of the
+  same entry has to stand in the same part.
 - **Your check is the comparison, not marking.** Each review view starts with "Input and output": what the people decided, the entry learned
   from it, and per run whether the review found it. The overview has "Does an entry come back?" and two lists: pull requests the knowledge was
   learned from, and pull requests that were never input. `check.html` and `marks` are optional.

@@ -121,7 +121,8 @@ internal sealed class Workflow(DataFolder folder, Action<string> print)
             && (captured.GetValueOrDefault(p.Id)?.Threads.Any(t => t.IsTarget) == true || (rework && more.GetValueOrDefault(p.Id)?.Changes.Any(c => c.IsTarget) == true)))];
     }
 
-    public void Replay(IReplay? replay, IPullRequestSource source, string model, bool other, bool rework, int? limit, int maxTokens, IReadOnlyList<string> exclude, bool estimate)
+    public void Replay(IReplay? replay, IPullRequestSource source, string model, bool other, bool rework, int? limit, int maxTokens, IReadOnlyList<string> exclude, bool estimate,
+        DateTimeOffset? from = null, DateTimeOffset? to = null)
     {
         var store = new KnowledgeStore(folder.Events());
         var stored = folder.Replays().GroupBy(r => (r.PullRequest, r.Run)).ToDictionary(g => g.Key, g => g.Last());
@@ -130,7 +131,8 @@ internal sealed class Workflow(DataFolder folder, Action<string> print)
             : KnowledgeStore.Valid(store.AsOf(Runs.FromBefore(run) ? pr.Closed : null, Runs.IsRework(run)));
         // The knowledge of a run may have grown since; then it is run again. A skipped one is looked at again, without a call.
         bool Done(CollectedPullRequest pr, string run) => stored.GetValueOrDefault((pr.Id, run)) is { Skipped: null } old && old.Offered == Knowledge(run, pr).Count;
-        var open = Measurable(other, rework).Where(p => wanted.Any(r => !Done(p, r))).ToList();
+        // Only pull requests closed in the period asked for; the knowledge is not cut by it.
+        var open = Measurable(other, rework).Where(p => (from is null || p.Closed >= from) && (to is null || p.Closed <= to) && wanted.Any(r => !Done(p, r))).ToList();
         var next = open.Take(limit ?? int.MaxValue).ToList();
         if (estimate)
         {

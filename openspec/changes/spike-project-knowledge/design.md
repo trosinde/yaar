@@ -247,7 +247,8 @@ to it and repeats nothing.
   finding asks for that change.
 - The report gives hits on comments and hits on rework places apart, for every run. The review view shows the rework as "Changed after the
   review" with its diff, and under every comment "What was changed afterwards": the owner compares a finding with how the people decided.
-- `copy-run --run <name>` makes a second folder that starts as a copy of the first; `--run <name>` on every command works there. The first
+- `replay --from --to` replays only pull requests closed in that period; the knowledge is not cut by it (asked by the owner).
+- The second step can run in the folder of the first. `copy-run --run <name>` makes a second folder that starts as a copy of the first; `--run <name>` on every command works there. The first
   run stays as a reference.
 - `--repo <folder>` reads git from a clone of the owner instead of YAAR's repository cache: nothing is cloned, and only single commits that
   are missing are fetched, as objects only (`--no-fetch`: not even those; such pull requests are "cannot tell"). Without it the program uses
@@ -265,6 +266,8 @@ architecture feedback is. Nobody can load such a change whole. So for a change a
 
 - Without a model, the program looks in which hunks of the change a term of an entry occurs (`terms`, which capture writes for every entry
   since the first run; whole word, upper or lower case, at least three letters; also in the path). Removed lines do not count.
+- A term that stands in more than a fifth of the hunks of this change (and in more than five) points nowhere – "Allowed", a namespace every
+  file imports: alone it selects nothing, a second term of the same entry has to stand in the same hunk (seen in the entries of the first run).
 - Only these hunks are reviewed, in parts of about 12 000 tokens, one call per part. Each part gets the full text of the entries that pointed
   at it, at most 12, and the question whether their situation is really given there: a term alone proves nothing. `read_file` stays.
 - The run without knowledge sees the hunks all the knowledge points at, and no entry: the same code, so the comparison holds.

@@ -42,18 +42,23 @@ internal static class Focus
     public static (IReadOnlyList<FocusedPart> Parts, int Cut) Select(string diff, IReadOnlyList<Entry> selectBy, IReadOnlyList<Entry> offer, int maxTokens, int partTokens = 12_000)
     {
         var offered = offer.Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
+        // What the developer wrote and what stands around it; a removed line is no place for a finding.
+        var all = Diffs.Parse(diff).SelectMany(f => Diffs.Hunks(f).Select(h => (File: f.Path, Hunk: h, Code: f.Path + "\n" + string.Join('\n', h.Where(l => l.Kind is ' ' or '+').Select(l => l.Text))))).ToList();
+        var terms = selectBy.SelectMany(e => e.Text.Terms).Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(t => t, t => all.Select((h, i) => (h, i)).Where(x => Occurs(t, x.h.Code)).Select(x => x.i).ToHashSet(), StringComparer.OrdinalIgnoreCase);
+        // A term that stands all over this change ("Allowed", a namespace every file imports) points nowhere: alone it selects nothing.
+        var common = Math.Max(5, all.Count / 5);
         var hunks = new List<(int Order, string File, string Text, List<Entry> Entries)>();
-        foreach (var file in Diffs.Parse(diff))
+        for (var i = 0; i < all.Count; i++)
         {
-            foreach (var hunk in Diffs.Hunks(file))
+            var entries = selectBy.Where(e =>
             {
-                // What the developer wrote and what stands around it; a removed line is no place for a finding.
-                var code = file.Path + "\n" + string.Join('\n', hunk.Where(l => l.Kind is ' ' or '+').Select(l => l.Text));
-                var entries = selectBy.Where(e => e.Text.Terms.Any(t => Occurs(t, code))).ToList();
-                if (entries.Count > 0)
-                {
-                    hunks.Add((hunks.Count, file.Path, Diffs.Numbered(hunk), entries));
-                }
+                var here = e.Text.Terms.Distinct(StringComparer.OrdinalIgnoreCase).Where(t => terms[t].Contains(i)).ToList();
+                return here.Count >= 2 || here.Any(t => terms[t].Count <= common);
+            }).ToList();
+            if (entries.Count > 0)
+            {
+                hunks.Add((hunks.Count, all[i].File, Diffs.Numbered(all[i].Hunk), entries));
             }
         }
 
